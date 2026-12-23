@@ -4,6 +4,7 @@ import '@fontsource/kodchasan/latin-500.css';
 import '@fontsource/kodchasan/latin-700.css';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
+import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
 import { earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
@@ -93,9 +94,22 @@ addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('keydown', unlock, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
 
+/** Test mode can pick an hour. Everyone else gets the real one. */
+let picked: number | undefined;
+const hour = (): number => picked ?? hourNow();
+function paintSky(): void {
+  const part = partOf(hour());
+  if (document.body.dataset.sky === part) return;
+  document.body.dataset.sky = part;
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#a5d5ee', evening: '#c3b3dd', night: '#1d2857' }[part];
+}
+paintSky();
+setInterval(paintSky, 20_000);
+
 function wake(): void {
   const timer = settle(save.timer, Date.now());
   if (timer !== save.timer) commit({ timer });
+  paintSky();
   tick();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
@@ -108,7 +122,7 @@ const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
-  world = createWorld(view, $('panel'), growth, opening);
+  world = createWorld(view, $('panel'), growth, hour, opening);
   world.update(save);
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {
@@ -118,5 +132,5 @@ import('./world/world').then(({ createWorld }) => {
 
 if (debug) {
   const add = (n: number) => () => { let text = ''; for (let i = 0; i < n; i++) text = award(Date.now(), save.settings.focus, save.timer); toast(text); };
-  setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ล้างข้อมูล': () => commit(empty()) });
+  setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ล้างข้อมูล': () => commit(empty()) }, (h) => { picked = h; paintSky(); });
 }

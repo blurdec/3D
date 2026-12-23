@@ -16,14 +16,23 @@
   --gap: max(16px, env(safe-area-inset-left));
   color-scheme: light;
 }
+[data-sky="evening"] { --paper: #fff5ea; --ink: #4b4358; --soft: #7a6c80; --line: #eed9c8; --dim: #d3bfb4; --well: #f9e8da; --shade: rgb(90 60 90 / .22); }
+[data-sky="night"] {
+  --paper: #2b3560; --ink: #eef1ff; --soft: #b3bde0; --line: #202950; --dim: #5d699c; --well: #3a4574; --shade: rgb(8 12 40 / .4);
+  --leaf: #9fd6a4; --leaf-edge: #6fae7e; --rest: #ffc9a3; --rest-edge: #d99a70;
+  color-scheme: dark;
+}
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-body { font: 500 16px/1.5 Kodchasan, system-ui, sans-serif; color: var(--ink); background: linear-gradient(#bfe5f2, #fdf0e2 52%, #a4dbe2 52%, #7cc6d4); -webkit-tap-highlight-color: transparent; }
+body { font: 500 16px/1.5 Kodchasan, system-ui, sans-serif; color: var(--ink); background: #a4dbe2; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid #4d8fc4; outline-offset: 2px; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+body[data-sky="evening"] { background: #cdb9d3; }
+body[data-sky="night"] { background: #3a5688; }
 
 /* ---- island ---- */
 .view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 900ms var(--out); cursor: grab; touch-action: none; }
@@ -84,6 +93,9 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .debug { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: calc(100vw - 210px); padding: 7px 10px; border-radius: 14px; background: rgb(35 45 65 / .82); color: #fff; font-size: 12px; }
 .debug button { padding: 3px 9px; border-radius: 8px; background: rgb(255 255 255 / .18); }
 .debug b { width: 100%; }
+.debug label { display: flex; align-items: center; gap: 6px; }
+.debug input { width: 120px; accent-color: #ffd27a; }
+.debug output { min-width: 34px; }
 
 /* ---- phones held upright: the timer sits at the bottom, the island above it ---- */
 @media (max-width: 760px) and (orientation: portrait) {

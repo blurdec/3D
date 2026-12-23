@@ -6,6 +6,7 @@ import { buildBurst } from './burst';
 import { buildLand } from './land';
 import { height, ISLET, MAIN, outline, WATERLINE, WING } from './layout';
 import { buildProps } from './props';
+import { buildLighting } from './lighting';
 import { buildSapling } from './sapling';
 import { buildClouds, buildSky } from './sky';
 import { buildStage } from './stage';
@@ -19,10 +20,11 @@ export interface World {
 }
 
 /**
- * The scene. `growth` tells how far the current focus round has come, 0 to 1. `opening` is the island
+ * The scene. `growth` tells how far the current focus round has come, 0 to 1, and `hour` the time of
+ * day, 0 to 24. `opening` is the island
  * as it was last seen, so a round that ended while the page was closed still gets its moment.
  */
-export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growth: () => number, opening: Island): World {
+export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growth: () => number, hour: () => number, opening: Island): World {
   const stage = buildStage(canvas, panel), { scene, camera } = stage;
   const sky = buildSky(), clouds = buildClouds(), water = buildWater(), sapling = buildSapling(), burst = buildBurst();
   const wing = buildLand(WING);
@@ -30,16 +32,10 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
   const ground = (x: number, z: number): number => Math.max(height(MAIN, x, z), up ? height(WING, x, z) - (1 - up) * DEEP : -Infinity);
   const props = buildProps(ground);
   scene.add(sky.mesh, clouds.mesh, water.mesh, buildLand(MAIN), buildLand(ISLET), wing, sapling.group, props.group, burst.mesh);
-  scene.fog!.color = sky.low;
   sapling.group.scale.setScalar(1.5);
 
-  const sun = new THREE.DirectionalLight('#fff1dc', 2.1), fill = new THREE.HemisphereLight('#e3f3ff', '#f4e6d0', 1.75);
-  sun.position.set(-14, 24, 12);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(matchMedia('(pointer: coarse)').matches ? 1024 : 2048);
-  sun.shadow.radius = 3; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
-  Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 80 });
-  scene.add(sun, sun.target, fill);
+  const lighting = buildLighting(scene, sky, water, clouds);
+  scene.add(lighting.group);
 
   const shadows = (): void => stage.touch(true);
   function setWing(v: number): void {
@@ -87,18 +83,22 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
         if (lively) { b.group.visible = false; gsap.delayedCall(0.9, () => { b.group.visible = true; b.rise(shadows); }); }
       } else if (!has && built.has(u.id)) { scene.remove(built.get(u.id)!.group); built.delete(u.id); }
     }
+    lighting.lamps(built.has('house'), built.has('lighthouse'));
     shadows();
   }
 
   setWing(opening.rounds >= 40 ? 1 : 0);
   frame(opening.rounds, false);
-  let grown = -1, shaded = -1;
+  let grown = -1, shaded = -1, lit = -1;
   stage.each(({ time, dt }) => {
     // Frames stop while the page is hidden, so whatever was earned then springs up when you come back.
     if (want !== shown) sync();
     water.time.value = props.time.value = time;
     clouds.drift(time, camera);
     sapling.sway(time);
+    lighting.turn(time);
+    // The sun moves slowly: once every half minute is plenty.
+    if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);
     const target = growth(), next = grown < 0 || stage.still ? target : grown + (target - grown) * (1 - Math.exp(-dt * 3));
     if (Math.abs(next - grown) > 0.0002) { grown = next; sapling.grow(grown); stage.touch(); }
