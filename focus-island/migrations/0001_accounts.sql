@@ -4,7 +4,7 @@ CREATE TABLE users (
   created INTEGER NOT NULL,
   name TEXT NOT NULL,
   card TEXT NOT NULL DEFAULT '{}',
-  -- Subjects and settings. The newest ones win.
+  -- Subjects and settings. `saved` counts how often they were changed.
   prefs TEXT NOT NULL DEFAULT '{}',
   saved INTEGER NOT NULL DEFAULT 0,
   -- The island with the most rounds on it. `rev` counts how often it was replaced.

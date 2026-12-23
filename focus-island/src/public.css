@@ -1,0 +1,10 @@
+html:has(.public), body.public { height: auto; min-height: 100%; overflow: visible; }
+body.public { overflow-x: clip; }
+.public { background: linear-gradient(#d3e9fd, #a9d5fb) fixed; }
+.public main { min-height: 100dvh; width: min(600px, 100%); margin: 0 auto; padding: max(34px, env(safe-area-inset-top)) 18px max(34px, env(safe-area-inset-bottom)); display: grid; align-content: center; justify-items: center; gap: 34px; }
+.public .show { width: 100%; margin: 0; rotate: -2.5deg; border-radius: 26px; background: #ffdcec; box-shadow: 0 16px 40px rgb(40 90 140 / .3); }
+.public .win { width: min(420px, 100%); box-shadow: 0 10px 34px rgb(40 90 140 / .2); overflow: visible; }
+.public .when h2 { font-size: 16px; font-weight: 500; line-height: 1.35; }
+.gone { font-size: 18px; font-weight: 500; text-align: center; text-wrap: balance; }
+.start { min-height: 54px; padding: 0 30px; border-radius: 27px; display: grid; place-items: center; background: #fffdf6; color: var(--ink); font-size: 18px; font-weight: 500; text-decoration: none; box-shadow: 0 8px 24px rgb(40 90 140 / .24); transition: transform 140ms var(--out); }
+.start:active { transform: scale(.97); }

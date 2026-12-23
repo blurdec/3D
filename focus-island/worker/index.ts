@@ -100,9 +100,10 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     const text = JSON.stringify(isle);
     if (text.length < 400_000) work.push(db.prepare('UPDATE users SET island = ?1, island_rounds = ?2, rev = rev + 1 WHERE id = ?3 AND island_rounds < ?2').bind(text, isle.rounds, user.id));
   }
-  if (b.prefs && typeof b.prefs === 'object' && whole(b.saved, 1, now + DAY)) {
+  // Settings are only taken from someone who has seen the ones we hold. Anyone else gets ours back and joins the two.
+  if (b.prefs && typeof b.prefs === 'object' && whole(b.saved, 0, Number.MAX_SAFE_INTEGER)) {
     const text = JSON.stringify(b.prefs);
-    if (text.length < 20_000) work.push(db.prepare('UPDATE users SET prefs = ?1, saved = ?2 WHERE id = ?3 AND saved < ?2').bind(text, Math.min(b.saved, now), user.id));
+    if (text.length < 20_000) work.push(db.prepare('UPDATE users SET prefs = ?1, saved = saved + 1 WHERE id = ?2 AND saved = ?3').bind(text, user.id, b.saved));
   }
   const cursor = whole(b.cursor, 0, Number.MAX_SAFE_INTEGER) ? b.cursor : 0;
   const out = await db.batch([...work,
@@ -113,7 +114,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   if (!u) throw new Refused(401, 'signed out');
   return {
     user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE,
-    rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
+    isle: u.island_rounds, rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
     saved: u.saved, ...(u.saved !== b.saved && { prefs: JSON.parse(u.prefs) as unknown }),
   };
 }

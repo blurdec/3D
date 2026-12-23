@@ -3,6 +3,7 @@ import type { Save } from '../save';
 import { back, dayKey, daysOf, long, month, streak, total, week, within, type Dated } from '../stats';
 import { dayView, FULL, monthView, subjectView, weekView } from './charts';
 import { $, say } from './dom';
+import { tips } from './tips';
 
 const SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), MONTH = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
 const count = (n: number): string => n.toLocaleString('th-TH');
@@ -23,18 +24,7 @@ export function setupStats(current: () => Save): () => void {
     const [y, m, d] = key.split('-').map(Number), now = new Date();
     go('day', Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y!, m! - 1, d!)) / 86_400_000));
   };
-  const show = (e: Event): void => {
-    const on = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
-    tip.hidden = !on || (e instanceof PointerEvent && e.pointerType === 'touch' && !!on.dataset.day);
-    if (tip.hidden || !on) return;
-    const strong = document.createElement('b'); strong.textContent = on.dataset.tip!;
-    tip.replaceChildren(strong, on.dataset.sub!);
-    const a = on.getBoundingClientRect(), b = tip.offsetParent!.getBoundingClientRect(), half = tip.offsetWidth / 2;
-    tip.style.left = `${Math.min(b.width - half, Math.max(half, a.left + a.width / 2 - b.left))}px`;
-    tip.style.top = `${a.top - b.top - 8}px`;
-  };
-  for (const e of ['pointerover', 'pointerdown', 'focusin'] as const) page.addEventListener(e, show);
-  for (const e of ['pointerleave', 'focusout'] as const) page.addEventListener(e, () => { tip.hidden = true; });
+  tips(page, tip);
 
   function paint(): void {
     const { log, subjects, rounds } = current(), now = Date.now(), today = dayKey(now), days = daysOf(log);

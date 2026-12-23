@@ -2,6 +2,7 @@ import '@fontsource/mitr/thai-400.css';
 import '@fontsource/mitr/thai-500.css';
 import '@fontsource/mitr/latin-400.css';
 import '@fontsource/mitr/latin-500.css';
+import { members } from './account';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { hear, sources } from './sound';
@@ -31,12 +32,20 @@ let warned = false;
 const lengthOf = (phase: Phase): number => (debug ? 5000 : save.settings[phase] * 60_000);
 const beat = pulse(tick);
 
-/** The one way anything changes: update the save, store it, show it. */
-function commit(next: Partial<Save>): void {
-  save = { ...save, ...next };
+function set(next: Save): void {
+  save = next;
   if (!store(save) && !warned) { warned = true; toast('เบราว์เซอร์ไม่ให้บันทึกข้อมูล ความคืบหน้าจะหายเมื่อปิดหน้านี้'); }
   paint();
 }
+/** The one way anything changes here: update the save, store it, show it, and tell the account. */
+function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
+
+/** Test mode has no account, so its rounds never reach a real one. */
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => paintMe());
+let paintMe = (): void => {};
+$('me').addEventListener('beforetoggle', () => {
+  void import('./ui/me').then(({ setupMe }) => { paintMe = setupMe(() => save, account); }, (e: unknown) => { console.error(e); toast('เปิดบัตรไม่ได้ ลองอีกครั้งเมื่อต่อเน็ตแล้ว'); });
+}, { once: true });
 
 function paint(): void {
   const { timer } = save;
@@ -44,6 +53,7 @@ function paint(): void {
   paintNext(save.rounds);
   paintStats();
   paintSubjects();
+  paintMe();
   world?.update(save);
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;

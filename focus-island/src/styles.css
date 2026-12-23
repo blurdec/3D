@@ -194,6 +194,39 @@ body:not(.calm) :is(.dock, .tools, .phase, .task, .scrim) { transition-duration:
 .new input { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border: 0; border-radius: 23px; background: #f6f0e8; }
 .new .btn { flex: none; }
 
+/* ---- the islander's card ---- */
+#me { width: 428px; }
+.idcard { width: 100%; height: auto; fill: #000; stroke: none; stroke-width: 1; border-radius: 4%/6.5%; }
+.show { aspect-ratio: 640/400; margin: -2px -4px 16px; border-radius: 16px; background: #f6f0e8; box-shadow: 0 6px 20px rgb(60 30 50 / .18); }
+.lead { font-size: 17px; font-weight: 500; line-height: 1.4; }
+.note { font-size: 15px; line-height: 1.45; margin-top: 2px; text-wrap: pretty; }
+.google { min-height: 44px; margin: 14px 0 0; display: grid; justify-items: center; align-items: center; color-scheme: light; }
+.google .hint { margin: 0; text-align: center; }
+.hint a { color: var(--deep); }
+.row { display: flex; gap: 8px; }
+.row .btn { text-decoration: none; }
+.row + .switch { margin-top: 8px; }
+.btn.danger { background: #b93a4e; color: #fff; }
+.note + .row { margin-top: 16px; }
+.foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin: 10px -10px -10px 0; font-size: 14px; color: var(--soft); }
+.foot span { margin-right: auto; }
+.foot .text { margin: 0; font-size: 14px; color: var(--soft); }
+.form { display: grid; gap: 14px; }
+.field { display: grid; gap: 4px; font-size: 14px; color: var(--soft); min-width: 0; }
+.field :is(input, select) { width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: #f6f0e8; font: inherit; font-size: 16px; color: var(--ink); }
+.form .row { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: linear-gradient(transparent, var(--paper) 10px); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+fieldset { border: 0; padding: 0; min-width: 0; display: flex; gap: 8px; }
+legend { font-size: 14px; color: var(--soft); padding: 0 0 4px; }
+fieldset label { position: relative; cursor: pointer; }
+fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.kinds svg { width: 100%; height: auto; padding: 5px 4px 0; border-radius: 14px; background: #f6f0e8; stroke-width: 1; transition: background-color 160ms; }
+.kinds :checked + svg { background: var(--bar); box-shadow: 0 0 0 2.5px var(--deep); }
+.kinds :focus-visible + svg, .tints label:has(:focus-visible) { outline: 3px solid #4d8fc4; outline-offset: 3px; }
+.tints label { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 15px, transparent 15.5px); }
+.tints label:has(:checked) { box-shadow: inset 0 0 0 2.5px var(--deep); }
+
 /* ---- map ---- */
 .places { list-style: none; padding: 0; margin: -8px 0; }
 .places li + li { border-top: 1.5px dashed var(--dash); }
@@ -257,7 +290,7 @@ body:not(.calm) :is(.dock, .tools, .phase, .task, .scrim) { transition-duration:
   .sheet { inset: auto 10px max(10px, env(safe-area-inset-bottom)) 10px; width: auto; max-height: calc(100dvh - 70px); transform-origin: 50% 100%; transform: translateY(14px); }
   @starting-style { .sheet:popover-open { transform: translateY(14px); } }
   .sheet.mid { inset: auto 10px max(10px, env(safe-area-inset-bottom)) 10px; translate: none; width: auto; max-height: calc(100dvh - 70px); }
-  #stats { width: auto; }
+  #stats, #me { width: auto; }
   .debug { top: auto; bottom: 170px; opacity: .8; }
 }
 /* ---- phones on their side: the clock stands beside the island ---- */

@@ -122,13 +122,13 @@ describe('keeping devices alike', () => {
     expect((await call('POST', '/sync', { rev: 1 }, cookie)).body.island).toBeUndefined();
     expect((await call('POST', '/sync', { island: isle(6, 4), rev: 1 }, cookie)).body).toMatchObject({ rev: 2, island: { seed: 4 } });
   });
-  test('the newest settings stay', async () => {
-    const { cookie } = await signIn(), t = Date.now();
-    await call('POST', '/sync', { prefs: { focus: 30 }, saved: t - 1000 }, cookie);
-    const old = (await call('POST', '/sync', { prefs: { focus: 99 }, saved: t - 2000 }, cookie)).body;
-    expect(old).toMatchObject({ saved: t - 1000, prefs: { focus: 30 } });
-    const same = (await call('POST', '/sync', { prefs: { focus: 40 }, saved: t }, cookie)).body;
-    expect(same.saved).toBe(t); expect(same.prefs).toBeUndefined();
+  test('settings are taken only from someone who saw the last ones', async () => {
+    const { cookie } = await signIn(), send = async (prefs: Body | undefined, saved: number) => (await call('POST', '/sync', { prefs, saved }, cookie)).body;
+    expect(await send(undefined, -1)).toMatchObject({ saved: 0, prefs: {} });
+    expect(await send({ focus: 30 }, 0)).toMatchObject({ saved: 1, prefs: { focus: 30 } });
+    expect(await send({ focus: 99 }, 0)).toMatchObject({ saved: 1, prefs: { focus: 30 } });
+    expect(await send({ focus: 40 }, 1)).toMatchObject({ saved: 2, prefs: { focus: 40 } });
+    expect((await send(undefined, 2)).prefs).toBeUndefined();
   });
   test('people never see each other', async () => {
     const a = await signIn(), b = await signIn({ sub: '2002', given_name: 'ส้ม' });
@@ -143,7 +143,7 @@ describe('the card', () => {
 
   test('is private until shared, and the old link stays dead', async () => {
     const { cookie } = await signIn();
-    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(3, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 5 }, cookie);
+    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(3, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 0 }, cookie);
     const first = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;
     expect(first).toMatch(/^[A-Za-z0-9]{11}$/);
     expect((await call('POST', '/share', { on: true }, cookie)).body.user.slug).toBe(first);

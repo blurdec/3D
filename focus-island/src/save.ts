@@ -7,7 +7,7 @@ export interface Settings { focus: number; short: number; long: number; muted: b
 /** What was done on one day. */
 export interface Day { minutes: number; rounds: number }
 /** One finished focus round: when it ended, how long it was, and for which subject. */
-export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true }
+export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true; /** The account has it. */ up?: true }
 /** Something to study. One that was removed stays, so old rounds keep their name. */
 export interface Subject { id: string; name: string; tone: number; gone?: true }
 export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string }
@@ -54,7 +54,7 @@ const MANY = 20_000;
 function readLog(v: Loose): Entry[] {
   if (Array.isArray(v.log)) {
     const seen = new Map<number, Entry>();
-    for (const e of v.log.map(obj)) if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) seen.set(e.at, { at: e.at, min: num(e.min, 0, 1440, 0), sub: typeof e.sub === 'string' ? e.sub.slice(0, 12) : '', ...(e.vague === true && { vague: true as const }) });
+    for (const e of v.log.map(obj)) if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) seen.set(e.at, { at: e.at, min: num(e.min, 0, 1440, 0), sub: typeof e.sub === 'string' ? e.sub.slice(0, 12) : '', ...(e.vague === true && { vague: true as const }), ...(e.up === true && { up: true as const }) });
     return [...seen.values()].sort((a, b) => a.at - b.at).slice(-MANY);
   }
   // Saves from before subjects kept only a total for each day.
@@ -64,7 +64,7 @@ function readLog(v: Loose): Entry[] {
   });
 }
 export const TONES = 8, SHOWN = 8;
-function readSubjects(v: unknown): Subject[] {
+export function readSubjects(v: unknown): Subject[] {
   const seen = new Set<string>();
   return list(v).map(obj).flatMap((s): Subject[] => {
     const name = typeof s.name === 'string' ? s.name.trim().slice(0, 24) : '';
@@ -95,7 +95,7 @@ export function parse(raw: string | null): Save {
 }
 export const empty = (): Save => parse(null);
 
-export function load(): Save { try { return parse(localStorage.getItem(KEY)); } catch { return empty(); } }
+export function load(key = KEY): Save { try { return parse(localStorage.getItem(key)); } catch { return empty(); } }
 /** False when the browser refuses to store, for example with storage blocked or full. */
 export function store(s: Save): boolean {
   // The day totals are for an older version still open in another tab, which would otherwise lose them.

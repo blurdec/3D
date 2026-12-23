@@ -6,7 +6,11 @@
 <meta name="theme-color" content="#a5d5ee">
 <meta name="description" content="ตัวจับเวลา Pomodoro ที่มีเกาะ 3D โตขึ้นทุกครั้งที่คุณโฟกัสครบรอบ">
 <title>Focus Island</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23bfddf0'/%3E%3Cellipse cx='16' cy='23' rx='11' ry='4.500' fill='%23f6e2b5'/%3E%3Cellipse cx='16' cy='21' rx='8.500' ry='3.500' fill='%23a5d79a'/%3E%3Cpath d='M16 21v-8' stroke='%23a47b5f' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M16 14c-5 0-6-3-6-6 4 0 6 2 6 6zm0-1c0-4 2-6 6-6 0 4-2 6-6 6z' fill='%235fb37c'/%3E%3C/svg%3E">
+<link rel="icon" href="/icon.svg">
+<meta property="og:title" content="Focus Island">
+<meta property="og:description" content="โฟกัสครบรอบ เกาะโตขึ้นทุกครั้ง">
+<meta property="og:image" content="https://focus-island.blurdec.workers.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
@@ -34,6 +38,9 @@
   <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.500 6.500L9 12l5.500 5.500"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6.500L15 12l-5.500 5.500"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.500C5.500 15 3.500 12 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3-2 6-8.500 10.500z"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10.800" r="1.900"/><path d="M5.900 16c.5-1.700 1.700-2.500 3.100-2.500s2.600.8 3.100 2.500M14.500 10h3M14.500 13.500h3"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4.500v10M8 11l4 4 4-4M5 18.500h14"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
 </svg>
 
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
@@ -58,11 +65,17 @@
 </section>
 
 <nav class="tools" aria-label="เครื่องมือ">
+  <button class="tool" type="button" popovertarget="me" aria-label="บัตรของฉัน"><svg aria-hidden="true"><use href="#i-card"/></svg></button>
   <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
   <button class="tool" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
   <button class="tool" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
   <button class="tool" type="button" popovertarget="sounds" aria-label="เสียง"><svg aria-hidden="true"><use id="sound-icon" href="#i-sound"/></svg></button>
 </nav>
+
+<section id="me" class="win sheet" data-tone="pink" popover aria-labelledby="me-title">
+  <header class="bar"><h2 id="me-title">บัตรของฉัน</h2><button class="close" type="button" popovertarget="me" popovertargetaction="hide" aria-label="ปิดบัตรของฉัน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body"><div id="me-card" class="show"></div><div id="me-body"></div></div>
+</section>
 
 <section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">
   <header class="bar"><h2 id="places-title">แผนที่</h2><button class="close" type="button" popovertarget="places" popovertargetaction="hide" aria-label="ปิดแผนที่"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>

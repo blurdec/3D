@@ -1,0 +1,119 @@
+/* The account: signing in and out, and keeping its copy of the save alike. Nothing here runs for a guest. */
+import type { Card } from './card';
+import { empty, KEY, load, type Save } from './save';
+import { ask, behind, joined, take, type Account, type Me, type Reply } from './sync';
+
+const HOME = `${KEY}:account`;
+export type State = 'guest' | 'saved' | 'waiting' | 'offline' | /** The session ended, so it has to be opened again. */ 'closed';
+class Failed extends Error { constructor(readonly status: number) { super(`answer ${status}`); } }
+
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body: unknown = {}): Promise<T> {
+  const r = await fetch(`/api${path}`, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Failed(r.status);
+  return (await r.json()) as T;
+}
+function recall(): Account | undefined { try { const a = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Account | null; return a?.user?.id ? a : undefined; } catch { return undefined; } }
+
+export interface Members {
+  readonly user: Me | undefined;
+  readonly state: State;
+  /** Google's public id for this site. Empty while signing in is not open yet. */
+  google(): Promise<string>;
+  login(credential: string): Promise<void>;
+  /** Send and fetch once things have been quiet for a moment. */
+  soon(wait?: number): void;
+  edit(name: string, card: Card): Promise<void>;
+  share(on: boolean): Promise<Me>;
+  /** False when something is not saved yet and cannot be now. */
+  logout(): Promise<boolean>;
+  remove(): Promise<void>;
+}
+
+export function members(current: () => Save, change: (s: Save) => void, changed: () => void): Members {
+  let mine = recall(), state: State = mine ? 'saved' : 'guest', id = 0, busy: Promise<boolean> | undefined;
+  const keep = (a: Account | undefined): void => { mine = a; try { if (a) localStorage.setItem(HOME, JSON.stringify(a)); else localStorage.removeItem(HOME); } catch { /* it asks for everything again next time */ } };
+  const show = (s: State): void => { state = s; changed(); };
+
+  /** One tab at a time, so two of them never send the same thing or lose each other's place. */
+  const alone = <T>(run: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(HOME, run) as Promise<T> : run());
+  function sync(): Promise<boolean> {
+    return (busy ??= alone(async () => {
+      try {
+        // A closed account in another tab is closed here too.
+        mine = recall();
+        for (let turn = 0, more = true; mine && more && turn < 40; turn++) {
+          const who = mine.user.id, sent = ask(current(), mine), r = await call<Reply>('POST', '/sync', sent);
+          if (recall()?.user.id !== who) return false;
+          const next = take(current(), mine, sent, r);
+          change(next.save); keep(next.account);
+          more = r.more || behind(next.save, next.account);
+        }
+        show(mine ? 'saved' : 'guest');
+        return true;
+      } catch (e) {
+        if (!(e instanceof Failed) && !(e instanceof TypeError)) console.error(e);
+        show(e instanceof Failed && e.status === 401 ? 'closed' : 'offline');
+        return false;
+      }
+    }).finally(() => { busy = undefined; }));
+  }
+  function soon(wait = 1500): void {
+    if (!mine || state === 'closed') return;
+    if (wait && !behind(current(), mine)) return;
+    if (state === 'saved' && wait) show('waiting');
+    clearTimeout(id); id = window.setTimeout(() => void sync(), wait);
+  }
+
+  /** An account opens on this browser. */
+  function open(user: Me): void {
+    if (mine?.user.id === user.id) { keep({ ...mine, user }); return; }
+    if (mine) {
+      // Someone else's island is here because their session ended. Put it aside, so it is there when they are back.
+      try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); } catch { /* the account has all but the last rounds */ }
+      const aside = `${KEY}:${user.id}`;
+      change(localStorage.getItem(aside) ? load(aside) : empty());
+      localStorage.removeItem(aside);
+    }
+    keep(joined(user));
+  }
+  /** What stays after leaving: nothing of the account, only how this browser sounds. */
+  const blank = (): void => { const { settings } = current(), e = empty(); change({ ...e, settings: { ...e.settings, muted: settings.muted, sound: settings.sound } }); };
+
+  addEventListener('storage', (e) => { if (e.key === HOME || e.key === null) { mine = recall(); show(mine ? (state === 'guest' || state === 'closed' ? 'saved' : state) : 'guest'); } });
+  addEventListener('online', () => soon(0));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mine && behind(current(), mine)) soon(0); } else soon(0); });
+  soon(0);
+
+  return {
+    get user() { return mine?.user; },
+    get state() { return state; },
+    async google() {
+      const r = await call<{ google: string; user: Me | null }>('GET', '/me');
+      // Signed in, but this browser forgot: its storage was cleared and its cookie was not.
+      if (r.user && !mine) { open(r.user); await sync(); }
+      return r.google;
+    },
+    async login(credential) { const { user } = await call<{ user: Me }>('POST', '/login', { credential }); open(user); state = 'waiting'; await sync(); },
+    soon,
+    async edit(name, card) { const { user } = await call<{ user: Me }>('PUT', '/me', { name, card }); if (mine) keep({ ...mine, user }); changed(); },
+    async share(on) { const { user } = await call<{ user: Me }>('POST', '/share', { on }); if (mine) keep({ ...mine, user }); changed(); return user; },
+    async logout() {
+      clearTimeout(id);
+      if (state !== 'closed') {
+        await busy;
+        if (!(await sync()) || (mine && behind(current(), mine))) return false;
+        await call('POST', '/logout');
+      }
+      keep(undefined); blank(); show('guest');
+      return true;
+    },
+    async remove() {
+      clearTimeout(id); await busy;
+      await call('DELETE', '/me');
+      keep(undefined);
+      // The island stays on this browser, as a guest's.
+      const s = current(); change({ ...s, log: s.log.map(({ up: _, ...e }) => e) });
+      show('guest');
+    },
+  };
+}
