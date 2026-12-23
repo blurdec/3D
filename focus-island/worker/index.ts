@@ -186,7 +186,7 @@ export default {
       // Only files that do not exist get here. _headers lets browsers keep everything under /assets for a year, and a
       // file that is missing for a moment, while a new version spreads, must not be remembered as missing.
       const r = await env.ASSETS.fetch(request);
-      return r.ok ? r : new Response(r.body, { status: r.status, headers: { 'Cache-Control': 'no-store' } });
+      return r.status === 404 ? new Response(r.body, { status: 404, headers: { 'Cache-Control': 'no-store' } }) : r;
     } catch (e) {
       if (e instanceof Refused) return json({ error: e.why }, { status: e.status });
       console.error(e);
