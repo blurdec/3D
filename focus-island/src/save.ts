@@ -1,7 +1,8 @@
 import { KINDS, MOST, type Island, type Item, type Kind } from './island';
+import { BEATS, LAYERS, type Beat, type Layer, type Sound } from './sound';
 import { CYCLE, fresh, type Phase, type Timer } from './timer';
 
-export interface Settings { focus: number; short: number; long: number; muted: boolean }
+export interface Settings { focus: number; short: number; long: number; muted: boolean; sound: Sound }
 /** What was done on one day. */
 export interface Day { minutes: number; rounds: number }
 export interface Save extends Island { timer: Timer; settings: Settings; task: string; /** By local date, like 2026-12-23. */ days: Record<string, Day> }
@@ -35,6 +36,14 @@ function readItem(v: unknown): Item[] {
   const kind = i.kind as Kind;
   return [{ kind, x: i.x as number, z: i.z as number, turn: num(i.turn, 0, 7, 0), size: num(i.size, 0.5, 1.5, 1), tone: Math.floor(num(i.tone, 0, KINDS[kind].tones.length - 1, 0)), grown: Math.floor(num(i.grown, 0, 1e4, 0)) }];
 }
+function readSound(v: unknown): Sound {
+  const s = obj(v), loud = obj(s.loud);
+  return {
+    on: LAYERS.filter((l) => Array.isArray(s.on) && s.on.includes(l)),
+    loud: Object.fromEntries(LAYERS.map((l) => [l, num(loud[l], 0.05, 1, 0.6)])) as Record<Layer, number>,
+    beat: typeof s.beat === 'string' && Object.hasOwn(BEATS, s.beat) ? (s.beat as Beat) : 'beta',
+  };
+}
 function readDays(v: unknown): Record<string, Day> {
   return Object.fromEntries(Object.entries(obj(v)).filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)).map(([k, d]) => [k, { minutes: num(obj(d).minutes, 0, 1440, 0), rounds: Math.floor(num(obj(d).rounds, 0, 1e4, 0)) }]));
 }
@@ -51,7 +60,7 @@ export function parse(raw: string | null): Save {
     items,
     days: readDays(v.days),
     timer: readTimer(v.timer),
-    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true },
+    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound) },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
   };
 }

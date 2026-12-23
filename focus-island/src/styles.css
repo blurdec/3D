@@ -11,7 +11,7 @@
   --pink: #f7b9c6; --pink-bar: #fde0e5; --pink-deep: #a34a62;
   --sky: #b9daf0; --sky-bar: #d8e9f6; --sky-deep: #33648a;
   --lemon: #f8e08a; --lemon-bar: #fdf0c4; --lemon-deep: #7b6115;
-  --leaf: #bfe0bd; --leaf-bar: #d9eed6;
+  --leaf: #bfe0bd; --leaf-bar: #d9eed6; --leaf-deep: #41703f;
   --glass: rgb(28 44 58 / .34);
   --rim: rgb(255 255 255 / .2);
   --out: cubic-bezier(.23, 1, .32, 1);
@@ -24,7 +24,7 @@
 [data-tone="pink"] { --tone: var(--pink); --bar: var(--pink-bar); --deep: var(--pink-deep); }
 [data-tone="sky"] { --tone: var(--sky); --bar: var(--sky-bar); --deep: var(--sky-deep); }
 [data-tone="lemon"] { --tone: var(--lemon); --bar: var(--lemon-bar); --deep: var(--lemon-deep); }
-[data-tone="leaf"] { --tone: var(--leaf); --bar: var(--leaf-bar); }
+[data-tone="leaf"] { --tone: var(--leaf); --bar: var(--leaf-bar); --deep: var(--leaf-deep); }
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -153,6 +153,30 @@ body:not(.calm) :is(.dock, .tools, .phase, .task, .scrim) { transition-duration:
 .places i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: #333; }
 .places i svg { width: 17px; height: 17px; stroke-width: 2.2; }
 @media (hover: hover) and (pointer: fine) { .places button:hover:not(:disabled) i { filter: brightness(1.06); } }
+
+/* ---- sounds ---- */
+.sounds { list-style: none; padding: 0; margin: 2px 0 -8px; }
+.sounds li + li { border-top: 1.5px dashed var(--dash); }
+.body > .hint:first-child { margin: 0; }
+.switch { width: 100%; min-height: 62px; display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; font-weight: 500; }
+.switch span { flex: 1; line-height: 1.35; }
+.switch small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.switch .dot { background: #f1ebe2; transition: background-color 180ms; }
+.switch[aria-checked="true"] .dot { background: var(--tone); }
+.flip { flex: none; width: 46px; height: 28px; padding: 3px; border-radius: 14px; background: #d8d0c6; transition: background-color 180ms; }
+.flip::after { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(14 30 44 / .3); transition: transform 180ms var(--out); }
+.switch[aria-checked="true"] .flip { background: #6fa86c; }
+.switch[aria-checked="true"] .flip::after { transform: translateX(18px); }
+.more { padding: 0 0 12px 52px; }
+.more input { display: block; width: 100%; height: 28px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.more input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #6fa86c var(--at), #e7dfd4 var(--at)); }
+.more input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #6fa86c var(--at), #e7dfd4 var(--at)); }
+.more input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(14 30 44 / .35); }
+.more input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(14 30 44 / .35); }
+.pick { display: flex; gap: 4px; padding: 4px; margin-bottom: 6px; border-radius: 16px; background: #f1ebe2; }
+.pick button { flex: 1; min-height: 44px; padding: 4px 2px; border-radius: 12px; font-size: 15px; font-weight: 500; line-height: 1.2; color: var(--soft); transition: background-color 160ms, color 160ms; }
+.pick button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgb(14 30 44 / .16); }
+.pick small { display: block; font-size: 12px; font-weight: 400; }
 
 /* ---- what the cat says ---- */
 .bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 9px 16px; border-radius: 18px; background: #fffdf8; color: #3a3a42; box-shadow: 0 6px 20px rgb(14 30 44 / .25); font-size: 15px; line-height: 1.4; text-wrap: balance; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 180ms var(--out), visibility 180ms; }

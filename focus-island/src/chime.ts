@@ -1,7 +1,7 @@
 /* A few soft notes, like a small marimba, made with Web Audio. No sound files. */
 
 const NOTES = { focus: [523.25, 659.25, 783.99, 1046.5], rest: [783.99, 659.25, 523.25] };
-let ctx: AudioContext | undefined;
+export let ctx: AudioContext | undefined;
 
 /** Browsers allow sound only after a tap or key press, so call this from one. */
 export function unlock(): void {

@@ -4,15 +4,17 @@ import '@fontsource/mitr/latin-400.css';
 import '@fontsource/mitr/latin-500.css';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
+import { hear, sources } from './sound';
 import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
 import { dayKey, log } from './stats';
 import { begin, drop, due, finish, hold, left, progress, resume, settle, type Phase, type Timer } from './timer';
-import { $, icon } from './ui/dom';
+import { $ } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
 import { paintStats } from './ui/stats';
+import { setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
 import { setupPlaces } from './ui/places';
@@ -36,15 +38,15 @@ function commit(next: Partial<Save>): void {
 }
 
 function paint(): void {
-  const { timer, settings } = save, mute = $('mute');
+  const { timer } = save;
   paintPanel(timer);
   paintNext(save.rounds);
   paintStats(save);
   world?.update(save);
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
-  mute.innerHTML = icon(settings.muted ? 'mute' : 'sound');
-  mute.ariaLabel = settings.muted ? 'เปิดเสียง' : 'ปิดเสียง';
+  paintSounds();
+  playSounds();
   beat(timer.status === 'running');
 }
 
@@ -92,18 +94,24 @@ $('drop').onclick = () => {
   // The round is just an end time, so taking the cancel back puts it exactly where it would be.
   if (before.phase === 'focus') toast('ยกเลิกรอบนี้แล้ว', { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
 };
-$('mute').onclick = () => {
-  commit({ settings: { ...save.settings, muted: !save.settings.muted } });
-  if (!save.settings.muted) chime('rest');
-};
 task.oninput = () => commit({ task: task.value });
 task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); };
 const paintTimes = setupTimes(() => save.settings, (phase, v) => commit({ settings: { ...save.settings, [phase]: v } }));
 
+const paintSounds = setupSounds(() => save.settings, (next) => {
+  commit({ settings: { ...save.settings, ...next } });
+  if (next.muted === false) chime('rest');
+});
+/** Sounds play while a round runs, and while their window is open so they can be tried. */
+function playSounds(): void {
+  const { timer, settings } = save, open = $('sounds').matches(':popover-open');
+  hear(open || timer.status === 'running' ? sources(settings.sound, open || timer.phase === 'focus', partOf(hour())) : {});
+}
+$('sounds').addEventListener('toggle', playSounds);
+
 $('stats').addEventListener('beforetoggle', () => paintStats(save));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
-addEventListener('pointerdown', unlock, { capture: true });
-addEventListener('keydown', unlock, { capture: true });
+for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
 
 /** Test mode can pick an hour. Everyone else gets the real one. */
@@ -111,6 +119,7 @@ let picked: number | undefined;
 const hour = (): number => picked ?? hourNow();
 function paintSky(): void {
   const part = partOf(hour());
+  playSounds();
   if (document.body.dataset.sky === part) return;
   document.body.dataset.sky = part;
   document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#a5d5ee', evening: '#c3b3dd', night: '#1d2857' }[part];
