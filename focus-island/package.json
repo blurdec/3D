@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy": "npm run build && npx cf@1 deploy ./dist"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",
