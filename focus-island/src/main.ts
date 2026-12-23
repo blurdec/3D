@@ -5,7 +5,7 @@ import '@fontsource/kodchasan/latin-700.css';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { debug, KEY, load, store, type Save } from './save';
-import { begin, drop, due, finish, hold, resume, settle, type Phase, type Timer } from './timer';
+import { begin, drop, due, finish, hold, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $, icon } from './ui/dom';
 import { paintClock, paintPanel, task } from './ui/panel';
 import { setupTimes } from './ui/times';
@@ -87,3 +87,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 document.body.classList.toggle('debug', debug);
 paint();
 wake();
+
+/** The tree grows with the round, stays grown through the break, and starts over with the next round. */
+const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer, Date.now()) : 1);
+// The timer is ready first. The island arrives a moment later, and the timer works without it.
+import('./world/world').then(({ createWorld }) => {
+  const view = $<HTMLCanvasElement>('view');
+  createWorld(view, $('panel'), growth);
+  requestAnimationFrame(() => view.classList.add('on'));
+}).catch((e: unknown) => {
+  console.error(e);
+  toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
+});

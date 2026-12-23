@@ -25,6 +25,11 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 :focus-visible { outline: 3px solid #4d8fc4; outline-offset: 2px; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
+/* ---- island ---- */
+.view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 900ms var(--out); cursor: grab; touch-action: none; }
+.view:active { cursor: grabbing; }
+.view.on { opacity: 1; }
+
 /* ---- timer ---- */
 .panel, .sheet, .toast { background: var(--paper); color: var(--ink); box-shadow: 0 10px 34px var(--shade); transition: background-color 1.2s, color 1.2s; }
 .panel { position: fixed; left: var(--gap); top: 50%; translate: 0 -50%; width: 304px; padding: 20px 22px 22px; border-radius: 30px; display: grid; gap: 12px; }
