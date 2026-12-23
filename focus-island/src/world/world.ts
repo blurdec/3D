@@ -50,9 +50,9 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, bubble: HTMLElement, { growth, hour, mood, talk, visited }: Ways, opening: Island): World {
+export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, visited }: Ways, opening: Island): World {
   shared.noise.value = makeNoise();
-  const stains = buildStains(), stage = buildStage(canvas, panel), { scene, camera, renderer } = stage;
+  const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), city = buildCity(), props = buildProps(terrain.ground), burst = buildBurst(), lighting = buildLighting(scene, renderer, sky, ocean);
   scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, city.group, burst.mesh);
   const shadows = (): void => stage.touch(true);

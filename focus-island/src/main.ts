@@ -58,6 +58,7 @@ function tick(): void {
 }
 
 function complete(ended: Timer, now: number): void {
+  stir();
   const focus = ended.phase === 'focus', timer = finish(ended), gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
   if (!focus) commit({ timer });
   // A round that ended while the page was closed is announced, but not with a late chime.
@@ -115,6 +116,18 @@ function paintSky(): void {
 paintSky();
 setInterval(paintSky, 20_000);
 
+/* While a round runs, everything but the time steps aside. Any movement brings it back. */
+let quiet = 0;
+function stir(): void {
+  document.body.classList.remove('calm');
+  clearTimeout(quiet);
+  quiet = window.setTimeout(() => {
+    if (save.timer.status === 'running' && !document.querySelector(':popover-open, .task:focus, .dock :focus-visible, .tools :focus-visible')) document.body.classList.add('calm'); else stir();
+  }, 4500);
+}
+for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) addEventListener(e, stir, { capture: true, passive: true });
+stir();
+
 function wake(): void {
   const timer = settle(save.timer, Date.now());
   if (timer !== save.timer) commit({ timer });
@@ -144,7 +157,7 @@ const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
-  world = createWorld(view, $('panel'), $('bubble'), {
+  world = createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     growth, hour, talk, visited: tell,
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : 'idle'),
   }, opening);

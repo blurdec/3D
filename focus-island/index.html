@@ -13,6 +13,8 @@
 <svg hidden>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.500l4 4 8-9"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.500 5.800v12.400a.8.8 0 0 0 1.200.7l9.800-6.200a.8.8 0 0 0 0-1.400L9.700 5.100a.8.8 0 0 0-1.200.7z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12" stroke-width="3.600"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M5 19l1-4.500L16 4.500l3.500 3.500-10 10zM14 6.500l3.500 3.500"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
@@ -27,27 +29,26 @@
 
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
-<main id="panel" class="win panel">
-  <header class="bar">
-    <h1 id="phase">โฟกัส</h1>
-    <ol id="cycle" class="cycle"></ol>
-  </header>
-  <div class="body">
-    <div id="clock" class="clock" role="timer"></div>
-    <label class="task"><svg aria-hidden="true"><use href="#i-pencil"/></svg><input id="task" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="งานที่กำลังทำ" placeholder="กำลังทำงานอะไร"></label>
-    <div class="actions">
-      <button id="go" class="btn main" type="button">เริ่มโฟกัส</button>
-      <button id="drop" class="btn" type="button" hidden>ยกเลิก</button>
-    </div>
-    <div class="next"><p id="next"></p><div class="track"><i id="next-bar"></i></div></div>
-  </div>
+<div class="scrim" aria-hidden="true"></div>
+<main id="hud" class="hud">
+  <div class="phase"><h1 id="phase">โฟกัส</h1><ol id="cycle" class="cycle"></ol></div>
+  <div id="clock" class="clock" role="timer"></div>
+  <input id="task" class="task" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="งานที่กำลังทำ" placeholder="กำลังทำงานอะไร">
 </main>
 
+<section id="dock" class="dock" aria-label="ควบคุมเวลา">
+  <div class="actions">
+    <button id="drop" class="pill" type="button" hidden>ยกเลิก</button>
+    <button id="go" class="pill main" type="button"><svg aria-hidden="true"><use id="go-icon" href="#i-play"/></svg><span id="go-text">เริ่มโฟกัส</span></button>
+  </div>
+  <div class="next"><p id="next"></p><div class="track"><i id="next-bar"></i></div></div>
+</section>
+
 <nav class="tools" aria-label="เครื่องมือ">
-  <button class="tool" data-tone="mint" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
-  <button class="tool" data-tone="pink" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
-  <button id="mute" class="tool" data-tone="lemon" type="button"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
-  <button class="tool" data-tone="sky" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
+  <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
+  <button class="tool" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
+  <button class="tool" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
+  <button id="mute" class="tool" type="button"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
 </nav>
 
 <section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">

@@ -23,8 +23,8 @@ export interface Stage {
   each(fn: (f: Frame) => void): void;
 }
 
-/** Renderer, camera and the frame loop. `panel` is the part of the screen the island must keep clear of. */
-export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage {
+/** Renderer, camera and the frame loop. The island keeps clear of the clock above it and the buttons below it. */
+export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [HTMLElement, HTMLElement]): Stage {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -112,11 +112,11 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   });
   function layout(): void {
     W = innerWidth; H = innerHeight;
-    const box = panel.getBoundingClientRect(), under = box.width > W * 0.7;
-    // The free part of the screen: above the timer on a phone held upright, right of it elsewhere.
-    const x0 = under ? 0 : box.right, y1 = under ? box.top : H, y0 = under ? 58 : H * 0.1;
+    const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
+    // On a phone held sideways the clock stands beside the island instead.
+    const x0 = beside ? Math.max(a.right, b.right) : 0, y0 = beside ? 0 : a.bottom - a.height * 0.12, y1 = beside ? H : b.top;
     freeW = W - x0; freeH = y1 - y0;
-    camera.fov = under ? 44 : 38;
+    camera.fov = freeW < freeH ? 44 : 36;
     camera.aspect = W / H;
     camera.setViewOffset(W, H, W / 2 - (x0 + freeW / 2), H / 2 - (y0 + freeH / 2), W, H);
     camera.updateProjectionMatrix();
@@ -158,7 +158,7 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   }
   const nap = (): void => { if (document.hidden) gsap.ticker.sleep(); else gsap.ticker.wake(); };
   document.addEventListener('visibilitychange', nap);
-  new ResizeObserver(layout).observe(panel);
+  const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
   addEventListener('resize', layout);
 
   const me: Stage = {

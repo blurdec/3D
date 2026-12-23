@@ -1,13 +1,13 @@
 import { nextUnlock } from '../island';
 import { CYCLE, left, type Phase, type Timer } from '../timer';
-import { $, icon, say } from './dom';
+import { $, say } from './dom';
 
 export const NAME: Record<Phase, string> = { focus: 'โฟกัส', short: 'พักสั้น', long: 'พักยาว' };
 const TONE: Record<Phase, string> = { focus: 'mint', short: 'pink', long: 'lemon' };
-const panel = $('panel'), clock = $('clock'), cycle = $('cycle'), go = $('go'), stop = $('drop');
+const clock = $('clock'), cycle = $('cycle'), go = $('go'), stop = $('drop');
 export const task = $<HTMLInputElement>('task');
 
-for (let i = 0; i < CYCLE; i++) { const li = document.createElement('li'); li.innerHTML = `<b>${i + 1}</b>${icon('check')}`; cycle.append(li); }
+for (let i = 0; i < CYCLE; i++) { const li = document.createElement('li'); cycle.append(li); }
 // One box per character keeps the digits still while they change.
 const digits = Array.from({ length: 6 }, () => clock.appendChild(document.createElement('span')));
 
@@ -24,12 +24,14 @@ export function paintClock(t: Timer, now: number, idle: number): void {
 
 export function paintPanel(t: Timer): void {
   const rest = t.phase !== 'focus';
-  panel.dataset.tone = TONE[t.phase]; panel.dataset.status = t.status;
+  document.body.dataset.tone = TONE[t.phase]; document.body.dataset.status = t.status;
   say($('phase'), NAME[t.phase]);
   [...cycle.children].forEach((li, i) => { li.classList.toggle('done', i < t.cycle); li.classList.toggle('now', !rest && i === t.cycle); });
   cycle.ariaLabel = `ครบแล้ว ${t.cycle} จาก ${CYCLE} รอบก่อนพักยาว`;
-  say(go, t.status === 'running' ? 'หยุดชั่วคราว' : t.status === 'paused' ? 'ทำต่อ' : rest ? 'เริ่มพัก' : 'เริ่มโฟกัส');
-  go.classList.toggle('main', t.status !== 'running');
+  const running = t.status === 'running';
+  say($('go-text'), running ? 'หยุดชั่วคราว' : t.status === 'paused' ? 'ทำต่อ' : rest ? 'เริ่มพัก' : 'เริ่มโฟกัส');
+  $('go-icon').setAttribute('href', running ? '#i-pause' : '#i-play');
+  go.classList.toggle('main', !running);
   stop.hidden = !rest && t.status === 'idle';
   say(stop, rest ? 'ข้ามพัก' : 'ยกเลิก');
 }
