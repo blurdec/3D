@@ -2,20 +2,20 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import type { Island } from '../island';
 import { buildBurst } from './burst';
-import { buildCity, FLOOR } from './city';
 import { bridge, house, lighthouse, pier, type Mark } from './home';
-import { fromTown, height, inland, LOTS, stageAt, townAt, type Built } from './layout';
+import { castleAt, fromTown, height, inland, KEEP_Y, LOTS, SPECIAL, stageAt, townAt, type Built } from './layout';
 import { buildLighting } from './lighting';
-import { clockTower, floorsAt, library, park, sails, tower, turbines, wheel } from './marks';
+import { clockTower, library, pond, sails, watermill, windmill } from './marks';
 import { buildOcean } from './ocean';
 import { buildPet, type Mood } from './pet';
 import { CAT, PLACES, type Place } from './places';
 import { buildProps } from './props';
-import { makeNoise, shared } from './shared';
+import { makeNoise, phone, shared } from './shared';
 import { buildSky } from './sky';
 import { buildStage } from './stage';
 import { buildStains } from './stains';
 import { BOX, buildTerrain } from './terrain';
+import { buildVillage } from './village';
 
 export interface World {
   /** Show this island. Anything it did not have before springs up. */
@@ -53,31 +53,29 @@ function shore(stage: number): THREE.Vector3[] {
 export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, visited }: Ways, opening: Island): World {
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), city = buildCity(), props = buildProps(terrain.ground), burst = buildBurst(), lighting = buildLighting(scene, renderer, sky, ocean);
-  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, city.group, burst.mesh);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(), props = buildProps(terrain.ground), burst = buildBurst(), lighting = buildLighting(scene, renderer, sky, ocean);
+  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, burst.mesh);
   const shadows = (): void => stage.touch(true);
 
-  /* Land and streets. */
+  /* Land and lanes. */
   let land = stageAt(opening.rounds), rising: gsap.core.Timeline | undefined;
-  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); city.streets(from, to, paved); shadows(); }
+  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); village.land(from, to, paved); shadows(); }
   function frame(rounds: number, smooth: boolean): void {
     const s = stageAt(rounds), rim = shore(s), up = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z), tops = [up(0, 5, 0)];
     if (rounds >= 20) tops.push(up(19.4, 8.4, -9));
     if (s) for (const [u, v] of [[-14, 21], [14, 21], [-14, 8], [14, 8]] as const) { const [x, z] = fromTown(u, v); tops.push(up(x, 5, z)); }
-    if (s > 1) { const [x, z] = fromTown(0, 0); tops.push(up(x, 6 + floorsAt(rounds) * 0.5 + (rounds >= 250 ? 3 : 2), z)); }
-    if (rounds >= 120) tops.push(up(36, 12, -48));
+    if (s > 1) { const [x, z] = fromTown(SPECIAL.castle.u, SPECIAL.castle.v); tops.push(up(x, KEEP_Y + 2 + castleAt(rounds) * 0.85, z)); }
     stage.frame([...rim, ...tops], smooth);
     lighting.cover([...rim, ...tops.map((p) => p.clone().setY(p.y + 2)), ...(s > 1 ? rim.map((p) => p.clone().multiplyScalar(0.9).setY(12)) : [])]);
   }
 
   /* Large things, each made when it is first needed. */
-  const skyline = { made: undefined as ReturnType<typeof tower> | undefined };
   const MARKS: { at: number; make(): Mark }[] = [
     { at: 5, make: house }, { at: 10, make: () => bridge((x, z) => height(0, x, z)) }, { at: 20, make: () => lighthouse((x, z) => height(0, x, z)) }, { at: 55, make: pier }, { at: 55, make: sails },
-    { at: 70, make: clockTower }, { at: 85, make: library }, { at: 100, make: park }, { at: 100, make: () => (skyline.made = tower()) }, { at: 120, make: turbines }, { at: 150, make: wheel },
+    { at: 70, make: clockTower }, { at: 85, make: library }, { at: 100, make: pond }, { at: 120, make: windmill }, { at: 150, make: watermill },
   ];
   const built = new Map<(typeof MARKS)[number], Mark>();
-  /* Ordinary buildings: how far each has risen. */
+  /* Houses: how far each has risen. */
   let blocks: { b: Built; v: number }[] = [];
 
   let shown: Island | undefined, want = opening;
@@ -95,8 +93,9 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
         const s = { land: 0, paved: 0 }, show = (): void => settle(from, to, s.land, s.paved);
         rising = gsap.timeline({ delay: 0.8, onUpdate: show }).to(s, { land: 1, duration: 4.2, ease: 'power2.inOut' }).to(s, { paved: 1, duration: 2.6, ease: 'power1.inOut' }, '-=0.6');
         show(); wait = 6.4;
+        gsap.delayedCall(4.4, () => { if (shown) stains.paint(shown, land); });
       } else settle(to, to, 1, 1);
-    } else if (stageAt(before.rounds) && floorsAt(before.rounds) !== floorsAt(next.rounds)) frame(next.rounds, lively);
+    } else if (stageAt(before.rounds) && castleAt(before.rounds) !== castleAt(next.rounds)) frame(next.rounds, lively);
     if (next.items !== before?.items) {
       props.reset(next.items);
       if (lively) next.items.forEach((item, i) => {
@@ -108,7 +107,7 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
       });
     }
     props.stones(next.rounds >= 10 ? 17 : next.rounds >= 5 ? 9 : 0);
-    stains.paint(next);
+    stains.paint(next, wait ? stageAt(before!.rounds) : to);
     for (const m of MARKS) {
       const has = next.rounds >= m.at;
       if (has && !built.has(m)) {
@@ -116,15 +115,18 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
         if (lively) { b.group.visible = false; b.group.scale.set(0.9, 0.01, 0.9); gsap.to(b.group.scale, { x: 1, y: 1, z: 1, duration: 1.7, delay: 0.7 + wait, ease: 'elastic.out(1, 0.7)', onStart: () => { b.group.visible = true; }, onUpdate: shadows }); }
       } else if (!has && built.has(m)) { scene.remove(built.get(m)!.group); built.delete(m); }
     }
-    if (next.rounds >= 100) skyline.made?.grow(next.rounds);
+    if (lively && castleAt(next.rounds) > castleAt(before.rounds)) {
+      const s = { v: 0 }, show = (): void => { village.castle(next.rounds, s.v); shadows(); };
+      show(); gsap.to(s, { v: 1, duration: 2.6, delay: 0.7 + wait, ease: 'power3.out', onUpdate: show });
+    } else village.castle(next.rounds, 1);
     const town = townAt(next.rounds);
-    if (!lively) { blocks = town.map((b) => ({ b, v: 1 })); city.buildings(blocks); } else {
+    if (!lively) { blocks = town.map((b) => ({ b, v: 1 })); village.buildings(blocks); } else {
       const was = new Map(blocks.map((x) => [x.b.lot, x])), fresh: { b: Built; v: number }[] = [];
       blocks = town.map((b) => { const old = was.get(b.lot); if (old && old.b.tier === b.tier) return old; const x = { b, v: 0 }; fresh.push(x); return x; });
       // A small building sinks away before the larger one takes its place.
-      const going = fresh.flatMap((x) => { const old = was.get(x.b.lot); return old ? [old] : []; }), show = (): void => { city.buildings([...blocks, ...going.filter((g) => g.v > 0)]); shadows(); };
+      const going = fresh.flatMap((x) => { const old = was.get(x.b.lot); return old ? [old] : []; }), show = (): void => { village.buildings([...blocks, ...going.filter((g) => g.v > 0)]); shadows(); };
       for (const g of going) gsap.to(g, { v: 0, duration: 0.5, delay: 0.3 + wait, ease: 'power2.in', onUpdate: show });
-      fresh.forEach((x, i) => gsap.to(x, { v: 1, duration: 1.8, delay: 0.75 + wait + i * 0.12, ease: 'back.out(1.25)', onUpdate: show, onStart: () => { const l = LOTS[x.b.lot]!, [px, pz] = fromTown(l.u, l.v); burst.at(px, FLOOR, pz); } }));
+      fresh.forEach((x, i) => gsap.to(x, { v: 1, duration: 1.8, delay: 0.75 + wait + i * 0.12, ease: 'back.out(1.25)', onUpdate: show, onStart: () => { const l = LOTS[x.b.lot]!, [px, pz] = fromTown(l.u, l.v); burst.at(px, l.y, pz); } }));
       show();
     }
     shadows();
@@ -153,7 +155,7 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
     bubble.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 
-  stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.9 + (land ? city.roof(x, z) : 0);
+  stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.9 + (land ? village.roof(x, z) : 0);
   sync();
   let grown = -1, shaded = -1, lit = -1;
   stage.each(({ time, dt }) => {
@@ -161,8 +163,7 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
     if (want !== shown) sync();
     shared.time.value = time;
     for (const m of built.values()) m.move?.(time, hour());
-    pet.move(time, mood()); follow();
-    if (!stage.still) city.move(dt);
+    pet.move(time, mood()); follow(); village.watch(camera, phone ? 1.5 : 1);
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);

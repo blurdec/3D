@@ -19,7 +19,7 @@ export interface Props {
 }
 
 /** A weathered boulder: a ball cut by random planes, then roughened. */
-function boulder(seed: number, squash: number, fine = 4): THREE.BufferGeometry {
+export function boulder(seed: number, squash: number, fine = 4): THREE.BufferGeometry {
   const roll = dice(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, fine).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position!, at = new THREE.Vector3();
   const cuts = Array.from({ length: 15 }, () => ({ n: new THREE.Vector3(roll() - 0.5, roll() - 0.35, roll() - 0.5).normalize(), d: 0.62 + roll() * 0.3 }));
   for (let i = 0; i < p.count; i++) {
@@ -103,9 +103,9 @@ export function buildProps(ground: (x: number, z: number) => number): Props {
     if (d < 3 + noise(x * 1.1, z * 1.1) * 1.6 || Math.hypot(x, z) < 0.42 || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 2.45 || PATH.some((s) => Math.hypot(x - s.x, z - s.z) < 0.46) || outsideTown(1, x, z) < 0.3 || roll() > 0.35 + noise(x * 0.7 + 4, z * 0.7) * 1.1) continue;
     spots.push([x, z, roll() * 6.3, 0.1 + roll() * 0.12]);
   }
-  const dry = new THREE.Color('#5a6526'), { material: lawn } = leafMaterial('#41601b'), grass = new THREE.InstancedMesh(tuft(), lawn, spots.length);
+  const dry = new THREE.Color('#8a8a3e'), { material: lawn } = leafMaterial('#628229'), grass = new THREE.InstancedMesh(tuft(), lawn, spots.length);
   grass.receiveShadow = true; grass.frustumCulled = false; group.add(grass);
-  spots.forEach(([x, z], i) => grass.setColorAt(i, color.set('#41601b').lerp(dry, Math.max(0, noise(x * 0.4, z * 0.4 + 8) - 0.35))));
+  spots.forEach(([x, z], i) => grass.setColorAt(i, color.set('#628229').lerp(dry, Math.max(0, noise(x * 0.4, z * 0.4 + 8) - 0.35))));
 
   return {
     group,

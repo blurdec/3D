@@ -32,15 +32,15 @@ export const UNLOCKS = [
   { at: 55, id: 'pier', name: 'ท่าเรือ' },
   { at: 70, id: 'clock', name: 'หอนาฬิกา' },
   { at: 85, id: 'library', name: 'หอสมุด' },
-  { at: 100, id: 'land2', name: 'เมืองขยาย' },
-  { at: 120, id: 'turbines', name: 'กังหันลม' },
-  { at: 150, id: 'wheel', name: 'ชิงช้าสวรรค์' },
-  { at: 180, id: 'land3', name: 'มหานคร' },
-  { at: 250, id: 'tower', name: 'ตึกระฟ้า' },
+  { at: 100, id: 'land2', name: 'เนินปราสาทกับบึงบัว' },
+  { at: 120, id: 'windmill', name: 'กังหันลม' },
+  { at: 150, id: 'watermill', name: 'โรงสีน้ำ' },
+  { at: 180, id: 'land3', name: 'ทุ่งหลังปราสาท' },
+  { at: 250, id: 'castle', name: 'ปราสาท' },
 ] as const;
 export type Unlock = (typeof UNLOCKS)[number];
 /** What the place has become. */
-export const rankAt = (rounds: number): string => (rounds < 5 ? 'เกาะร้าง' : rounds < 40 ? 'บ้านริมทะเล' : rounds < 100 ? 'หมู่บ้าน' : rounds < 180 ? 'เมืองเล็ก' : rounds < 250 ? 'เมืองใหญ่' : 'มหานคร');
+export const rankAt = (rounds: number): string => (rounds < 5 ? 'เกาะร้าง' : rounds < 40 ? 'บ้านริมทะเล' : rounds < 100 ? 'หมู่บ้านเล็ก' : rounds < 180 ? 'หมู่บ้านใหญ่' : rounds < 250 ? 'เมืองเชิงปราสาท' : 'เมืองปราสาท');
 export function nextUnlock(rounds: number): (Unlock & { togo: number; from: number }) | undefined {
   const i = UNLOCKS.findIndex((u) => rounds < u.at), u = UNLOCKS[i];
   return u && { ...u, togo: u.at - rounds, from: UNLOCKS[i - 1]?.at ?? 0 };
@@ -53,7 +53,7 @@ const KEEP_OFF = [{ x: 0, z: 0, r: 2.1 }, HOUSE, ...PATH, { x: PIER.x, z: PIER.z
 type Spot = Pick<Item, 'kind' | 'x' | 'z'>;
 
 export const apart = (a: Spot, b: Spot): boolean => Math.hypot(a.x - b.x, a.z - b.z) >= KINDS[a.kind].room + KINDS[b.kind].room;
-/** Off the middle tree, the house, the path and the town, even where those are still to come. */
+/** Off the middle tree, the house, the path and the village, even where those are still to come. */
 export const clear = (s: Spot): boolean => KEEP_OFF.every((k) => Math.hypot(s.x - k.x, s.z - k.z) >= k.r + KINDS[s.kind].room) && outsideTown(3, s.x, s.z) >= KINDS[s.kind].room;
 /** On the grass, clear of the beach. */
 export const onGrass = (stage: number, s: Spot): boolean => inland(stage, s.x, s.z) >= 3.4 + KINDS[s.kind].room * 0.6;
@@ -65,7 +65,7 @@ function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () =>
     for (const t of taken) { const dx = x - t.x, dz = z - t.z, d = t.r + room; if (dx * dx + dz * dz < d * d) return false; }
     return outsideTown(3, x, z) >= room && onGrass(stage, { kind, x, z });
   };
-  // The first island, then the green belt around as much of the town as there is.
+  // The first island, then the green belt around as much of the village as there is.
   const areas = [[-12, 12, -12, 12], [-32, 14, -34, -10], [-52, 26, -50, -10], [-54, 28, -74, -10]].slice(0, stage + 1) as [number, number, number, number][];
   for (const [x0, x1, z0, z1] of areas) for (let i = 0; i < 60; i++) { const x = round(x0 + roll() * (x1 - x0)), z = round(z0 + roll() * (z1 - z0)); if (fits(x, z)) return { kind, x, z }; }
   // Getting crowded: look everywhere.

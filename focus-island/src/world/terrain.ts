@@ -42,7 +42,8 @@ export function buildTerrain(): Terrain {
     common: 'attribute float coast; varying float vCoast; varying vec3 vAt, vUp;',
     begin_vertex: 'vCoast = coast; vAt = position; vUp = normal;',
   }, {
-    common: `uniform sampler2D noise, stains; uniform vec4 stainBox; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
+    common: `float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      uniform sampler2D noise, stains; uniform vec4 stainBox; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
       float wetness, stone; vec4 stain;`,
     color_fragment: `
       vec4 n1 = texture2D(noise, vAt.xz * .021), n2 = texture2D(noise, vAt.xz * .13 + .3), n3 = mix(texture2D(noise, vAt.xz * .9), texture2D(noise, mat2(.8, .6, -.6, .8) * vAt.xz * .21), smoothstep(14., 70., length(vViewPosition)) * .75), n4 = texture2D(noise, vAt.xz * .37 + vAt.y * .2);
@@ -55,9 +56,9 @@ export function buildTerrain(): Terrain {
       sand *= mix(vec3(1.), vec3(.72, .67, .62), wetness);
       // Shells and driftwood along the high water line.
       sand *= 1. - .28 * smoothstep(.62, .75, n3.g) * smoothstep(.12, .0, abs(vAt.y - .42 - (n2.r - .5) * .2));
-      vec3 grass = mix(vec3(.24, .33, .11), vec3(.40, .46, .17), n1.r);
-      grass = mix(grass, vec3(.52, .49, .24), smoothstep(.55, .85, n2.r) * .5);
-      grass *= .74 + .52 * mix(n3.r, n3.g, .5);
+      vec3 grass = mix(vec3(.42, .54, .20), vec3(.60, .68, .28), n1.r);
+      grass = mix(grass, vec3(.72, .68, .36), smoothstep(.55, .85, n2.r) * .45);
+      grass *= .84 + .32 * mix(n3.r, n3.g, .5);
       vec3 rock = mix(vec3(.40, .36, .32), vec3(.62, .57, .50), n4.r) * (.72 + .5 * n3.g);
       rock *= .82 + .3 * sin(vAt.y * 7. + n2.r * 9. + n4.r * 5.) * .5 + .12;
       rock *= mix(vec3(1.), vec3(.5, .5, .47), wetness);
@@ -68,6 +69,15 @@ export function buildTerrain(): Terrain {
       vec3 ground = mix(sand, grass, green);
       ground = mix(ground, earth, clamp(stain.g * 1.6 - .3 * (1. - n3.r), 0., 1.));
       ground = mix(ground, rock, stone);
+      // Lanes of small round stones, with grass between them at the edges.
+      float laid = smoothstep(.62, .95, stain.g);
+      if (laid > .01) {
+        vec2 q = vAt.xz * 4.3 + (n2.ba - .5) * .5, c = floor(q), f = fract(q); float d1 = 9., d2 = 9., id = 0.;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)); float h = hash2(c + g), k = hash2(c + g + 31.); float d = length(g + .5 + (vec2(h, k) - .5) * .62 - f); if (d < d1) { d2 = d1; d1 = d; id = h; } else if (d < d2) d2 = d; }
+        float far = smoothstep(16., 55., length(vViewPosition)), gap = mix(smoothstep(.02, .17, d2 - d1), .8, far);
+        vec3 cobble = mix(vec3(.80, .73, .62), vec3(.64, .60, .55), id) * (.82 + .3 * n3.g) * mix(1.06 - d1 * .3, 1., far), between = mix(vec3(.50, .42, .30), grass * .8, smoothstep(.45, .7, n2.r));
+        ground = mix(ground, mix(between, cobble, gap), laid);
+      }
       diffuseColor.rgb = pow(ground, vec3(2.2)) * (1. - stain.r * .72);`,
     // Pools of lamplight.
     emissivemap_fragment: 'totalEmissiveRadiance += (diffuseColor.rgb * 1.6 + .015) * vec3(1., .52, .2) * stain.b * glow * 1.15;',

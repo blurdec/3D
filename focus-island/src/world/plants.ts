@@ -28,11 +28,11 @@ function broad(o: Broad): THREE.BufferGeometry {
     const t = (i + 0.5) / o.lobes, y = 1 - t * 1.12, a = i * 2.39996 + roll() * 0.4, r = sqrt(Math.max(0, 1 - Math.min(1, y * y))) , mid = v(cos(a) * r * o.wide * (0.86 + roll() * 0.2), top + y * o.deep * (0.8 + roll() * 0.25), sin(a) * r * o.wide * (0.86 + roll() * 0.2));
     // The crown fills from the top down as the tree grows.
     const when = o.hero ? (i < 2 ? -0.3 : 0.02 + t * 0.62) : 0, end = mid.clone().lerp(core, 0.2), from = o.hero ? fork.clone().lerp(v(0, o.fork * 0.55, 0), roll() * 0.6) : fork;
-    g.tube(bend(from, end, 0.14 * o.tall * (0.4 + roll()) * 0.4, 4, 0.3 * o.wide, roll), taper(o.trunk * (0.5 + 0.1 * roll()), o.trunk * 0.1, 4), o.hero ? 7 : 5, 0.7, o.hero ? when : 2, 0.7);
+    g.tube(bend(from, end, 0.14 * o.tall * (0.4 + roll()) * 0.4, 4, 0.3 * o.wide, roll), taper(o.trunk * (0.5 + 0.1 * roll()), o.trunk * 0.1, 4), o.hero ? 7 : 5, 0.7, o.hero ? when + (i < 2 ? 0 : 0.14) : 2, 0.7);
     for (let k = 0; k < o.each; k++) {
       const d = v(roll() - 0.5, roll() - 0.42, roll() - 0.5).normalize(), at = mid.clone().addScaledVector(d, o.lobe * (0.55 + roll() * 0.45)).setY(mid.y + d.y * o.lobe * 0.72), size = o.card * (0.8 + roll() * 0.45), [right, up] = facing(d, size, roll);
       const light = mid.clone().lerp(core, 0.42), inner = Math.min(1, Math.max(0, (at.y - (top - o.deep * 0.5)) / (o.deep * 1.6)));
-      g.card(at, right, up, o.cell, light, 1, 0.5 + 0.28 * inner + 0.22 * Math.max(0, d.y), o.hero ? at.clone().lerp(mid, 0.6) : at, o.hero ? when + 0.06 + (i < 2 ? (k < 3 ? 0 : 0.25 + (k / o.each) * 0.3) : (k / o.each) * 0.12) : 0);
+      g.card(at, right, up, o.cell, light, 1, 0.5 + 0.28 * inner + 0.22 * Math.max(0, d.y), o.hero ? at.clone().lerp(mid, 0.6) : at, o.hero ? when - 0.02 + (i < 2 ? (k < 9 ? 0 : (k / o.each) * 0.3) : (k / o.each) * 0.12) : 0);
     }
   }
   return g.build(o.hero);
@@ -82,7 +82,7 @@ function bush(): THREE.BufferGeometry {
   return g.build();
 }
 /** A round bed of small plants standing up straight. */
-function bed(cell: number, count: number, tall: number, seed: number): THREE.BufferGeometry {
+export function bed(cell: number, count: number, tall: number, seed: number): THREE.BufferGeometry {
   const g = new Grower(), roll = dice(seed);
   for (let i = 0; i < count; i++) {
     const a = i * 2.4, r = sqrt((i + 0.5) / count) * 0.46, h = (tall * (0.8 + roll() * 0.35) * (1.1 - r * 0.6)) / 2, spin = roll() * PI;

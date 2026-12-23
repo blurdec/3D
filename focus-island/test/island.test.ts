@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { apart, builtBy, clear, earn, KINDS, nextUnlock, onGrass, UNLOCKS, type Island } from '../src/island';
 import { empty, parse } from '../src/save';
-import { BLOCKS, FULL_TOWN, fromTown, height, inland, LOTS, outsideTown, stageAt, toTown, townAt } from '../src/world/layout';
+import { CASTLE, castleAt, FULL_TOWN, fromTown, inland, LANES, LOTS, meadow, nameOf, offLane, outsideTown, SPECIAL, stageAt, toTown, townAt } from '../src/world/layout';
 import { PLACES } from '../src/world/places';
 
 const play = (rounds: number, seed = 7): Island => {
@@ -40,7 +40,7 @@ describe('placing', () => {
   it('never puts one thing on top of another', () => {
     for (let i = 0; i < lots.items.length; i++) for (let k = 0; k < i; k++) expect(apart(lots.items[i]!, lots.items[k]!)).toBe(true);
   });
-  it('keeps to dry grass, off the house, the path and the town to come', () => {
+  it('keeps to dry grass, off the house, the path and the village to come', () => {
     for (const it of lots.items) { expect(clear(it)).toBe(true); expect(onGrass(stageAt(lots.rounds), it)).toBe(true); }
   });
   it('puts the reward of round 40 on land that is already there', () => expect(onGrass(0, play(40).items.at(-1)!)).toBe(true));
@@ -55,12 +55,12 @@ describe('placing', () => {
   });
 });
 
-describe('the town', () => {
+describe('the village', () => {
   it('starts after the land grows, and every round builds something until it is full', () => {
     expect(townAt(40)).toEqual([]);
     for (let r = 41; r <= FULL_TOWN; r++) expect(builtBy(r), `round ${r}`).toBeDefined();
     expect(builtBy(FULL_TOWN + 1)).toBeUndefined();
-    expect(FULL_TOWN).toBeGreaterThan(300);
+    expect(FULL_TOWN).toBeGreaterThan(270);
   });
   it('builds only on land that is there', () => {
     for (const r of [60, 100, 101, 140, 180, 181, 300]) for (const b of townAt(r)) expect(LOTS[b.lot]!.stage).toBeLessThanOrEqual(stageAt(r));
@@ -70,22 +70,40 @@ describe('the town', () => {
     for (let r = 41; r <= FULL_TOWN; r++) { const b = builtBy(r)!; expect(b.tier).toBe((last.get(b.lot) ?? 0) + 1); last.set(b.lot, b.tier); }
     expect(last.size).toBe(LOTS.length);
   });
-  it('has its first tall buildings well before the end', () => {
+  it('has its first large houses well before the end', () => {
     const first = (tier: number): number => { for (let r = 41; ; r++) if (townAt(r).some((b) => b.tier === tier)) return r; };
     expect(first(2)).toBeLessThan(75);
     expect(first(4)).toBeLessThan(170);
   });
-  it('stands on flat, dry ground', () => {
-    for (const b of BLOCKS) for (const [du, dv] of [[0, 0], [-5, -4], [5, 4], [-5, 4], [5, -4]] as const) {
-      const [x, z] = fromTown(b.u + du, b.v + dv);
-      expect(height(b.stage, x, z)).toBeCloseTo(1.4, 1);
-      expect(inland(b.stage, x, z)).toBeGreaterThan(3);
-      expect(outsideTown(b.stage, x, z)).toBeLessThan(0);
-      expect(toTown(x, z)[0]).toBeCloseTo(b.u + du);
+  it('stands on dry ground, with a level place under every house', () => {
+    for (const l of LOTS) {
+      const [x, z] = fromTown(l.u, l.v);
+      expect(outsideTown(l.stage, x, z)).toBeLessThan(-1);
+      expect(inland(l.stage, x, z)).toBeGreaterThan(3);
+      if (!l.nook) for (const a of [0, 1.6, 3.1, 4.7]) expect(Math.abs(meadow(l.u + Math.cos(a), l.v + Math.sin(a)) - meadow(l.u, l.v))).toBeLessThan(0.12);
+      expect(toTown(x, z)[0]).toBeCloseTo(l.u);
     }
   });
+  it('keeps houses off the lanes, off each other and off the large things', () => {
+    LOTS.forEach((l, i) => {
+      expect(offLane(3, l.u, l.v)).toBeGreaterThan(1);
+      for (const m of LOTS.slice(i + 1)) expect(Math.hypot(l.u - m.u, l.v - m.v)).toBeGreaterThan(l.nook || m.nook ? 2.7 : 3.4);
+      for (const s of Object.values(SPECIAL)) expect(Math.hypot(l.u - s.u, l.v - s.v)).toBeGreaterThan(s.r + 1.3);
+    });
+  });
+  it('joins every lane to another, on land that is there', () => {
+    for (const l of LANES) {
+      expect([l.points[0]!, l.points.at(-1)!].some((p) => LANES.some((m) => m !== l && m.stage <= l.stage && m.points.some((q) => Math.hypot(p.u - q.u, p.v - q.v) < 0.5)))).toBe(true);
+      for (const p of l.points) expect(inland(l.stage, ...fromTown(p.u, p.v))).toBeGreaterThan(1);
+    }
+  });
+  it('has a name for everything it builds', () => {
+    for (let r = 41; r <= FULL_TOWN; r++) expect(nameOf(builtBy(r)!)).toMatch(/^[ก-๙]+$/);
+  });
+  it('raises the castle part by part until round 250', () => {
+    expect([castleAt(99), castleAt(100), castleAt(249), castleAt(250)]).toEqual([0, 1, CASTLE.length - 1, CASTLE.length]);
+  });
 });
-
 describe('unlocks', () => {
   it('come at 5, 10, 20 and 40 rounds, then keep coming', () => {
     expect(UNLOCKS.slice(0, 4).map((u) => u.at)).toEqual([5, 10, 20, 40]);
@@ -113,8 +131,8 @@ describe('saving the island', () => {
 
 describe('the map', () => {
   it('opens every place in the round that earns it', () => {
-    // The park has no name of its own in the list: it comes with the larger town.
-    for (const p of PLACES) if (p.at) expect(UNLOCKS.find((u) => u.id === (p.id === 'park' ? 'land2' : p.id))?.at, p.id).toBe(p.at);
+    // The pond comes with the larger land.
+    for (const p of PLACES) if (p.at) expect(UNLOCKS.find((u) => u.id === (p.id === 'pond' ? 'land2' : p.id))?.at, p.id).toBe(p.at);
   });
   it('lists every landmark, so nothing earned is missing', () => {
     expect(UNLOCKS.filter((u) => !u.id.startsWith('land') && !PLACES.some((p) => p.id === u.id))).toEqual([]);

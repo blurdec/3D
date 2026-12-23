@@ -3,7 +3,7 @@ import { dice } from './layout';
 import { patch, phone, shared } from './shared';
 
 /** Pictures in the leaf sheet, four to a row. */
-export const CELL = { leaves: 0, blossom: 1, needles: 2, frond: 3, grass: 4, daisy: 5, lavender: 6, bark: 7, bracts: 8, young: 9 } as const;
+export const CELL = { leaves: 0, blossom: 1, needles: 2, frond: 3, grass: 4, daisy: 5, lavender: 6, bark: 7, bracts: 8, young: 9, reed: 10 } as const;
 const ACROSS = 4, EDGE = 0.03;
 
 /**
@@ -77,6 +77,7 @@ function paintSheet(): THREE.DataTexture {
     }
   };
   cell(CELL.grass, () => blades(30, 1, 0.5, 1));
+  cell(CELL.reed, () => { blades(26, 0.96, 0.45); for (let i = 0; i < 5; i++) { const x = 0.25 + roll() * 0.5, y = 0.06 + roll() * 0.2; line(x, y, 0.5 + (x - 0.5) * 0.6, 1, 0.012, 0.7); c.lineWidth = 0.032; c.strokeStyle = ink(0.5, 0, 0.75); c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 0.12); c.stroke(); } });
   cell(CELL.daisy, () => {
     blades(34, 0.6, 0.45);
     for (let i = 0; i < 15; i++) {
@@ -163,6 +164,8 @@ const SWAY = /* glsl */`
     transformed = birth.xyz + (transformed - birth.xyz) * own;
     transformed *= mix(.2, 1., grow);
     vec3 root = vec3(0.);
+  #elif defined( USE_BATCHING )
+    vec3 root = vec3(batchingMatrix[3][0], 0., batchingMatrix[3][2]);
   #else
     vec3 root = vec3(instanceMatrix[3][0], 0., instanceMatrix[3][2]);
   #endif

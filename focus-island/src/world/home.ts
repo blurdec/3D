@@ -1,31 +1,35 @@
 import * as THREE from 'three';
 import { BRIDGE, HOUSE, ISLET, PIER } from './layout';
+import { DAUB, Garden, OAK, STONE, TILE } from './houses';
 import { Kit, kitMesh, look, S } from './kit';
+import { CELL, leafMaterial } from './leaf';
 import { shared } from './shared';
 
 /** Something large the island earned. `move` keeps its moving parts going. */
 export interface Mark { group: THREE.Object3D; move?(time: number, hour: number): void }
 type Ground = (x: number, z: number) => number;
 const { PI, sin, cos, atan2, hypot } = Math;
-const WALL = look(S.plaster, '#f3e7d3'), TRIM = look(S.plaster, '#fbf7ee'), ROOF = look(S.tile, '#b9654f'), WOOD = look(S.wood, '#9b7350'), DARK = look(S.metal, '#3d4246'), ROCK = look(S.stone, '#a89d8d'), LAMP = look(S.lamp, '#ffc37a', 0, 2);
+const TRIM = look(S.plaster, '#fbf7ee'), ROOF = look(S.slate, '#c9705a'), WOOD = look(S.wood, '#9b7350'), DARK = look(S.metal, '#3d4246'), ROCK = look(S.stone, '#a89d8d'), LAMP = look(S.lamp, '#ffc37a', 0, 2);
 
 export function house(): Mark {
-  const k = new Kit(), mint = look(S.wood, '#83b8a1'), pink = look(S.green, '#e58aa5'), door = look(S.wood, '#d98593');
-  k.box(-0.1, -0.35, 0.05, 3.1, 0.5, 2.35, ROCK);
+  const k = new Kit(), v = new Garden(k, 3), mint = look(S.wood, '#83b8a1'), door = look(S.wood, '#d98593'), n = TILE * 0.95;
+  k.box(-0.1, -0.35, 0.05, 3.1, 0.5, 2.35, STONE);
   k.place(0, 0.15, 0, 0, () => {
     // The main house, with its ridge from side to side.
-    k.box(-0.15, 0, -0.2, 2.6, 1.62, 1.6, WALL, { top: null }).gable(-0.15, 1.62, -0.2, 2.6, 1.6, 0.92, 0.17, ROOF, WALL, TRIM);
+    k.box(-0.15, 0, -0.2, 2.6, 0.8, 1.6, STONE, { top: null }).box(-0.15, 0.8, -0.2, 2.6, 0.82, 1.6, DAUB, { top: null }).roof(-0.15, 1.62, -0.2, 2.6, 1.6, 1.3, ROOF, { wall: DAUB, trim: OAK, size: n });
     // The wing that looks towards the tree.
-    k.box(-0.8, 0, 0.72, 1.05, 1.62, 0.5, WALL, { top: null });
-    k.place(-0.8, 1.62, 0.28, PI / 2, () => k.gable(-0.0, 0, 0, 1.36, 1.05, 0.82, 0.14, ROOF, WALL, TRIM));
-    for (const [x, z] of [[-1.45, 0.6], [1.15, 0.6], [-1.45, -1], [1.15, -1], [-1.325, 0.97], [-0.275, 0.97]] as const) k.box(x, 0, z, 0.09, 1.62, 0.09, TRIM, { top: null });
-    k.box(-0.15, 0.78, -0.2, 2.64, 0.05, 1.64, TRIM);
-    k.place(-0.8, 0, 0.97, 0, () => k.window(0, 0.22, 0.5, 0.46, TRIM, { shutters: mint, flowers: pink }).window(0, 0.98, 0.42, 0.44, TRIM, { shutters: mint, flowers: pink }));
+    k.box(-0.8, 0, 0.72, 1.05, 0.8, 0.5, STONE, { top: null }).box(-0.8, 0.8, 0.72, 1.05, 0.82, 0.5, DAUB, { top: null });
+    k.place(-0.8, 1.62, 0.28, PI / 2, () => k.roof(0, 0, 0, 1.36, 1.05, 1.05, ROOF, { wall: DAUB, trim: OAK, over: 0.14, size: n }));
+    for (const [x, z] of [[-1.45, 0.6], [1.15, 0.6], [-1.45, -1], [1.15, -1], [-1.325, 0.97], [-0.275, 0.97]] as const) k.box(x, 0.8, z, 0.1, 0.82, 0.1, OAK, { top: null });
+    for (const [x, y] of [[-1.06, 0.8], [-0.54, 0.8]] as const) k.box(x, y, 0.975, 0.055, 0.82, 0.03, OAK);
+    k.beam([-1.3, 0.84, 0.975], [-1.08, 1.58, 0.975], 0.05, 0.03, OAK).beam([-0.3, 0.84, 0.975], [-0.52, 1.58, 0.975], 0.05, 0.03, OAK).box(-0.8, 1.58, 0.975, 1.08, 0.07, 0.04, OAK);
+    k.box(-0.15, 0.76, -0.2, 2.68, 0.08, 1.68, OAK).box(-0.8, 0.76, 0.72, 1.12, 0.08, 0.56, OAK);
+    k.place(-0.8, 0, 0.97, 0, () => k.window(0, 0.22, 0.5, 0.46, TRIM, { shutters: mint }).window(0, 0.98, 0.42, 0.44, TRIM, { shutters: mint }));
     k.place(-0.8, 1.98, 1.005, 0, () => k.window(0, 0, 0.18, 0.2, TRIM, { bars: [2, 1] }));
     // The porch.
     k.box(0.47, -0.02, 0.98, 1.42, 0.06, 0.78, WOOD);
-    for (const x of [-0.18, 0.47, 1.12]) k.box(x, 0.04, 1.3, 0.07, 0.8, 0.07, TRIM).box(x, 0.8, 1.3, 0.12, 0.05, 0.12, TRIM);
-    k.quad([-0.3, 0.84, 1.44], [1.27, 0.84, 1.44], [1.27, 1.1, 0.6], [-0.3, 1.1, 0.6], ROOF).box(0.485, 0.79, 1.42, 1.57, 0.06, 0.05, TRIM).quad([1.27, 0.8, 1.44], [-0.3, 0.8, 1.44], [-0.3, 1.06, 0.6], [1.27, 1.06, 0.6], TRIM);
+    for (const x of [-0.18, 0.47, 1.12]) k.box(x, 0.04, 1.3, 0.08, 0.8, 0.08, OAK).box(x, 0.76, 1.3, 0.14, 0.06, 0.12, OAK);
+    k.tiles([-0.3, 0.84, 1.44], [1.27, 0.84, 1.44], [1.27, 1.12, 0.6], [-0.3, 1.12, 0.6], ROOF, n).box(0.485, 0.79, 1.42, 1.57, 0.06, 0.05, TRIM).quad([1.27, 0.8, 1.44], [-0.3, 0.8, 1.44], [-0.3, 1.06, 0.6], [1.27, 1.06, 0.6], TRIM);
     k.rail([0.5, 0.04, 1.3], [1.12, 0.04, 1.3], 0.27, 0.13, TRIM, 0.014).rail([1.12, 0.04, 1.3], [1.12, 0.04, 0.64], 0.27, 0.13, TRIM, 0.014);
     for (let i = 0; i < 3; i++) k.box(0.14, -0.08 - i * 0.075, 1.46 + i * 0.15, 0.56, 0.075, 0.18, ROCK);
     k.place(0.14, 0.04, 0.6, 0, () => {
@@ -36,18 +40,25 @@ export function house(): Mark {
     k.bar([0.44, 0.8, 1.1], [0.44, 0.7, 1.1], 0.008, DARK, 4).box(0.44, 0.6, 1.1, 0.07, 0.1, 0.07, LAMP).box(0.44, 0.7, 1.1, 0.1, 0.02, 0.1, DARK);
     k.place(0, 0, 0.6, 0, () => k.window(0.55, 1.12, 0.42, 0.36, TRIM, { shutters: mint }));
     // The other sides.
-    k.place(1.15, 0, -0.2, PI / 2, () => k.window(0.32, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(-0.36, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(0, 1.0, 0.44, 0.44, TRIM, { shutters: mint, flowers: pink }).window(0, 1.72, 0.22, 0.24, TRIM));
+    k.place(1.15, 0, -0.2, PI / 2, () => k.window(0.32, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(-0.36, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(0, 1.0, 0.44, 0.44, TRIM, { shutters: mint }).window(0, 1.72, 0.22, 0.24, TRIM));
     k.place(-1.45, 0, -0.2, -PI / 2, () => k.window(0.3, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(-0.35, 0.22, 0.4, 0.44, TRIM, { shutters: mint }).window(0, 1.0, 0.44, 0.44, TRIM, { shutters: mint }).window(0, 1.72, 0.22, 0.24, TRIM));
     k.place(-0.15, 0, -1, PI, () => { for (const x of [-0.8, 0, 0.8]) k.window(x, 0.22, 0.4, 0.44, TRIM).window(x, 1.0, 0.4, 0.42, TRIM); });
     // Chimney.
-    k.box(0.72, 1.7, -0.55, 0.3, 1.12, 0.26, look(S.brick, '#a86e58')).box(0.72, 2.8, -0.55, 0.37, 0.06, 0.33, ROCK).lathe(0.72, -0.55, [[0.07, 2.86], [0.06, 2.98], [0.0001, 2.98]], 8, look(S.plaster, '#9a5b48'));
+    k.box(0.72, 1.7, -0.55, 0.32, 1.42, 0.3, STONE).box(0.72, 3.12, -0.55, 0.4, 0.07, 0.38, STONE).lathe(0.72, -0.55, [[0.07, 3.19], [0.06, 3.34], [0.0001, 3.34]], 8, look(S.plaster, '#9a5b48'));
   });
   // A picket fence with a gate gap, and a letter box.
   const fence = look(S.plaster, '#fdfaf2');
   const run = (x0: number, z0: number, x1: number, z1: number): void => { const n = Math.round(hypot(x1 - x0, z1 - z0) / 0.12); for (let i = 0; i <= n; i++) { const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n; k.place(x, 0, z, atan2(x1 - x0, z1 - z0) + PI / 2, () => k.box(0, 0, 0, 0.055, 0.3, 0.02, fence, { top: null }).three([-0.0275, 0.3, 0.01], [0.0275, 0.3, 0.01], [0, 0.35, 0.01], fence).three([0.0275, 0.3, -0.01], [-0.0275, 0.3, -0.01], [0, 0.35, -0.01], fence)); } k.bar([x0, 0.1, z0], [x1, 0.1, z1], 0.014, fence, 4).bar([x0, 0.24, z0], [x1, 0.24, z1], 0.014, fence, 4); };
   run(-1.75, 1.75, -0.35, 1.95); run(0.7, 1.95, 1.7, 1.7); run(1.7, 1.7, 1.95, 0.2); run(-1.75, 1.75, -1.95, 0.3);
   k.bar([0.62, 0, 2.05], [0.62, 0.32, 2.05], 0.02, WOOD, 5).box(0.62, 0.32, 2.05, 0.1, 0.1, 0.17, look(S.metal, '#d4707f'));
-  const group = kitMesh(k.build());
+  // Roses up the front, ivy on the side, and flowers by the wall.
+  k.place(0, 0.15, 0, 0, () => {
+    k.place(-0.8, 0, 1.0, 0, () => { v.vine(-0.4, 0, 0.42, 1.7, 0.4, 0.04); for (const [x, y] of [[0, 0.1], [0, 0.86]] as const) for (let i = 0; i < 8; i++) v.leaf(x - 0.28 + i * 0.08, y + 0.04, 0.05, 0.17, i % 3 ? CELL.blossom : CELL.leaves, [0, 0.8, 1], 1, 0.1); });
+    k.place(1.17, 0, -0.2, PI / 2, () => v.vine(-0.55, 0, 0.8, 2.0, 0.1, 0.1)); k.place(1.14, 0, 1.34, 0, () => v.vine(0, 0, 0.3, 1.1, 0.5)); for (let i = 0; i < 20; i++) v.leaf(-0.25 + i * 0.078, 0.9, 1.44, 0.2, i % 3 ? CELL.leaves : CELL.blossom, [0, 0.6, 1]);
+  });
+  for (let i = 0; i < 15; i++) { const x = -1.6 + i * 0.22; if (x < -0.2 || x > 0.5) v.stand(x, 0, 1.55, 0.3, i % 2 ? CELL.daisy : CELL.lavender); } v.bush(1.55, 0, 0.7, 0.3, 0.42, 0.5).bush(-1.72, 0, -0.3, 0.32, 0.45, 0.1);
+  const group = kitMesh(k.build(0.012)), green = new THREE.InstancedMesh(v.g.build(), leafMaterial('#7d9a45').material, 1);
+  green.setMatrixAt(0, new THREE.Matrix4()); green.setColorAt(0, new THREE.Color('#f0a3b4')); green.castShadow = green.receiveShadow = true; green.frustumCulled = false; group.add(green);
   group.position.set(HOUSE.x, 1.4, HOUSE.z); group.rotation.y = HOUSE.turn;
   return { group };
 }
@@ -83,7 +94,7 @@ export function lighthouse(ground: Ground): Mark {
   [[0.4, 1.5], [2.3, 2.7], [4.1, 3.9], [5.6, 4.7]].forEach(([a, y]) => k.place(sin(a!) * r(y! - 0.2) * 0.99, y!, cos(a!) * r(y! - 0.2) * 0.99, a!, () => k.window(0, 0, 0.17, 0.3, TRIM, { bars: [1, 2] })));
   // Keeper's hut.
   k.place(-0.25, 0.1, 1.25, 0.25, () => {
-    k.box(0, -0.4, 0, 1.5, 1.12, 1.0, white, { top: null }).gable(0, 0.72, 0, 1.5, 1.0, 0.46, 0.12, look(S.tile, '#b9654f'), white, TRIM);
+    k.box(0, -0.4, 0, 1.5, 1.12, 1.0, white, { top: null }).roof(0, 0.72, 0, 1.5, 1.0, 0.72, ROOF, { wall: white, trim: OAK, over: 0.12, size: TILE });
     k.place(0, 0, 0.5, 0, () => k.box(-0.3, 0, 0.01, 0.3, 0.55, 0.04, look(S.wood, '#6f9fb8')).window(0.32, 0.18, 0.34, 0.32, TRIM, { shutters: look(S.wood, '#6f9fb8') }));
     k.place(-0.75, 0, 0, -PI / 2, () => k.window(0, 0.18, 0.34, 0.32, TRIM)).place(0.75, 0, 0, PI / 2, () => k.window(0, 0.18, 0.34, 0.32, TRIM));
   });

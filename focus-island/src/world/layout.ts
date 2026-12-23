@@ -1,5 +1,5 @@
 /*
- * The shape of the land and the plan of the town. Plain numbers with no Three.js, so it can all be
+ * The shape of the land and the plan of the village. Plain numbers with no Three.js, so it can all be
  * tested on its own. The sea is at height 0 and one unit is about three metres.
  */
 
@@ -31,28 +31,25 @@ export const ISLET: Blob = { x: 19.2, z: -8.6, r: 3.7, seed: 4.1 };
 const outline = (l: Blob, a: number): number => l.r * (1 + 0.075 * sin(3 * a + l.seed) + 0.045 * sin(5 * a + l.seed * 2.3) + 0.02 * sin(8 * a - l.seed));
 const blob = (l: Blob, x: number, z: number): number => outline(l, Math.atan2(z - l.z, x - l.x)) - hypot(x - l.x, z - l.z);
 
-/* ---- the town: five by five blocks, set at a slight angle behind the first island ---- */
-export const TOWN = { x: -13, z: -39, turn: 0.17, w: 9.4, d: 7.2, road: 1.7, y: 1.4 };
-export const PITCH = { u: TOWN.w + TOWN.road, v: TOWN.d + TOWN.road };
+/* ---- the village: winding lanes around a hill with a castle, behind the first island ---- */
+export const TOWN = { x: -13, z: -39, turn: 0.17, y: 1.4 };
 export const fromTown = (u: number, v: number): [x: number, z: number] => [TOWN.x + u * cos(TOWN.turn) + v * sin(TOWN.turn), TOWN.z - u * sin(TOWN.turn) + v * cos(TOWN.turn)];
 export const toTown = (x: number, z: number): [u: number, v: number] => { const a = x - TOWN.x, b = z - TOWN.z; return [a * cos(TOWN.turn) - b * sin(TOWN.turn), a * sin(TOWN.turn) + b * cos(TOWN.turn)]; };
-/** The land grows three times. Each time these columns and rows of blocks are there. */
+/** The land grows three times. Each time the village has this much room: half its width, then back to front. */
 export const STAGES = [
-  { at: 40, i: [-1, 1], j: [1, 2] },
-  { at: 100, i: [-2, 2], j: [0, 2] },
-  { at: 180, i: [-2, 2], j: [-2, 2] },
+  { at: 40, u: 17.85, v0: 3.25, v1: 23.45 },
+  { at: 100, u: 28.95, v0: -5.65, v1: 23.45 },
+  { at: 180, u: 28.95, v0: -23.45, v1: 23.45 },
 ] as const;
 export const stageAt = (rounds: number): number => STAGES.filter((s) => rounds >= s.at).length;
-const inStage = (stage: number, i: number, j: number): boolean => { const s = STAGES[stage - 1]; return !!s && i >= s.i[0] && i <= s.i[1] && j >= s.j[0] && j <= s.j[1]; };
-
-/** Steps outside the paved part of the town. Below 0 is inside. */
-export function outsideTown(stage: number, x: number, z: number): number {
+const outside = (stage: number, u: number, v: number): number => {
   const s = STAGES[stage - 1];
   if (!s) return Infinity;
-  const [u, v] = toTown(x, z), half = TOWN.road + 0.35;
-  const a = abs(u - ((s.i[0] + s.i[1]) / 2) * PITCH.u) - ((s.i[1] - s.i[0]) * PITCH.u + TOWN.w) / 2 - half, b = abs(v - ((s.j[0] + s.j[1]) / 2) * PITCH.v) - ((s.j[1] - s.j[0]) * PITCH.v + TOWN.d) / 2 - half;
+  const a = abs(u) - s.u, b = abs(v - (s.v0 + s.v1) / 2) - (s.v1 - s.v0) / 2;
   return hypot(max(a, 0), max(b, 0)) + min(max(a, b), 0);
-}
+};
+/** Steps outside the village. Below 0 is inside. */
+export const outsideTown = (stage: number, x: number, z: number): number => outside(stage, ...toTown(x, z));
 
 const smax = (a: number, b: number, k: number): number => { const h = max(k - abs(a - b), 0) / k; return max(a, b) + h * h * k * 0.25; };
 /** Steps from the waterline: above 0 on land, below 0 out at sea. */
@@ -82,34 +79,104 @@ export function height(stage: number, x: number, z: number): number {
   const sand = mix(2.5, 0.35, rock), rise = step(sand, sand + mix(1.9, 1.05, rock), d);
   const hills = (fbm(x * 0.13 + 2, z * 0.13) - 0.35) * 1.9 * step(3, 8, d), crags = rock * (fbm(x * 0.9, z * 0.9) - 0.5) * 0.9 * step(0.1, 1, d) * step(4.5, 2.2, d);
   const wild = d * mix(0.24, 0.32, rock) * (1 - rise) + rise * (TOWN.y - 0.05 + isle * 0.35) + hills + crags;
-  const flat = max(step(1.8, 0.2, outsideTown(stage, x, z)), step(4, 2.1, hypot(x - HOUSE.x, z - HOUSE.z)));
-  return mix(wild, TOWN.y, flat);
+  const home = mix(wild, TOWN.y, step(4, 2.1, hypot(x - HOUSE.x, z - HOUSE.z)));
+  if (!stage) return home;
+  const [u, v] = toTown(x, z), inner = step(1.8, -1, outside(stage, u, v)) * step(1.5, 5, d);
+  return inner ? mix(home, meadow(u, v), inner) : home;
 }
 
-/* ---- blocks and lots ---- */
-export type Special = 'clock' | 'library' | 'park' | 'wheel' | 'tower';
-/** Blocks kept for one large thing instead of ordinary buildings. */
-export const SPECIAL: Record<Special, readonly [i: number, j: number]> = { clock: [0, 1], library: [-1, 2], park: [1, 0], wheel: [2, 2], tower: [0, 0] };
-export interface Block { i: number; j: number; u: number; v: number; /** The first stage it is part of. */ stage: number; special?: Special }
-export const BLOCKS: readonly Block[] = [2, 1, 0, -1, -2].flatMap((j) => [-2, -1, 0, 1, 2].map((i) => ({
-  i, j, u: i * PITCH.u, v: j * PITCH.v, stage: [1, 2, 3].find((s) => inStage(s, i, j))!, special: (Object.keys(SPECIAL) as Special[]).find((k) => SPECIAL[k][0] === i && SPECIAL[k][1] === j),
-})));
+/* ---- the hill, the lanes and everything beside them, in the village's own directions ---- */
+type Spot = { u: number; v: number };
+export type Special = 'clock' | 'library' | 'pond' | 'windmill' | 'watermill' | 'castle';
+/** Ground kept for the large things. `turn` is which way each one looks. */
+export const SPECIAL: Record<Special, Spot & { r: number; turn: number }> = {
+  clock: { u: -4.3, v: 18.6, r: 2.1, turn: 0.5 },
+  library: { u: 10.6, v: 12.9, r: 2.9, turn: -0.35 },
+  pond: { u: -21.4, v: 17.8, r: 4.3, turn: 0 },
+  windmill: { u: 22.6, v: 16.6, r: 2.6, turn: -0.4 },
+  watermill: { u: -17.2, v: 19.5, r: 1.9, turn: -0.38 },
+  castle: { u: 0, v: -3, r: 7.2, turn: 0 },
+};
+/** Ground before anything was levelled: the castle hill, and soft bumps everywhere else. */
+const rolling = (u: number, v: number): number => {
+  const hill = 4.6 * step(15.5, 6.2, hypot(u, (v + 3) * 1.06)), mound = 1.3 * step(6.5, 2, hypot(u - SPECIAL.windmill.u, v - SPECIAL.windmill.v));
+  return TOWN.y + hill + mound + (fbm(u * 0.12 + 20, v * 0.12) - 0.42) * 1.5 * step(6, 11, hypot(u, v + 3));
+};
+
+export interface Lane { points: readonly Spot[]; wide: number; stage: number }
+const lane = (stage: number, wide: number, ...through: readonly (readonly [u: number, v: number])[]): Lane => {
+  const at = (i: number): readonly [number, number] => through[min(max(i, 0), through.length - 1)]!, points: Spot[] = [];
+  for (let i = 0; i < through.length - 1; i++) {
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], n = Math.ceil(hypot(c[0] - b[0], c[1] - b[1]) / 0.4);
+    for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, on = (j: 0 | 1): number => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3); points.push({ u: on(0), v: on(1) }); }
+  }
+  return { points, wide, stage };
+};
+export const LANES: readonly Lane[] = [
+  lane(1, 1.25, [-3.4, 27.5], [-2.2, 23.4], [1.2, 19.4], [0, 14.8]), // from the first island to the green
+  lane(1, 1.15, [0, 14.8], [4.6, 12.6], [6.6, 9.8], [3.4, 7.6], [0.3, 5.9], [0, 3.2], [0, 0.4]), // up to the castle gate
+  lane(1, 1.05, [0, 14.8], [-5, 14.6], [-9.6, 12.4], [-14.2, 14]),
+  lane(1, 1.05, [1.2, 19.4], [6.6, 18.8], [12, 17], [15.6, 12.6]),
+  lane(1, 0.95, [-5, 14.6], [-7, 10.4], [-11.4, 7.6], [-15.4, 7.2]),
+  lane(2, 1.05, [-14.2, 14], [-18.4, 12.6], [-23.4, 10.6], [-25.2, 4.4], [-21.6, -1.6]),
+  lane(2, 1.05, [15.6, 12.6], [19.8, 9.4], [23.8, 4.2], [21.8, -2.4]),
+  lane(2, 0.95, [-15.4, 7.2], [-18.2, 4], [-21.6, -1.6]),
+  lane(2, 0.9, [15.6, 12.6], [14.6, 6.8], [17, 1.6], [21.8, -2.4]),
+  lane(3, 1.05, [21.8, -2.4], [19.6, -9], [12.4, -13.6], [3.8, -16.6], [-5.2, -16.2], [-13.2, -12.6], [-19.2, -7.8], [-21.6, -1.6]),
+  lane(3, 0.95, [-5.2, -16.2], [-8.6, -19.8], [-15.4, -20], [-22.6, -16.6], [-25.4, -10.4]),
+  lane(3, 0.95, [12.4, -13.6], [16.4, -18.4], [23, -19.2], [25.6, -13.6], [19.6, -9]),
+];
+/** Steps from the edge of the nearest lane there is by then. Below 0 is on it. */
+export function offLane(stage: number, u: number, v: number): number {
+  let d = Infinity;
+  for (const l of LANES) if (l.stage <= stage) for (const p of l.points) { const a = p.u - u, b = p.v - v; if (abs(a) < 6 && abs(b) < 6) d = min(d, hypot(a, b) - l.wide / 2); }
+  return d;
+}
 
 export type Tier = 1 | 2 | 3 | 4;
-export interface Lot { u: number; v: number; /** 1 when the front looks towards the first island, -1 when away. */ face: 1 | -1; stage: number; /** The tallest building it may ever have. */ cap: Tier; ring: number }
-export const LOTS: readonly Lot[] = BLOCKS.filter((b) => !b.special).flatMap((b) => ([1, -1] as const).flatMap((face) => [-1, 0, 1].map((c) => {
-  const u = b.u + c * 3.02, v = b.v + face * 1.72, ring = hypot(u / PITCH.u, v / PITCH.v - 0.3);
-  return { u, v, face, stage: b.stage, ring, cap: (ring < 1.35 ? 4 : ring < 2 ? 3 : 2) as Tier };
-})));
+/** The small things between the houses. */
+export const NOOKS = ['บ่อน้ำ', 'สวนดอกไม้', 'กองฟางกับเกวียน', 'ราวตากผ้า', 'แปลงผัก', 'ซุ้มหินเก่า', 'สวนแอปเปิล', 'คอกแกะ', 'แผงขายของ', 'รังผึ้ง', 'สระเป็ด', 'ม้านั่งใต้ต้นไม้'] as const;
+export interface Lot extends Spot { /** The front of a house looks at the lane. */ turn: number; y: number; stage: number; /** The largest house it may ever have. */ cap: Tier; ring: number; nook: boolean }
+export const LOTS: readonly Lot[] = (() => {
+  const roll = dice(611), out: Lot[] = [], centre = { u: 0, v: 13 };
+  const first = (u: number, v: number, edge: number): number => [1, 2, 3].find((s) => outside(s, u, v) <= -edge) ?? 9;
+  const free = (u: number, v: number, r: number, gap: number): boolean => offLane(3, u, v) >= gap && out.every((l) => hypot(l.u - u, l.v - v) >= r + (l.nook ? 1.35 : 1.8)) && Object.values(SPECIAL).every((s) => hypot(s.u - u, s.v - v) >= s.r + r);
+  const add = (u: number, v: number, turn: number, stage: number, nook: boolean): void => { const ring = hypot(u - centre.u, v - centre.v) / 9; out.push({ u, v, turn, y: rolling(u, v), stage, ring, nook, cap: nook ? 1 : ring < 1.05 ? 4 : ring < 2.3 ? 3 : roll() < 0.5 ? 3 : 2 }); };
+  for (const l of LANES) for (let i = 3; i < l.points.length - 1; i += 2) for (const side of roll() < 0.5 ? [1, -1] : [-1, 1]) {
+    const a = l.points[i - 1]!, b = l.points[i + 1]!, p = l.points[i]!, long = hypot(b.u - a.u, b.v - a.v), nu = ((b.v - a.v) / long) * side, nv = (-(b.u - a.u) / long) * side, out2 = l.wide / 2 + 1.75 + roll() * 0.7;
+    const u = p.u + nu * out2, v = p.v + nv * out2, stage = max(l.stage, first(u, v, 1.4));
+    if (stage < 4 && free(u, v, 1.72, 1.55)) add(u, v, Math.atan2(-nu, -nv) + (roll() - 0.5) * 0.3, stage, false);
+  }
+  for (let i = 0; i < 5000; i++) {
+    const u = (roll() * 2 - 1) * 27.6, v = (roll() * 2 - 1) * 22, stage = first(u, v, 1.3);
+    if (stage < 4 && free(u, v, 1.4, 1.15) && offLane(3, u, v) < 7) add(u, v, roll() * 6.28, stage, true);
+  }
+  return out;
+})();
+
+const PADS = [...LOTS.map((l) => ({ u: l.u, v: l.v, y: l.y, r: l.nook ? 1.1 : 1.5, fade: 1.2 })), ...Object.entries(SPECIAL).flatMap(([k, s]) => (k === 'castle' ? [] : [{ u: s.u, v: s.v, y: rolling(s.u, s.v), r: s.r, fade: 1.3 }]))];
+/** Level ground inside the castle. */
+export const KEEP_Y = TOWN.y + 4.6;
+/** The pond is dug a little into the ground. */
+export const POND = { ...SPECIAL.pond, r: 3.1, y: rolling(SPECIAL.pond.u, SPECIAL.pond.v) };
+const shoreOf = (a: number): number => POND.r * (1 + 0.1 * sin(2 * a + 1) + 0.07 * sin(3 * a + 0.4));
+export const inPond = (u: number, v: number): number => shoreOf(Math.atan2(v - POND.v, u - POND.u)) - hypot(u - POND.u, v - POND.v);
+/** Ground level in the village, with a level place under every house. */
+export function meadow(u: number, v: number): number {
+  let y = rolling(u, v);
+  for (const p of PADS) { const a = abs(u - p.u), b = abs(v - p.v), far = p.r + p.fade; if (a < far && b < far) y = mix(y, p.y, step(far, p.r, hypot(a, b))); }
+  return y - 0.5 * step(-0.15, 0.9, inPond(u, v));
+}
 
 export interface Built { lot: number; tier: Tier; style: number; tone: number }
 /**
- * One step for each round after the land first grows: a new building, or a larger one where a small
- * one stood. The middle of town fills first and grows tallest.
+ * One step for each round after the land first grows: a new house or something beside it, or a larger
+ * house where a small one stood. The green in the middle fills first and grows tallest.
  */
 const STEPS: readonly Built[] = (() => {
   const roll = dice(2026);
-  const all = LOTS.flatMap((l, lot) => { const own = roll() * 9; return Array.from({ length: l.cap }, (_, t) => ({ lot, tier: (t + 1) as Tier, style: floor(roll() * 97), tone: floor(roll() * 97), stage: l.stage, key: l.ring * 27 + t * 13 + own + roll() * 5 })); }).sort((a, b) => a.key - b.key);
+  let nook = 0;
+  const all = LOTS.flatMap((l, lot) => { const own = roll() * 9; return Array.from({ length: l.cap }, (_, t) => ({ lot, tier: (t + 1) as Tier, style: l.nook ? nook++ % NOOKS.length : floor(roll() * 97), tone: floor(roll() * 97), stage: l.stage, key: l.ring * 24 + t * 13 + own + roll() * 5 })); }).sort((a, b) => a.key - b.key);
   const out: Built[] = [], left = [...all];
   for (let round = STAGES[0].at + 1; left.length; round++) {
     const stage = stageAt(round - 1), n = left.findIndex((s) => s.stage <= stage);
@@ -126,3 +193,9 @@ export function townAt(rounds: number): Built[] {
   for (const s of STEPS.slice(0, max(0, rounds - STAGES[0].at))) now.set(s.lot, s);
   return [...now.values()];
 }
+/** What the round built, in words. */
+export const nameOf = (b: Built): string => (LOTS[b.lot]!.nook ? NOOKS[b.style % NOOKS.length]! : ['บ้านหลังเล็ก', 'บ้านสองชั้น', 'บ้านหลังใหญ่', 'บ้านหอคอย'][b.tier - 1]!);
+
+/** The castle rises part by part, each at its own round. */
+export const CASTLE = [100, 110, 120, 131, 142, 154, 166, 178, 192, 208, 228, 250] as const;
+export const castleAt = (rounds: number): number => CASTLE.filter((at) => rounds >= at).length;

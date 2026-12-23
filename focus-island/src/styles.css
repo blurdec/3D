@@ -47,6 +47,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .scrim { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(rgb(18 42 66 / .46), rgb(18 42 66 / .3) 14%, transparent 36%), linear-gradient(0deg, rgb(16 34 40 / .5), transparent 24%); }
 [data-sky="night"] .scrim { background: linear-gradient(rgb(10 20 44 / .4), transparent 34%), linear-gradient(0deg, rgb(8 16 30 / .5), transparent 24%); }
 
+/* The near and far edges fall out of focus, as in a photograph of something small. */
+.lens { position: fixed; inset: 0; pointer-events: none; display: none; backdrop-filter: blur(2.5px); mask: linear-gradient(#000, transparent 30%, transparent 74%, #000); }
+@media (hover: hover) and (pointer: fine) { .lens { display: block; } }
+
 /* ---- the clock, straight on the sky ---- */
 .hud { position: fixed; top: calc(var(--top) + 6px); left: 50%; translate: -50% 0; width: min(560px, calc(100vw - 32px)); display: grid; justify-items: center; color: #fff; text-shadow: 0 1px 14px rgb(12 34 54 / .4); pointer-events: none; }
 .phase { display: flex; align-items: center; gap: 12px; }
@@ -84,8 +88,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .tool:has(+ .sheet:popover-open), .tool[aria-expanded="true"] { background: rgb(255 255 255 / .22); }
 
 /* ---- during a round only the time stays ---- */
-.dock, .tools, .phase, .task, .scrim { transition: opacity 700ms, visibility 700ms; }
-.calm :is(.dock, .tools, .phase), .calm .task:placeholder-shown { opacity: 0; visibility: hidden; }
+.dock, .tools, .phase, .task, .scrim { transition: opacity 700ms; }
+.calm :is(.dock, .tools, .phase), .calm .task:placeholder-shown { opacity: 0; pointer-events: none; }
 .calm .scrim { opacity: .75; }
 body:not(.calm) :is(.dock, .tools, .phase, .task, .scrim) { transition-duration: 200ms; }
 

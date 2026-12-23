@@ -114,7 +114,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     W = innerWidth; H = innerHeight;
     const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
     // On a phone held sideways the clock stands beside the island instead.
-    const x0 = beside ? Math.max(a.right, b.right) : 0, y0 = beside ? 0 : a.bottom - a.height * 0.12, y1 = beside ? H : b.top;
+    const x0 = beside ? Math.max(a.right, b.right) : 0, y0 = beside ? 0 : a.bottom - 14, y1 = beside ? H : b.top;
     freeW = W - x0; freeH = y1 - y0;
     camera.fov = freeW < freeH ? 44 : 36;
     camera.aspect = W / H;

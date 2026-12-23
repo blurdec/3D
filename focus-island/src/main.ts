@@ -16,6 +16,7 @@ import { paintStats } from './ui/stats';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
 import { setupPlaces } from './ui/places';
+import { CASTLE, nameOf } from './world/layout';
 import type { Place } from './world/places';
 import type { World } from './world/world';
 
@@ -76,7 +77,8 @@ function award(ended: number, minutes: number, timer: Timer): string {
   const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
   if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
   const b = builtBy(rounds);
-  return b ? `${got} กับ${['บ้านหลังใหม่', 'ตึกแถวใหม่', 'อาคารใหม่', 'ตึกสูงใหม่'][b.tier - 1]}ในเมือง` : got;
+  if ((CASTLE as readonly number[]).includes(rounds)) return `ปราสาทต่อเติมขึ้นอีกส่วน และ${got}`;
+  return b ? `${got} กับ${nameOf(b)}ในหมู่บ้าน` : got;
 }
 
 $('go').onclick = () => {
