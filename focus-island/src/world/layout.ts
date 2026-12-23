@@ -9,6 +9,18 @@ export const MAIN: Land = { x: 0, z: 0, r: 8.6, seed: 1.3, top: 1 };
 /** The rock across the water that the bridge leads to and the lighthouse stands on. */
 export const ISLET: Land = { x: 14.2, z: -8.2, r: 2.5, seed: 4.1, top: 0.95 };
 
+/** Rises from the sea at 40 rounds and joins the main island. */
+export const WING: Land = { x: -9.6, z: 6.9, r: 6.9, seed: 2.6, top: 1 };
+
+export const HOUSE = { x: -3.7, z: -3, r: 2.15, turn: 0.5 };
+/** Stepping stones from the front door, past the tree, to the bridge. */
+export const PATH: readonly { x: number; z: number; r: number }[] = Array.from({ length: 12 }, (_, i) => {
+  const t = i / 11, u = 1 - t, bend = (a: number, b: number, c: number, d: number): number => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+  return { x: bend(-2.55, -0.9, 2.6, 7.1), z: bend(-0.95, 2.6, 1.4, -4.1), r: 0.36 };
+});
+/** Where the bridge meets each shore. */
+export const BRIDGE = { from: { x: 7.35, z: -4.24 }, to: { x: 12.35, z: -7.13 } };
+
 /** Outline of the grass: a circle pushed in and out by a few slow waves. */
 export const outline = (l: Land, a: number): number =>
   l.r * (1 + 0.075 * Math.sin(3 * a + l.seed) + 0.045 * Math.sin(5 * a + l.seed * 2.3) + 0.02 * Math.sin(8 * a - l.seed));

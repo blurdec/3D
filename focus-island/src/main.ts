@@ -4,14 +4,20 @@ import '@fontsource/kodchasan/latin-500.css';
 import '@fontsource/kodchasan/latin-700.css';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
-import { debug, KEY, load, store, type Save } from './save';
+import { setupDebug } from './debug';
+import { earn, KINDS, UNLOCKS } from './island';
+import { debug, empty, KEY, load, store, type Save } from './save';
+import { log } from './stats';
 import { begin, drop, due, finish, hold, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $, icon } from './ui/dom';
-import { paintClock, paintPanel, task } from './ui/panel';
+import { paintClock, paintNext, paintPanel, task } from './ui/panel';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
+import type { World } from './world/world';
 
-let save = load();
+const opening = load();
+let save = opening;
+let world: World | undefined;
 let warned = false;
 
 const lengthOf = (phase: Phase): number => (debug ? 5000 : save.settings[phase] * 60_000);
@@ -27,6 +33,8 @@ function commit(next: Partial<Save>): void {
 function paint(): void {
   const { timer, settings } = save, mute = $('mute');
   paintPanel(timer);
+  paintNext(save.rounds);
+  world?.update(save);
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   mute.innerHTML = icon(settings.muted ? 'mute' : 'sound');
@@ -45,13 +53,21 @@ function tick(): void {
 }
 
 function complete(ended: Timer, now: number): void {
-  const focus = ended.phase === 'focus', timer = finish(ended);
-  commit({ timer });
+  const focus = ended.phase === 'focus', timer = finish(ended), gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
+  if (!focus) commit({ timer });
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
   if (!late && !save.settings.muted) chime(focus ? 'focus' : 'rest');
-  const at = late ? ` เมื่อ ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : '';
-  toast(focus ? `โฟกัสครบรอบแล้ว${at} ${timer.phase === 'long' ? 'พักยาวได้เลย' : 'พักสักหน่อย'}` : `หมดเวลาพักแล้ว${at}`);
+  const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
+  toast(focus ? (late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift) : `หมดเวลาพัก${at}`);
+}
+
+/** Give the reward for a finished focus round, and say what it was. */
+function award(ended: number, minutes: number, timer: Timer): string {
+  const r = earn(save), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
+  commit({ timer, rounds, items, days: log(save.days, ended, minutes) });
+  const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
+  return unlock ? `ปลดล็อก${unlock.name} และ${got}` : got;
 }
 
 $('go').onclick = () => {
@@ -84,7 +100,6 @@ function wake(): void {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
 
-document.body.classList.toggle('debug', debug);
 paint();
 wake();
 
@@ -93,9 +108,15 @@ const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
-  createWorld(view, $('panel'), growth);
+  world = createWorld(view, $('panel'), growth, opening);
+  world.update(save);
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {
   console.error(e);
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 });
+
+if (debug) {
+  const add = (n: number) => () => { let text = ''; for (let i = 0; i < n; i++) text = award(Date.now(), save.settings.focus, save.timer); toast(text); };
+  setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ล้างข้อมูล': () => commit(empty()) });
+}

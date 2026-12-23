@@ -54,6 +54,10 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .panel:not([data-phase="focus"]) .btn.main { background: var(--rest); color: var(--rest-ink); box-shadow: inset 0 -4px 0 var(--rest-edge); }
 .btn:active { transform: translateY(2px) scale(.985); box-shadow: inset 0 -1px 0 var(--line); }
 
+.next { display: flex; align-items: center; gap: 12px; color: var(--soft); font-size: 14px; white-space: nowrap; }
+.bar { flex: 1; height: 7px; border-radius: 4px; background: var(--well); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--leaf-edge); transform-origin: 0 50%; transition: transform 700ms var(--out); }
+
 /* ---- corner buttons and their sheets ---- */
 .tools { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 8px; }
 .tool { width: 46px; height: 46px; border-radius: 17px; display: grid; place-items: center; background: var(--paper); box-shadow: 0 5px 16px var(--shade); transition: transform 140ms var(--out), background-color 1.2s, color 1.2s; }
@@ -72,9 +76,14 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .stepper span { color: var(--soft); font-size: 14px; }
 
 /* ---- messages ---- */
-.toast { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(420px, calc(100vw - 260px)); padding: 11px 20px; border-radius: 20px; display: flex; align-items: center; gap: 14px; opacity: 0; transform: translate(-50%, -14px); pointer-events: none; transition: opacity 220ms var(--out), transform 220ms var(--out), background-color 1.2s, color 1.2s; }
+.toast { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(420px, calc(100vw - 260px)); padding: 11px 20px; border-radius: 20px; display: flex; align-items: center; gap: 14px; text-wrap: balance; opacity: 0; transform: translate(-50%, -14px); pointer-events: none; transition: opacity 220ms var(--out), transform 220ms var(--out), background-color 1.2s, color 1.2s; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { font-weight: 700; padding: 6px 12px; margin: -4px -8px -4px 0; border-radius: 12px; background: var(--well); white-space: nowrap; }
+
+/* ---- test mode ---- */
+.debug { position: fixed; left: 12px; top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: calc(100vw - 210px); padding: 7px 10px; border-radius: 14px; background: rgb(35 45 65 / .82); color: #fff; font-size: 12px; }
+.debug button { padding: 3px 9px; border-radius: 8px; background: rgb(255 255 255 / .18); }
+.debug b { width: 100%; }
 
 /* ---- phones held upright: the timer sits at the bottom, the island above it ---- */
 @media (max-width: 760px) and (orientation: portrait) {

@@ -10,8 +10,8 @@ export interface Stage {
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   still: boolean;
-  /** The circle the opening view should fit. */
-  frame(center: THREE.Vector3, radius: number): void;
+  /** Points the opening view must show. */
+  frame(points: readonly THREE.Vector3[], smooth: boolean): void;
   /** Something moved: draw again, and redo the shadows if asked. */
   touch(shadows?: boolean): void;
   each(fn: (f: Frame) => void): void;
@@ -40,25 +40,56 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   const calm = (): void => { controls.enableDamping = !quiet.matches; dirty = true; };
   quiet.addEventListener('change', calm); calm();
 
-  let W = 0, H = 0, radius = 12;
-  const center = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3(-0.34, 0.44, 1).normalize();
+  /* The opening view stands as close as it can with every point of `fit` on the free part of the screen. */
+  let fit: readonly THREE.Vector3[] = [], W = 0, H = 0, freeW = 1, freeH = 1, far = 40;
+  const center = new THREE.Vector3(0, 0.8, 0), way = new THREE.Vector3(-0.34, 0.44, 1).normalize();
+  const side = new THREE.Vector3(0, 1, 0).cross(way).normalize(), rise = way.clone().cross(side), flat = way.clone().setY(0).normalize(), v = new THREE.Vector3();
+  function distance(from: THREE.Vector3): number {
+    const unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    let d = 1;
+    for (const p of fit) {
+      v.subVectors(p, from);
+      const need = Math.max((Math.abs(v.dot(side)) * unit) / (freeW * 0.48), (Math.abs(v.dot(rise)) * unit) / (freeH * 0.47));
+      d = Math.max(d, need + v.dot(way));
+    }
+    return d;
+  }
+  let glide: gsap.core.Tween | undefined;
+  function aim(smooth: boolean): void {
+    if (!fit.length) return;
+    const box = new THREE.Box3().setFromPoints(fit as THREE.Vector3[]), to = box.getCenter(new THREE.Vector3()).setY(0.8);
+    let d = distance(to);
+    // Near things look larger, so the middle of the land is not the middle of the picture. Shift until it is.
+    for (let i = 0; i < 6; i++) {
+      let l = 1e9, r = -1e9, low = 1e9, high = -1e9;
+      for (const p of fit) { v.subVectors(p, to); const z = d - v.dot(way), x = v.dot(side) / z, y = v.dot(rise) / z; l = Math.min(l, x); r = Math.max(r, x); low = Math.min(low, y); high = Math.max(high, y); }
+      to.addScaledVector(side, ((l + r) / 2) * d).addScaledVector(flat, -((low + high) / 2) * d / way.y);
+      d = distance(to);
+    }
+    const from = center.clone(), d0 = far, was = new THREE.Vector3();
+    controls.minDistance = Math.min(13, d * 0.6); controls.maxDistance = d * 1.5;
+    const go = (t: number): void => {
+      was.copy(center); center.lerpVectors(from, to, t); far = THREE.MathUtils.lerp(d0, d, t);
+      controls.target.copy(center);
+      // Once someone has turned the island, their view is theirs: only follow the middle.
+      if (touched) camera.position.add(center).sub(was); else camera.position.copy(center).addScaledVector(way, far);
+      dirty = true;
+    };
+    glide?.kill();
+    if (smooth) { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 2.6, ease: 'power2.inOut', onUpdate: () => go(s.t) }); } else go(1);
+  }
   function layout(): void {
     W = innerWidth; H = innerHeight;
     const box = panel.getBoundingClientRect(), under = box.width > W * 0.7;
     // The free part of the screen: above the timer on a phone held upright, right of it elsewhere.
-    const x0 = under ? 0 : box.right, y1 = under ? box.top : H, y0 = under ? 58 : H * 0.14, freeW = W - x0, freeH = y1 - y0;
+    const x0 = under ? 0 : box.right, y1 = under ? box.top : H, y0 = under ? 58 : H * 0.1;
+    freeW = W - x0; freeH = y1 - y0;
     camera.fov = under ? 44 : 38;
     camera.aspect = W / H;
     camera.setViewOffset(W, H, W / 2 - (x0 + freeW / 2), H / 2 - (y0 + freeH / 2), W, H);
-    const unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-    const fit = Math.max((radius * 2 * unit) / (freeW * 0.96), (radius * 1.5 * unit) / (freeH * 0.92));
-    controls.minDistance = Math.min(14, fit * 0.6); controls.maxDistance = fit * 1.5;
-    if (!touched) camera.position.copy(center).addScaledVector(way, fit);
     camera.updateProjectionMatrix();
-    controls.target.copy(center);
-    controls.update();
     renderer.setSize(W, H, false);
-    dirty = true;
+    aim(false);
   }
 
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
@@ -85,8 +116,8 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     for (const fn of work) fn({ time, dt });
     if (!dirty) return;
     dirty = false;
-    const far = camera.position.distanceTo(controls.target);
-    fog.near = far + 22; fog.far = far + 190;
+    const away = camera.position.distanceTo(controls.target);
+    fog.near = away + 22; fog.far = away + 190;
     renderer.render(scene, camera);
   }
   gsap.ticker.add(draw);
@@ -99,7 +130,7 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   return {
     scene, camera, renderer,
     get still() { return quiet.matches; },
-    frame(c, r) { center.copy(c); radius = r; layout(); },
+    frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
     touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },
     each(fn) { work.push(fn); },
   };

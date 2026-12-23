@@ -1,3 +1,4 @@
+import { nextUnlock } from '../island';
 import { CYCLE, left, type Phase, type Timer } from '../timer';
 import { $, icon, say } from './dom';
 
@@ -30,4 +31,11 @@ export function paintPanel(t: Timer): void {
   go.classList.toggle('main', t.status !== 'running');
   stop.hidden = !rest && t.status === 'idle';
   say(stop, rest ? 'ข้ามพัก' : 'ยกเลิก');
+}
+
+/** What the next rounds lead to. */
+export function paintNext(rounds: number): void {
+  const n = nextUnlock(rounds), bar = $('next-bar');
+  say($('next'), n ? `อีก ${n.togo} รอบ ได้${n.name}` : `ปลดล็อกครบแล้ว สะสม ${rounds.toLocaleString('th-TH')} รอบ`);
+  bar.style.transform = `scaleX(${n ? (rounds - n.from) / (n.at - n.from) : 1})`;
 }

@@ -1,7 +1,10 @@
+import { KINDS, MOST, type Island, type Item, type Kind } from './island';
 import { CYCLE, fresh, type Phase, type Timer } from './timer';
 
 export interface Settings { focus: number; short: number; long: number; muted: boolean }
-export interface Save { timer: Timer; settings: Settings; task: string }
+/** What was done on one day. */
+export interface Day { minutes: number; rounds: number }
+export interface Save extends Island { timer: Timer; settings: Settings; task: string; /** By local date, like 2026-12-23. */ days: Record<string, Day> }
 
 /** Shortest, longest and usual minutes for each kind of round. */
 export const RANGE: Record<Phase, readonly [min: number, max: number, usual: number]> = {
@@ -26,12 +29,27 @@ function readTimer(v: unknown): Timer {
   return { ...base, phase, cycle, length, endsAt, minutes: num(t.minutes, 0, 120, 0), held: num(t.held, 0, length, 0), status: busy ? (t.status as Timer['status']) : 'idle' };
 }
 
+function readItem(v: unknown): Item[] {
+  const i = obj(v), ok = [i.x, i.z].every((n) => typeof n === 'number' && Number.isFinite(n));
+  if (!ok || typeof i.kind !== 'string' || !Object.hasOwn(KINDS, i.kind)) return [];
+  const kind = i.kind as Kind;
+  return [{ kind, x: i.x as number, z: i.z as number, turn: num(i.turn, 0, 7, 0), size: num(i.size, 0.5, 1.5, 1), tone: Math.floor(num(i.tone, 0, KINDS[kind].tones.length - 1, 0)), grown: Math.floor(num(i.grown, 0, 1e4, 0)) }];
+}
+function readDays(v: unknown): Record<string, Day> {
+  return Object.fromEntries(Object.entries(obj(v)).filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)).map(([k, d]) => [k, { minutes: num(obj(d).minutes, 0, 1440, 0), rounds: Math.floor(num(obj(d).rounds, 0, 1e4, 0)) }]));
+}
+
 /** Read a save from text. Anything missing or broken falls back to its usual value. */
 export function parse(raw: string | null): Save {
   let v: Loose = {};
   try { v = obj(JSON.parse(raw ?? 'null')); } catch { /* unreadable: start again */ }
   const s = obj(v.settings);
+  const items = (Array.isArray(v.items) ? v.items : []).flatMap(readItem).slice(0, MOST);
   return {
+    seed: Math.floor(num(v.seed, 1, 2 ** 31, 1 + Math.random() * 1e9)),
+    rounds: Math.floor(num(v.rounds, 0, 1e6, items.length)),
+    items,
+    days: readDays(v.days),
     timer: readTimer(v.timer),
     settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
