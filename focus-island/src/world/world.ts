@@ -8,6 +8,8 @@ import { fromTown, height, inland, LOTS, stageAt, townAt, type Built } from './l
 import { buildLighting } from './lighting';
 import { clockTower, floorsAt, library, park, sails, tower, turbines, wheel } from './marks';
 import { buildOcean } from './ocean';
+import { buildPet, type Mood } from './pet';
+import { CAT, PLACES, type Place } from './places';
 import { buildProps } from './props';
 import { makeNoise, shared } from './shared';
 import { buildSky } from './sky';
@@ -18,6 +20,21 @@ import { BOX, buildTerrain } from './terrain';
 export interface World {
   /** Show this island. Anything it did not have before springs up. */
   update(next: Island): void;
+  /** Fly to a place, or back to the view of everything. */
+  visit(place?: Place): void;
+  /** The cat jumps for joy. */
+  cheer(): void;
+}
+export interface Ways {
+  /** How far the current focus round has come, 0 to 1. */
+  growth(): number;
+  /** The time of day, 0 to 24. */
+  hour(): number;
+  mood(): Mood;
+  /** What the cat says when someone taps it. */
+  talk(): string;
+  /** Someone tapped a place. */
+  visited(place: Place): void;
 }
 
 /** Points along the waterline of the land at a stage. */
@@ -30,11 +47,10 @@ function shore(stage: number): THREE.Vector3[] {
 }
 
 /**
- * The scene. `growth` tells how far the current focus round has come, 0 to 1, and `hour` the time of
- * day, 0 to 24. `opening` is the island as it was last seen, so a round that ended while the page was
+ * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growth: () => number, hour: () => number, opening: Island): World {
+export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, bubble: HTMLElement, { growth, hour, mood, talk, visited }: Ways, opening: Island): World {
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, panel), { scene, camera, renderer } = stage;
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), city = buildCity(), props = buildProps(terrain.ground), burst = buildBurst(), lighting = buildLighting(scene, renderer, sky, ocean);
@@ -114,6 +130,29 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
     shadows();
   }
 
+  /* The cat, and what can be tapped. */
+  const pet = buildPet(), above = new THREE.Vector3(), ball = new THREE.Sphere();
+  pet.group.position.set(CAT.x, height(0, CAT.x, CAT.z) + 0.01, CAT.z); pet.group.rotation.y = -0.3; pet.group.scale.setScalar(1.15); scene.add(pet.group);
+  let hush = 0;
+  stage.tap = (ray) => {
+    if (ray.intersectsSphere(ball.set(above.copy(pet.group.position).setY(pet.group.position.y + 0.35), 0.5))) {
+      pet.hop(); bubble.textContent = talk(); bubble.classList.add('on');
+      clearTimeout(hush); hush = window.setTimeout(() => bubble.classList.remove('on'), 4200);
+      stage.touch();
+      return true;
+    }
+    const near = PLACES.filter((p) => p.at > 0 && (shown?.rounds ?? 0) >= p.at && ray.intersectsSphere(ball.set(above.set(p.x, p.y, p.z), p.r))).sort((a, b) => ray.origin.distanceTo(above.set(a.x, a.y, a.z)) - ray.origin.distanceTo(ball.center.set(b.x, b.y, b.z)))[0];
+    if (!near) return false;
+    stage.visit(near); visited(near);
+    return true;
+  };
+  /** Keep the speech bubble over the cat's head. */
+  function follow(): void {
+    if (!bubble.classList.contains('on')) return;
+    above.copy(pet.group.position).setY(pet.group.position.y + 0.82).project(camera);
+    bubble.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+  }
+
   stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.9 + (land ? city.roof(x, z) : 0);
   sync();
   let grown = -1, shaded = -1, lit = -1;
@@ -122,6 +161,7 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
     if (want !== shown) sync();
     shared.time.value = time;
     for (const m of built.values()) m.move?.(time, hour());
+    pet.move(time, mood()); follow();
     if (!stage.still) city.move(dt);
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
@@ -130,5 +170,5 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
     if (Math.abs(next - grown) > 0.0002) { grown = next; props.tree(grown); stage.touch(); }
     if (Math.abs(grown - shaded) > 0.006) { shaded = grown; shadows(); }
   });
-  return { update(next) { want = next; } };
+  return { update(next) { want = next; }, visit: stage.visit, cheer: () => pet.hop(3) };
 }

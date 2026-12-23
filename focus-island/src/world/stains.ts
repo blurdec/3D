@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KINDS, type Island } from '../island';
 import { BRIDGE, HOUSE, ISLET, PATH, PIER } from './layout';
+import { CAT } from './places';
 import { phone, shared } from './shared';
 import { BOX } from './terrain';
 
@@ -26,6 +27,7 @@ export function buildStains(): { paint(island: Island): void } {
       c.globalCompositeOperation = 'lighter'; c.setTransform(px, 0, 0, px, -BOX.x0 * px, -BOX.z0 * px);
       for (const i of items) { const { room, group } = KINDS[i.kind], big = i.size * (1 + Math.min(i.grown, 12) * 0.07); spot(i.x, i.z, room * big * (group === 'tree' ? 1.5 : 1.25), DARK, group === 'tree' ? 0.42 : 0.55); if (group === 'tree') spot(i.x, i.z, room * 0.6, EARTH, 0.55, 0); }
       spot(0, 0, 0.75, EARTH, 0.7, 0.1);
+      spot(CAT.x, CAT.z, 0.42, DARK, 0.5); spot(CAT.x + 0.36, CAT.z + 0.18, 1.9, LAMP, 0.75, 0.05); // the cat and its lantern
       if (rounds >= 5) {
         PATH.forEach((p, i) => { if (i < 9 || rounds >= 10) { spot(p.x, p.z, 0.75, EARTH, 0.42); spot(p.x, p.z, 0.52, DARK, 0.4, 0.5); } });
         spot(HOUSE.x, HOUSE.z, 2.5, EARTH, 0.35, 0.5);

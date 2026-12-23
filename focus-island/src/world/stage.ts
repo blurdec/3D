@@ -12,6 +12,10 @@ export interface Stage {
   still: boolean;
   /** Points the opening view must show. */
   frame(points: readonly THREE.Vector3[], smooth: boolean): void;
+  /** Fly to a place. Without one, back to the view of everything. */
+  visit(to?: { x: number; y: number; z: number; away: number; tilt: number }): void;
+  /** Called with the line of sight when someone taps. Say true when something was there. */
+  tap: (ray: THREE.Ray) => boolean;
   /** How high the camera must stay at a place, so it never ends up inside a hill or a building. */
   floor: (x: number, z: number) => number;
   /** Something moved: draw again, and redo the shadows if asked. */
@@ -40,7 +44,9 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   controls.dampingFactor = 0.07;
   let dirty = true, touched = false;
   controls.addEventListener('change', () => { dirty = true; });
+  // Taking hold of the view ends any flight.
   controls.addEventListener('start', () => { touched = true; glide?.kill(); });
+  let visiting = false;
   const calm = (): void => { controls.enableDamping = !quiet.matches; dirty = true; };
   quiet.addEventListener('change', calm); calm();
 
@@ -60,7 +66,8 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   }
   let glide: gsap.core.Tween | undefined;
   const land = new THREE.Box3();
-  function aim(smooth: boolean): void {
+  /** Work out the view of everything and go there. `keep` leaves a view someone chose alone. */
+  function aim(smooth: boolean, keep = false): void {
     if (!fit.length) return;
     land.setFromPoints(fit as THREE.Vector3[]);
     const box = new THREE.Box3().setFromPoints(fit as THREE.Vector3[]), to = box.getCenter(new THREE.Vector3()).setY(0.8);
@@ -73,26 +80,35 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
       d = distance(to);
     }
     const from = center.clone(), d0 = far, was = new THREE.Vector3();
-    controls.minDistance = 5; controls.maxDistance = Math.min(d * 1.4, 230);
+    controls.minDistance = 3; controls.maxDistance = Math.min(d * 1.4, 230);
+    // Looking at one place, or on the way there: stay. Only remember where the view of everything is now.
+    if (touched && (keep || glide?.isActive() || controls.target.distanceTo(center) > 1.5)) { center.copy(to); far = d; dirty = true; return; }
     const go = (t: number): void => {
       was.copy(center); center.lerpVectors(from, to, t); far = THREE.MathUtils.lerp(d0, d, t);
-      controls.target.copy(center);
       // Once someone has turned the island, their view is theirs: only follow the middle.
-      if (touched) camera.position.add(center).sub(was); else camera.position.copy(center).addScaledVector(way, far);
+      if (touched) { controls.target.add(center).sub(was); camera.position.add(center).sub(was); } else { controls.target.copy(center); camera.position.copy(center).addScaledVector(way, far); }
       dirty = true;
     };
     glide?.kill();
     if (smooth) { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 2.6, ease: 'power2.inOut', onUpdate: () => go(s.t) }); } else go(1);
   }
-  /** Double tap a place to go there. Double tap again to see everything. */
-  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2);
+  function fly(target: THREE.Vector3, from: THREE.Vector3): void {
+    const at = controls.target.clone(), was = camera.position.clone(), go = (t: number): void => {
+      controls.target.lerpVectors(at, target, t); camera.position.lerpVectors(was, from, t);
+      camera.position.y += Math.sin(t * Math.PI) * at.distanceTo(target) * 0.22; dirty = true; // over the rooftops
+    };
+    touched = true; glide?.kill();
+    if (quiet.matches) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 1.5, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
+  }
+  /** Double tap the ground to go there. Double tap again to see everything. */
+  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2), sight = (e: MouseEvent): THREE.Ray => { ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera); return ray.ray; };
+  let down: PointerEvent | undefined, hit = false;
+  canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary ? e : undefined; });
+  canvas.addEventListener('pointerup', (e) => { if (down && e.isPrimary && e.timeStamp - down.timeStamp < 400 && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 7) hit = me.tap(sight(e)); });
   canvas.addEventListener('dblclick', (e) => {
-    ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera);
-    const to = ray.ray.intersectPlane(ground, new THREE.Vector3()), at = controls.target.clone(), from = camera.position.clone(), close = from.distanceTo(at) < far * 0.55;
-    const target = close || !to || !land.containsPoint(to.setY(1)) ? center.clone() : to, away = from.clone().sub(at).setLength(close ? far : Math.max(12, far * 0.32)).add(target);
-    const go = (t: number): void => { controls.target.lerpVectors(at, target, t); camera.position.lerpVectors(from, away, t); dirty = true; };
-    glide?.kill();
-    if (quiet.matches) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 1.1, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
+    if (hit) return;
+    const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, close = camera.position.distanceTo(at) < far * 0.55;
+    if (close || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
   });
   function layout(): void {
     W = innerWidth; H = innerHeight;
@@ -105,7 +121,7 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     camera.setViewOffset(W, H, W / 2 - (x0 + freeW / 2), H / 2 - (y0 + freeH / 2), W, H);
     camera.updateProjectionMatrix();
     renderer.setSize(W, H, false);
-    aim(false);
+    aim(false, true);
   }
 
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
@@ -131,7 +147,7 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     // Stay near the land, and above whatever stands under the camera.
     const c = controls.target, x = THREE.MathUtils.clamp(c.x, land.min.x, land.max.x), z = THREE.MathUtils.clamp(c.z, land.min.z, land.max.z);
     if (x !== c.x || z !== c.z) { camera.position.x += x - c.x; camera.position.z += z - c.z; c.x = x; c.z = z; }
-    c.y += (0.8 - c.y) * 0.2;
+    if (!glide?.isActive() && !visiting) c.y += (0.8 - c.y) * 0.1;
     controls.update();
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
@@ -146,7 +162,14 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   addEventListener('resize', layout);
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1,
+    scene, camera, renderer, floor: () => 1, tap: () => false,
+    visit(to) {
+      visiting = !!to;
+      if (!to) { fly(center.clone(), center.clone().addScaledVector(way, far)); touched = false; return; }
+      const at = new THREE.Vector3(to.x, to.y, to.z), dir = new THREE.Vector3(way.x, to.tilt, way.z).normalize();
+      // Narrow screens need to stand further back.
+      fly(at, at.clone().addScaledVector(dir, to.away * Math.max(1, 0.72 * (freeH / freeW), 380 / freeH)));
+    },
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
     touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },

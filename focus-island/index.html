@@ -20,6 +20,8 @@
   <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 13h3.500v6.500H5zM10.250 5h3.500v14.500h-3.500zM15.500 9.500H19v10h-3.500z"/></symbol>
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.500C9.500 4.800 6 4.800 3.500 5.800v12.700c2.500-1 6-1 8.500.8 2.500-1.800 6-1.800 8.500-.8V5.800C18 4.800 14.500 4.800 12 6.500zM12 6.500v12.800"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.500 11.500L12 4.500l8.500 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.500c4.500-5 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2 6 6.500 11z"/><circle cx="12" cy="9.500" r="2.300"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.500v13M15 6.500v13"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.500C5.500 15 3.500 12 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3-2 6-8.500 10.500z"/></symbol>
 </svg>
 
@@ -42,10 +44,16 @@
 </main>
 
 <nav class="tools" aria-label="เครื่องมือ">
+  <button class="tool" data-tone="mint" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
   <button class="tool" data-tone="pink" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
   <button id="mute" class="tool" data-tone="lemon" type="button"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
   <button class="tool" data-tone="sky" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
 </nav>
+
+<section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">
+  <header class="bar"><h2 id="places-title">แผนที่</h2><button class="close" type="button" popovertarget="places" popovertargetaction="hide" aria-label="ปิดแผนที่"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body"><ul id="place-list" class="places"></ul></div>
+</section>
 
 <section id="stats" class="win sheet" data-tone="pink" popover aria-labelledby="stats-title">
   <header class="bar"><h2 id="stats-title">สถิติ</h2><button class="close" type="button" popovertarget="stats" popovertargetaction="hide" aria-label="ปิดสถิติ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
@@ -74,6 +82,7 @@
   </div>
 </section>
 
+<p id="bubble" class="bubble" role="status"></p>
 <div id="toast" class="toast" role="status"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>

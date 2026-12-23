@@ -124,6 +124,22 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 .tip b { display: block; }
 .none { position: absolute; inset: 28px 0 auto 34px; text-align: center; color: var(--soft); font-size: 14px; }
 
+/* ---- map ---- */
+.places { list-style: none; padding: 0; margin: -8px 0; }
+.places li + li { border-top: 1.5px dashed var(--dash); }
+.places button { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; text-align: left; font-weight: 500; transition: transform 140ms var(--out); }
+.places button:active:not(:disabled) { transform: scale(.98); }
+.places button:disabled { cursor: default; color: var(--soft); font-weight: 400; }
+.places span { font-size: 14px; font-weight: 400; color: var(--soft); white-space: nowrap; }
+.places i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: #333; }
+.places i svg { width: 17px; height: 17px; stroke-width: 2.2; }
+@media (hover: hover) and (pointer: fine) { .places button:hover:not(:disabled) i { filter: brightness(1.06); } }
+
+/* ---- what the cat says ---- */
+.bubble { position: fixed; left: 0; top: 0; width: max-content; max-width: 220px; padding: 8px 14px; border: 2px solid #333; border-radius: 16px; background: #fffdf8; color: #333; font-size: 15px; line-height: 1.4; text-wrap: balance; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 180ms var(--out), visibility 180ms; }
+.bubble.on { opacity: 1; visibility: visible; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 12px; height: 12px; margin-left: -6px; background: inherit; border: solid #333; border-width: 0 2px 2px 0; rotate: 45deg; }
+
 /* ---- messages ---- */
 .toast { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(420px, calc(100vw - 340px)); padding: 10px 18px; border: 2px solid var(--edge); border-radius: 18px; background: var(--lemon-bar); color: #333; font-weight: 500; display: flex; align-items: center; gap: 14px; text-wrap: balance; opacity: 0; transform: translate(-50%, -14px); pointer-events: none; transition: opacity 220ms var(--out), transform 220ms var(--out); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }

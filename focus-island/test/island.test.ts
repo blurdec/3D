@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { apart, builtBy, clear, earn, KINDS, nextUnlock, onGrass, UNLOCKS, type Island } from '../src/island';
 import { empty, parse } from '../src/save';
 import { BLOCKS, FULL_TOWN, fromTown, height, inland, LOTS, outsideTown, stageAt, toTown, townAt } from '../src/world/layout';
+import { PLACES } from '../src/world/places';
 
 const play = (rounds: number, seed = 7): Island => {
   let it: Island = { seed, rounds: 0, items: [] };
@@ -107,5 +108,18 @@ describe('saving the island', () => {
     const good = play(3).items;
     const s = parse(JSON.stringify({ rounds: 3, seed: 7, items: [...good, { kind: 'dragon', x: 1, z: 1 }, null, { kind: 'pine', x: 'a', z: 0 }] }));
     expect(s.items).toEqual(good);
+  });
+});
+
+describe('the map', () => {
+  it('opens every place in the round that earns it', () => {
+    // The park has no name of its own in the list: it comes with the larger town.
+    for (const p of PLACES) if (p.at) expect(UNLOCKS.find((u) => u.id === (p.id === 'park' ? 'land2' : p.id))?.at, p.id).toBe(p.at);
+  });
+  it('lists every landmark, so nothing earned is missing', () => {
+    expect(UNLOCKS.filter((u) => !u.id.startsWith('land') && !PLACES.some((p) => p.id === u.id))).toEqual([]);
+  });
+  it('puts them all on the finished island or in the water around it', () => {
+    for (const p of PLACES) { expect(Number.isFinite(p.x + p.y + p.z), p.id).toBe(true); expect(Math.hypot(p.x, p.z), p.id).toBeLessThan(90); }
   });
 });

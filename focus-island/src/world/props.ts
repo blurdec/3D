@@ -103,9 +103,9 @@ export function buildProps(ground: (x: number, z: number) => number): Props {
     if (d < 3 + noise(x * 1.1, z * 1.1) * 1.6 || Math.hypot(x, z) < 0.42 || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 2.45 || PATH.some((s) => Math.hypot(x - s.x, z - s.z) < 0.46) || outsideTown(1, x, z) < 0.3 || roll() > 0.35 + noise(x * 0.7 + 4, z * 0.7) * 1.1) continue;
     spots.push([x, z, roll() * 6.3, 0.1 + roll() * 0.12]);
   }
-  const dry = new THREE.Color('#625f2c'), { material: lawn } = leafMaterial('#3d5019'), grass = new THREE.InstancedMesh(tuft(), lawn, spots.length);
+  const dry = new THREE.Color('#5a6526'), { material: lawn } = leafMaterial('#41601b'), grass = new THREE.InstancedMesh(tuft(), lawn, spots.length);
   grass.receiveShadow = true; grass.frustumCulled = false; group.add(grass);
-  spots.forEach(([x, z], i) => grass.setColorAt(i, color.set('#3d5019').lerp(dry, Math.max(0, noise(x * 0.4, z * 0.4 + 8) - 0.35))));
+  spots.forEach(([x, z], i) => grass.setColorAt(i, color.set('#41601b').lerp(dry, Math.max(0, noise(x * 0.4, z * 0.4 + 8) - 0.35))));
 
   return {
     group,

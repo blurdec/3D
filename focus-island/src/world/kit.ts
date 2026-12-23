@@ -79,14 +79,17 @@ export class Kit {
     return this;
   }
   /** A shape turned on a lathe: radius and height from the bottom up. */
-  lathe(x: number, z: number, line: readonly (readonly [r: number, y: number])[], sides: number, l: Look | ((segment: number) => Look), cells?: readonly [number, number]): this {
+  lathe(x: number, z: number, line: readonly (readonly [r: number, y: number])[], sides: number, l: Look | ((segment: number) => Look), cells?: readonly [number, number], soft = false): this {
     let run = 0;
+    // Which way each stretch faces, as [up, out]. A soft shape blends them where two stretches meet.
+    const faces = line.slice(1).map(([r1, y1], i) => { const [r0, y0] = line[i]!, long = Math.hypot(r1 - r0, y1 - y0); return [(r0 - r1) / long, (y1 - y0) / long] as const; });
+    const facing = (i: number, k: number): readonly [number, number] => { const a = faces[i]!, b = soft ? faces[i + (k ? 1 : -1)] ?? a : a, up = a[0] + b[0], out = a[1] + b[1], n = Math.hypot(up, out) || 1; return [up / n, out / n]; };
     const face = ++this.faces * 41;
     line.slice(1).forEach(([r1, y1], i) => {
-      const [r0, y0] = line[i]!, own = typeof l === 'function' ? l(i) : l, long = Math.hypot(r1 - r0, y1 - y0), ny = (r0 - r1) / long, nr = (y1 - y0) / long, wide = Math.max(r0, r1) * Math.PI * 2;
+      const [r0, y0] = line[i]!, own = typeof l === 'function' ? l(i) : l, long = Math.hypot(r1 - r0, y1 - y0), wide = Math.max(r0, r1) * Math.PI * 2;
       const first = this.pos.length / 3;
       for (let s = 0; s <= sides; s++) for (const k of [0, 1]) {
-        const a = (s / sides) * Math.PI * 2, [r, y] = k ? [r1, y1] : [r0, y0], u = cells ? face + (s / sides) * cells[0] : (s / sides) * wide, v = cells ? (k ? 1 : 0) * cells[1] : run + (k ? long : 0);
+        const a = (s / sides) * Math.PI * 2, [r, y] = k ? [r1, y1] : [r0, y0], [ny, nr] = facing(i, k), u = cells ? face + (s / sides) * cells[0] : (s / sides) * wide, v = cells ? (k ? 1 : 0) * cells[1] : run + (k ? long : 0);
         this.vertex(new THREE.Vector3(x + Math.sin(a) * r, y, z + Math.cos(a) * r), new THREE.Vector3(Math.sin(a) * nr, ny, Math.cos(a) * nr), u, v, own);
       }
       for (let s = 0; s < sides; s++) { const a = first + s * 2; this.tri.push(a, a + 2, a + 3, a, a + 3, a + 1); }
@@ -102,7 +105,8 @@ export class Kit {
     return this;
   }
   ball(x: number, y: number, z: number, r: number, l: Look, sides = 10, squash = 1): this {
-    return this.lathe(x, z, Array.from({ length: 7 }, (_, i) => { const a = (i / 6 - 0.5) * Math.PI; return [Math.max(0.0001, Math.cos(a) * r), y + Math.sin(a) * r * squash] as const; }), sides, l);
+    const rings = Math.max(6, Math.round(sides * 0.6));
+    return this.lathe(x, z, Array.from({ length: rings + 1 }, (_, i) => { const a = (i / rings - 0.5) * Math.PI; return [Math.max(0.0001, Math.cos(a) * r), y + Math.sin(a) * r * squash] as const; }), sides, l, undefined, true);
   }
   /** A framed window on the wall facing +z, with its middle at x and its sill at y. */
   window(x: number, y: number, w: number, h: number, frame: Look, o: { shutters?: Look; flowers?: Look; bars?: [number, number]} = {}): this {

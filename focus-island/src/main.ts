@@ -9,12 +9,14 @@ import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
 import { dayKey, log } from './stats';
-import { begin, drop, due, finish, hold, progress, resume, settle, type Phase, type Timer } from './timer';
+import { begin, drop, due, finish, hold, left, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $, icon } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
 import { paintStats } from './ui/stats';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
+import { setupPlaces } from './ui/places';
+import type { Place } from './world/places';
 import type { World } from './world/world';
 
 const opening = load();
@@ -61,6 +63,7 @@ function complete(ended: Timer, now: number): void {
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
   if (!late && !save.settings.muted) chime(focus ? 'focus' : 'rest');
+  if (focus) world?.cheer();
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
   toast(focus ? (late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift) : `หมดเวลาพัก${at}`);
 }
@@ -95,6 +98,7 @@ task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); 
 const paintTimes = setupTimes(() => save.settings, (phase, v) => commit({ settings: { ...save.settings, [phase]: v } }));
 
 $('stats').addEventListener('beforetoggle', () => paintStats(save));
+$('places').addEventListener('beforetoggle', () => paintPlaces());
 addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('keydown', unlock, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
@@ -122,12 +126,28 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 paint();
 wake();
 
+/** What the cat says: something about right now. */
+function talk(): string {
+  const { timer, days } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = days[dayKey(now)]?.minutes ?? 0;
+  const lines = timer.phase !== 'focus' ? ['ลุกไปยืดเส้นก่อนนะ', 'ดื่มน้ำหรือยัง', 'มองไกลๆ พักสายตาหน่อย']
+    : timer.status === 'running' ? [min > 1 ? `อีก ${min} นาที ไหวอยู่แล้ว` : 'ใกล้ครบแล้ว สู้ๆ', 'เราอ่านเป็นเพื่อนนะ', 'ต้นไม้กำลังโตเลย']
+    : timer.status === 'paused' ? ['เรารออยู่ตรงนี้นะ', 'พร้อมแล้วกดทำต่อได้เลย']
+    : [today ? `วันนี้โฟกัสไป ${today} นาทีแล้ว เก่งมาก` : 'วันนี้เริ่มสักรอบไหม', 'พร้อมเมื่อไหร่กดเริ่มได้เลย', 'เดี๋ยวเราอ่านเป็นเพื่อน'];
+  return lines[(said = (said + 1) % lines.length)]!;
+}
+let said = -1;
+const tell = (p: Place): void => toast(p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
+const paintPlaces = setupPlaces(() => save.rounds, (p) => { world?.visit(p); if (p) tell(p); });
+
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer, Date.now()) : 1);
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
-  world = createWorld(view, $('panel'), growth, hour, opening);
+  world = createWorld(view, $('panel'), $('bubble'), {
+    growth, hour, talk, visited: tell,
+    mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : 'idle'),
+  }, opening);
   world.update(save);
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {
