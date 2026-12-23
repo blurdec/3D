@@ -183,7 +183,10 @@ export default {
     try {
       if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
-      return await env.ASSETS.fetch(request);
+      // Only files that do not exist get here. _headers lets browsers keep everything under /assets for a year, and a
+      // file that is missing for a moment, while a new version spreads, must not be remembered as missing.
+      const r = await env.ASSETS.fetch(request);
+      return r.ok ? r : new Response(r.body, { status: r.status, headers: { 'Cache-Control': 'no-store' } });
     } catch (e) {
       if (e instanceof Refused) return json({ error: e.why }, { status: e.status });
       console.error(e);

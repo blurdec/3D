@@ -43,9 +43,11 @@ function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?
 /** Test mode has no account, so its rounds never reach a real one. */
 const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => paintMe());
 let paintMe = (): void => {};
+let card: Promise<void> | undefined;
 $('me').addEventListener('beforetoggle', () => {
-  void import('./ui/me').then(({ setupMe }) => { paintMe = setupMe(() => save, account); }, (e: unknown) => { console.error(e); toast('เปิดบัตรไม่ได้ ลองอีกครั้งเมื่อต่อเน็ตแล้ว'); });
-}, { once: true });
+  // This fails after a new version came out while the page was open: the old file is gone.
+  card ??= import('./ui/me').then(({ setupMe }) => { paintMe = setupMe(() => save, account); }, (e: unknown) => { card = undefined; console.error(e); toast('เปิดบัตรไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+});
 
 function paint(): void {
   const { timer } = save;

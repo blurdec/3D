@@ -78,6 +78,13 @@ describe('signing in', () => {
   });
 });
 
+test('a missing file is never remembered as missing', async () => {
+  const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.text(); return [r.status, r.headers.get('Cache-Control')]; };
+  expect(await get('/assets/gone-abc123.js')).toEqual([404, 'no-store']);
+  expect((await get('/'))[0]).toBe(200);
+  expect((await get('/privacy'))[0]).toBe(200);
+});
+
 test('only our own pages may change anything', async () => {
   const { cookie } = await signIn();
   expect((await call('POST', '/share', { on: true }, cookie, { Origin: 'https://evil.example' })).status).toBe(403);
