@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { material, rng } from './shared';
+import { cues } from '../cues';
 import { cone, ellipsoid, roundBox, sculpt, smax, smin } from './sculpt';
 
 export const VERT_OUT = 'out vec3 vP, vN, vL;';
@@ -64,6 +65,7 @@ export function buildWhale(step: number): Creature {
     object: mesh, y: -164, reach: 75,
     update: (t, camY) => {
       const x = 2.5 + (camY + 160) * 0.42 + Math.sin(t * 0.05) * 1.5;
+      cues.whaleAt = Math.max(-0.8, Math.min(0.8, x / 14));
       mesh.position.set(x, -155.5 + Math.sin(t * 0.09) * 0.6 + (camY + 160) * 0.12, -25);
       mesh.rotation.set(0.12, -Math.PI / 2 + 0.42, -0.1, 'YXZ');
     },

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fan, PLACE, VERT_OUT, type Creature } from './creatures';
 import { material, rng, view } from './shared';
+import { cues } from '../cues';
 import { cone, ellipsoid, sculpt, smax, smin } from './sculpt';
 
 /* Viperfish, facing +z. The lower jaw is a separate piece turned about its hinge in the shader. */
@@ -218,12 +219,14 @@ export function buildViper(step: number): Creature {
 
   // It hangs still with its mouth open, then strikes.
   const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const fwd = new THREE.Vector3(), CYCLE = 9;
+  const fwd = new THREE.Vector3(), CYCLE = 9; let was = 0;
   grp.scale.setScalar(1.95);
   return {
     object: grp, y: -252, reach: 24,
-    update: (t) => {
+    update: (t, camY) => {
       const p = (t + 7) % CYCLE;
+      if (!view.calm && was < 6.1 && p >= 6.1 && p - was < 0.5) cues.strike?.(Math.max(0, 1 - Math.abs(camY + 252) / 15));
+      was = p;
       const calm = view.calm; // no lunging at people who asked for less motion
       const lunge = calm ? 0 : -0.35 * S(5.2, 6.1, p) + 1.35 * S(6.1, 6.42, p) - S(6.75, 9, p);
       const open = 0.62 + Math.sin(t * 0.7) * 0.05 + (calm ? 0 : -0.16 * S(5.2, 6.0, p) + 0.66 * S(6.05, 6.30, p) - 0.80 * S(6.36, 6.48, p) + 0.30 * S(7.1, 8.8, p));

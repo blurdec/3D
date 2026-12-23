@@ -3,6 +3,8 @@
  * bubbles below, and less of everything the deeper you go. No audio files.
  */
 
+import { cues } from './cues';
+
 type Key = readonly [number, number];
 /** How loud the sea is at a depth in metres. */
 const LOUD: Key[] = [[0, 0.58], [30, 0.44], [100, 0.33], [220, 0.25], [480, 0.165], [1000, 0.1], [1900, 0.058], [4100, 0.026], [6000, 0.012]];
@@ -35,7 +37,7 @@ function noise(ctx: BaseAudioContext, seconds: number, brown: boolean): AudioBuf
   return buf;
 }
 
-export interface Water { out: GainNode; set(metres: number, under: boolean, ease?: number): void; bubble(when: number): void; plunge(): void }
+export interface Water { out: GainNode; set(metres: number, under: boolean, ease?: number): void; bubble(when: number): void; plunge(): void; click(when: number, loud: number, side: number): void; strike(when: number, near: number): void }
 
 /** Wire the whole sea into one node. Works in an offline context too, which is how it is measured. */
 export function buildWater(ctx: BaseAudioContext): Water {
@@ -64,8 +66,51 @@ export function buildWater(ctx: BaseAudioContext): Water {
   const wash = gain(0.55, dull); swell(wash, [0.105, 0.2], [0.059, 0.12]);
   play(pink, 0.6, filter('bandpass', 300, 0.6, wash));
 
+  // Large, dark and empty: the space that single sounds ring out into.
+  const hall = ctx.createConvolver(), tail = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 4), ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = tail.getChannelData(ch); let low = 0;
+    for (let i = 0; i < d.length; i++) { const t = i / ctx.sampleRate; low += (Math.random() * 2 - 1 - low) * (0.05 + 0.4 * Math.exp(-t * 3)); d[i] = low * Math.exp(-t * 1.5) * Math.min(1, t * 60); }
+  }
+  hall.buffer = tail; hall.connect(gain(3.4, out));
+  /** A short piece of noise through a filter, for clacks and rushes of water. */
+  const puff = (buffer: AudioBuffer, when: number, len: number, type: BiquadFilterType, f: number, q: number, to: AudioNode) => {
+    const s = ctx.createBufferSource(), g = gain(0, to), n = filter(type, f, q, g);
+    s.buffer = buffer; s.connect(n); s.start(when, Math.random() * 8); s.stop(when + len + 0.02); s.onended = () => g.disconnect();
+    return { level: g.gain, tone: n.frequency };
+  };
+  const thump = (when: number, from: number, down: number, len: number, v: number, to: AudioNode) => {
+    const o = ctx.createOscillator(), g = gain(0, to);
+    o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(down, when + len);
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(v, when + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, when + len);
+    o.connect(g); o.start(when); o.stop(when + len + 0.02); o.onended = () => g.disconnect();
+  };
+
   return {
     out,
+    /** A sperm whale's click: a sharp knock that repeats faintly inside its head, then echoes. */
+    click(when, loud, side) {
+      const pan = ctx.createStereoPanner(); pan.pan.value = side; pan.connect(gain(1.2, out)); pan.connect(gain(0.8, hall));
+      for (let i = 0; i < 4; i++) {
+        const t = when + i * 0.0062, v = loud * Math.pow(0.45, i), p = puff(pink, t, 0.012, 'bandpass', 2100, 1.1, pan);
+        p.level.setValueAtTime(v * 7.5, t); p.level.exponentialRampToValueAtTime(0.0001, t + 0.011);
+      }
+      thump(when, 420, 150, 0.05, loud * 0.8, pan);
+      setTimeout(() => pan.disconnect(), Math.max(0, when - ctx.currentTime) * 1000 + 6000);
+    },
+    /** The viperfish: a rush of water, then the jaws. */
+    strike(when, near) {
+      const bus = gain(near, out); bus.connect(gain(0.22, hall));
+      const rush = puff(brown, when, 0.62, 'bandpass', 160, 0.7, bus), bite = when + 0.31;
+      rush.level.setValueAtTime(0.0001, when); rush.level.exponentialRampToValueAtTime(1.5, bite - 0.02); rush.level.exponentialRampToValueAtTime(0.0001, when + 0.62);
+      rush.tone.setValueAtTime(130, when); rush.tone.exponentialRampToValueAtTime(720, bite); rush.tone.exponentialRampToValueAtTime(110, when + 0.62);
+      for (const [dt, f, v] of [[0, 1500, 1.5], [0.009, 2600, 0.9], [0.021, 1100, 1.0], [0.034, 1900, 0.5]] as const) {
+        const c = puff(pink, bite + dt, 0.04, 'bandpass', f, 3.5, bus);
+        c.level.setValueAtTime(v, bite + dt); c.level.exponentialRampToValueAtTime(0.0001, bite + dt + 0.038);
+      }
+      thump(bite, 170, 48, 0.24, 0.5, bus);
+      setTimeout(() => bus.disconnect(), Math.max(0, when - ctx.currentTime) * 1000 + 6000);
+    },
     set(metres, under, ease = 0.12) {
       const now = ctx.currentTime, loud = at(LOUD, metres);
       const to = (p: AudioParam, v: number) => { if (ease) p.setTargetAtTime(v, now, ease); else p.setValueAtTime(v, now); };
@@ -92,7 +137,25 @@ export function buildWater(ctx: BaseAudioContext): Water {
 
 const VOLUME = 0.75;
 let ctx: AudioContext | null = null, water: Water | null = null, master: GainNode | null = null;
-let metres = 0, under = false, sentM = -1, sentU = false, nextBubble = 0, plunged = 0, sleep = 0;
+let metres = 0, under = false, sentM = -1, sentU = false, nextBubble = 0, nextClick = 0, plunged = 0, sleep = 0;
+
+/** Rests between a sperm whale's clicks, in seconds: a slow search, then a short call. */
+const CLICKS = [0.62, 0.6, 0.63, 0.61, 0.6, 0.62, 2.6, 0.34, 0.34, 0.17, 0.17, 4.2];
+let beat = 0;
+function whale(now: number, m: number): void {
+  const near = Math.min(1, Math.max(0, (m - 300) / 130)) * Math.min(1, Math.max(0, (760 - m) / 170));
+  if (!near) { beat = 0; nextClick = now + 0.7; return; }
+  if (now < nextClick - 0.06) return;
+  const when = Math.max(now, nextClick);
+  water!.click(when, near * (beat > 6 ? 0.2 : 0.3) * (0.85 + Math.random() * 0.3), cues.whaleAt);
+  nextClick = when + CLICKS[beat]! * (0.97 + Math.random() * 0.06); beat = (beat + 1) % CLICKS.length;
+}
+cues.strike = (near) => {
+  if (!water || !ctx || ctx.state !== 'running' || near <= 0) return;
+  // Speakers lag a little behind the picture, so ask for it that much sooner.
+  water.strike(ctx.currentTime + Math.max(0, 0.03 - (ctx.outputLatency || 0)), near * 0.8);
+};
+
 /** Every visit starts with sound; turning it off lasts until the page is opened again. */
 let want = true;
 const Ctx = window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -119,6 +182,7 @@ export const sound = {
     if (u !== sentU && now - plunged > 1.5) { plunged = now; if (u) water.plunge(); }
     if (u !== sentU || Math.abs(m - sentM) > 0.4 + sentM * 0.004) { water.set(m, u); sentM = m; sentU = u; }
     if (u && m < 90 && now > nextBubble) { nextBubble = now + 0.25 + Math.random() * (0.8 + m * 0.03); if (nextBubble - now < 0.5) water.bubble(now + 0.05); water.bubble(now + 0.02); }
+    whale(now, m);
   },
 };
 
@@ -126,7 +190,7 @@ function wake(): void {
   if (!Ctx) return;
   clearTimeout(sleep);
   if (!ctx) {
-    ctx = new Ctx({ latencyHint: 'playback' });
+    ctx = new Ctx({ latencyHint: 'balanced' });
     ctx.onstatechange = () => { if (ctx!.state === 'running') raise(); tell(); };
   }
   if (ctx.state === 'running') raise(); else void ctx.resume().catch(() => {});
