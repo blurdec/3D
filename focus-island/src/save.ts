@@ -1,11 +1,16 @@
 import { KINDS, MOST, type Island, type Item, type Kind } from './island';
 import { BEATS, LAYERS, type Beat, type Layer, type Sound } from './sound';
+import { daysOf } from './stats';
 import { CYCLE, fresh, type Phase, type Timer } from './timer';
 
 export interface Settings { focus: number; short: number; long: number; muted: boolean; sound: Sound }
 /** What was done on one day. */
 export interface Day { minutes: number; rounds: number }
-export interface Save extends Island { timer: Timer; settings: Settings; task: string; /** By local date, like 2026-12-23. */ days: Record<string, Day> }
+/** One finished focus round: when it ended, how long it was, and for which subject. */
+export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true }
+/** Something to study. One that was removed stays, so old rounds keep their name. */
+export interface Subject { id: string; name: string; tone: number; gone?: true }
+export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string }
 
 /** Shortest, longest and usual minutes for each kind of round. */
 export const RANGE: Record<Phase, readonly [min: number, max: number, usual: number]> = {
@@ -44,8 +49,29 @@ function readSound(v: unknown): Sound {
     beat: typeof s.beat === 'string' && Object.hasOwn(BEATS, s.beat) ? (s.beat as Beat) : 'beta',
   };
 }
-function readDays(v: unknown): Record<string, Day> {
-  return Object.fromEntries(Object.entries(obj(v)).filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)).map(([k, d]) => [k, { minutes: num(obj(d).minutes, 0, 1440, 0), rounds: Math.floor(num(obj(d).rounds, 0, 1e4, 0)) }]));
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const MANY = 20_000;
+function readLog(v: Loose): Entry[] {
+  if (Array.isArray(v.log)) {
+    const seen = new Map<number, Entry>();
+    for (const e of v.log.map(obj)) if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) seen.set(e.at, { at: e.at, min: num(e.min, 0, 1440, 0), sub: typeof e.sub === 'string' ? e.sub.slice(0, 12) : '', ...(e.vague === true && { vague: true as const }) });
+    return [...seen.values()].sort((a, b) => a.at - b.at).slice(-MANY);
+  }
+  // Saves from before subjects kept only a total for each day.
+  return Object.entries(obj(v.days)).filter(([k]) => /^\d{4}-\d\d-\d\d$/.test(k)).sort().flatMap(([k, d]) => {
+    const [y, m, n] = k.split('-').map(Number), rounds = Math.floor(num(obj(d).rounds, 0, 200, 0)), minutes = num(obj(d).minutes, 0, 1440, 0), each = Math.floor(minutes / rounds);
+    return Array.from({ length: rounds }, (_, i): Entry => ({ at: new Date(y!, m! - 1, n!, 12, 0, i).getTime(), min: i ? each : minutes - each * (rounds - 1), sub: '', vague: true }));
+  });
+}
+export const TONES = 8, SHOWN = 8;
+function readSubjects(v: unknown): Subject[] {
+  const seen = new Set<string>();
+  return list(v).map(obj).flatMap((s): Subject[] => {
+    const name = typeof s.name === 'string' ? s.name.trim().slice(0, 24) : '';
+    if (typeof s.id !== 'string' || !s.id || s.id.length > 12 || seen.has(s.id) || !name) return [];
+    seen.add(s.id);
+    return [{ id: s.id, name, tone: Math.floor(num(s.tone, 0, TONES - 1, 0)), ...(s.gone === true && { gone: true as const }) }];
+  }).slice(0, 100);
 }
 
 /** Read a save from text. Anything missing or broken falls back to its usual value. */
@@ -53,12 +79,15 @@ export function parse(raw: string | null): Save {
   let v: Loose = {};
   try { v = obj(JSON.parse(raw ?? 'null')); } catch { /* unreadable: start again */ }
   const s = obj(v.settings);
-  const items = (Array.isArray(v.items) ? v.items : []).flatMap(readItem).slice(0, MOST);
+  const subjects = readSubjects(v.subjects);
+  const items = list(v.items).flatMap(readItem).slice(0, MOST);
   return {
     seed: Math.floor(num(v.seed, 1, 2 ** 31, 1 + Math.random() * 1e9)),
     rounds: Math.floor(num(v.rounds, 0, 1e6, items.length)),
     items,
-    days: readDays(v.days),
+    log: readLog(v),
+    subjects,
+    subject: subjects.find((x) => x.id === v.subject && !x.gone)?.id ?? '',
     timer: readTimer(v.timer),
     settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound) },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
@@ -68,4 +97,7 @@ export const empty = (): Save => parse(null);
 
 export function load(): Save { try { return parse(localStorage.getItem(KEY)); } catch { return empty(); } }
 /** False when the browser refuses to store, for example with storage blocked or full. */
-export function store(s: Save): boolean { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } }
+export function store(s: Save): boolean {
+  // The day totals are for an older version still open in another tab, which would otherwise lose them.
+  try { localStorage.setItem(KEY, JSON.stringify({ ...s, days: daysOf(s.log) })); return true; } catch { return false; }
+}

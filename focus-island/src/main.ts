@@ -9,11 +9,12 @@ import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
-import { dayKey, log } from './stats';
+import { dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, left, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $ } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
-import { paintStats } from './ui/stats';
+import { setupStats } from './ui/stats';
+import { setupSubjects } from './ui/subjects';
 import { setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
@@ -41,7 +42,8 @@ function paint(): void {
   const { timer } = save;
   paintPanel(timer);
   paintNext(save.rounds);
-  paintStats(save);
+  paintStats();
+  paintSubjects();
   world?.update(save);
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
@@ -75,7 +77,7 @@ function complete(ended: Timer, now: number): void {
 /** Give the reward for a finished focus round, and say what it was. */
 function award(ended: number, minutes: number, timer: Timer): string {
   const r = earn(save), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
-  commit({ timer, rounds, items, days: log(save.days, ended, minutes) });
+  commit({ timer, rounds, items, log: note(save.log, ended, minutes, save.subject) });
   const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
   if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
   const b = builtBy(rounds);
@@ -109,7 +111,8 @@ function playSounds(): void {
 }
 $('sounds').addEventListener('toggle', playSounds);
 
-$('stats').addEventListener('beforetoggle', () => paintStats(save));
+const paintStats = setupStats(() => save);
+const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
@@ -152,7 +155,7 @@ wake();
 
 /** What the cat says: something about right now. */
 function talk(): string {
-  const { timer, days } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = days[dayKey(now)]?.minutes ?? 0;
+  const { timer, log } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = daysOf(log)[dayKey(now)]?.minutes ?? 0;
   const lines = timer.phase !== 'focus' ? ['ลุกไปยืดเส้นก่อนนะ', 'ดื่มน้ำหรือยัง', 'มองไกลๆ พักสายตาหน่อย']
     : timer.status === 'running' ? [min > 1 ? `อีก ${min} นาที ไหวอยู่แล้ว` : 'ใกล้ครบแล้ว สู้ๆ', 'เราอ่านเป็นเพื่อนนะ', 'ต้นไม้กำลังโตเลย']
     : timer.status === 'paused' ? ['เรารออยู่ตรงนี้นะ', 'พร้อมแล้วกดทำต่อได้เลย']
@@ -181,7 +184,7 @@ import('./world/world').then(({ createWorld }) => {
 
 if (debug) {
   /** Move everything done so far one day back. */
-  const tomorrow = (): void => commit({ days: Object.fromEntries(Object.entries(save.days).map(([k, d]) => { const [y, m, n] = k.split('-').map(Number); return [dayKey(new Date(y!, m! - 1, n! - 1, 12).getTime()), d]; })) });
-  const add = (n: number) => () => { let text = ''; for (let i = 0; i < n; i++) text = award(Date.now(), save.settings.focus, save.timer); toast(text); };
+  const tomorrow = (): void => commit({ log: save.log.map((e) => { const d = new Date(e.at); return { ...e, at: d.setDate(d.getDate() - 1) }; }) });
+  const add = (n: number) => () => { let text = ''; for (let i = n - 1; i >= 0; i--) text = award(Date.now() - i * (save.settings.focus + 5) * 60_000, save.settings.focus, save.timer); toast(text); };
   setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ข้ามไปพรุ่งนี้': tomorrow, 'ล้างข้อมูล': () => commit(empty()) }, (h) => { picked = h; paintSky(); });
 }

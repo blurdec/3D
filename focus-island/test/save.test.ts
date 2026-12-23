@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { empty, parse } from '../src/save';
 import { sources } from '../src/sound';
+import { daysOf } from '../src/stats';
 
 const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta' };
 
@@ -35,5 +36,23 @@ describe('sounds', () => {
     const s = read({ on: ['beat', 'forest'], beat: 'alpha' });
     expect(sources(s, true, 'day')).toEqual({ alpha: 0.6, birds: 0.6 });
     expect(sources(s, false, 'night')).toEqual({ night: 0.6 });
+  });
+});
+
+describe('rounds and subjects', () => {
+  const read = (v: object) => parse(JSON.stringify(v));
+  it('turns the day totals of an older save into rounds, and loses no minutes', () => {
+    const s = read({ days: { '2026-12-22': { minutes: 80, rounds: 3 }, '2026-12-23': { minutes: 25, rounds: 1 }, junk: 4 } });
+    expect(s.log.map((e) => [e.min, e.vague])).toEqual([[28, true], [26, true], [26, true], [25, true]]);
+    expect(daysOf(s.log)).toEqual({ '2026-12-22': { minutes: 80, rounds: 3 }, '2026-12-23': { minutes: 25, rounds: 1 } });
+  });
+  it('reads rounds in order, once each, and prefers them to totals', () => {
+    const s = read({ days: { '2026-12-22': { minutes: 80, rounds: 3 } }, log: [{ at: 2e12, min: 25, sub: 'a' }, { at: 1e12, min: 9e9, sub: 5 }, { at: 2e12, min: 25, sub: 'a' }, { at: 'x' }, null] });
+    expect(s.log).toEqual([{ at: 1e12, min: 1440, sub: '' }, { at: 2e12, min: 25, sub: 'a' }]);
+  });
+  it('drops subjects without a name or with a used id, and forgets a choice that is gone', () => {
+    const s = read({ subjects: [{ id: 'a', name: ' คณิต ', tone: 99 }, { id: 'a', name: 'ซ้ำ' }, { id: 'b', name: '  ' }, { id: 'c', name: 'เก่า', tone: 1, gone: true }], subject: 'c' });
+    expect(s.subjects).toEqual([{ id: 'a', name: 'คณิต', tone: 7 }, { id: 'c', name: 'เก่า', tone: 1, gone: true }]);
+    expect(s.subject).toBe('');
   });
 });
