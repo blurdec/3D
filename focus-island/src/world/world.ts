@@ -1,66 +1,86 @@
 import gsap from 'gsap';
 import * as THREE from 'three';
-import { allLands, UNLOCKS, type Island } from '../island';
-import { buildBridge, buildHouse, buildLighthouse, type Building } from './buildings';
+import type { Island } from '../island';
 import { buildBurst } from './burst';
-import { buildLand } from './land';
-import { height, ISLET, MAIN, outline, WATERLINE, WING } from './layout';
-import { buildProps } from './props';
+import { buildCity, FLOOR } from './city';
+import { bridge, house, lighthouse, pier, type Mark } from './home';
+import { fromTown, height, inland, LOTS, stageAt, townAt, type Built } from './layout';
 import { buildLighting } from './lighting';
-import { buildSapling } from './sapling';
-import { buildClouds, buildSky } from './sky';
+import { clockTower, floorsAt, library, park, sails, tower, turbines, wheel } from './marks';
+import { buildOcean } from './ocean';
+import { buildProps } from './props';
+import { makeNoise, shared } from './shared';
+import { buildSky } from './sky';
 import { buildStage } from './stage';
-import { buildWater } from './water';
-
-const DEEP = 5; // how far under the sea the new land starts
+import { buildStains } from './stains';
+import { BOX, buildTerrain } from './terrain';
 
 export interface World {
   /** Show this island. Anything it did not have before springs up. */
   update(next: Island): void;
 }
 
+/** Points along the waterline of the land at a stage. */
+function shore(stage: number): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [], STEP = 2.5;
+  for (let x = BOX.x0; x < BOX.x1; x += STEP) for (let z = BOX.z0; z < BOX.z1; z += STEP) {
+    if (inland(stage, x, z) > 0 && [[STEP, 0], [-STEP, 0], [0, STEP], [0, -STEP]].some(([a, b]) => inland(stage, x + a!, z + b!) <= 0)) out.push(new THREE.Vector3(x, 0, z));
+  }
+  return out;
+}
+
 /**
  * The scene. `growth` tells how far the current focus round has come, 0 to 1, and `hour` the time of
- * day, 0 to 24. `opening` is the island
- * as it was last seen, so a round that ended while the page was closed still gets its moment.
+ * day, 0 to 24. `opening` is the island as it was last seen, so a round that ended while the page was
+ * closed still gets its moment.
  */
 export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growth: () => number, hour: () => number, opening: Island): World {
-  const stage = buildStage(canvas, panel), { scene, camera } = stage;
-  const sky = buildSky(), clouds = buildClouds(), water = buildWater(), sapling = buildSapling(), burst = buildBurst();
-  const wing = buildLand(WING);
-  let up = 0; // how far the new land has risen, 0 to 1
-  const ground = (x: number, z: number): number => Math.max(height(MAIN, x, z), up ? height(WING, x, z) - (1 - up) * DEEP : -Infinity);
-  const props = buildProps(ground);
-  scene.add(sky.mesh, clouds.mesh, water.mesh, buildLand(MAIN), buildLand(ISLET), wing, sapling.group, props.group, burst.mesh);
-  sapling.group.scale.setScalar(1.5);
-
-  const lighting = buildLighting(scene, sky, water, clouds);
-  scene.add(lighting.group);
-
+  shared.noise.value = makeNoise();
+  const stains = buildStains(), stage = buildStage(canvas, panel), { scene, camera, renderer } = stage;
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), city = buildCity(), props = buildProps(terrain.ground), burst = buildBurst(), lighting = buildLighting(scene, renderer, sky, ocean);
+  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, city.group, burst.mesh);
   const shadows = (): void => stage.touch(true);
-  function setWing(v: number): void {
-    up = v;
-    wing.visible = v > 0;
-    wing.position.y = -(1 - v) * DEEP;
-    water.shores([{ land: MAIN, up: 1 }, { land: ISLET, up: 1 }, ...(v ? [{ land: WING, up: v }] : [])]);
-    props.poseAll();
-    sapling.group.position.set(0, ground(0, 0) - 0.05, 0);
-    shadows();
+
+  /* Land and streets. */
+  let land = stageAt(opening.rounds), rising: gsap.core.Timeline | undefined;
+  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); city.streets(from, to, paved); shadows(); }
+  function frame(rounds: number, smooth: boolean): void {
+    const s = stageAt(rounds), rim = shore(s), up = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z), tops = [up(0, 5, 0)];
+    if (rounds >= 20) tops.push(up(19.4, 8.4, -9));
+    if (s) for (const [u, v] of [[-14, 21], [14, 21], [-14, 8], [14, 8]] as const) { const [x, z] = fromTown(u, v); tops.push(up(x, 5, z)); }
+    if (s > 1) { const [x, z] = fromTown(0, 0); tops.push(up(x, 6 + floorsAt(rounds) * 0.5 + (rounds >= 250 ? 3 : 2), z)); }
+    if (rounds >= 120) tops.push(up(36, 12, -48));
+    stage.frame([...rim, ...tops], smooth);
+    lighting.cover([...rim, ...tops.map((p) => p.clone().setY(p.y + 2)), ...(s > 1 ? rim.map((p) => p.clone().multiplyScalar(0.9).setY(12)) : [])]);
   }
 
-  const make: Record<string, () => Building> = { house: buildHouse, bridge: buildBridge, lighthouse: buildLighthouse }, built = new Map<string, Building>();
-  function frame(rounds: number, smooth: boolean): void {
-    stage.frame(allLands(rounds).flatMap((l) => {
-      const rim = Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2, d = outline(l, a) * WATERLINE; return new THREE.Vector3(l.x + Math.cos(a) * d, 0, l.z + Math.sin(a) * d); });
-      return [...rim, new THREE.Vector3(l.x, l === ISLET ? 6.2 : 3.4, l.z)];
-    }), smooth);
-  }
+  /* Large things, each made when it is first needed. */
+  const skyline = { made: undefined as ReturnType<typeof tower> | undefined };
+  const MARKS: { at: number; make(): Mark }[] = [
+    { at: 5, make: house }, { at: 10, make: () => bridge((x, z) => height(0, x, z)) }, { at: 20, make: () => lighthouse((x, z) => height(0, x, z)) }, { at: 55, make: pier }, { at: 55, make: sails },
+    { at: 70, make: clockTower }, { at: 85, make: library }, { at: 100, make: park }, { at: 100, make: () => (skyline.made = tower()) }, { at: 120, make: turbines }, { at: 150, make: wheel },
+  ];
+  const built = new Map<(typeof MARKS)[number], Mark>();
+  /* Ordinary buildings: how far each has risen. */
+  let blocks: { b: Built; v: number }[] = [];
 
   let shown: Island | undefined, want = opening;
   function sync(): void {
     const next = want, before = shown;
     shown = next;
-    const same = before && next.items.length >= before.items.length && before.seed === next.seed, lively = !!same && !stage.still;
+    const same = before && next.items.length >= before.items.length && before.seed === next.seed && next.rounds >= before.rounds, lively = !!same && !stage.still;
+    if (before && next.rounds === before.rounds && next.items === before.items) return;
+    const to = stageAt(next.rounds);
+    let wait = 0; // new land first, then what stands on it
+    if (to !== land || !before) {
+      const from = land;
+      land = to; rising?.kill(); frame(next.rounds, lively);
+      if (lively && to > from) {
+        const s = { land: 0, paved: 0 }, show = (): void => settle(from, to, s.land, s.paved);
+        rising = gsap.timeline({ delay: 0.8, onUpdate: show }).to(s, { land: 1, duration: 4.2, ease: 'power2.inOut' }).to(s, { paved: 1, duration: 2.6, ease: 'power1.inOut' }, '-=0.6');
+        show(); wait = 6.4;
+      } else settle(to, to, 1, 1);
+    } else if (stageAt(before.rounds) && floorsAt(before.rounds) !== floorsAt(next.rounds)) frame(next.rounds, lively);
     if (next.items !== before?.items) {
       props.reset(next.items);
       if (lively) next.items.forEach((item, i) => {
@@ -68,40 +88,46 @@ export function createWorld(canvas: HTMLCanvasElement, panel: HTMLElement, growt
         if (old && old.grown === item.grown) return;
         const s = { v: old ? 0.8 : 0 }, late = Math.max(0, i - before.items.length) * 0.13;
         props.pose(i, s.v);
-        gsap.to(s, { v: 1, duration: 1.25, delay: 0.15 + late, ease: 'elastic.out(1, 0.55)', onStart: () => burst.at(item.x, ground(item.x, item.z), item.z), onUpdate: () => { props.pose(i, s.v); shadows(); } });
+        gsap.to(s, { v: 1, duration: 1.25, delay: 0.15 + late, ease: 'elastic.out(1, 0.55)', onStart: () => burst.at(item.x, terrain.ground(item.x, item.z), item.z), onUpdate: () => { if (shown?.items[i]) props.pose(i, s.v); shadows(); } });
       });
     }
-    for (const u of UNLOCKS) {
-      const has = next.rounds >= u.at;
-      if (u.id === 'wing') {
-        if (has === up > 0) continue;
-        if (has && lively) { const s = { v: 0.001 }; gsap.to(s, { v: 1, duration: 3.4, delay: 0.9, ease: 'power2.out', onUpdate: () => setWing(s.v) }); } else setWing(has ? 1 : 0);
-        frame(next.rounds, lively);
-      } else if (has && !built.has(u.id)) {
-        const b = make[u.id]!();
-        built.set(u.id, b); scene.add(b.group);
-        if (lively) { b.group.visible = false; gsap.delayedCall(0.9, () => { b.group.visible = true; b.rise(shadows); }); }
-      } else if (!has && built.has(u.id)) { scene.remove(built.get(u.id)!.group); built.delete(u.id); }
+    props.stones(next.rounds >= 10 ? 17 : next.rounds >= 5 ? 9 : 0);
+    stains.paint(next);
+    for (const m of MARKS) {
+      const has = next.rounds >= m.at;
+      if (has && !built.has(m)) {
+        const b = m.make(); built.set(m, b); scene.add(b.group);
+        if (lively) { b.group.visible = false; b.group.scale.set(0.9, 0.01, 0.9); gsap.to(b.group.scale, { x: 1, y: 1, z: 1, duration: 1.7, delay: 0.7 + wait, ease: 'elastic.out(1, 0.7)', onStart: () => { b.group.visible = true; }, onUpdate: shadows }); }
+      } else if (!has && built.has(m)) { scene.remove(built.get(m)!.group); built.delete(m); }
     }
-    lighting.lamps(built.has('house'), built.has('lighthouse'));
+    if (next.rounds >= 100) skyline.made?.grow(next.rounds);
+    const town = townAt(next.rounds);
+    if (!lively) { blocks = town.map((b) => ({ b, v: 1 })); city.buildings(blocks); } else {
+      const was = new Map(blocks.map((x) => [x.b.lot, x])), fresh: { b: Built; v: number }[] = [];
+      blocks = town.map((b) => { const old = was.get(b.lot); if (old && old.b.tier === b.tier) return old; const x = { b, v: 0 }; fresh.push(x); return x; });
+      // A small building sinks away before the larger one takes its place.
+      const going = fresh.flatMap((x) => { const old = was.get(x.b.lot); return old ? [old] : []; }), show = (): void => { city.buildings([...blocks, ...going.filter((g) => g.v > 0)]); shadows(); };
+      for (const g of going) gsap.to(g, { v: 0, duration: 0.5, delay: 0.3 + wait, ease: 'power2.in', onUpdate: show });
+      fresh.forEach((x, i) => gsap.to(x, { v: 1, duration: 1.8, delay: 0.75 + wait + i * 0.12, ease: 'back.out(1.25)', onUpdate: show, onStart: () => { const l = LOTS[x.b.lot]!, [px, pz] = fromTown(l.u, l.v); burst.at(px, FLOOR, pz); } }));
+      show();
+    }
     shadows();
   }
 
-  setWing(opening.rounds >= 40 ? 1 : 0);
-  frame(opening.rounds, false);
+  stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.9 + (land ? city.roof(x, z) : 0);
+  sync();
   let grown = -1, shaded = -1, lit = -1;
   stage.each(({ time, dt }) => {
     // Frames stop while the page is hidden, so whatever was earned then springs up when you come back.
     if (want !== shown) sync();
-    water.time.value = props.time.value = time;
-    clouds.drift(time, camera);
-    sapling.sway(time);
-    lighting.turn(time);
+    shared.time.value = time;
+    for (const m of built.values()) m.move?.(time, hour());
+    if (!stage.still) city.move(dt);
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);
     const target = growth(), next = grown < 0 || stage.still ? target : grown + (target - grown) * (1 - Math.exp(-dt * 3));
-    if (Math.abs(next - grown) > 0.0002) { grown = next; sapling.grow(grown); stage.touch(); }
+    if (Math.abs(next - grown) > 0.0002) { grown = next; props.tree(grown); stage.touch(); }
     if (Math.abs(grown - shaded) > 0.006) { shaded = grown; shadows(); }
   });
   return { update(next) { want = next; } };

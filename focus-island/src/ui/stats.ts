@@ -1,4 +1,5 @@
 import type { Save } from '../save';
+import { rankAt } from '../island';
 import { scale, streak, week } from '../stats';
 import { $, say } from './dom';
 
@@ -29,6 +30,7 @@ export function paintStats(save: Save): void {
   const now = Date.now(), days = week(save.days, now), most = Math.max(...days.map((d) => d.minutes)), top = scale(most);
   say($('s-today'), num(days[6]!.minutes));
   say($('s-rounds'), num(save.rounds));
+  say($('s-rank'), rankAt(save.rounds));
   say($('s-streak'), num(streak(save.days, now)));
   say($('y-top'), num(top)); say($('y-mid'), num(top / 2));
   const best = days.findLastIndex((d) => d.minutes === most);
@@ -38,6 +40,7 @@ export function paintStats(save: Save): void {
     col.setAttribute('aria-label', `${col.dataset.when} ${col.dataset.what}`);
     col.classList.toggle('today', i === 6);
     bar.style.height = `calc((100% - 22px) * ${d.minutes / top})`;
+    bar.toggleAttribute('data-none', !d.minutes);
     say(value, d.minutes && (i === 6 || i === best) ? num(d.minutes) : '');
     value.style.bottom = `calc(22px + (100% - 22px) * ${d.minutes / top} + 3px)`;
     say(day, i === 6 ? 'วันนี้' : short.format(d.date));

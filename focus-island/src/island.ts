@@ -3,23 +3,22 @@
  * rounds. No Three.js here; the world only shows what this decides.
  */
 
-import { dice, HOUSE, ISLET, MAIN, PATH, reach, WING, type Land } from './world/layout';
+import { dice, HOUSE, inland, outsideTown, PATH, PIER, stageAt, townAt, type Built } from './world/layout';
 
 export type Group = 'tree' | 'flower' | 'rock';
-/** `room` is the radius each thing keeps to itself. `shape` and `tones` are how it is drawn. */
+/** `room` is the radius each thing keeps to itself. `tones` tint its leaves or petals. */
 export const KINDS = {
-  oak: { group: 'tree', name: 'ต้นไม้พุ่ม', unit: 'ต้น', room: 0.7, shape: 'round', tones: ['#a8dd9b', '#97d69a', '#bfe39a'] },
-  sakura: { group: 'tree', name: 'ต้นซากุระ', unit: 'ต้น', room: 0.7, shape: 'round', tones: ['#ffc4d6', '#ffd3df', '#f9b6cd'] },
-  pine: { group: 'tree', name: 'ต้นสน', unit: 'ต้น', room: 0.62, shape: 'pine', tones: ['#93d3b4', '#83c9ae', '#a5dcc0'] },
-  palm: { group: 'tree', name: 'ต้นมะพร้าว', unit: 'ต้น', room: 0.7, shape: 'palm', tones: ['#9fdc9f', '#b3e094'] },
-  tulip: { group: 'flower', name: 'ดอกทิวลิป', unit: 'กอ', room: 0.35, shape: 'tulip', tones: ['#ff9fae', '#ffd27a', '#ffb38a', '#e9a8e0'] },
-  daisy: { group: 'flower', name: 'ดอกเดซี่', unit: 'กอ', room: 0.35, shape: 'daisy', tones: ['#ffffff', '#ffe3ee', '#dfe9ff'] },
-  lavender: { group: 'flower', name: 'ลาเวนเดอร์', unit: 'กอ', room: 0.35, shape: 'lavender', tones: ['#c3aef0', '#b0b4f5'] },
-  boulder: { group: 'rock', name: 'ก้อนหิน', unit: 'ก้อน', room: 0.54, shape: 'boulder', tones: ['#d5cfdc', '#dcd3cb', '#c8d0da'] },
-  stack: { group: 'rock', name: 'หินซ้อน', unit: 'กอง', room: 0.42, shape: 'stack', tones: ['#d9d2dd', '#e2d8cf'] },
-} as const satisfies Record<string, { group: Group; name: string; unit: string; room: number; shape: string; tones: readonly string[] }>;
+  raintree: { group: 'tree', name: 'ต้นจามจุรี', unit: 'ต้น', room: 0.95, tones: ['#7d9a4a', '#6f9247', '#8aa552'] },
+  trumpet: { group: 'tree', name: 'ต้นชมพูพันธุ์ทิพย์', unit: 'ต้น', room: 0.82, tones: ['#e58fb0', '#eda3bd', '#dd7ea6'] },
+  pine: { group: 'tree', name: 'ต้นสน', unit: 'ต้น', room: 0.68, tones: ['#4f7a4c', '#5a8455', '#466e4a'] },
+  palm: { group: 'tree', name: 'ต้นมะพร้าว', unit: 'ต้น', room: 0.72, tones: ['#7f9f45', '#8fab4e'] },
+  bougain: { group: 'flower', name: 'พุ่มเฟื่องฟ้า', unit: 'พุ่ม', room: 0.46, tones: ['#d9417f', '#c93fa0', '#f07a4a', '#f3e9ee'] },
+  daisy: { group: 'flower', name: 'ดงดอกเดซี่', unit: 'แปลง', room: 0.46, tones: ['#ffffff', '#fff0c4', '#f7d3e2'] },
+  lavender: { group: 'flower', name: 'ดงลาเวนเดอร์', unit: 'แปลง', room: 0.46, tones: ['#8f78cf', '#7a6fcb'] },
+  boulder: { group: 'rock', name: 'หินก้อนใหญ่', unit: 'ก้อน', room: 0.6, tones: ['#8d8578', '#9a9184', '#7f7b74'] },
+  stack: { group: 'rock', name: 'หมู่หิน', unit: 'กอง', room: 0.56, tones: ['#978d7e', '#86807a'] },
+} as const satisfies Record<string, { group: Group; name: string; unit: string; room: number; tones: readonly string[] }>;
 export type Kind = keyof typeof KINDS;
-export type Shape = (typeof KINDS)[Kind]['shape'];
 
 /** `grown` counts the times it grew taller because the island had no room for anything new. */
 export interface Item { kind: Kind; x: number; z: number; turn: number; size: number; tone: number; grown: number }
@@ -29,60 +28,65 @@ export const UNLOCKS = [
   { at: 5, id: 'house', name: 'บ้าน' },
   { at: 10, id: 'bridge', name: 'สะพานไม้' },
   { at: 20, id: 'lighthouse', name: 'ประภาคาร' },
-  { at: 40, id: 'wing', name: 'เกาะขยาย' },
+  { at: 40, id: 'land1', name: 'เกาะขยาย' },
+  { at: 55, id: 'pier', name: 'ท่าเรือ' },
+  { at: 70, id: 'clock', name: 'หอนาฬิกา' },
+  { at: 85, id: 'library', name: 'หอสมุด' },
+  { at: 100, id: 'land2', name: 'เมืองขยาย' },
+  { at: 120, id: 'turbines', name: 'กังหันลม' },
+  { at: 150, id: 'wheel', name: 'ชิงช้าสวรรค์' },
+  { at: 180, id: 'land3', name: 'มหานคร' },
+  { at: 250, id: 'tower', name: 'ตึกระฟ้า' },
 ] as const;
 export type Unlock = (typeof UNLOCKS)[number];
+/** What the place has become. */
+export const rankAt = (rounds: number): string => (rounds < 5 ? 'เกาะร้าง' : rounds < 40 ? 'บ้านริมทะเล' : rounds < 100 ? 'หมู่บ้าน' : rounds < 180 ? 'เมืองเล็ก' : rounds < 250 ? 'เมืองใหญ่' : 'มหานคร');
 export function nextUnlock(rounds: number): (Unlock & { togo: number; from: number }) | undefined {
   const i = UNLOCKS.findIndex((u) => rounds < u.at), u = UNLOCKS[i];
   return u && { ...u, togo: u.at - rounds, from: UNLOCKS[i - 1]?.at ?? 0 };
 }
 
-/** Land that things may stand on after this many rounds. */
-export const landsAt = (rounds: number): Land[] => (rounds >= 40 ? [MAIN, WING] : [MAIN]);
-export const allLands = (rounds: number): Land[] => [...landsAt(rounds), ISLET];
-
 /** Most things there can ever be, which is also the size of the drawing buffers. */
-export const MOST = 600;
-const CHANCE: readonly [Group, number][] = [['tree', 0.4], ['flower', 0.38], ['rock', 0.22]];
-const KEEP_OFF = [{ x: 0, z: 0, r: 1.9 }, HOUSE, ...PATH];
+export const MOST = 700;
+const CHANCE: readonly [Group, number][] = [['tree', 0.45], ['flower', 0.33], ['rock', 0.22]];
+const KEEP_OFF = [{ x: 0, z: 0, r: 2.1 }, HOUSE, ...PATH, { x: PIER.x, z: PIER.z, r: 1 }];
 type Spot = Pick<Item, 'kind' | 'x' | 'z'>;
 
 export const apart = (a: Spot, b: Spot): boolean => Math.hypot(a.x - b.x, a.z - b.z) >= KINDS[a.kind].room + KINDS[b.kind].room;
-/** Off the middle tree, the house and the path, even before they are there. */
-export const clear = (s: Spot): boolean => KEEP_OFF.every((k) => Math.hypot(s.x - k.x, s.z - k.z) >= k.r + KINDS[s.kind].room);
+/** Off the middle tree, the house, the path and the town, even where those are still to come. */
+export const clear = (s: Spot): boolean => KEEP_OFF.every((k) => Math.hypot(s.x - k.x, s.z - k.z) >= k.r + KINDS[s.kind].room) && outsideTown(3, s.x, s.z) >= KINDS[s.kind].room;
+/** On the grass, clear of the beach. */
+export const onGrass = (stage: number, s: Spot): boolean => inland(stage, s.x, s.z) >= 3.4 + KINDS[s.kind].room * 0.6;
 
-function findSpot(kind: Kind, items: readonly Item[], lands: readonly Land[], roll: () => number): Spot | undefined {
+const round = (v: number): number => Math.round(v * 100) / 100;
+function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () => number): Spot | undefined {
   const { room } = KINDS[kind], taken = [...KEEP_OFF, ...items.map((i) => ({ x: i.x, z: i.z, r: KINDS[i.kind].room }))];
   const fits = (x: number, z: number): boolean => {
     for (const t of taken) { const dx = x - t.x, dz = z - t.z, d = t.r + room; if (dx * dx + dz * dz < d * d) return false; }
-    return lands.some((l) => reach(l, x, z) < 0.94 - (room * 0.8) / l.r);
+    return outsideTown(3, x, z) >= room && onGrass(stage, { kind, x, z });
   };
-  const anywhere = (l: Land): [number, number] => { const a = roll() * Math.PI * 2, d = Math.sqrt(roll()) * l.r * 1.15; return [round(l.x + Math.cos(a) * d), round(l.z + Math.sin(a) * d)]; };
-  // New land first, so the grown part does not stay empty for long.
-  for (const l of [...lands].reverse()) for (let i = 0; i < 40; i++) { const [x, z] = anywhere(l); if (fits(x, z)) return { kind, x, z }; }
-  // Getting crowded: look everywhere, starting at a random place.
-  const STEP = 0.3, gaps: Spot[] = [];
-  for (const l of lands) for (let x = l.x - l.r * 1.15; x < l.x + l.r * 1.15; x += STEP) for (let z = l.z - l.r * 1.15; z < l.z + l.r * 1.15; z += STEP) {
-    const s = { kind, x: round(x), z: round(z) };
-    if (fits(s.x, s.z)) gaps.push(s);
-  }
+  // The first island, then the green belt around as much of the town as there is.
+  const areas = [[-12, 12, -12, 12], [-32, 14, -34, -10], [-52, 26, -50, -10], [-54, 28, -74, -10]].slice(0, stage + 1) as [number, number, number, number][];
+  for (const [x0, x1, z0, z1] of areas) for (let i = 0; i < 60; i++) { const x = round(x0 + roll() * (x1 - x0)), z = round(z0 + roll() * (z1 - z0)); if (fits(x, z)) return { kind, x, z }; }
+  // Getting crowded: look everywhere.
+  const STEP = 0.4, gaps: Spot[] = [], [x0, x1, z0, z1] = stage ? [-54, 28, -74, 12] : areas[0]!;
+  for (let x = x0 + roll() * STEP; x < x1; x += STEP) for (let z = z0 + roll() * STEP; z < z1; z += STEP) if (fits(round(x), round(z))) gaps.push({ kind, x: round(x), z: round(z) });
   return gaps[Math.floor(roll() * gaps.length)];
 }
-const round = (v: number): number => Math.round(v * 100) / 100;
 
 /**
  * Add the reward for one finished focus round. The same island always gets the same reward, so two
  * tabs that finish a round at the same moment agree.
  */
 export function earn(island: Island): { island: Island; index: number; grew: boolean } {
-  const rounds = island.rounds + 1, roll = dice(island.seed + rounds * 7919), lands = landsAt(island.rounds); // land won by this round is still rising
+  const rounds = island.rounds + 1, roll = dice(island.seed + rounds * 7919), stage = stageAt(island.rounds); // land won by this round is still rising
   let r = roll();
   const group = CHANCE.find(([, p]) => (r -= p) < 0)?.[0] ?? 'flower';
   const of = (g: Group): Kind[] => (Object.keys(KINDS) as Kind[]).filter((k) => KINDS[k].group === g);
   const pick = (g: Group): Kind => { const all = of(g); return all[Math.floor(roll() * all.length)]!; };
   // When a tree no longer fits, a smaller thing may.
   for (const kind of [pick(group), pick('rock'), pick('flower')]) {
-    const spot = island.items.length < MOST && findSpot(kind, island.items, lands, roll);
+    const spot = island.items.length < MOST && findSpot(kind, island.items, stage, roll);
     if (spot) {
       const item: Item = { ...spot, turn: round(roll() * Math.PI * 2), size: round(0.88 + roll() * 0.24), tone: Math.floor(roll() * KINDS[kind].tones.length), grown: 0 };
       return { island: { ...island, rounds, items: [...island.items, item] }, index: island.items.length, grew: false };
@@ -92,3 +96,6 @@ export function earn(island: Island): { island: Island; index: number; grew: boo
   const index = small[Math.floor(roll() * small.length)]!;
   return { island: { ...island, rounds, items: island.items.map((i, n) => (n === index ? { ...i, grown: i.grown + 1 } : i)) }, index, grew: true };
 }
+
+/** The building this round put up, if any. */
+export const builtBy = (rounds: number): Built | undefined => { const now = townAt(rounds), was = townAt(rounds - 1); return now.find((b) => !was.some((w) => w.lot === b.lot && w.tier === b.tier)); };

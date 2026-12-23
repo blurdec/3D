@@ -1,12 +1,13 @@
 /** Buttons for test mode, ?debug=1. */
 export function setupDebug(actions: Record<string, () => void>, time: (hour: number | undefined) => void): void {
   const box = document.createElement('div');
-  box.className = 'debug';
-  box.innerHTML = '<b>โหมดทดสอบ 1 รอบ = 5 วินาที</b>';
+  box.className = 'win debug'; box.dataset.tone = 'leaf';
+  box.innerHTML = '<header class="bar">โหมดทดสอบ 1 รอบ = 5 วินาที</header><div class="body"></div>';
+  const body = box.querySelector('.body')!;
   for (const [label, run] of Object.entries(actions)) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = label; b.onclick = run;
-    box.append(b);
+    body.append(b);
   }
   const clock = document.createElement('label');
   clock.innerHTML = 'เวลา <input type="range" min="0" max="23.75" step="0.25"> <output>จริง</output>';
@@ -17,6 +18,6 @@ export function setupDebug(actions: Record<string, () => void>, time: (hour: num
   now.type = 'button'; now.textContent = 'ใช้เวลาจริง'; now.onclick = () => pick(undefined);
   const start = new URLSearchParams(location.search).get('hour');
   if (start) { slider.value = start; pick(slider.valueAsNumber); }
-  box.append(clock, now);
+  body.append(clock, now);
   document.body.append(box);
 }

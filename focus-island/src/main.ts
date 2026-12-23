@@ -1,12 +1,12 @@
-import '@fontsource/kodchasan/thai-500.css';
-import '@fontsource/kodchasan/thai-700.css';
-import '@fontsource/kodchasan/latin-500.css';
-import '@fontsource/kodchasan/latin-700.css';
+import '@fontsource/mitr/thai-400.css';
+import '@fontsource/mitr/thai-500.css';
+import '@fontsource/mitr/latin-400.css';
+import '@fontsource/mitr/latin-500.css';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
-import { earn, KINDS, UNLOCKS } from './island';
+import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
 import { dayKey, log } from './stats';
 import { begin, drop, due, finish, hold, progress, resume, settle, type Phase, type Timer } from './timer';
@@ -70,7 +70,9 @@ function award(ended: number, minutes: number, timer: Timer): string {
   const r = earn(save), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
   commit({ timer, rounds, items, days: log(save.days, ended, minutes) });
   const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
-  return unlock ? `ปลดล็อก${unlock.name} และ${got}` : got;
+  if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
+  const b = builtBy(rounds);
+  return b ? `${got} กับ${['บ้านหลังใหม่', 'ตึกแถวใหม่', 'อาคารใหม่', 'ตึกสูงใหม่'][b.tier - 1]}ในเมือง` : got;
 }
 
 $('go').onclick = () => {

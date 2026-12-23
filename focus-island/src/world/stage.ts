@@ -2,7 +2,7 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-const FLATTEST = 1.29; // radians from straight up: the camera always stays well above the sea
+const FLATTEST = 1.38; // radians from straight up: the camera always stays well above the sea
 
 export interface Frame { time: number; dt: number }
 export interface Stage {
@@ -12,6 +12,8 @@ export interface Stage {
   still: boolean;
   /** Points the opening view must show. */
   frame(points: readonly THREE.Vector3[], smooth: boolean): void;
+  /** How high the camera must stay at a place, so it never ends up inside a hill or a building. */
+  floor: (x: number, z: number) => number;
   /** Something moved: draw again, and redo the shadows if asked. */
   touch(shadows?: boolean): void;
   each(fn: (f: Frame) => void): void;
@@ -24,25 +26,27 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // Shadows are drawn again only when something on the island changes, not every frame.
   renderer.shadowMap.autoUpdate = false;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 1, 900), fog = new THREE.Fog('#fbeee0', 50, 200);
-  scene.fog = fog;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.6, 1300);
 
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
+  // Drag to turn, two fingers or the right button to move along the ground, zoom towards the pointer.
+  controls.screenSpacePanning = false;
+  controls.zoomToCursor = true;
   controls.rotateSpeed = 0.6;
-  controls.minPolarAngle = 0.45;
+  controls.minPolarAngle = 0.25;
   controls.maxPolarAngle = FLATTEST;
   controls.dampingFactor = 0.07;
   let dirty = true, touched = false;
   controls.addEventListener('change', () => { dirty = true; });
-  controls.addEventListener('start', () => { touched = true; });
+  controls.addEventListener('start', () => { touched = true; glide?.kill(); });
   const calm = (): void => { controls.enableDamping = !quiet.matches; dirty = true; };
   quiet.addEventListener('change', calm); calm();
 
   /* The opening view stands as close as it can with every point of `fit` on the free part of the screen. */
   let fit: readonly THREE.Vector3[] = [], W = 0, H = 0, freeW = 1, freeH = 1, far = 40;
-  const center = new THREE.Vector3(0, 0.8, 0), way = new THREE.Vector3(-0.34, 0.44, 1).normalize();
+  const center = new THREE.Vector3(0, 0.8, 0), way = new THREE.Vector3(-0.3, 0.4, 1).normalize();
   const side = new THREE.Vector3(0, 1, 0).cross(way).normalize(), rise = way.clone().cross(side), flat = way.clone().setY(0).normalize(), v = new THREE.Vector3();
   function distance(from: THREE.Vector3): number {
     const unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
@@ -55,8 +59,10 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     return d;
   }
   let glide: gsap.core.Tween | undefined;
+  const land = new THREE.Box3();
   function aim(smooth: boolean): void {
     if (!fit.length) return;
+    land.setFromPoints(fit as THREE.Vector3[]);
     const box = new THREE.Box3().setFromPoints(fit as THREE.Vector3[]), to = box.getCenter(new THREE.Vector3()).setY(0.8);
     let d = distance(to);
     // Near things look larger, so the middle of the land is not the middle of the picture. Shift until it is.
@@ -67,7 +73,7 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
       d = distance(to);
     }
     const from = center.clone(), d0 = far, was = new THREE.Vector3();
-    controls.minDistance = Math.min(13, d * 0.6); controls.maxDistance = d * 1.5;
+    controls.minDistance = 5; controls.maxDistance = Math.min(d * 1.4, 230);
     const go = (t: number): void => {
       was.copy(center); center.lerpVectors(from, to, t); far = THREE.MathUtils.lerp(d0, d, t);
       controls.target.copy(center);
@@ -78,6 +84,16 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     glide?.kill();
     if (smooth) { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 2.6, ease: 'power2.inOut', onUpdate: () => go(s.t) }); } else go(1);
   }
+  /** Double tap a place to go there. Double tap again to see everything. */
+  const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2);
+  canvas.addEventListener('dblclick', (e) => {
+    ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera);
+    const to = ray.ray.intersectPlane(ground, new THREE.Vector3()), at = controls.target.clone(), from = camera.position.clone(), close = from.distanceTo(at) < far * 0.55;
+    const target = close || !to || !land.containsPoint(to.setY(1)) ? center.clone() : to, away = from.clone().sub(at).setLength(close ? far : Math.max(12, far * 0.32)).add(target);
+    const go = (t: number): void => { controls.target.lerpVectors(at, target, t); camera.position.lerpVectors(from, away, t); dirty = true; };
+    glide?.kill();
+    if (quiet.matches) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 1.1, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
+  });
   function layout(): void {
     W = innerWidth; H = innerHeight;
     const box = panel.getBoundingClientRect(), under = box.width > W * 0.7;
@@ -112,26 +128,31 @@ export function buildStage(canvas: HTMLCanvasElement, panel: HTMLElement): Stage
     if (document.hidden) return;
     const dt = Math.min(ms / 1000, 0.1);
     if (!quiet.matches) { time += dt; dirty = true; watch(ms / 1000); }
+    // Stay near the land, and above whatever stands under the camera.
+    const c = controls.target, x = THREE.MathUtils.clamp(c.x, land.min.x, land.max.x), z = THREE.MathUtils.clamp(c.z, land.min.z, land.max.z);
+    if (x !== c.x || z !== c.z) { camera.position.x += x - c.x; camera.position.z += z - c.z; c.x = x; c.z = z; }
+    c.y += (0.8 - c.y) * 0.2;
     controls.update();
+    const low = me.floor(camera.position.x, camera.position.z);
+    if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
     for (const fn of work) fn({ time, dt });
     if (!dirty) return;
     dirty = false;
-    const away = camera.position.distanceTo(controls.target);
-    fog.near = away + 22; fog.far = away + 190;
     renderer.render(scene, camera);
   }
-  gsap.ticker.add(draw);
   const nap = (): void => { if (document.hidden) gsap.ticker.sleep(); else gsap.ticker.wake(); };
   document.addEventListener('visibilitychange', nap);
   new ResizeObserver(layout).observe(panel);
   addEventListener('resize', layout);
-  layout(); nap();
 
-  return {
-    scene, camera, renderer,
+  const me: Stage = {
+    scene, camera, renderer, floor: () => 1,
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
     touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },
     each(fn) { work.push(fn); },
   };
+  gsap.ticker.add(draw);
+  layout(); nap();
+  return me;
 }

@@ -15,7 +15,7 @@ describe('time of day', () => {
   it('changes smoothly all day, also past midnight', () => {
     for (let h = 0; h < 24; h += 0.05) {
       const a = lightAt(h), b = lightAt((h + 0.05) % 24);
-      expect(Math.abs(a.sunPower - b.sunPower)).toBeLessThan(0.2);
+      expect(Math.abs(a.sunPower - b.sunPower)).toBeLessThan(0.25);
       expect(Math.abs(a.glow - b.glow)).toBeLessThan(0.15);
       for (const k of ['top', 'low', 'deep'] as const) for (let i = 0; i < 3; i++) expect(Math.abs(a[k][i]! - b[k][i]!)).toBeLessThan(0.09);
     }

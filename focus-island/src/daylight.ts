@@ -5,24 +5,25 @@ export const partOf = (h: number): Part => (h >= 5.6 && h < 16.6 ? 'day' : h >= 
 export const hourNow = (d = new Date()): number => d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 
 type RGB = readonly [number, number, number];
-const COLORS = ['top', 'low', 'sun', 'above', 'below', 'shallow', 'mid', 'deep', 'foam', 'cloud'] as const, POWERS = ['sunPower', 'fillPower', 'glow'] as const;
+const COLORS = ['top', 'low', 'sun', 'shallow', 'deep', 'cloud'] as const, POWERS = ['sunPower', 'fillPower', 'glow', 'awake'] as const;
 export type Light = Record<(typeof COLORS)[number], RGB> & Record<(typeof POWERS)[number], number>;
+type Key = readonly [hour: number, top: string, low: string, sun: string, shallow: string, deep: string, cloud: string, sunPower: number, fillPower: number, glow: number, awake: number];
 
-const NIGHT = ['#1d2857', '#5b6fa8', '#bccdff', '#8296d8', '#525a8c', '#79aebf', '#4c7fa6', '#34598c', '#c6d8ee', '#3a4270', 1.05, 1.6, 1] as const;
-const DAY = ['#8ccaf0', '#f2f5ea', '#fff1dc', '#e3f3ff', '#f4e6d0', '#cdf3e8', '#a9e6e2', '#8bd3e0', '#ffffff', '#6d6a72', 2.1, 1.75, 0] as const;
-/** Sky overhead, sky at the horizon, sun, light from above and below, sea from shore to deep, foam, cloud; then sun, fill and lamp strength. */
-const KEYS: readonly (readonly [number, ...(typeof NIGHT | typeof DAY | readonly [string, string, string, string, string, string, string, string, string, string, number, number, number])])[] = [
-  [0, ...NIGHT],
-  [4.6, ...NIGHT],
-  [5.5, '#7f95d6', '#f9c9c4', '#ffd6c4', '#c9c8f2', '#cdb0c4', '#d3e6e8', '#a9c9de', '#8bacd6', '#fbeef0', '#665f82', 0.35, 1.75, 0.8],
-  [6.4, '#a5c8f0', '#ffdccb', '#ffd9b8', '#e2e2fa', '#eccdbd', '#dcece2', '#b2dcdf', '#93c4dc', '#fff8f4', '#6f646c', 1.7, 1.6, 0],
-  [8, ...DAY],
-  [15.6, ...DAY],
-  [17.3, '#a9b9e8', '#ffdcb2', '#ffcb98', '#fbe8ea', '#f6d6bf', '#fff0dd', '#eadfe9', '#c2c8ea', '#fff8ef', '#7a625f', 2.0, 1.75, 0],
-  [18.3, '#9a92d8', '#ffbfa2', '#ffae8a', '#eccfe6', '#e2b6b4', '#fde0d6', '#dcc6e2', '#b0b0e2', '#ffeee4', '#7d5a6c', 1.25, 1.75, 0.75],
-  [18.9, '#6a69b8', '#efaeb2', '#e2adc2', '#c2b3ec', '#ad93bb', '#c8c8e2', '#9caada', '#7a8bcc', '#f0dce8', '#5c5080', 0.4, 1.75, 1],
-  [20, ...NIGHT],
-  [24, ...NIGHT],
+/** Sky overhead and at the horizon, sun, sea near the shore and far out, clouds; then sun, light from all around, lamps, and the share of windows lit. */
+const KEYS: readonly Key[] = [
+  [0, '#0a1330', '#22335a', '#c2cdf2', '#1c5568', '#0a2238', '#1b2747', 1.5, 3.6, 1, 0.3],
+  [4.4, '#0a1330', '#22335a', '#c2cdf2', '#1c5568', '#0a2238', '#1b2747', 1.5, 3.6, 1, 0.12],
+  [5.4, '#3b4f8c', '#d99a95', '#ffb09a', '#3f8a98', '#1d4560', '#a07f93', 0.5, 2, 0.9, 0.25],
+  [6.4, '#6295cf', '#f7d2b4', '#ffc890', '#5db4b4', '#1f5f80', '#f0d3c4', 1.9, 1.05, 0.05, 0.1],
+  [8.2, '#3f84c9', '#cfe4ef', '#fff0d8', '#54c4be', '#12597f', '#f4f7fa', 2.9, 1, 0, 0],
+  [12.5, '#337bc4', '#c9e2f0', '#fff6e8', '#52c8c2', '#0f5880', '#f8fafc', 3.2, 1, 0, 0],
+  [15.8, '#3f82c4', '#d6e4e8', '#fff0d2', '#55c2bb', '#135a7c', '#f6f5f2', 3, 1, 0, 0],
+  [17.2, '#5e87bd', '#fbd6a4', '#ffbf7a', '#63aca6', '#1f5a76', '#f6d6b8', 2.7, 1, 0.05, 0.1],
+  [18.2, '#46598f', '#fba878', '#ff8f52', '#58868f', '#27496a', '#d99a8c', 1.8, 1.5, 0.8, 0.45],
+  [18.85, '#283767', '#b87a86', '#e58a80', '#3a6a7c', '#173554', '#7d6480', 0.5, 2.2, 1, 0.62],
+  [20, '#0d1838', '#2a3c66', '#c2cdf2', '#1f5a6d', '#0b263e', '#222f52', 1.4, 3.4, 1, 0.66],
+  [22, '#0a1330', '#22335a', '#c2cdf2', '#1c5568', '#0a2238', '#1b2747', 1.5, 3.6, 1, 0.6],
+  [24, '#0a1330', '#22335a', '#c2cdf2', '#1c5568', '#0a2238', '#1b2747', 1.5, 3.6, 1, 0.3],
 ];
 const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as RGB;
 const TABLE = KEYS.map(([h, ...v]) => ({ h, colors: v.slice(0, COLORS.length).map((c) => rgb(c as string)), powers: v.slice(COLORS.length) as number[] }));
@@ -36,9 +37,10 @@ export function lightAt(hour: number): Light {
   ]) as Light;
 }
 
-/** Where the light comes from: the sun from 5:30 to 18:54, the moon for the rest, both east to west. */
+/** Where the light comes from: the sun from 5:24 to 18:51, the moon for the rest, both east to west. */
 export function lightFrom(hour: number): RGB {
-  const h = ((hour % 24) + 24) % 24, day = h >= 5.5 && h < 18.9;
-  const t = day ? (h - 5.5) / 13.4 : ((h + 24 - 18.9) % 24) / 10.6, a = Math.PI * (0.14 + 0.72 * t);
-  return [Math.cos(a) * 24, 9 + Math.sin(a) * 17, 11];
+  const h = ((hour % 24) + 24) % 24, day = h >= 5.4 && h < 18.85;
+  const t = day ? (h - 5.4) / 13.45 : ((h + 24 - 18.85) % 24) / 10.55, a = Math.PI * (0.06 + 0.88 * t), up = Math.sin(a);
+  const x = Math.cos(a) * 0.95, y = 0.12 + up * 0.92, z = 0.52, l = Math.hypot(x, y, z);
+  return [x / l, y / l, z / l];
 }
