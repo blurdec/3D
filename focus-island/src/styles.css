@@ -1,0 +1,96 @@
+:root {
+  --paper: #fffaf1;
+  --ink: #34495a;
+  --soft: #66798a;
+  --line: #e9e0d0;
+  --dim: #cfc6b4;
+  --well: #f4ecdd;
+  --leaf: #a9dba1;
+  --leaf-edge: #7fbd7c;
+  --leaf-ink: #1f4632;
+  --rest: #ffd2b0;
+  --rest-edge: #e9a678;
+  --rest-ink: #6b3a1c;
+  --shade: rgb(60 80 110 / .18);
+  --out: cubic-bezier(.23, 1, .32, 1);
+  --gap: max(16px, env(safe-area-inset-left));
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { font: 500 16px/1.5 Kodchasan, system-ui, sans-serif; color: var(--ink); background: linear-gradient(#bfe5f2, #fdf0e2 52%, #a4dbe2 52%, #7cc6d4); -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #4d8fc4; outline-offset: 2px; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* ---- timer ---- */
+.panel, .sheet, .toast { background: var(--paper); color: var(--ink); box-shadow: 0 10px 34px var(--shade); transition: background-color 1.2s, color 1.2s; }
+.panel { position: fixed; left: var(--gap); top: 50%; translate: 0 -50%; width: 304px; padding: 20px 22px 22px; border-radius: 30px; display: grid; gap: 12px; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.top h1 { font-size: 20px; font-weight: 700; line-height: 1.4; }
+.cycle { display: flex; list-style: none; padding: 0; color: var(--dim); }
+.cycle svg { width: 22px; height: 22px; }
+.cycle .done { color: #58a86f; }
+.cycle .done .leaf, .cycle .done use { fill: var(--leaf); }
+.cycle .now { color: #8cc58f; }
+.clock { display: flex; justify-content: center; font-weight: 700; font-size: 76px; line-height: 1; padding: 2px 0 4px; }
+.clock.long { font-size: 62px; }
+.clock span { width: .71em; text-align: center; }
+.clock:not(.long) span:nth-child(3), .clock.long span:nth-child(4) { width: .34em; }
+.clock span:empty { display: none; }
+[data-status="paused"] .clock { opacity: .5; }
+.task { width: 100%; height: 46px; padding: 0 16px; border: 0; border-radius: 16px; background: var(--well); text-align: center; text-overflow: ellipsis; transition: background-color 1.2s; }
+.task::placeholder { color: var(--soft); opacity: 1; }
+.actions { display: flex; gap: 10px; }
+.btn { flex: 1; height: 50px; border-radius: 18px; font-weight: 700; white-space: nowrap; background: var(--well); box-shadow: inset 0 -3px 0 var(--line); transition: transform 140ms var(--out), box-shadow 140ms var(--out); }
+.btn.main { flex: 1.6; background: var(--leaf); color: var(--leaf-ink); box-shadow: inset 0 -4px 0 var(--leaf-edge); }
+.panel:not([data-phase="focus"]) .btn.main { background: var(--rest); color: var(--rest-ink); box-shadow: inset 0 -4px 0 var(--rest-edge); }
+.btn:active { transform: translateY(2px) scale(.985); box-shadow: inset 0 -1px 0 var(--line); }
+
+/* ---- corner buttons and their sheets ---- */
+.tools { position: fixed; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.tool { width: 46px; height: 46px; border-radius: 17px; display: grid; place-items: center; background: var(--paper); box-shadow: 0 5px 16px var(--shade); transition: transform 140ms var(--out), background-color 1.2s, color 1.2s; }
+.tool:active { transform: scale(.95); }
+.sheet { position: fixed; inset: calc(max(14px, env(safe-area-inset-top)) + 58px) max(14px, env(safe-area-inset-right)) auto auto; width: 320px; max-height: calc(100dvh - 90px); overflow: auto; padding: 20px 22px; border: 0; border-radius: 26px; transform-origin: 85% 0; opacity: 0; transform: translateY(-6px) scale(.97); transition: opacity 180ms var(--out), transform 180ms var(--out), display 180ms allow-discrete, overlay 180ms allow-discrete, background-color 1.2s; }
+.sheet:popover-open { opacity: 1; transform: none; }
+@starting-style { .sheet:popover-open { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.sheet h2 { font-size: 18px; line-height: 1.4; margin-bottom: 12px; }
+.hint { color: var(--soft); font-size: 14px; margin-top: 10px; text-wrap: balance; }
+.stepper { display: grid; grid-template-columns: 1fr 40px 56px 40px auto; align-items: center; gap: 6px; padding: 5px 0; }
+.stepper button { height: 40px; border-radius: 14px; background: var(--well); font-size: 20px; font-weight: 700; line-height: 1; transition: transform 140ms var(--out); }
+.stepper button:active { transform: scale(.94); }
+.stepper button:disabled { opacity: .4; cursor: default; }
+.stepper input { height: 40px; width: 100%; border: 0; border-radius: 12px; background: none; text-align: center; font-weight: 700; font-size: 18px; appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+.stepper span { color: var(--soft); font-size: 14px; }
+
+/* ---- messages ---- */
+.toast { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(420px, calc(100vw - 260px)); padding: 11px 20px; border-radius: 20px; display: flex; align-items: center; gap: 14px; opacity: 0; transform: translate(-50%, -14px); pointer-events: none; transition: opacity 220ms var(--out), transform 220ms var(--out), background-color 1.2s, color 1.2s; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { font-weight: 700; padding: 6px 12px; margin: -4px -8px -4px 0; border-radius: 12px; background: var(--well); white-space: nowrap; }
+
+/* ---- phones held upright: the timer sits at the bottom, the island above it ---- */
+@media (max-width: 760px) and (orientation: portrait) {
+  .panel { inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px; width: auto; translate: none; padding: 14px 18px 18px; gap: 10px; border-radius: 28px; }
+  .clock { font-size: 68px; padding: 0; }
+  .clock.long { font-size: 60px; }
+  .sheet { inset: auto 12px max(12px, env(safe-area-inset-bottom)) 12px; width: auto; border-radius: 28px; transform-origin: 50% 100%; transform: translateY(12px); }
+  @starting-style { .sheet:popover-open { transform: translateY(12px); } }
+  .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px); max-width: calc(100vw - 24px); }
+}
+/* ---- phones on their side ---- */
+@media (max-height: 460px) {
+  .panel { width: 270px; padding: 12px 18px 16px; gap: 8px; border-radius: 24px; }
+  .clock { font-size: 56px; padding: 0; }
+  .clock.long { font-size: 50px; }
+  .task { height: 40px; }
+  .btn { height: 44px; border-radius: 15px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover, .tool:hover { filter: brightness(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 1ms !important; }
+}
