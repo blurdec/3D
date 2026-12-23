@@ -11,7 +11,7 @@ export const RANGE: Record<Phase, readonly [min: number, max: number, usual: num
   focus: [1, 120, 25], short: [1, 60, 5], long: [1, 60, 15],
 };
 
-export const debug = typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === '1';
+export const debug = typeof location !== 'undefined' && (new URLSearchParams(location.search).get('debug') === '1' || location.hash === '#debug');
 /** Test mode has its own save, so five-second rounds never reach the real island. */
 export const KEY = debug ? 'focus-island:debug' : 'focus-island';
 
