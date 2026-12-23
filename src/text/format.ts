@@ -43,6 +43,13 @@ export const formatClock = (time: number) => clock(time, false);
 const dayMonth = (time: number) => date({ day: 'numeric', month: 'long' }).format(time);
 /** Day and month in short, for rows that are not grouped by day. */
 export const formatShortDay = (time: number) => date({ day: 'numeric', month: 'short' }).format(time);
+/** The same with the year, for events of long ago. */
+export function formatDate(time: number): string {
+  const parts = date({ day: 'numeric', month: 'short', year: 'numeric' });
+  if (!thai()) return parts.format(time);
+  const { day, month, year } = Object.fromEntries(parts.formatToParts(time).map((p) => [p.type, p.value]));
+  return `${day} ${month} ${year}`;
+}
 /** Day and time without the year, for the time strip. */
 export const formatMoment = (time: number) => `${dayMonth(time)} ${formatClock(time)}`;
 
@@ -65,7 +72,12 @@ export function formatAgo(time: number, now: number): string {
   if (minutes < 1) return words.format(0, 'second');
   if (minutes < 60) return words.format(-minutes, 'minute');
   const hours = Math.floor(minutes / 60);
-  return hours < 24 ? words.format(-hours, 'hour') : words.format(-Math.floor(hours / 24), 'day');
+  if (hours < 24) return words.format(-hours, 'hour');
+  const days = Math.floor(hours / 24);
+  if (days < 60) return words.format(-days, 'day');
+  // Counted, not named: "last year" would be wrong for an event of 21 months ago.
+  const counted = new Intl.RelativeTimeFormat(locale(), { numeric: 'always' });
+  return days < 366 ? counted.format(-Math.min(11, Math.round(days / 30.44)), 'month') : counted.format(-Math.floor(days / 365.25), 'year');
 }
 
 export const formatMag = (mag: number | null) => (mag === null ? '–' : number(shownMag(mag), 1));

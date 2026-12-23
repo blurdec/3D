@@ -3,7 +3,7 @@ import { t } from '../i18n';
 import { el } from './dom';
 import { icon } from './icons';
 
-export const VIEWS: readonly View[] = ['world', 'near', 'strong', 'felt'];
+export const VIEWS: readonly View[] = ['world', 'near', 'strong', 'felt', 'past'];
 
 export function mountViews(root: HTMLElement, current: View, onChange: (view: View) => void): void {
   root.replaceChildren(...VIEWS.map((view) => {
@@ -16,4 +16,7 @@ export function mountViews(root: HTMLElement, current: View, onChange: (view: Vi
     });
     return button;
   }));
+  // On a phone the views are a row that scrolls sideways, and the chosen one can be outside it.
+  const chosen = root.querySelector<HTMLElement>('[aria-current]');
+  if (chosen && root.scrollWidth > root.clientWidth) root.scrollLeft = chosen.offsetLeft - (root.clientWidth - chosen.offsetWidth) / 2;
 }

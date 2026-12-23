@@ -5,7 +5,7 @@ export type Period = 'day' | 'week' | 'month';
 /** 0 means every size, including events with no magnitude yet. */
 export type MinMag = 0 | 1 | 2.5 | 4.5 | 6;
 /** Which events the list and the globe show, and which one comes first. */
-export type View = 'world' | 'near' | 'strong' | 'felt';
+export type View = 'world' | 'near' | 'strong' | 'felt' | 'past';
 export interface Filter {
   period: Period;
   minMag: MinMag;
@@ -45,6 +45,7 @@ export function strongest(quakes: Quake[]): Quake | null {
 export function arrange(quakes: Quake[], view: View): Quake[] {
   switch (view) {
     case 'world':
+    case 'past':
       return quakes;
     case 'near':
       return quakes.filter((q) => thaiDistance(q) <= NEAR_KM).sort((a, b) => thaiDistance(a) - thaiDistance(b));

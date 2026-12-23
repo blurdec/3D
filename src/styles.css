@@ -115,7 +115,7 @@ h1 { font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
 .event:focus-visible { outline-offset: -3px; }
 .event-mag { font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .event-place, .event-facts { display: grid; }
-.event-place { overflow-wrap: anywhere; font-size: 0.9375rem; }
+.event-place { overflow-wrap: break-word; font-size: 0.9375rem; }
 .event-place strong { font-weight: 700; }
 .event-place span, .event-facts { font-size: 0.8125rem; color: var(--quiet); }
 .event-facts { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.6; }
@@ -124,7 +124,7 @@ h1 { font-size: 1.125rem; line-height: 1.35; font-weight: 700; }
 .more:hover { background: var(--chosen); }
 .empty { display: grid; gap: 0.2rem; padding: 0.9rem 0.8rem; color: var(--quiet); font-size: 0.9375rem; }
 .empty strong { color: var(--ink); }
-.near-note { padding: 0.4rem 0.8rem 0.6rem; font-size: 0.8125rem; line-height: 1.55; color: var(--quiet); }
+.view-note { padding: 0.4rem 0.8rem 0.6rem; font-size: 0.8125rem; line-height: 1.55; color: var(--quiet); }
 
 .status { padding: 0.55rem 1.55rem 0.5rem; margin-right: 1px; font-size: 0.8125rem; color: var(--quiet); border-top: 1px solid var(--line); }
 .status[data-kind='stale'], .status[data-kind='failed'] {
@@ -191,6 +191,7 @@ select:hover { border-color: #a9babd; background-color: #fff; }
 }
 .tooltip strong { font-size: 1rem; font-weight: 700; }
 .tooltip span:last-child { opacity: 0.8; }
+.controls [aria-pressed='true'] { background: #0b6f86; border-color: #0b6f86; color: #fff; }
 .controls { position: absolute; z-index: 2; left: 1.6rem; bottom: calc(var(--dock, 7rem) + var(--gap) + 0.9rem); display: grid; gap: 0.45rem; }
 
 /* --- The time card: what is counted, how it is coloured, and every event in the order it happened --- */
@@ -205,6 +206,7 @@ select:hover { border-color: #a9babd; background-color: #fff; }
 .legend > span { display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
 .scale-bar { width: 7rem; height: 0.55rem; border-radius: 99px; background: linear-gradient(90deg, rgb(232 105 63 / 0.15), #e8693f 14%, #d94c31 30%, #c1322a 48%, #9c1b27 66%, #701024 84%, #42071b); }
 .ripple { display: grid; place-items: center; width: 1rem; height: 1rem; border: 1.500px solid #c1322a; border-radius: 50%; }
+.plate-line { width: 1.3rem; height: 2px; border-radius: 2px; background: #0b6f86; }
 .ripple::before { content: ''; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #c1322a; }
 .timeline { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: start; margin-top: 0.55rem; }
 .play { background: var(--ink); border-color: var(--ink); color: #fff; }
@@ -227,6 +229,11 @@ select:hover { border-color: #a9babd; background-color: #fff; }
 }
 .marks { position: relative; height: 1.3rem; font-size: 0.75rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .marks span { position: absolute; top: 0.15rem; translate: -50% 0; }
+
+/* Past events have no period to choose and no time strip. */
+.past :is(.filters, .timeline) { display: none; }
+.past .dock { align-items: center; padding-block: 0.7rem 0.75rem; }
+.past .legend { align-self: center; }
 
 /* --- Numbers beside the globe. The details of a chosen event take their place. --- */
 .stats { z-index: 3; align-self: start; justify-self: end; display: grid; gap: 0.6rem; width: 12.500rem; margin: 5.200rem var(--gap) 0; }
@@ -252,6 +259,7 @@ select:hover { border-color: #a9babd; background-color: #fff; }
 .card-place p { font-size: 0.9375rem; line-height: 1.45; }
 .card-place .card-time { margin-top: 0.3rem; font-size: 0.875rem; }
 .ago, .zone { color: var(--quiet); }
+.card-place .card-note { margin-top: 0.4rem; line-height: 1.5; }
 .card dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem 1rem; margin: 0.7rem 0; padding: 0.7rem 0; border-block: 1px solid var(--line); }
 .card .wide { grid-column: 1 / -1; }
 .card dt { font-size: 0.8125rem; line-height: 1.4; color: var(--quiet); }
@@ -281,7 +289,7 @@ dialog p { margin-top: 0.8rem; line-height: 1.65; }
   .views button { min-height: 2.15rem; }
   .events { border-top: 1px solid var(--line); }
   .events h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .near-note { padding-top: 0.6rem; }
+  .view-note { padding-top: 0.6rem; }
   /* The time of the data and the way to more about it share the last row. */
   .status { grid-row: 5; align-self: center; padding: 0.55rem 3.900rem 0.55rem 1.55rem; }
   .status[data-kind='stale'], .status[data-kind='failed'] { grid-row: 4; }
@@ -303,6 +311,10 @@ dialog p { margin-top: 0.8rem; line-height: 1.65; }
   .card-place .card-time { margin-top: 0.15rem; font-size: 0.8125rem; }
   .card dl { gap: 0.2rem 1rem; margin: 0.35rem 0 0; padding: 0.35rem 0; }
   .card dl > :last-child { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; }
+  /* A past event has a line about what it did. Its coordinates give way to it, and are one click away at USGS. */
+  .card-place .card-note { margin-top: 0.25rem; font-size: 0.875rem; line-height: 1.4; }
+  .card-place:has(.card-note) + dl > .roomy { display: none; }
+  .past .reading { max-width: 22rem; }
   /* The link to USGS stays in sight when a long name makes the card scroll. */
   .card-foot { position: sticky; bottom: 0; margin-bottom: -0.6rem; padding: 0.4rem 0 0.6rem; background: var(--panel); }
 }
@@ -324,7 +336,7 @@ dialog p { margin-top: 0.8rem; line-height: 1.65; }
   .brand { padding: 0.8rem 7.500rem 0.6rem 1rem; margin: 0; min-height: 4.300rem; background: linear-gradient(#dde8e9, var(--paper)); }
   h1 { font-size: 1.0625rem; }
   .caution { font-size: 0.75rem; }
-  .views { display: flex; gap: 0.4rem; padding: 0.2rem 1rem 0.6rem; overflow-x: auto; scrollbar-width: none; }
+  .views { position: relative; display: flex; gap: 0.4rem; padding: 0.2rem 1rem 0.6rem; overflow-x: auto; scrollbar-width: none; }
   .views button { flex: none; gap: 0.45rem; min-height: 2.75rem; padding: 0 1rem 0 0.75rem; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 0.9375rem; }
   .views [aria-current] { background: var(--ink); border-color: var(--ink); color: #fff; }
   .views [aria-current] .icon { color: #fff; }
@@ -340,6 +352,8 @@ dialog p { margin-top: 0.8rem; line-height: 1.65; }
   /* Rows fade out as they pass under the globe. */
   .stage::after { content: ''; position: absolute; inset: 100% 0 auto; height: 1rem; background: linear-gradient(#e0eaeb, rgb(224 234 235 / 0)); pointer-events: none; }
   .controls { inset: 0.4rem 0.9rem auto auto; }
+  /* The card covers the lower part of the map, so the buttons lie side by side above it. Plus stays where it was. */
+  .app:not(.no-globe):has(#card:not([hidden])) .controls { grid-auto-flow: column; direction: rtl; }
   .dock { inset: auto 0.6rem 0.5rem; padding: 0.6rem 1rem 0.2rem; border-radius: 20px; column-gap: 0.8rem; }
   .dock { grid-template-columns: minmax(0, 1fr) auto; }
   .reading { min-width: 0; }

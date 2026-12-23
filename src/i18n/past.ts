@@ -1,0 +1,88 @@
+import type { Lang } from '.';
+
+/** A name, and one line on what the event did in Thailand. */
+type Text = readonly [name: string, note: string];
+
+/** The notes follow what USGS writes about each event. For Chiang Rai in 2014, they follow the reports on ReliefWeb. */
+export const PAST_TEXTS: Record<string, Record<Lang, Text>> = {
+  us7000pn9s: {
+    th: ['มัณฑะเลย์ เมียนมา', 'มีผู้เสียชีวิตและอาคารเสียหายในกรุงเทพฯ และภาคเหนือของไทย'],
+    en: ['Mandalay, Myanmar', 'People died and buildings were damaged in Bangkok and northern Thailand.'],
+    zh: ['缅甸曼德勒', '曼谷和泰国北部有人遇难，建筑受损。'],
+    ja: ['ミャンマー、マンダレー', 'バンコクとタイ北部で死者が出て、建物にも被害がありました。'],
+    ko: ['미얀마 만달레이', '방콕과 태국 북부에서 사망자가 나오고 건물이 파손되었습니다.'],
+    id: ['Mandalay, Myanmar', 'Ada korban jiwa dan gedung rusak di Bangkok dan Thailand utara.'],
+    es: ['Mandalay, Myanmar', 'Hubo muertos y edificios dañados en Bangkok y el norte de Tailandia.'],
+    fr: ['Mandalay, Myanmar', 'Des morts et des immeubles endommagés à Bangkok et dans le nord de la Thaïlande.'],
+  },
+  us70006ara: {
+    th: ['ไซยะบุรี ลาว', 'อาคารบางส่วนเสียหายที่บ่อเกลือและเฉลิมพระเกียรติ จังหวัดน่าน'],
+    en: ['Sainyabuli, Laos', 'Some buildings were damaged in Nan province, Thailand.'],
+    zh: ['老挝沙耶武里', '泰国难府有部分建筑受损。'],
+    ja: ['ラオス、サイニャブリー', 'タイのナーン県で一部の建物に被害がありました。'],
+    ko: ['라오스 사이냐불리', '태국 난 지역에서 일부 건물이 파손되었습니다.'],
+    id: ['Sainyabuli, Laos', 'Beberapa bangunan rusak di Provinsi Nan, Thailand.'],
+    es: ['Sainyabuli, Laos', 'Algunos edificios sufrieron daños en la provincia tailandesa de Nan.'],
+    fr: ['Sainyabuli, Laos', 'Quelques bâtiments endommagés dans la province de Nan, en Thaïlande.'],
+  },
+  usb000qack: {
+    th: ['เชียงราย ไทย', 'ศูนย์กลางอยู่ในไทย บ้าน วัด โรงเรียน และถนนเสียหาย มีผู้เสียชีวิต 1 คน'],
+    en: ['Chiang Rai, Thailand', 'Centred inside Thailand. Homes, temples, schools and roads were damaged, and one person died.'],
+    zh: ['泰国清莱', '震中在泰国境内。房屋、寺庙、学校和道路受损，1 人遇难。'],
+    ja: ['タイ、チエンラーイ', '震央はタイ国内。家屋、寺院、学校、道路に被害があり、1人が亡くなりました。'],
+    ko: ['태국 치앙라이', '진앙이 태국 안에 있었습니다. 집, 사원, 학교, 도로가 파손되고 1명이 숨졌습니다.'],
+    id: ['Chiang Rai, Thailand', 'Pusatnya di dalam Thailand. Rumah, kuil, sekolah, dan jalan rusak, dan satu orang meninggal.'],
+    es: ['Chiang Rai, Tailandia', 'Con epicentro en Tailandia. Dañó casas, templos, escuelas y carreteras, y murió una persona.'],
+    fr: ['Chiang Rai, Thaïlande', 'Épicentre en Thaïlande. Maisons, temples, écoles et routes endommagés, et un mort.'],
+  },
+  'official20120411083836720_20': {
+    th: ['ทะเลทางตะวันตกของสุมาตรา', 'รู้สึกได้ในไทยและอีกหลายประเทศ เกิดสึนามิขนาดเล็ก'],
+    en: ['West of Sumatra, Indonesia', 'Felt in Thailand and many other countries. The tsunami was small.'],
+    zh: ['印度尼西亚苏门答腊以西', '泰国和许多国家有感，海啸较小。'],
+    ja: ['インドネシア、スマトラ島の西', 'タイをはじめ多くの国で揺れを感じました。津波は小さなものでした。'],
+    ko: ['인도네시아 수마트라 서쪽', '태국과 여러 나라에서 느꼈습니다. 쓰나미는 작았습니다.'],
+    id: ['Barat Sumatra, Indonesia', 'Terasa di Thailand dan banyak negara lain. Tsunaminya kecil.'],
+    es: ['Oeste de Sumatra, Indonesia', 'Se sintió en Tailandia y en muchos otros países. El tsunami fue pequeño.'],
+    fr: ['Ouest de Sumatra, Indonésie', 'Ressenti en Thaïlande et dans beaucoup d’autres pays. Le tsunami a été faible.'],
+  },
+  usp000hyfx: {
+    th: ['ท่าขี้เหล็ก เมียนมา', 'มีผู้เสียชีวิต 1 คนในภาคเหนือของไทย แม่สายสั่นแรง และรู้สึกได้ถึงกรุงเทพฯ'],
+    en: ['Tachileik, Myanmar', 'One person died in northern Thailand. Strong in Mae Sai, and felt as far as Bangkok.'],
+    zh: ['缅甸大其力', '泰国北部 1 人遇难。湄赛震感强烈，曼谷也有感。'],
+    ja: ['ミャンマー、タチレク', 'タイ北部で1人が亡くなりました。メーサイで強く揺れ、バンコクでも感じました。'],
+    ko: ['미얀마 타칠레익', '태국 북부에서 1명이 숨졌습니다. 매사이에서 강했고 방콕에서도 느꼈습니다.'],
+    id: ['Tachileik, Myanmar', 'Satu orang meninggal di Thailand utara. Kuat di Mae Sai dan terasa sampai Bangkok.'],
+    es: ['Tachileik, Myanmar', 'Murió una persona en el norte de Tailandia. Fue fuerte en Mae Sai y se sintió hasta en Bangkok.'],
+    fr: ['Tachileik, Myanmar', 'Un mort dans le nord de la Thaïlande. Fort à Mae Sai et ressenti jusqu’à Bangkok.'],
+  },
+  usp000fc2v: {
+    th: ['บ่อแก้ว ลาว', 'อาคารในเชียงรายและเชียงแสนเสียหายเล็กน้อย รู้สึกได้ถึงกรุงเทพฯ'],
+    en: ['Bokeo, Laos', 'Minor damage in Chiang Rai and Chiang Saen. Felt as far as Bangkok.'],
+    zh: ['老挝博胶', '清莱和清盛有轻微损坏，曼谷也有感。'],
+    ja: ['ラオス、ボーケーオ', 'チエンラーイとチエンセーンで軽い被害がありました。バンコクでも感じました。'],
+    ko: ['라오스 보께오', '치앙라이와 치앙센에서 가벼운 피해가 있었고 방콕에서도 느꼈습니다.'],
+    id: ['Bokeo, Laos', 'Kerusakan ringan di Chiang Rai dan Chiang Saen. Terasa sampai Bangkok.'],
+    es: ['Bokeo, Laos', 'Daños leves en Chiang Rai y Chiang Saen. Se sintió hasta en Bangkok.'],
+    fr: ['Bokeo, Laos', 'Dégâts légers à Chiang Rai et Chiang Saen. Ressenti jusqu’à Bangkok.'],
+  },
+  'official20041226005853450_30': {
+    th: ['สุมาตรา–อันดามัน', 'สึนามิซัดชายฝั่งอันดามันของไทย มีผู้เสียชีวิตในไทยหลายพันคน'],
+    en: ['Sumatra–Andaman', 'The tsunami hit Thailand’s Andaman coast and killed thousands of people there.'],
+    zh: ['苏门答腊–安达曼', '海啸袭击泰国安达曼海岸，在泰国造成数千人遇难。'],
+    ja: ['スマトラ島沖', '津波がタイのアンダマン海沿岸を襲い、タイで数千人が亡くなりました。'],
+    ko: ['수마트라–안다만', '쓰나미가 태국 안다만 해안을 덮쳐 태국에서 수천 명이 숨졌습니다.'],
+    id: ['Sumatra–Andaman', 'Tsunami melanda pesisir Andaman Thailand dan menewaskan ribuan orang.'],
+    es: ['Sumatra–Andamán', 'El tsunami golpeó la costa tailandesa de Andamán y mató allí a miles de personas.'],
+    fr: ['Sumatra–Andaman', 'Le tsunami a frappé la côte thaïlandaise d’Andaman et y a tué des milliers de personnes.'],
+  },
+  usp0001und: {
+    th: ['กาญจนบุรี ไทย', 'ศูนย์กลางอยู่ในไทย รู้สึกได้แรงเกือบทั่วประเทศ และมีความเสียหาย'],
+    en: ['Kanchanaburi, Thailand', 'Centred inside Thailand. Felt strongly in most of the country, with some damage.'],
+    zh: ['泰国北碧', '震中在泰国境内。全国大部分地区震感强烈，并有损坏。'],
+    ja: ['タイ、カーンチャナブリー', '震央はタイ国内。国内のほとんどで強く感じ、被害もありました。'],
+    ko: ['태국 깐짜나부리', '진앙이 태국 안에 있었습니다. 전국 대부분에서 강하게 느꼈고 피해도 있었습니다.'],
+    id: ['Kanchanaburi, Thailand', 'Pusatnya di dalam Thailand. Terasa kuat di sebagian besar negeri dan menimbulkan kerusakan.'],
+    es: ['Kanchanaburi, Tailandia', 'Con epicentro en Tailandia. Se sintió con fuerza en casi todo el país y causó daños.'],
+    fr: ['Kanchanaburi, Thaïlande', 'Épicentre en Thaïlande. Fortement ressenti dans presque tout le pays, avec des dégâts.'],
+  },
+};

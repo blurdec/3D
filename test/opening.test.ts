@@ -23,6 +23,10 @@ test('a linked event decides where the globe goes', () => {
   expect(opening({ ...usual, view: 'near', event: 'us7000pn9s' })).toBe('stay');
 });
 
+test('the past view shows one event, so nothing plays first', () => {
+  expect(opening({ ...usual, view: 'past' })).toBe('stay');
+});
+
 test('nothing plays by itself for people who asked for less motion', () => {
   expect(opening({ ...usual, calm: true })).toBe('stay');
 });

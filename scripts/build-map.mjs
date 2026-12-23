@@ -5,6 +5,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { feature } from 'topojson-client';
+import { pack, simplify } from './lines.mjs';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('Give the folder that holds ne_10m_admin_1_states_provinces.shp');
@@ -95,33 +96,6 @@ function areaKm2(ring) {
     sum += (ring[i][0] - ring[i - 1][0]) * RAD * (2 + Math.sin(ring[i - 1][1] * RAD) + Math.sin(ring[i][1] * RAD));
   }
   return Math.abs((sum * 6371 ** 2) / 2);
-}
-
-/** Drops points that move the line by less than `tolerance` degrees (Douglas and Peucker). */
-function simplify(line, tolerance) {
-  const keep = new Uint8Array(line.length);
-  keep[0] = keep[line.length - 1] = 1;
-  const work = [[0, line.length - 1]];
-  while (work.length) {
-    const [a, b] = work.pop();
-    const wide = Math.cos(line[a][1] * RAD);
-    const [ax, ay] = [line[a][0] * wide, line[a][1]];
-    const [dx, dy] = [line[b][0] * wide - ax, line[b][1] - ay];
-    const long = dx * dx + dy * dy;
-    let far = tolerance;
-    let at = -1;
-    for (let i = a + 1; i < b; i++) {
-      const [px, py] = [line[i][0] * wide - ax, line[i][1] - ay];
-      const t = long ? Math.max(0, Math.min(1, (px * dx + py * dy) / long)) : 0;
-      const away = Math.hypot(px - t * dx, py - t * dy);
-      if (away > far) [far, at] = [away, i];
-    }
-    if (at !== -1) {
-      keep[at] = 1;
-      work.push([a, at], [at, b]);
-    }
-  }
-  return line.filter((_, i) => keep[i]);
 }
 
 /** The point deepest inside a polygon: where a name fits best. */
@@ -215,27 +189,6 @@ function innerBorders(shapes, countryOf) {
   for (const [id, ways] of next) if (ways.length !== 2) walk(id);
   for (const id of next.keys()) walk(id);
   return lines;
-}
-
-/** Lines as variable-length whole numbers: point count, then the step from the point before, in thousandths of a degree. */
-function pack(lines) {
-  const bytes = [];
-  const put = (n) => {
-    for (; n > 127; n = Math.floor(n / 128)) bytes.push((n % 128) | 128);
-    bytes.push(n);
-  };
-  const signed = (n) => put(n < 0 ? -2 * n - 1 : 2 * n);
-  let [x, y] = [0, 0];
-  for (const line of lines) {
-    put(line.length);
-    for (const [lon, lat] of line) {
-      const [px, py] = [Math.round(lon * 1000), Math.round(lat * 1000)];
-      signed(px - x);
-      signed(py - y);
-      [x, y] = [px, py];
-    }
-  }
-  return Buffer.from(bytes);
 }
 
 // --- Writing ------------------------------------------------------------------------

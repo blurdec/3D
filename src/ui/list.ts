@@ -3,9 +3,9 @@ import type { View } from '../data/filter';
 import { dotRadius } from '../geo';
 import { t } from '../i18n';
 import { thaiDistance } from '../near';
+import { quakeName } from '../past';
 import { quakeColor } from '../shaking';
-import { formatClock, formatCount, formatDay, formatDepth, formatKm, formatMag, formatShortDay } from '../text/format';
-import { placeParts } from '../text/place';
+import { formatClock, formatCount, formatDate, formatDay, formatDepth, formatKm, formatMag, formatShortDay } from '../text/format';
 import { el, glow } from './dom';
 import { growWindow, windowFor, type ListWindow } from './window';
 
@@ -158,11 +158,16 @@ export class EventList {
         return [formatShortDay(quake.time), formatClock(quake.time)];
       case 'felt':
         return [t().people(formatCount(quake.felt)), formatShortDay(quake.time)];
+      case 'past':
+        return [formatDate(quake.time), ''];
     }
   }
 
   private button(quake: Quake): HTMLElement {
-    const { name, offset } = placeParts(quake.place);
+    const { name, offset } = quakeName(quake);
+    const away = thaiDistance(quake);
+    // Past events have a name of their own, which leaves room for how far from Thailand they were.
+    const under = this.sort !== 'past' ? offset : away === 0 ? t().insideThailand : t().fromThailand(formatKm(away));
     const [first, second] = this.facts(quake);
     return el('button', {
       type: 'button', class: 'event', 'data-id': quake.id,
@@ -171,8 +176,8 @@ export class EventList {
     },
       glow(quakeColor(quake), Math.min(30, 9 + dotRadius(quake.mag) * 1.7)),
       el('span', { class: 'event-mag' }, el('span', { class: 'unseen' }, `${t().magnitude} `), formatMag(quake.mag)),
-      el('span', { class: 'event-place' }, el('strong', {}, name), offset ? el('span', {}, offset) : null),
-      el('span', { class: 'event-facts' }, el('span', {}, first), el('span', {}, second)),
+      el('span', { class: 'event-place' }, el('strong', {}, name), under ? el('span', {}, under) : null),
+      el('span', { class: 'event-facts' }, el('span', {}, first), second ? el('span', {}, second) : null),
     );
   }
 }

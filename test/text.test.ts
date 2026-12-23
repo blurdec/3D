@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setLang } from '../src/i18n';
 import {
-  formatAgo, formatClock, formatCoordinates, formatDay, formatDepth, formatKm, formatMag, formatMoment, formatRough, formatTime, zoneName,
+  formatAgo, formatClock, formatCoordinates, formatDate, formatDay, formatDepth, formatKm, formatMag, formatMoment, formatRough, formatTime, zoneName,
 } from '../src/text/format';
 import { placeLine, placeParts } from '../src/text/place';
 
@@ -123,5 +123,23 @@ describe('formatCoordinates', () => {
   it('rounds the way the USGS event page does', () => {
     expect(formatCoordinates(147.6085, 44.0264)).toBe('44.026° เหนือ, 147.609° ตะวันออก');
     expect(formatCoordinates(-23.2279, -60.9289)).toBe('60.929° ใต้, 23.228° ตะวันตก');
+  });
+});
+
+describe('events of long ago', () => {
+  const now = Date.UTC(2026, 11, 23);
+  it('are counted in months and years', () => {
+    expect(formatAgo(Date.UTC(2026, 11, 3), now)).toBe('20 วันที่ผ่านมา');
+    expect(formatAgo(Date.UTC(2026, 7, 15), now)).toBe('4 เดือนที่ผ่านมา');
+    expect(formatAgo(Date.UTC(2025, 11, 23), now)).toBe('11 เดือนที่ผ่านมา');
+    expect(formatAgo(Date.UTC(2026, 9, 23), now)).toBe('2 เดือนที่ผ่านมา');
+    // "Last year" would be wrong for an event of 2025 once it is 2027.
+    expect(formatAgo(Date.UTC(2025, 2, 28), Date.UTC(2027, 0, 5))).toBe('1 ปีที่แล้ว');
+    expect(formatAgo(Date.UTC(2004, 11, 26), now)).toBe('21 ปีที่แล้ว');
+  });
+  it('show their year', () => {
+    expect(formatDate(Date.UTC(2004, 11, 26, 0, 58))).toBe('26 ธ.ค. 2547');
+    setLang('en', 'Asia/Bangkok');
+    expect(formatDate(Date.UTC(2004, 11, 26, 0, 58))).toBe('26 Dec 2004');
   });
 });

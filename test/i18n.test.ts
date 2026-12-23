@@ -21,5 +21,10 @@ describe.each(LANGS.map(({ code }) => code))('texts in %s', (code) => {
     expect(links(texts.aboutText)).toEqual(links(TEXTS.th.aboutText));
     expect(links(texts.nearNote)).toEqual(['tmd']);
   });
+  it('says where the plates and the past events come from', () => {
+    expect(links(texts.aboutText)).toContain('plates');
+    expect(texts.pastFrom('23 December')).toContain('USGS');
+    expect(texts.aboutText.join(' ')).toMatch(/7[.,]9/);
+  });
   it('says plainly that this is not a warning system', () => expect(texts.caution.length).toBeGreaterThan(8));
 });

@@ -139,6 +139,28 @@ void main() {
   gl_FragColor = vec4(uColor, uOpacity);
 }`;
 
+/** Lines wider than a pixel: one flat strip per piece, turned to face the camera. */
+export const plateVertex = /* glsl */ `
+uniform vec3 uCamera;
+uniform vec2 uView;
+uniform float uWidth;
+attribute vec3 aFrom;
+attribute vec3 aTo;
+varying float vFacing;
+void main() {
+  mat4 toScreen = projectionMatrix * viewMatrix;
+  vec4 a = toScreen * vec4(aFrom, 1.0);
+  vec4 b = toScreen * vec4(aTo, 1.0);
+  vec2 way = (b.xy / b.w - a.xy / a.w) * uView;
+  way /= max(length(way), 1e-5);
+  bool far = position.x > 0.0;
+  gl_Position = far ? b : a;
+  // A little longer than the piece, so no gap shows where two of them meet at an angle.
+  vec2 side = vec2(-way.y, way.x) * position.y + way * position.x * 0.5;
+  gl_Position.xy += side * uWidth / uView * gl_Position.w;
+  vFacing = dot(far ? aTo : aFrom, uCamera) - 1.0;
+}`;
+
 const play = /* glsl */ `
 uniform float uTime;
 /** Position of the replay from 0 to 1. */

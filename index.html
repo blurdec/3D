@@ -53,6 +53,7 @@
           <button type="button" class="round" data-do="in" data-label="zoomIn" data-icon="plus"></button>
           <button type="button" class="round" data-do="out" data-label="zoomOut" data-icon="minus"></button>
           <button type="button" class="round" data-do="home" data-label="goThailand" data-icon="pin"></button>
+          <button type="button" class="round" id="plates" data-do="plates" data-label="plates" data-icon="plates" aria-pressed="false"></button>
         </div>
         <section id="dock" class="dock" data-label="timeline">
           <p class="reading" aria-hidden="true"><span id="reading-label"></span><strong id="count"></strong></p>
@@ -67,7 +68,7 @@
       <p id="summary" class="unseen" role="status"></p>
       <section id="events" class="events" aria-labelledby="events-title">
         <h2 id="events-title" tabindex="-1" data-t="list"></h2>
-        <p id="near-note" class="near-note" hidden></p>
+        <p id="view-note" class="view-note" hidden></p>
         <div id="list"></div>
       </section>
       <div id="status" class="status" role="status"></div>

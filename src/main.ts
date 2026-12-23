@@ -14,9 +14,10 @@ import { readLink, writeLink } from './link';
 import countries from './map/countries.json';
 import { NEAR_KM, nearestProvince } from './near';
 import { opening } from './opening';
-import { formatClock, formatKm, formatMag, formatShortDay } from './text/format';
+import { PAST, PAST_FROM, quakeName } from './past';
+import { formatClock, formatCount, formatDate, formatKm, formatMag, formatShortDay } from './text/format';
 import { feedStatus, summary, type FeedState } from './text/messages';
-import { countryName, placeParts } from './text/place';
+import { countryName } from './text/place';
 import { showCard } from './ui/card';
 import { byId, el, rich } from './ui/dom';
 import { mountFilters } from './ui/filters';
@@ -54,6 +55,9 @@ let feed: Feed | null = null;
 let shown: Quake[] = [];
 /** An event from a link that the current list does not hold, for example an old one. */
 let extra: Quake | null = null;
+/** Past events cover each other on the map, so it shows one at a time: the last one chosen. */
+let pastShown: Quake = PAST[0]!;
+let plates = link.plates;
 let selected: Quake | null = null;
 let hovered: Quake | null = null;
 let globe: Globe | null = null;
@@ -111,7 +115,6 @@ function paint(): void {
     if (node instanceof HTMLButtonElement) node.title = text(node.dataset.label);
   }
   byId('about-text').replaceChildren(...t().aboutText.map((paragraph) => el('p', {}, ...rich(paragraph))));
-  byId('near-note').replaceChildren(...rich(t().nearNote));
   fillLanguages();
   mountViews(byId('views'), view, changeView);
   mountFilters(byId<HTMLFormElement>('filters'), filter, (next) => {
@@ -120,10 +123,10 @@ function paint(): void {
     remember();
   });
   mountLegend(byId('legend'));
+  byId('plate-note').hidden = !plates;
   showNote();
   setStatus(state);
-  if (feed) show(feed, false, true);
-  else if (state.kind === 'failed') clear();
+  if (view === 'past' || feed || state.kind === 'failed') showView(false);
   if (selected) openCard(selected);
   nameCountries();
   if (askedForProvinces) void nameProvinces();
@@ -135,16 +138,19 @@ function changeView(next: View): void {
   view = next;
   opened = true;
   timeline.rest();
+  extra = null;
   select(null, {});
-  if (feed) show(feed, true);
-  if (next === 'near') globe?.goThailand(true);
+  showView(true);
+  paintStatus();
+  if (next === 'past') select(PAST[0]!, { move: true, zoom: true });
+  else if (next === 'near') globe?.goThailand(true);
   else globe?.goWorld();
   remember();
 }
 
 /** Keeps the address in step with the page, so it can be copied, reloaded and shared. */
 function remember(): void {
-  const address = writeLink({ ...filter, view, event: selected?.id ?? awaited, lang: linkedLang });
+  const address = writeLink({ ...filter, view, event: selected?.id ?? awaited, lang: linkedLang, plates });
   history.replaceState(null, '', location.pathname + address);
 }
 
@@ -152,7 +158,18 @@ function remember(): void {
 
 function setStatus(next: FeedState): void {
   state = next;
+  paintStatus();
+}
+
+function paintStatus(): void {
   const root = byId('status');
+  // The past events are saved with the page, so the state of the live feed says nothing about them.
+  if (view === 'past') {
+    root.dataset.kind = 'ready';
+    document.body.removeAttribute('data-loading');
+    root.replaceChildren(el('p', {}, t().pastFrom(formatDate(PAST_FROM))));
+    return;
+  }
   root.dataset.kind = state.kind;
   document.body.toggleAttribute('data-loading', state.kind === 'loading');
   const parts: Node[] = [el('p', {}, feedStatus(state))];
@@ -171,15 +188,35 @@ function setStatus(next: FeedState): void {
 function show(next: Feed, startOver: boolean, again = false): void {
   if (next === feed && !startOver && !again) return;
   feed = next;
-  shown = arrange(filterQuakes(next.quakes, filter, next.generated), view);
+  if (view === 'past') return;
+  fill(arrange(filterQuakes(next.quakes, filter, next.generated), view), next.generated, startOver, again);
+}
 
+/** Shows what the chosen view holds now. */
+function showView(startOver: boolean): void {
+  if (view === 'past') fill(PAST, PAST_FROM, startOver, true);
+  else if (feed) show(feed, startOver, true);
+  else clear();
+}
+
+/** The title of the view, its note, and which parts of the page it needs. */
+function paintView(): void {
   byId('view-title').replaceChildren(el('span', {}, t()[view]));
-  byId('near-note').hidden = view !== 'near';
-  byId('summary').textContent = summary(filter, shown.length);
-  showStats(stats, shown, (quake) => select(quake, { move: true, zoom: true, scroll: true }));
+  const note = view === 'near' ? t().nearNote : view === 'past' ? t().pastNote : '';
+  byId('view-note').hidden = !note;
+  byId('view-note').replaceChildren(...rich(note));
+  stage.parentElement!.classList.toggle('past', view === 'past');
+}
+
+function fill(quakes: Quake[], until: number, startOver: boolean, again: boolean): void {
+  shown = quakes;
+  paintView();
+  byId('summary').textContent = view === 'past' ? `${countedText()} ${t().quakes(formatCount(shown.length))}` : summary(filter, shown.length);
+  if (view === 'past') stats.replaceChildren();
+  else showStats(stats, shown, (quake) => select(quake, { move: true, zoom: true, scroll: true }));
   if (shown.length === 0) list.showMessage(t().empty, t().emptyHint);
   else list.setQuakes(shown, view, Date.now(), startOver);
-  timeline.setQuakes(shown, filter.period, next.generated, countedText());
+  timeline.setQuakes(shown, filter.period, until, countedText());
   showOnGlobe();
 
   // USGS revises numbers, so refresh the open card. Close it when the event left the filter.
@@ -191,8 +228,10 @@ function show(next: Feed, startOver: boolean, again = false): void {
   if (awaited) void openAwaited(awaited);
 }
 
-const countedText = () =>
-  view === 'near' ? `${t().counted(filter.period)} ${t().nearRange(formatKm(NEAR_KM))}` : t().counted(filter.period);
+function countedText(): string {
+  if (view === 'past') return t().pastCounted;
+  return view === 'near' ? `${t().counted(filter.period)} ${t().nearRange(formatKm(NEAR_KM))}` : t().counted(filter.period);
+}
 
 /** Opens the event that the address asks for, from the list or else from USGS. */
 async function openAwaited(id: string): Promise<void> {
@@ -208,6 +247,7 @@ async function openAwaited(id: string): Promise<void> {
       // Open the page as if the link had named no event, unless the person has already moved on.
       link.event = null;
       opened = view !== link.view || selected !== null;
+      if (view === 'past' && !selected) select(PAST[0]!, { move: true, zoom: true });
       openGlobe();
       return;
     }
@@ -217,6 +257,12 @@ async function openAwaited(id: string): Promise<void> {
 
 function showOnGlobe(): void {
   if (!globe) return;
+  if (view === 'past') {
+    byId('ripple-note').hidden = true;
+    setInset();
+    globe.setQuakes([pastShown], { from: pastShown.time, to: PAST_FROM });
+    return openGlobe();
+  }
   if (!feed) return openGlobe();
   const to = feed.generated;
   // The key explains the ripple only while something ripples.
@@ -242,9 +288,10 @@ function openGlobe(): void {
 
 function clear(): void {
   feed = null;
+  if (view === 'past') return;
   shown = [];
   select(null, {});
-  byId('view-title').replaceChildren(el('span', {}, t()[view]));
+  paintView();
   byId('summary').textContent = '';
   stats.replaceChildren();
   list.showMessage(t().noData, '');
@@ -294,10 +341,12 @@ function select(quake: Quake | null, how: { move?: boolean; zoom?: boolean; scro
   // Chosen from the list: leave the replay, or the event might not be on the globe yet.
   if (how.zoom) timeline.rest();
   selected = quake;
-  if (extra && quake !== extra) {
-    extra = null;
+  const passed = extra !== null && quake !== extra;
+  if (passed) extra = null;
+  if (view === 'past' && quake) {
+    pastShown = quake;
     showOnGlobe();
-  }
+  } else if (passed) showOnGlobe();
   list.select(quake?.id ?? null, how.scroll === true && !narrow.matches);
   if (quake) openCard(quake);
   else card.hidden = true;
@@ -463,8 +512,8 @@ async function startGlobe(): Promise<void> {
         if (hovered) {
           tooltip.replaceChildren(
             el('strong', {}, formatMag(hovered.mag)),
-            el('span', {}, placeParts(hovered.place).name),
-            el('span', {}, `${formatShortDay(hovered.time)} ${formatClock(hovered.time)}`),
+            el('span', {}, quakeName(hovered).name),
+            el('span', {}, view === 'past' ? formatDate(hovered.time) : `${formatShortDay(hovered.time)} ${formatClock(hovered.time)}`),
           );
         }
         putTooltip();
@@ -492,6 +541,7 @@ async function startGlobe(): Promise<void> {
     if (button.dataset.do === 'in') globe.zoomBy(-0.6);
     if (button.dataset.do === 'out') globe.zoomBy(0.6);
     if (button.dataset.do === 'home') globe.goThailand();
+    if (button.dataset.do === 'plates') void showPlates(!plates);
   });
   calm.addEventListener('change', () => globe?.setCalm(calm.matches));
   nameCountries();
@@ -499,8 +549,32 @@ async function startGlobe(): Promise<void> {
   stage.classList.add('ready');
   showOnGlobe();
   if (selected) globe.select(selected, { move: true, zoom: true });
+  if (plates) void showPlates(true);
 }
 
+/** Draws the boundaries between tectonic plates, or takes them away. */
+async function showPlates(on: boolean): Promise<void> {
+  const mark = (state: boolean) => {
+    plates = state;
+    byId('plates').setAttribute('aria-pressed', String(state));
+    byId('plate-note').hidden = !state;
+    setInset();
+    remember();
+  };
+  mark(on);
+  if (!on) return globe?.showPlates(false);
+  try {
+    await globe?.loadPlates(new URL(`${import.meta.env.BASE_URL}map/plates.bin`, location.href).href);
+    globe?.showPlates(plates);
+  } catch (error) {
+    console.error(error);
+    mark(false);
+    toast(t().platesFailed);
+  }
+}
+
+// The past view always has an event open. Without one in the link, that is the newest.
+if (view === 'past') awaited = link.event ??= PAST[0]!.id;
 paint();
 // Show the page once the font is in, so the text does not change shape while someone reads it.
 const font = Promise.all(['400', '700', '800'].map((weight) => document.fonts.load(`${weight} 1rem 'LINE Seed Sans TH'`, 'กA')));

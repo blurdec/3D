@@ -14,12 +14,18 @@ export const FELT = 3;
 export const FADED = 2;
 const STRONGEST = 8;
 
+/** The formula was made from events of magnitude 5 to 7.9. Larger ones count as 7.9, or it would guess far too high. */
+const LARGEST = 7.9;
+const known = (mag: number) => Math.min(LARGEST, mag);
+export const beyondFormula = (mag: number | null) => mag !== null && mag > LARGEST;
+
 const downKm = (depth: number | null) => Math.max(2, depth ?? USUAL_DEPTH);
 /** Near a large event the shaking levels off within this distance. */
 const nearKm = (mag: number) => -0.209 + 2.042 * Math.exp(mag - 5);
 
 /** What the shader needs to work out the same formula: its constant, the near distance squared and the depth in km. */
-export const sourceTerms = (mag: number, depth: number | null) => [2.085 + 1.428 * mag, nearKm(mag) ** 2, downKm(depth)];
+export const sourceTerms = (mag: number, depth: number | null) =>
+  [2.085 + 1.428 * known(mag), nearKm(known(mag)) ** 2, downKm(depth)];
 
 /** Straight-line distance from the source to a point on the surface, `km` away along the ground. */
 function fromSource(depth: number | null, km: number): number {
@@ -29,7 +35,7 @@ function fromSource(depth: number | null, km: number): number {
 
 export function intensity(mag: number, depth: number | null, km: number): number {
   const away = fromSource(depth, km);
-  return 2.085 + 1.428 * mag - 1.402 * Math.log(Math.hypot(away, nearKm(mag))) + 0.078 * Math.log(Math.max(1, away / 50));
+  return 2.085 + 1.428 * known(mag) - 1.402 * Math.log(Math.hypot(away, nearKm(known(mag)))) + 0.078 * Math.log(Math.max(1, away / 50));
 }
 
 type Source = { mag: number | null; depth: number | null };

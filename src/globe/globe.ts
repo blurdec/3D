@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DoubleSide, Group, InstancedBufferAttribute,
-  InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, LineSegments, Matrix4, MaxEquation, Mesh, OneFactor, PerspectiveCamera,
+  InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, LineSegments, Matrix4, MaxEquation, Mesh, OneFactor, PerspectiveCamera,
   PlaneGeometry, RedFormat, RepeatWrapping, Scene, ShaderMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { lastHour } from '../data/filter';
@@ -8,10 +8,11 @@ import type { Quake } from '../data/quake';
 import { distanceKm, dotRadius, EARTH_KM, toLonLat, toUnit, type LonLat, type Unit } from '../geo';
 import { feltKm, glowKm, intensity, peak, quakeColor, STRENGTH_COLORS, strengthLevel, sourceTerms } from '../shaking';
 import { MAP, rgb } from '../theme';
+import { lineCells, unpackLines } from './lines';
 import type { DetailAnswer, DetailRequest, MapWindow } from './detail.worker';
 import { Labels, type Spot } from './labels';
 import {
-  earthFragment, earthVertex, glowFragment, glowVertex, haloFragment, haloVertex, lineFragment, lineVertex, ringFragment, ringVertex,
+  earthFragment, earthVertex, glowFragment, glowVertex, haloFragment, haloVertex, lineFragment, lineVertex, plateVertex, ringFragment, ringVertex,
 } from './shaders';
 import {
   covers, cruise, dotScale, fitDistance, flightAt, flightSeconds, isFacing, nearestLon, pickDot, spring, windowAround,
@@ -40,6 +41,9 @@ const MAX_RIPPLES = 400;
 /** From this many kilometres per pixel the detailed map takes over. */
 const DETAIL_FROM = 6;
 const DETAIL_SIZE = 2048;
+
+/** Width of a plate boundary in CSS pixels. */
+const PLATE_WIDTH = 1.8;
 
 /** Weaker shaking than this is hardly visible on the map. */
 const VISIBLE = 2.6;
@@ -124,6 +128,8 @@ export class Globe {
   private readonly plain = new Group();
   private readonly fine = new Group();
   private readonly provinces = new Group();
+  private readonly plates: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  private platesWanted = false;
   private readonly labels: Labels;
   private worker: Worker | null = null;
   private window: MapWindow | null = null;
@@ -268,6 +274,19 @@ export class Globe {
     };
     this.fine.visible = this.provinces.visible = false;
 
+    this.plates = new Mesh(
+      patch(1),
+      new ShaderMaterial({
+        ...flat,
+        side: DoubleSide,
+        vertexShader: plateVertex,
+        fragmentShader: lineFragment,
+        uniforms: {
+          uCamera: this.shared.uCamera, uView: { value: new Vector2(1, 1) }, uWidth: { value: PLATE_WIDTH }, uColor: { value: rgb(MAP.plate) }, uOpacity: { value: 0 },
+        },
+      }),
+    );
+    this.plates.visible = this.plates.frustumCulled = false;
     this.rings = new Mesh(patch(1), new ShaderMaterial({ ...flat, vertexShader: ringVertex, fragmentShader: ringFragment, uniforms: this.shared }));
     this.glow = new Mesh(
       patch(4),
@@ -287,7 +306,7 @@ export class Globe {
     this.shared.uStill.value = calm ? 1 : 0;
     this.rings.frustumCulled = this.glow.frustumCulled = this.earth.frustumCulled = this.halo.frustumCulled = false;
     this.glowScene.add(this.glow);
-    [this.halo, this.earth, grid, this.provinces, this.plain, this.fine, this.rings].forEach((part, i) => {
+    [this.halo, this.earth, grid, this.provinces, this.plain, this.fine, this.plates, this.rings].forEach((part, i) => {
       part.traverse((node) => (node.renderOrder = i));
       this.scene.add(part);
     });
@@ -397,6 +416,25 @@ export class Globe {
   zoomBy(step: number): void {
     this.flight = null;
     this.go(this.goal.lon, this.goal.lat, this.goal.level + step, PACE.key);
+  }
+
+  /** Reads the boundaries between plates. They stay hidden until showPlates. */
+  async loadPlates(url: string): Promise<void> {
+    if (this.plates.geometry.instanceCount > 0) return;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Plate boundaries: HTTP ${response.status}`);
+    const pieces = lineCells(unpackLines(new Uint8Array(await response.arrayBuffer())), 1.5).flatMap((cell) => [...cell]);
+    const both = new InstancedInterleavedBuffer(new Float32Array(pieces), 6);
+    this.plates.geometry.dispose();
+    this.plates.geometry = patch(1);
+    this.plates.geometry.setAttribute('aFrom', new InterleavedBufferAttribute(both, 3, 0));
+    this.plates.geometry.setAttribute('aTo', new InterleavedBufferAttribute(both, 3, 3));
+    this.plates.geometry.instanceCount = pieces.length / 6;
+  }
+
+  showPlates(on: boolean): void {
+    this.platesWanted = on;
+    this.dirty = true;
   }
 
   /** Where the panels are, so no name is written under them. */
@@ -514,6 +552,7 @@ export class Globe {
         moving = true;
       }
     }
+    if (this.fadePlates(dt)) this.dirty = true;
     if (this.shared.uTime.value < this.animateUntil) this.glowStale = true;
     const animating = this.ripples > 0 && !this.calm;
     if (!moving && !animating && !this.dirty && !this.fading && this.shared.uTime.value > this.animateUntil) return;
@@ -522,6 +561,16 @@ export class Globe {
     this.draw();
     if (moving) this.checkHover();
     this.events.frame();
+  }
+
+  /** Fades the plate boundaries in or out. True while they still change. */
+  private fadePlates(dt: number): boolean {
+    const alpha = this.plates.material.uniforms.uOpacity!;
+    const goal = this.platesWanted ? 1 : 0;
+    if (alpha.value === goal) return false;
+    alpha.value = this.calm ? goal : Math.max(0, Math.min(1, alpha.value + (goal ? dt : -dt) / 0.3));
+    this.plates.visible = alpha.value > 0;
+    return true;
   }
 
   private draw(): void {
@@ -631,6 +680,7 @@ export class Globe {
     this.renderer.setPixelRatio(this.density);
     this.renderer.setSize(this.width, this.height, false);
     this.surface.uDensity.value = this.density;
+    this.plates.material.uniforms.uView!.value.set(this.width, this.height);
     this.surface.uScreen.value.set(this.canvas.width, this.canvas.height);
     // The shaking is soft, so one sample per CSS pixel is enough.
     this.glowTarget.setSize(Math.ceil(this.width), Math.ceil(this.height));

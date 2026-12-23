@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { feltKm, glowKm, intensity, peak, strengthColor, strengthLevel, strengthName } from '../src/shaking';
+import { beyondFormula, feltKm, glowKm, intensity, peak, sourceTerms, strengthColor, strengthLevel, strengthName } from '../src/shaking';
 
 describe('intensity', () => {
   // Worked out separately in Python from the published coefficients.
@@ -14,6 +14,13 @@ describe('intensity', () => {
   });
   it('treats an unknown depth as the 10 km USGS uses by default', () => {
     expect(intensity(5, null, 0)).toBe(intensity(5, 10, 0));
+  });
+  // The formula was made from events of magnitude 5 to 7.9. Beyond that it would only guess higher.
+  it('counts every larger event as the largest the formula knows', () => {
+    expect(intensity(9.1, 30, 500)).toBe(intensity(7.9, 30, 500));
+    expect(intensity(7.8, 30, 500)).toBeLessThan(intensity(7.9, 30, 500));
+    expect(sourceTerms(9.1, 30)).toEqual(sourceTerms(7.9, 30));
+    expect([7.9, 8.6, null].map(beyondFormula)).toEqual([false, true, false]);
   });
   it('stays finite for an event above sea level', () => expect(intensity(1, -2, 0)).toBeLessThan(3));
 });

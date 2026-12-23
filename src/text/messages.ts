@@ -26,11 +26,12 @@ export function feedStatus(state: FeedState): string {
   }
 }
 
-export type LinkName = 'usgs' | 'tmd' | 'ne';
+export type LinkName = 'usgs' | 'tmd' | 'ne' | 'plates';
 export const LINKS: Record<LinkName, string> = {
   usgs: 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php',
   tmd: 'https://earthquake.tmd.go.th/',
   ne: 'https://www.naturalearthdata.com/',
+  plates: 'https://github.com/fraxen/tectonicplates',
 };
 
 /** Splits "text {name label} text" into plain pieces and links. */

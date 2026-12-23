@@ -1,0 +1,167 @@
+{
+ "metadata": {
+  "generated": 1798034935116
+ },
+ "features": [
+  {
+   "id": "us7000pn9s",
+   "properties": {
+    "mag": 7.7,
+    "place": "2025 Mandalay, Burma (Myanmar) Earthquake",
+    "time": 1743142852715,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000pn9s",
+    "felt": 2545,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     95.9363,
+     22.011,
+     10
+    ]
+   }
+  },
+  {
+   "id": "us70006ara",
+   "properties": {
+    "mag": 6.2,
+    "place": "43 km WNW of Sainyabuli, Laos",
+    "time": 1574293843955,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/us70006ara",
+    "felt": 385,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     101.3558,
+     19.4533,
+     10
+    ]
+   }
+  },
+  {
+   "id": "usb000qack",
+   "properties": {
+    "mag": 6.1,
+    "place": "32 km SSW of Chiang Rai, Thailand",
+    "time": 1399288123420,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/usb000qack",
+    "felt": 89,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     99.6696,
+     19.6557,
+     6
+    ]
+   }
+  },
+  {
+   "id": "official20120411083836720_20",
+   "properties": {
+    "mag": 8.6,
+    "place": "2012 Wharton Basin Earthquake",
+    "time": 1334133516720,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/official20120411083836720_20",
+    "felt": 3311,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     93.063,
+     2.327,
+     20
+    ]
+   }
+  },
+  {
+   "id": "usp000hyfx",
+   "properties": {
+    "mag": 6.9,
+    "place": "27 km NNW of Tachilek, Myanmar",
+    "time": 1300974912010,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/usp000hyfx",
+    "felt": 649,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     99.822,
+     20.687,
+     8
+    ]
+   }
+  },
+  {
+   "id": "usp000fc2v",
+   "properties": {
+    "mag": 6.3,
+    "place": "40 km NE of Ban Houakhoua, Laos",
+    "time": 1179305774120,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/usp000fc2v",
+    "felt": 167,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.732,
+     20.503,
+     9
+    ]
+   }
+  },
+  {
+   "id": "official20041226005853450_30",
+   "properties": {
+    "mag": 9.1,
+    "place": "2004 Great Sumatra-Andaman Islands Earthquake",
+    "time": 1104022733450,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/official20041226005853450_30",
+    "felt": 5,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     95.982,
+     3.295,
+     30
+    ]
+   }
+  },
+  {
+   "id": "usp0001und",
+   "properties": {
+    "mag": 5.7,
+    "place": "66 km ESE of Sangkhla Buri, Thailand",
+    "time": 419819857000,
+    "url": "https://earthquake.usgs.gov/earthquakes/eventpage/usp0001und",
+    "felt": null,
+    "status": "reviewed",
+    "type": "earthquake"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     99.023,
+     14.926,
+     10
+    ]
+   }
+  }
+ ]
+}

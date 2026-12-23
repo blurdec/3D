@@ -6,6 +6,7 @@ export const MAP = {
   province: '#c3cdcc',
   grid: '#b7c9ce',
   selected: '#0f242b',
+  plate: '#0b6f86',
 } as const;
 
 /** Colour as three numbers from 0 to 1, without any colour-space conversion. */

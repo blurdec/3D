@@ -23,6 +23,7 @@ export interface Messages {
   near: string;
   strong: string;
   felt: string;
+  past: string;
   views: string;
 
   period: string;
@@ -37,6 +38,7 @@ export interface Messages {
   /** Sentence for screen readers after the filter changed. */
   summary(period: Period, size: string | null, count: string, any: boolean): string;
   nearRange(km: string): string;
+  pastCounted: string;
 
   shaking: string;
   /** Not felt, weak, light, moderate, strong, very strong, severe, violent. */
@@ -53,6 +55,8 @@ export interface Messages {
   zoomIn: string;
   zoomOut: string;
   goThailand: string;
+  plates: string;
+  platesFailed: string;
 
   timeline: string;
   play: string;
@@ -69,6 +73,7 @@ export interface Messages {
   noData: string;
   /** {tmd} is the Thai Meteorological Department. */
   nearNote: string;
+  pastNote: string;
 
   details: string;
   close: string;
@@ -79,8 +84,11 @@ export interface Messages {
   depth: string;
   atDepth(km: string): string;
   strongest: string;
+  inThailand: string;
   reaches: string;
   about(km: string): string;
+  /** For events beyond what the formula covers, where the distance is a lower limit. */
+  over(km: string): string;
   notFelt: string;
   reports: string;
   people(count: string): string;
@@ -100,6 +108,8 @@ export interface Messages {
 
   loading: string;
   updated(time: string): string;
+  /** When the past events were copied from USGS. */
+  pastFrom(date: string): string;
   showing(time: string): string;
   reasons: Record<FailReason, string>;
   retry: string;
@@ -107,7 +117,7 @@ export interface Messages {
   linkFailed: string;
 
   aboutTitle: string;
-  /** {usgs}, {tmd} and {ne} mark links. */
+  /** {usgs}, {tmd}, {ne} and {plates} mark links. */
   aboutText: readonly string[];
 
   km(n: string): string;
