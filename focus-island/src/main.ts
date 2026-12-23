@@ -8,10 +8,11 @@ import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
 import { earn, KINDS, UNLOCKS } from './island';
 import { debug, empty, KEY, load, store, type Save } from './save';
-import { log } from './stats';
+import { dayKey, log } from './stats';
 import { begin, drop, due, finish, hold, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $, icon } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
+import { paintStats } from './ui/stats';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
 import type { World } from './world/world';
@@ -35,6 +36,7 @@ function paint(): void {
   const { timer, settings } = save, mute = $('mute');
   paintPanel(timer);
   paintNext(save.rounds);
+  paintStats(save);
   world?.update(save);
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
@@ -90,6 +92,7 @@ task.oninput = () => commit({ task: task.value });
 task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); };
 const paintTimes = setupTimes(() => save.settings, (phase, v) => commit({ settings: { ...save.settings, [phase]: v } }));
 
+$('stats').addEventListener('beforetoggle', () => paintStats(save));
 addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('keydown', unlock, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
@@ -131,6 +134,8 @@ import('./world/world').then(({ createWorld }) => {
 });
 
 if (debug) {
+  /** Move everything done so far one day back. */
+  const tomorrow = (): void => commit({ days: Object.fromEntries(Object.entries(save.days).map(([k, d]) => { const [y, m, n] = k.split('-').map(Number); return [dayKey(new Date(y!, m! - 1, n! - 1, 12).getTime()), d]; })) });
   const add = (n: number) => () => { let text = ''; for (let i = 0; i < n; i++) text = award(Date.now(), save.settings.focus, save.timer); toast(text); };
-  setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ล้างข้อมูล': () => commit(empty()) }, (h) => { picked = h; paintSky(); });
+  setupDebug({ '+1 รอบ': add(1), '+5 รอบ': add(5), 'ข้ามไปพรุ่งนี้': tomorrow, 'ล้างข้อมูล': () => commit(empty()) }, (h) => { picked = h; paintSky(); });
 }

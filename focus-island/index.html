@@ -15,6 +15,7 @@
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/></symbol>
+  <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5.500 19v-6M12 19V5.500M18.500 19v-9"/></symbol>
 </svg>
 
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
@@ -34,9 +35,27 @@
 </main>
 
 <nav class="tools" aria-label="เครื่องมือ">
+  <button class="tool" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
   <button id="mute" class="tool" type="button"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
   <button class="tool" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
 </nav>
+
+<section id="stats" class="sheet" popover aria-labelledby="stats-title">
+  <h2 id="stats-title">สถิติ</h2>
+  <dl class="figures">
+    <div class="lead"><dt>โฟกัสวันนี้</dt><dd><b id="s-today">0</b> นาที</dd></div>
+    <div><dt>สะสม</dt><dd><b id="s-rounds">0</b> รอบ</dd></div>
+    <div><dt>ต่อเนื่อง</dt><dd><b id="s-streak">0</b> วัน</dd></div>
+  </dl>
+  <h3>นาทีโฟกัส 7 วันล่าสุด</h3>
+  <div class="plot">
+    <span id="y-top" class="tick" style="top:0"></span><span id="y-mid" class="tick" style="top:calc((100% - 22px) / 2)"></span>
+    <div id="chart" class="chart"></div>
+    <p id="tip" class="tip" hidden></p>
+    <p id="no-week" class="none">ครบรอบแรกแล้วกราฟจะขึ้นตรงนี้</p>
+  </div>
+  <table class="sr"><caption>นาทีโฟกัส 7 วันล่าสุด</caption><tbody id="week-table"></tbody></table>
+</section>
 
 <section id="times" class="sheet" popover aria-labelledby="times-title">
   <h2 id="times-title">ตั้งเวลา</h2>
