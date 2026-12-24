@@ -1,5 +1,6 @@
-"""Pictures of everything that can be put on the island, in one sheet: python art/blender/shopshots.py out.png [samples] [names|all] [columns]
+"""Pictures of everything that can be put on the island, in one sheet: python art/blender/shopshots.py out.png [samples] [names|all|homes] [columns]
 
+`homes` is the second sheet: buildings with a room, furniture, sweets.
 The order is the one of `SHEET` in src/ui/shots.ts: what the shops sell, what the island earns, and the themes."""
 import math
 import os
@@ -9,12 +10,17 @@ import bpy
 import numpy as np
 import cottages
 import goods
+import houses
+import indoor
 import nature
 import toy
 
 # The colour each one comes in until someone picks another (src/goods.ts keeps the same names).
 DYES = {'pink': '#f7a9b8', 'blue': '#a9c9ee', 'butter': '#f8d383', 'mint': '#a5dcc0', 'lilac': '#c8b6f0', 'peach': '#f9bb94', 'berry': '#f3a0a0', 'cream': '#fff3e2'}
 FIRST = dict(zip(goods.GOODS, 'pink mint butter pink blue cream lilac blue cream pink mint peach pink pink peach blue lilac pink cream cream cream mint pink lilac peach blue berry butter lilac pink blue blue mint cream pink pink cream peach butter mint'.split()))
+SECOND = {**houses.HOUSES, **indoor.INDOOR, **indoor.SWEETS}
+# Its colours (`dye` in src/goods.ts).
+FIRST2 = dict(zip(SECOND, 'blue pink butter berry lilac blue lilac butter pink lilac mint mint pink butter butter blue peach lilac pink blue mint peach peach blue butter pink blue peach mint butter lilac pink cream peach mint'.split()))
 # What the island earns, in its first colour (src/theme.ts).
 EARNED = {'raintree': '#a5d98a', 'trumpet': '#f9b4c6', 'pine': '#86cdb0', 'palm': '#a9da8c', 'bougain': '#f49bb6', 'daisy': '#ffffff', 'lavender': '#c0aaf0', 'boulder': '#e2d8dd', 'stack': '#e8dfdc'}
 # A small garden in the colours of each theme: grass, two trees, the roof, flowers.
@@ -30,6 +36,8 @@ def parts(name):
     """(shape, colour, x, y, z, scale, turn) of everything in one picture."""
     if name in goods.GOODS:
         return [(goods.GOODS[name], DYES[FIRST[name]], 0, 0, 0, 1, 0)]
+    if name in SECOND:
+        return [(SECOND[name], DYES[FIRST2[name]], 0, 0, 0, 1, 0)]
     if name in EARNED:
         return [(nature.NATURE[name], EARNED[name], 0, 0, 0, 1, 0)]
     grass, a, b, roof, petal = THEMES[name]
@@ -39,7 +47,7 @@ def parts(name):
 if __name__ == '__main__':
     names = [*goods.GOODS, *EARNED, *THEMES]
     if len(sys.argv) > 3 and sys.argv[3] != 'all':
-        names = sys.argv[3].split(',')
+        names = list(SECOND) if sys.argv[3] == 'homes' else sys.argv[3].split(',')
     COLS, PX, TILT = int(sys.argv[4]) if len(sys.argv) > 4 else 8, int(os.environ.get('PX', 160)), math.radians(28)
     rows, TURN = math.ceil(len(names) / COLS), math.radians(-24)
     toy.reset()
