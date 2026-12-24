@@ -10,7 +10,8 @@ export function toast(text: string, action?: { label: string; run(): void }): vo
   if (box.matches(':popover-open')) box.hidePopover();
   box.showPopover();
   const p = document.createElement('p');
-  p.textContent = text;
+  // Its parts stay whole where they fit: a browser does not know where to break the name of a flower.
+  p.append(...text.split(' · ').flatMap((t, i, all) => { const s = document.createElement('span'); s.textContent = i < all.length - 1 ? `${t} ·` : t; return [s, ' ']; }));
   box.replaceChildren(p);
   if (action) {
     const b = document.createElement('button');

@@ -10,6 +10,7 @@ import { THEMES, toneOf } from '../theme';
 import type { Wear } from '../pal';
 import type { Temper } from '../temper';
 import type { Clip } from './pals';
+import { buildBeds, type Growing } from './beds';
 import { buildBuddy, type Mood } from './buddy';
 import { buildBurst } from './burst';
 import { buildFolk } from './folk';
@@ -55,6 +56,8 @@ export interface World {
   pose(clip: Clip | undefined): void;
   /** Show things inside this part of the screen only, or on all of it again. */
   within(box: { x: number; y: number; width: number; height: number } | undefined): void;
+  /** The companion got something nice, and says so. */
+  treat(words: string): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
 }
@@ -74,6 +77,10 @@ export interface Ways {
   purr(): string;
   /** Someone tapped a place. */
   visited(place: Place): void;
+  /** What grows in the planters now. */
+  beds(): readonly Growing[];
+  /** Someone tapped a planter. */
+  tend(id: string): void;
   /** Everything but the time has stepped aside. */
   calm(): boolean;
   /** The colours along the top and the bottom of the picture. */
@@ -93,14 +100,14 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, purr, visited, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, purr, visited, beds, tend, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), lighting = buildLighting(scene, renderer, sky, ocean);
   const buddy = buildBuddy(shadows, still), folk = buildFolk(shadows, still);
-  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, ghost.group);
+  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
 
   /* Land and lanes. */
@@ -283,6 +290,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     if (posing) return false;
     if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
     for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
+    const bed = goods.hit(ray)?.id;
+    if (bed && dressed?.placed.some((p) => p.id === bed && p.g === 'planter')) { tend(bed); return true; }
     const close = PLACES.filter((p) => p.at > 0 && (shown?.rounds ?? 0) >= p.at && ray.intersectsSphere(ball.set(above.set(p.x, p.y, p.z), p.r))).sort((a, b) => ray.origin.distanceTo(above.set(a.x, a.y, a.z)) - ray.origin.distanceTo(ball.center.set(b.x, b.y, b.z)))[0];
     if (!close) return false;
     stage.visit(close); visited(close);
@@ -297,7 +306,13 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
 
   stage.edges = edges;
   stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.7 + (land ? village.roof(x, z) : 0);
-  let grown = -1, shaded = -1, lit = -1, shade = 0;
+  let grown = -1, shaded = -1, lit = -1, shade = 0, growing: readonly Growing[] = [], tended = 0;
+  /** Look what grows a few times a second. Something picked goes with a burst. */
+  function tendAll(): void {
+    const now = beds();
+    for (const g of growing) if (g.v >= 1 && !now.some((n) => n.id === g.id && n.v >= 1)) { const p = dressed?.placed.find((o) => o.id === g.id); if (p && !stage.still) burst.at(p.x, terrain.ground(p.x, p.z) + 0.3, p.z); }
+    growing = now; garden.grow(now);
+  }
   const eye = new THREE.Vector3(), ground = height(0, CAT.x, CAT.z);
   stage.hero = { x: CAT.x - 0.22, y: ground + 0.72, z: CAT.z, tilt: 0.24, turn: -0.12, high: 2.15, wide: 2.05 };
   sync(); meet(first, opening.rounds);
@@ -312,6 +327,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     for (const { mark } of built.values()) mark?.move?.(time, hour());
     life.move(time, shown?.rounds ?? 0, camera.position);
     buddy.move(dt, feel); folk.move(dt, feel === 'focus'); follow();
+    if ((tended -= dt) <= 0) { tended = 0.25; tendAll(); }
+    if (garden.move(time, dt, stage.still)) shadows();
     village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); goods.watch(eye, scale);
     if (ears) { const { x, z } = held ?? spot(); shared.grid.value.set(x, z, 1); if (ghost.move(dt, stage.still)) shadows(); }
     closer();
@@ -369,6 +386,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); buddy.pose(clip, camera.position); },
     within: (box) => stage.within(box),
     snap: (box, wide) => stage.snap(box, wide),
+    treat(words) { buddy.greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
     cheer() {
       buddy.cheer();
       // The round is over, so a short look at what it brought does not disturb anyone.

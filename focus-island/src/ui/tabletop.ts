@@ -1,0 +1,32 @@
+import type { Dye, GoodId } from '../goods';
+import { shot } from './shots';
+import type { Turntable } from './turntable';
+
+/** A window's page, written as HTML. When it has a canvas, a model turns on it, and it is kept while only the words around it change. */
+export interface Tabletop { fill(html: string, g?: GoodId, c?: Dye): void; clear(): void }
+export function tabletop(body: HTMLElement): Tabletop {
+  let table: Turntable | undefined, wanted = 0, was = '', good: GoodId | undefined, dye: Dye | undefined;
+  const stop = (): void => { table?.stop(); table = undefined; wanted++; };
+  async function turn(canvas: HTMLCanvasElement): Promise<void> {
+    stop();
+    const mine = wanted;
+    /** Without the model there is still its picture. */
+    const plain = (e: unknown): void => { console.error(e); if (canvas.isConnected && good) canvas.parentElement!.innerHTML = shot(good); };
+    try {
+      const made = (await import('./turntable')).buildTurntable(canvas, plain);
+      if (mine !== wanted || !canvas.isConnected) { made.stop(); return; }
+      table = made; if (good) table.show(good, dye);
+    } catch (e) { plain(e); }
+  }
+  return {
+    fill(html, g, c) {
+      if (html === was) return;
+      const old = body.querySelector('canvas');
+      good = g; dye = c; was = html; body.innerHTML = html;
+      const now = body.querySelector('canvas');
+      if (now && old && table) { old.ariaLabel = now.ariaLabel; now.replaceWith(old); } else if (now) void turn(now); else stop();
+      if (good && table) table.show(good, dye);
+    },
+    clear() { stop(); body.replaceChildren(); was = ''; },
+  };
+}

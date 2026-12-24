@@ -80,6 +80,7 @@
 
 <section id="dock" class="dock" aria-label="ควบคุมเวลา">
   <div class="actions">
+    <button id="plot" class="pill round" type="button" hidden></button>
     <button id="drop" class="pill" type="button" hidden>ยกเลิก</button>
     <button id="go" class="pill main" type="button"><svg aria-hidden="true"><use id="go-icon" href="#i-play"/></svg><span id="go-text">เริ่มโฟกัส</span></button>
     <button id="look" class="pill round" type="button" aria-label="ดูทั้งเกาะ" disabled><svg aria-hidden="true"><use id="look-icon" href="#i-island"/></svg></button>
@@ -182,6 +183,11 @@
 <section id="shop" class="win sheet stall" data-tone="pink" popover aria-labelledby="shop-title">
   <header class="bar"><h2 id="shop-title">ร้านค้า</h2><button class="close" type="button" popovertarget="shop" popovertargetaction="hide" aria-label="ปิดร้านค้า"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="shop-body" class="body"></div>
+</section>
+
+<section id="garden" class="win sheet" data-tone="leaf" popover aria-labelledby="garden-title">
+  <header class="bar"><h2 id="garden-title">สวน</h2><button class="close" type="button" popovertarget="garden" popovertargetaction="hide" aria-label="ปิดสวน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="garden-body" class="body"></div>
 </section>
 
 <section id="build" class="build-page" data-tone="leaf" aria-label="แต่งเกาะ" hidden>

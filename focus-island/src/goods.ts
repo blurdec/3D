@@ -1,11 +1,13 @@
-/* Everything the shops sell. Prices are in economy.json. No page and no Three.js here. */
+/* Everything the shops sell, and what the garden gives. Prices are in economy.json. No page and no Three.js here. */
+import { PLANT_IDS, plant$, type PlantId } from './plants';
+
 export const DYES = {
   pink: ['ชมพู', '#f7a9b8'], blue: ['ฟ้า', '#a9c9ee'], butter: ['เหลือง', '#f8d383'], mint: ['มินต์', '#a5dcc0'],
   lilac: ['ม่วง', '#c8b6f0'], peach: ['พีช', '#f9bb94'], berry: ['แดง', '#f3a0a0'], cream: ['ครีม', '#fff3e2'],
 } as const satisfies Record<string, readonly [name: string, color: string]>;
 export type Dye = keyof typeof DYES;
 
-export const SHELVES = { seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', theme: 'ธีมเกาะ' } as const;
+export const SHELVES = { seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', theme: 'ธีมเกาะ' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -21,7 +23,7 @@ export interface Good {
   flat?: true;
 }
 const good = (shelf: Shelf, name: string, say: string, wide: number, deep: number, dye?: Dye, more: Partial<Good> = {}): Good => ({ shelf, name, say, size: [wide, deep], ...(dye && { dye }), ...more });
-export const GOODS = {
+const SOLD = {
   heartseat: good('seat', 'ม้านั่งหัวใจ', 'นั่งพักได้สองคนพอดี', 1.05, 0.45, 'pink'),
   swing: good('seat', 'ชิงช้าดอกไม้', 'แกว่งเบาๆ ให้หัวโล่ง', 1.6, 0.7, 'mint'),
   hammock: good('seat', 'เปลญวน', 'เหมาะกับช่วงพักยาว', 2.1, 0.55, 'butter'),
@@ -39,6 +41,7 @@ export const GOODS = {
   bloomcart: good('garden', 'รถเข็นดอกไม้', 'ดอกไม้เต็มคันรถ', 1.3, 0.7, 'peach'),
   topcat: good('garden', 'พุ่มไม้แมว', 'ตัดแต่งเป็นรูปแมวนั่ง', 0.7, 0.6, 'blue'),
   birdbath: good('garden', 'อ่างน้ำนก', 'นกสามตัวแวะมาทุกวัน', 0.8, 0.8, 'lilac'),
+  planter: good('garden', 'แปลงปลูก', 'ปลูกอะไรก็โตไปพร้อมเวลาโฟกัส', 1.12, 0.8, 'cream'),
   tub: good('garden', 'กระถางดอกไม้', 'ดอกไม้คละสีในถังไม้', 0.65, 0.65, 'pink'),
   hedge: good('garden', 'พุ่มรั้ว', 'รั้วสีเขียวมีดอกไม้แซม', 1, 0.4, 'cream', { pack: 2 }),
   picket: good('garden', 'รั้วไม้', 'ต่อกันได้ยาวเท่าที่อยาก', 1, 0.12, 'cream', { pack: 2 }),
@@ -65,9 +68,17 @@ export const GOODS = {
   theme_autumn: good('theme', 'ใบไม้ร่วง', 'สีทองกับสีส้มทั้งเกาะ', 0, 0),
   theme_sea: good('theme', 'เมืองริมทะเล', 'หลังคาฟ้าขาวกับหญ้าอมเขียวน้ำทะเล', 0, 0),
 } as const satisfies Record<string, Good>;
-export type GoodId = keyof typeof GOODS;
+/** One of these for each plant: its seeds, bought once for ever, and the plant in a pot, after it was picked. */
+type FromGarden = `seed_${PlantId}` | `pot_${PlantId}`;
+export type GoodId = keyof typeof SOLD | FromGarden;
+export const GOODS = {
+  ...SOLD,
+  ...Object.fromEntries(PLANT_IDS.flatMap((p) => { const { name, say } = plant$(p); return [[`seed_${p}`, good('seed', `เมล็ด${name}`, say, 0, 0)], [`pot_${p}`, good('pot', `กระถาง${name}`, say, 0.5, 0.5, 'cream')]]; })) as Record<FromGarden, Good>,
+} as const satisfies Record<GoodId, Good>;
 export const isGood = (v: unknown): v is GoodId => typeof v === 'string' && Object.hasOwn(GOODS, v);
 export const good$ = (id: GoodId): Good => GOODS[id];
 export const packOf = (id: GoodId): number => good$(id).pack ?? 1;
-/** Is it put somewhere, or used all over the island at once? */
-export const stands = (id: GoodId): boolean => good$(id).shelf !== 'theme';
+/** Is it put somewhere? Seeds and themes are had once and never stand anywhere. */
+export const stands = (id: GoodId): boolean => good$(id).shelf !== 'theme' && good$(id).shelf !== 'seed';
+/** The plant in this pot or packet. */
+export const plantIn = (id: string): PlantId | undefined => { const m = /^(?:pot|seed)_(.+)$/.exec(id)?.[1]; return PLANT_IDS.find((p) => p === m); };

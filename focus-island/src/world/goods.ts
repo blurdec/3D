@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import goodsFile from '../assets/3d/goods.glb?url';
 import { boxOf, TURN, type Placed } from '../build';
 import { colorOf } from '../decor';
 import { good$, type GoodId } from '../goods';
-import { fetchShapes, toyMaterial, type Shapes } from './toy';
+import { shapesOf } from './shapes';
+import { toyMaterial } from './toy';
 
 /* Everything from the shops that stands on the island: one mesh for all of it. */
 export interface Goods {
@@ -20,20 +20,22 @@ export interface Goods {
   /** What the line of sight meets first, and how far away. */
   hit(ray: THREE.Ray): { id: string; far: number } | undefined;
   shape(g: GoodId): Promise<THREE.BufferGeometry>;
+  /** How one stands right now, for what belongs to it. */
+  stand(id: string): { m: THREE.Matrix4; shown: boolean; away: boolean } | undefined;
+  /** Goes up whenever any of them changed. */
+  readonly turn: number;
 }
-let shapes: Promise<Shapes> | undefined;
-/** Fetched when something first needs it. */
-export const goodsShapes = (): Promise<Shapes> => (shapes ??= fetchShapes(goodsFile).catch((e: unknown) => { shapes = undefined; throw e; }));
 export const dyeOf = (g: GoodId, c?: Placed['c']): string => { const d = c ?? good$(g).dye; return d ? colorOf(d) : '#ffffff'; };
 
 export function buildGoods(ground: (x: number, z: number) => number, changed: () => void): Goods {
-  const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), box = new THREE.Box3(), at = new THREE.Vector3(), line = new THREE.Ray();
-  interface One { p: Placed; v: number; duck: number; away: boolean; high: number }
-  let batch: THREE.BatchedMesh | undefined, room = 0, all: One[] = [], held: string | undefined;
-  const ids = new Map<string, number>(), high = new Map<string, number>();
+  const group = new THREE.Group(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), box = new THREE.Box3(), at = new THREE.Vector3(), line = new THREE.Ray();
+  interface One { p: Placed; v: number; duck: number; away: boolean; high: number; m: THREE.Matrix4; shown: boolean }
+  let batch: THREE.BatchedMesh | undefined, room = 0, all: One[] = [], held: string | undefined, turn = 0;
+  const known = new Map<string, THREE.BufferGeometry>(), ids = new Map<string, number>(), high = new Map<string, number>(), full = (): boolean => !!batch && room >= all.length && all.every((o) => ids.has(o.p.g));
   function open(want: number): void {
-    goodsShapes().then((known) => {
-      if (batch && room >= all.length) return;
+    Promise.all([...new Set(all.map((o) => o.p.g).filter((g) => !known.has(g)))].map(shapesOf)).then((packs) => {
+      for (const pack of packs) for (const [name, g] of pack) known.set(name, g);
+      if (full() || !known.size) { draw(); return; }
       if (batch) { group.remove(batch); batch.dispose(); }
       const list = [...known.values()];
       room = Math.max(32, want * 2, all.length);
@@ -58,26 +60,28 @@ export function buildGoods(ground: (x: number, z: number) => number, changed: ()
   function one(i: number): void {
     const o = all[i]!, v = o.v * (1 - o.duck);
     if (!batch) return;
-    batch.setVisibleAt(i, v > 0.01 && o.p.id !== held);
-    rest(o.p); batch.setMatrixAt(i, m.compose(p, q, s.set(0.85 + 0.15 * v, Math.max(v, 0.01), 0.85 + 0.15 * v)));
+    turn++; o.shown = v > 0.01 && o.p.id !== held && ids.has(o.p.g);
+    batch.setVisibleAt(i, o.shown);
+    rest(o.p); batch.setMatrixAt(i, o.m.compose(p, q, s.set(0.85 + 0.15 * v, Math.max(v, 0.01), 0.85 + 0.15 * v)));
   }
   function draw(): void {
     if (!batch) return;
     for (let i = 0; i < room; i++) if (i >= all.length) batch.setVisibleAt(i, false);
-    all.forEach((o, i) => { o.high = high.get(o.p.g) ?? 1; batch!.setGeometryIdAt(i, ids.get(o.away ? `${o.p.g}_far` : o.p.g)!); batch!.setColorAt(i, color.set(dyeOf(o.p.g, o.p.c))); one(i); });
+    turn++;
+    all.forEach((o, i) => { o.high = high.get(o.p.g) ?? 1; if (ids.has(o.p.g)) batch!.setGeometryIdAt(i, ids.get(o.away ? `${o.p.g}_far` : o.p.g)!); batch!.setColorAt(i, color.set(dyeOf(o.p.g, o.p.c))); one(i); });
   }
   return {
     group,
     reset(next) {
       const was = new Map(all.map((o) => [o.p.id, o]));
-      all = next.map((n) => { const o = was.get(n.id); return { p: n, v: 1, duck: o?.duck ?? 0, away: o?.away ?? true, high: 1 }; });
-      if (all.length && (!batch || room < all.length)) open(all.length); else draw();
+      all = next.map((n) => { const o = was.get(n.id); return { p: n, v: 1, duck: o?.duck ?? 0, away: o?.away ?? true, high: 1, m: o?.m ?? new THREE.Matrix4(), shown: false }; });
+      draw(); if (all.length && !full()) open(all.length);
     },
     hide(id) { if (id === held) return; held = id; draw(); },
     pose(id, v) { const i = all.findIndex((o) => o.p.id === id); if (i >= 0) { all[i]!.v = v; one(i); } },
     land() { all.forEach((_, i) => one(i)); },
     watch(eye, scale) {
-      if (batch) all.forEach((o, i) => { const d = Math.hypot(eye.x - o.p.x, eye.y - 1.4, eye.z - o.p.z) * scale, away = d > (o.away ? 13 : 15); if (away !== o.away) { o.away = away; batch!.setGeometryIdAt(i, ids.get(away ? `${o.p.g}_far` : o.p.g)!); } });
+      if (batch) all.forEach((o, i) => { const d = Math.hypot(eye.x - o.p.x, eye.y - 1.4, eye.z - o.p.z) * scale, away = d > (o.away ? 13 : 15); if (away !== o.away) { o.away = away; turn++; if (ids.has(o.p.g)) batch!.setGeometryIdAt(i, ids.get(away ? `${o.p.g}_far` : o.p.g)!); } });
     },
     clear(eye, head, dt) {
       let moved = false;
@@ -106,7 +110,9 @@ export function buildGoods(ground: (x: number, z: number) => number, changed: ()
       }
       return best;
     },
-    shape: async (g) => (await goodsShapes()).get(g)!,
+    shape: async (g) => (await shapesOf(g)).get(g)!,
+    stand: (id) => all.find((o) => o.p.id === id),
+    get turn() { return turn; },
   };
 }
 

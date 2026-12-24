@@ -1,0 +1,41 @@
+import type * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import goodsFile from '../assets/3d/goods.glb?url';
+import { plantIn, type GoodId } from '../goods';
+import type { PlantId } from '../plants';
+import { fetchShapes, type Shapes } from './toy';
+
+/* Where the shape of each thing comes from. Files are fetched when something first needs them, one for each plant. */
+const PLANTS = import.meta.glob<string>('../assets/3d/plant_*.glb', { query: '?url', import: 'default', eager: true });
+const kept = new Map<string, Promise<Shapes>>();
+/** A failed fetch may be tried again. */
+function pack(url: string): Promise<Shapes> {
+  let p = kept.get(url);
+  if (!p) { p = fetchShapes(url); kept.set(url, p); p.catch(() => kept.delete(url)); }
+  return p;
+}
+/** What was just sown, a sprout, a pot and the planter. */
+export const bedShapes = (): Promise<Shapes> => pack(PLANTS['../assets/3d/plant_bed.glb']!);
+/** Its leaves, its buds and the whole plant: `rose_0`, `rose_1`, `rose_2`. */
+export const plantShapes = (p: PlantId): Promise<Shapes> => pack(PLANTS[`../assets/3d/plant_${p}.glb`]!);
+
+const pots = new Map<PlantId, Promise<Shapes>>();
+/** A plant in its pot, put together as art/blender/plants.py does it for the pictures. */
+function potted(p: PlantId): Promise<Shapes> {
+  let made = pots.get(p);
+  if (!made) {
+    made = Promise.all([bedShapes(), plantShapes(p)]).then(([bed, plant]) => new Map(['', '_far'].map((far): [string, THREE.BufferGeometry] => {
+      const g = mergeGeometries([bed.get(`pot${far}`)!, plant.get(`${p}_2${far}`)!.clone().scale(0.85, 0.85, 0.85).translate(0, 0.2, 0)]);
+      g.computeBoundingBox(); g.computeBoundingSphere();
+      return [far, g];
+    })));
+    pots.set(p, made); made.catch(() => pots.delete(p));
+  }
+  return made;
+}
+/** The shape of one thing under its own name, and under `<name>_far`. Others from the same file come along. */
+export async function shapesOf(g: GoodId): Promise<Shapes> {
+  const plant = plantIn(g);
+  if (plant) return new Map([...(await potted(plant))].map(([far, s]) => [g + far, s]));
+  return g === 'planter' ? new Map([...(await bedShapes())].filter(([k]) => k.startsWith('planter'))) : pack(goodsFile);
+}

@@ -27,9 +27,11 @@ import { setupBag } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
 import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
+import { setupGarden } from './ui/garden';
 import { setupShop } from './ui/shop';
 import { setupPrefs } from './ui/prefs';
 import alarmIcon from './ui/icons/alarm.webp';
+import canIcon from './ui/icons/can.webp';
 import cameraIcon from './ui/icons/camera.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
@@ -46,7 +48,9 @@ import { purse } from './purse';
 import { THEMES, type ThemeId } from './theme';
 import { put } from './things';
 import { daysIn, goalOf, reached, SPANS } from './goals';
+import { bedsOf, type Live } from './garden';
 import { nudge } from './nudge';
+import { plant$, type PlantId } from './plants';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
@@ -108,7 +112,7 @@ function paint(): void {
   paintBag(); paintLetters(); paintPrefs();
   groups.report();
   world?.update(save, company(), decor());
-  builder?.paint(); shop?.paint();
+  builder?.paint(); shop?.paint(); garden?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   paintSounds();
@@ -125,12 +129,13 @@ function tick(): void {
     if (due(save.timer, now)) complete(save.timer, now); else paint();
   }
   paintClock(save.timer, now, lengthOf(save.timer.phase));
+  garden?.paint();
   if (builder?.on) builder.clock(save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!);
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
 const decorate = decorator();
-let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, shop: ReturnType<typeof setupShop> | undefined;
+let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
   const d = decorate(save, builder?.dream);
   if (!trying) return (tried = undefined, d);
@@ -153,9 +158,10 @@ function complete(ended: Timer, now: number): void {
   // A goal pays once for its day or week. What it was is written down, so a later change does not matter.
   const won = hit.flatMap((s) => (s === 'month' ? [] : [[`${WON}${s}:${daysIn(s, ended.endsAt).at(-1)!}`, goalOf(save.things, s)] as const]));
   if (won.length) commit({ things: won.reduce((t, [k, v]) => put(t, k, v, now), save.things) });
+  const grown = focus ? bedsOf(save, undefined, debug).filter((b) => b.ripe && !bedsOf(before, undefined, debug)[b.n - 1]?.ripe).map((b) => plant$(b.plant!).name) : [];
   const paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
-  toast(words);
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : undefined);
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
@@ -214,11 +220,22 @@ shop = setupShop(() => save, commit, (g, c) => builder!.open(g, c), (t) => { con
   trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
   toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
-});
+}, (p) => garden!.open(undefined, p));
 builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
+/** The round that is running, for what grows with it. */
+function live(): Live | undefined {
+  const { timer } = save, now = Date.now();
+  return timer.phase !== 'focus' || timer.status === 'idle' ? undefined : { minutes: timer.up ? passed(timer, now) / MINUTE : progress(timer, now) * timer.minutes, now };
+}
+const YUM: readonly string[] = ['อร่อยจัง', 'หวานมากเลย', 'ขออีกได้ไหม'];
+garden = setupGarden({
+  save: () => save, commit, decor, live, shop: (at) => shop!.open(at), place: (g) => builder!.open(g), start: () => $('go').click(),
+  feed: (p: PlantId) => { see(true); world?.treat(`${plant$(p).name}${YUM[Math.floor(Math.random() * YUM.length)]!}`); },
+});
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
+  { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
   { picture: shovelIcon, name: 'แต่งเกาะ', go: () => builder!.open(), here: () => !!world },
   { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
   { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
@@ -315,7 +332,10 @@ const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ?
 import('./world/world').then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, talk, purr, visited: tell,
+    growth, hour, talk, purr, visited: tell, 
+    // A window opened while the finger is still going up would close again at once.
+    tend: (id) => { setTimeout(() => garden!.tend(id)); },
+    beds: () => (builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,

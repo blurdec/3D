@@ -2,6 +2,7 @@
  * Where things may stand, and what stands where. Everything is worked out from small things that are kept by
  * name, so two devices that both moved something agree afterwards:
  *   put:<id>    something bought that stands on the island     { g, x, z, r, c? }
+ *               a planter is always put:bed<1–8>, so what grows in it stays with it (garden.ts)
  *   move:<n>    the nth thing the island earned, moved or away { x, z, r } or { off: 1 }
  *   site:<lot>  a village building that stands on another lot  <lot>
  *   look:<lot>  its roof, its walls and which way it faces     { c?, w?, r? }
@@ -19,6 +20,9 @@ export const snap = (v: number): number => Math.round(v / GRID) * GRID;
 export interface Placed { id: string; g: GoodId; x: number; z: number; /** Steps of an eighth. */ r: number; c?: Dye }
 export type Pose = Pick<Placed, 'x' | 'z' | 'r'>;
 export const MOST_PLACED = 500;
+/** Planters someone may have. */
+export const BEDS = 8;
+export const bedOf = (id: string): number | undefined => { const n = /^bed([1-9])$/.exec(id)?.[1]; return n && Number(n) <= BEDS ? Number(n) : undefined; };
 
 const num = (v: unknown, far = 90): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= far;
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
@@ -29,6 +33,8 @@ export const readPut = (id: string, v: unknown): Placed | undefined => { const p
 export function placed(all: Things, dream = false): Placed[] {
   const have = dream ? undefined : owned(all), used = new Map<GoodId, number>();
   return under(all, dream ? 'dream:put:' : 'put:').flatMap(([id, v]) => readPut(id, v) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1)).filter((p) => {
+    // On the real island a planter goes by its number, and nothing else may take that name.
+    if (have && (p.g === 'planter' || bedOf(p.id))) return p.g === 'planter' && (bedOf(p.id) ?? Infinity) <= (have.get('planter') ?? 0);
     const n = (used.get(p.g) ?? 0) + 1; used.set(p.g, n);
     return !have || n <= (have.get(p.g) ?? 0);
   }).slice(0, MOST_PLACED);

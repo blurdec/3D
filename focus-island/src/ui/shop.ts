@@ -1,13 +1,16 @@
+import { BEDS } from '../build';
 import { FOR_SALE, priceOf, RATES, type Line } from '../economy';
-import { DYES, good$, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
+import { minutesOf } from '../garden';
+import { DYES, good$, plantIn, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
+import { plant$, type PlantId } from '../plants';
 import { buy, owned, purse } from '../purse';
 import { debug, type Save } from '../save';
 import { dayKey } from '../stats';
 import { $, icon } from './dom';
 import shell from './icons/shell.webp';
 import { shot } from './shots';
+import { tabletop } from './tabletop';
 import { toast } from './toast';
-import type { Turntable } from './turntable';
 
 export interface Shop {
   paint(): void;
@@ -16,30 +19,35 @@ export interface Shop {
 }
 export const shells = (n: number): string => `<span class="shells"><img src="${shell}" alt="เปลือกหอย" width="192" height="192">${n.toLocaleString('th-TH')}</span>`;
 const WHAT: Record<Line['what'], (l: Line) => string> = { round: () => 'เวลาโฟกัส', day: () => 'ครบเป้าหมายรายวัน', week: () => 'ครบเป้าหมายรายสัปดาห์', milestone: (l) => (l.n === 1 ? 'โฟกัสรอบแรก' : `โฟกัสครบ ${l.n!.toLocaleString('th-TH')} รอบ`), buy: (l) => good$(l.good!).name };
+const MONTH = new Intl.DateTimeFormat('th-TH', { month: 'short' });
+/** The months a plant can be sown in, if not all. */
+export const months = (p: PlantId): string => { const { season } = plant$(p); return season ? season.map((m) => MONTH.format(new Date(2026, m - 1, 1))).join('–') : ''; };
+const SHOWN = (Object.keys(SHELVES) as Shelf[]).filter((k) => FOR_SALE.some((g) => good$(g).shelf === k));
 const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** The stall. `place` puts one on the island right away, `dress` gives the island another theme, `peek` only shows it for a moment. */
-export function setupShop(current: () => Save, commit: (next: Partial<Save>) => void, place: (g: GoodId, c?: Dye) => void, dress: (theme: string) => void, peek: (theme: string) => void): Shop {
+/** The stall. `place` puts one on the island right away, `dress` gives the island another theme, `peek` only shows it for a moment, `sow` takes a new seed to the garden. */
+export function setupShop(current: () => Save, commit: (next: Partial<Save>) => void, place: (g: GoodId, c?: Dye) => void, dress: (theme: string) => void, peek: (theme: string) => void, sow: (p: PlantId) => void): Shop {
   const box = $('shop'), body = $('shop-body');
-  let shelf: Shelf = 'seat', good: GoodId | undefined, view: 'shelf' | 'good' | 'sure' | 'got' | 'purse' = 'shelf', count = 1, dye: Dye | undefined, days = 7, was = '', table: Turntable | undefined, wanted = 0;
+  let shelf: Shelf = 'seat', good: GoodId | undefined, view: 'shelf' | 'good' | 'sure' | 'got' | 'purse' = 'shelf', count = 1, dye: Dye | undefined, days = 7;
+  const top = tabletop(body);
   const left = (): number => purse(current(), Date.now(), debug).left;
 
   const head = (back?: string): string => `<div class="till">${back ? `<button type="button" class="text back" data-go="${back === 'shelf' ? 'shelf' : back}">${icon('left')}${back === 'shelf' ? 'กลับไปที่ชั้น' : 'กลับ'}</button>` : ''}<button type="button" class="purse" data-go="purse" aria-label="กระเป๋าเงิน มี ${left().toLocaleString('th-TH')} เปลือกหอย">${shells(left())}</button></div>`;
   function shelves(): string {
     const have = owned(current().things), all = FOR_SALE.filter((g) => good$(g).shelf === shelf), rows = Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(i * 3, i * 3 + 3));
-    return `${head()}<div class="signs" role="group" aria-label="ชั้นวางของ">${(Object.entries(SHELVES) as [Shelf, string][]).map(([k, name]) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${name}</button>`).join('')}</div>
-${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0; return `<li><button type="button" data-good="${g}">${shot(g)}<span class="tag">${shells(priceOf(g)!)}</span><b>${good$(g).name}</b>${n ? `<small>มีแล้ว${stands(g) ? ` ${n}` : ''}</small>` : ''}</button></li>`; }).join('')}</ul>`).join('')}`;
+    return `${head()}<div class="signs" role="group" aria-label="ชั้นวางของ">${SHOWN.map((k) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${SHELVES[k]}</button>`).join('')}</div>
+${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0; return `<li><button type="button" data-good="${g}">${shot(g)}<span class="tag">${shells(priceOf(g)!)}</span><b>${good$(g).name}</b>${n ? `<small>มีแล้ว${stands(g) ? ` ${n}` : ''}</small>` : plantIn(g) ? `<small>โต ${minutesOf(plantIn(g)!)} นาที</small>` : ''}</button></li>`; }).join('')}</ul>`).join('')}`;
   }
   function one(g: GoodId): string {
-    const it = good$(g), n = owned(current().things).get(g) ?? 0, each = priceOf(g)!, sum = each * count, short = sum - left(), theme = !stands(g);
+    const it = good$(g), n = owned(current().things).get(g) ?? 0, each = priceOf(g)!, sum = each * count, short = sum - left(), once = !stands(g), seed = once ? plantIn(g) : undefined, theme = once && !seed, room = g === 'planter' ? BEDS - n : 20;
     const picture = theme ? `<div class="stand">${shot(g)}</div>` : `<div class="stand"><canvas id="shop-table" aria-label="${it.name} หมุนดูรอบๆ ได้"></canvas></div>`;
-    const about = `<h3 tabindex="-1">${it.name}</h3><p>${it.say}</p>${it.pack ? `<p class="soft">หนึ่งชุดมี ${it.pack} ${it.shelf === 'path' ? 'แผ่น' : 'ชิ้น'}</p>` : ''}${n && !theme ? `<p class="soft">ตอนนี้มี ${n} ชิ้น</p>` : ''}`;
+    const about = `<h3 tabindex="-1">${it.name}</h3><p>${it.say}</p>${it.pack ? `<p class="soft">หนึ่งชุดมี ${it.pack} ${it.shelf === 'path' ? 'แผ่น' : 'ชิ้น'}</p>` : ''}${n && !once ? `<p class="soft">ตอนนี้มี ${n} ชิ้น${g === 'planter' ? ` มีได้มากสุด ${BEDS}` : ''}</p>` : ''}${seed ? `<p class="soft">โฟกัส ${minutesOf(seed)} นาทีจึงเก็บได้ ซื้อครั้งเดียวปลูกได้ตลอด${months(seed) ? ` ปลูกได้ช่วง ${months(seed)}` : ''}</p>` : ''}`;
     const dots = it.dye ? `<div class="dots" role="group" aria-label="ลองสี">${(Object.entries(DYES) as [Dye, readonly [string, string]][]).map(([k, [name, c]]) => `<button type="button" data-dye="${k}" aria-pressed="${k === (dye ?? it.dye)}" aria-label="สี${name}" style="--c:${c}"></button>`).join('')}</div><p class="soft">เปลี่ยนสีได้ทุกเมื่อตอนแต่งเกาะ</p>` : '';
-    if (view === 'got') return `${head('shelf')}${picture}<div class="ware">${`<h3 tabindex="-1">ได้${it.name}แล้ว</h3><p>${theme ? 'ใช้ธีมนี้ได้เลย หรือเปลี่ยนทีหลังในหน้าแต่งเกาะ' : 'เก็บไว้ในกระเป๋าแล้ว วางตอนไหนก็ได้'}</p>`}</div><div class="row"><button type="button" class="btn" data-go="shelf">ดูของต่อ</button><button type="button" class="btn main" data-do="use">${theme ? 'ใช้เลย' : 'วางเลย'}</button></div>`;
+    if (view === 'got') return `${head('shelf')}${picture}<div class="ware">${`<h3 tabindex="-1">ได้${it.name}แล้ว</h3><p>${theme ? 'ใช้ธีมนี้ได้เลย หรือเปลี่ยนทีหลังในหน้าแต่งเกาะ' : seed ? 'ปลูกซ้ำได้ตลอด ไม่ต้องซื้ออีก' : 'เก็บไว้ในกระเป๋าแล้ว วางตอนไหนก็ได้'}</p>`}</div><div class="row"><button type="button" class="btn" data-go="shelf">ดูของต่อ</button><button type="button" class="btn main" data-do="use">${theme ? 'ใช้เลย' : seed ? 'ปลูกเลย' : 'วางเลย'}</button></div>`;
     if (view === 'sure') return `${head('good')}${picture}<div class="ware"><h3 tabindex="-1">ซื้อ${it.name}${count > 1 ? ` ${count} ${it.pack ? 'ชุด' : 'ชิ้น'}` : ''}ไหม</h3><p>จ่าย ${sum.toLocaleString('th-TH')} จะเหลือ ${(left() - sum).toLocaleString('th-TH')} เปลือกหอย</p></div><div class="row"><button type="button" class="btn" data-go="good">ยังก่อน</button><button type="button" class="btn main" data-do="buy">ซื้อเลย</button></div>`;
-    const mine = theme && n > 0, action = mine ? `<button type="button" class="btn main" data-do="use">ใช้ธีมนี้</button>` : short > 0 ? `<button type="button" class="btn main" disabled>ขาดอีก ${short.toLocaleString('th-TH')}</button>` : `<button type="button" class="btn main" data-go="sure">ซื้อ ${shells(sum)}</button>`;
-    const stepper = theme ? '' : `<div class="stepper wide"><span>จำนวน${it.pack ? 'ชุด' : ''}</span><button type="button" data-step="-1" aria-label="ลด"${count < 2 ? ' disabled' : ''}>−</button><output>${count}</output><button type="button" data-step="1" aria-label="เพิ่ม"${count > 19 ? ' disabled' : ''}>+</button></div>`;
-    return `${head('shelf')}${picture}<div class="ware">${about}${dots}</div>${stepper}${short > 0 && !mine ? `<p class="soft mid">โฟกัสอีก ${Math.ceil(short / RATES.minute)} นาทีก็พอแล้ว</p>` : ''}<div class="row">${theme ? '<button type="button" class="btn" data-do="peek">ลองดูบนเกาะ</button>' : ''}${action}</div>`;
+    const mine = once && n > 0, full = room < 1, action = mine ? `<button type="button" class="btn main" data-do="use">${seed ? 'ไปที่สวน' : 'ใช้ธีมนี้'}</button>` : full ? '<button type="button" class="btn main" disabled>มีครบแล้ว</button>' : short > 0 ? `<button type="button" class="btn main" disabled>ขาดอีก ${short.toLocaleString('th-TH')}</button>` : `<button type="button" class="btn main" data-go="sure">ซื้อ ${shells(sum)}</button>`;
+    const stepper = once || full ? '' : `<div class="stepper wide"><span>จำนวน${it.pack ? 'ชุด' : ''}</span><button type="button" data-step="-1" aria-label="ลด"${count < 2 ? ' disabled' : ''}>−</button><output>${count}</output><button type="button" data-step="1" aria-label="เพิ่ม"${count >= room ? ' disabled' : ''}>+</button></div>`;
+    return `${head('shelf')}${picture}<div class="ware">${about}${dots}</div>${stepper}${short > 0 && !mine && !full ? `<p class="soft mid">โฟกัสอีก ${Math.ceil(short / RATES.minute)} นาทีก็พอแล้ว</p>` : ''}<div class="row">${theme ? '<button type="button" class="btn" data-do="peek">ลองดูบนเกาะ</button>' : ''}${action}</div>`;
   }
   function wallet(): string {
     const { lines } = purse(current(), Date.now(), debug), by = new Map<string, Line[]>();
@@ -54,23 +62,7 @@ ${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0
 
   function paint(): void {
     if (!box.matches(':popover-open')) return;
-    const html = view === 'purse' ? wallet() : view === 'shelf' || !good ? shelves() : one(good);
-    if (html === was) return;
-    // The table with the model on it is kept while only the words around it change.
-    const old = body.querySelector('canvas');
-    was = html; body.innerHTML = html;
-    const now = body.querySelector('canvas');
-    if (now && old && table) now.replaceWith(old); else if (now) void turn(now); else { table?.stop(); table = undefined; wanted++; }
-    if (good && table) table.show(good, dye);
-  }
-  async function turn(canvas: HTMLCanvasElement): Promise<void> {
-    const mine = ++wanted;
-    table?.stop(); table = undefined;
-    try {
-      const made = await (await import('./turntable')).buildTurntable(canvas);
-      if (mine !== wanted || !canvas.isConnected) { made.stop(); return; }
-      table = made; if (good) table.show(good, dye);
-    } catch (e) { console.error(e); if (canvas.isConnected && good) canvas.parentElement!.innerHTML = shot(good); }
+    top.fill(view === 'purse' ? wallet() : view === 'shelf' || !good ? shelves() : one(good), good, dye);
   }
   function show(next: typeof view, focus = true): void {
     const last = good; view = next; paint(); body.scrollTop = 0;
@@ -82,19 +74,19 @@ ${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0
     if (d.shelf) { shelf = d.shelf as Shelf; paint(); body.querySelector<HTMLElement>(`[data-shelf="${shelf}"]`)?.focus(); }
     else if (d.good) { good = d.good as GoodId; count = 1; dye = undefined; show('good'); }
     else if (d.dye) { dye = d.dye as Dye; paint(); body.querySelector<HTMLElement>(`[data-dye="${dye}"]`)?.focus(); }
-    else if (d.step) { count = Math.min(20, Math.max(1, count + Number(d.step))); paint(); body.querySelector<HTMLElement>(`[data-step="${d.step}"]`)?.focus(); }
+    else if (d.step) { count = Math.min(good === 'planter' ? BEDS - (owned(current().things).get(good) ?? 0) : 20, Math.max(1, count + Number(d.step))); paint(); body.querySelector<HTMLElement>(`[data-step="${d.step}"]`)?.focus(); }
     else if (d.go) show(d.go as typeof view);
     else if (d.do === 'more') { days += 14; paint(); }
     else if (d.do === 'buy' && good) {
       const things = buy(current(), good, Date.now(), debug, count);
       if (!things) { toast('เปลือกหอยไม่พอแล้ว'); show('good'); return; }
       view = 'got'; commit({ things }); show('got');
-    } else if (d.do === 'use' && good) { const g = good, c = dye; box.hidePopover(); if (stands(g)) place(g, c); else dress(g.slice(6)); }
+    } else if (d.do === 'use' && good) { const g = good, c = dye; box.hidePopover(); const p = plantIn(g); if (stands(g)) place(g, c); else if (p) sow(p); else dress(g.slice(6)); }
     else if (d.do === 'peek' && good) { box.hidePopover(); peek(good.slice(6)); }
   };
   box.addEventListener('toggle', (e) => {
-    if ((e as ToggleEvent).newState === 'open') { was = ''; paint(); return; }
-    table?.stop(); table = undefined; wanted++; body.replaceChildren(); was = ''; view = 'shelf'; good = undefined; days = 7;
+    if ((e as ToggleEvent).newState === 'open') { paint(); return; }
+    top.clear(); view = 'shelf'; good = undefined; days = 7;
   });
   return { paint, open(at) { if (at && at in SHELVES) { shelf = at as Shelf; view = 'shelf'; } else if (at) { good = at as GoodId; shelf = good$(good).shelf; view = 'good'; count = 1; dye = undefined; } box.showPopover(); } };
 }

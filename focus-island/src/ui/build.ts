@@ -59,7 +59,7 @@ export function setupBuild({ world, save, decor, commit, again, shop }: Hands): 
     const spot = near ?? { ...world()!.spot, r: 0 }, s = scene(), at = nearest(spot, (p) => !('item' in what ? whyNotItem(what.item, p, s) : whyNot(what.g, p, s)));
     if (!at) { toast('แถวนี้ไม่มีที่ว่างแล้ว ลองเลื่อนไปที่อื่น'); return; }
     lot = undefined; swapping = false; world()?.mark([]);
-    hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, dream) }) };
+    hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, dream, what.g) }) };
     hold(); paint();
   }
   function pick(on: Target): void {

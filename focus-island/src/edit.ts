@@ -2,7 +2,7 @@
  * Changing the island. Every change is a step: what some names held before and hold after, so it can be taken
  * back. A saved arrangement is the same names written small. No page and no Three.js here.
  */
-import { GRID, MOST_PLACED, placed, readPut, type Look, type Placed, type Pose } from './build';
+import { bedOf, BEDS, GRID, MOST_PLACED, placed, readPut, type Look, type Placed, type Pose } from './build';
 import { DYES, type Dye, type GoodId } from './goods';
 import { owned, uid } from './purse';
 import { isTheme } from './theme';
@@ -20,8 +20,14 @@ export function step(all: Things, writes: readonly Write[]): Step | undefined {
 export const go = (all: Things, s: Step, now: number, back = false): Things => s.reduce((t, [k, before, after]) => put(t, k, back ? before : after, now), all);
 
 /** A name for something new. One that was put away is used again, so names never pile up. */
-export function fresh(all: Things, dream: boolean): string {
-  const start = place(dream, 'put:'), old = Object.keys(all).find((k) => k.startsWith(start) && all[k]!.v === null);
+export function fresh(all: Things, dream: boolean, g?: GoodId): string {
+  const start = place(dream, 'put:');
+  if (g === 'planter' && !dream) {
+    // One where something still grows comes out of the bag first.
+    const free = Array.from({ length: Math.min(BEDS, owned(all).get('planter') ?? 0) }, (_, i) => i + 1).filter((n) => !get(all, `put:bed${n}`)), n = free.find((n) => get(all, `bed:${n}`)) ?? free[0];
+    if (n) return `bed${n}`;
+  }
+  const old = Object.keys(all).find((k) => k.startsWith(start) && all[k]!.v === null && !bedOf(k.slice(start.length)));
   return old ? old.slice(start.length) : uid();
 }
 export const writePut = (p: Placed, dream: boolean): Write => [place(dream, `put:${p.id}`), { g: p.g, x: p.x, z: p.z, r: p.r, ...(p.c && { c: p.c }) }];
@@ -41,7 +47,7 @@ const KINDS = ['put:', 'move:', 'site:', 'look:', 'town:theme'] as const;
 export function lines(all: Things, dream: boolean): string[] {
   const q = (v: number): number => Math.round(v / GRID), dyes = Object.keys(DYES), dye = (c: unknown): string => String(dyes.indexOf(c as string)), theme = get(all, place(dream, 'town:theme'));
   return [
-    ...placed(all, dream).map((p) => `p ${p.g} ${q(p.x)} ${q(p.z)} ${p.r}${p.c ? ` ${dye(p.c)}` : ''}`),
+    ...placed(all, dream).map((p) => `${bedOf(p.id) ? `b ${bedOf(p.id)}` : `p ${p.g}`} ${q(p.x)} ${q(p.z)} ${p.r}${p.c ? ` ${dye(p.c)}` : ''}`),
     ...under(all, place(dream, 'move:')).map(([n, v]) => { const m = v as Partial<Pose> & { off?: 1 }; return m.off ? `m ${n}` : `m ${n} ${q(m.x ?? 0)} ${q(m.z ?? 0)} ${m.r ?? 0}`; }),
     ...under(all, place(dream, 'site:')).map(([n, v]) => `s ${n} ${v as number}`),
     ...under(all, place(dream, 'look:')).map(([n, v]) => { const l = v as Look; return `l ${n} ${dye(l.c)} ${dye(l.w)} ${l.r ?? 0}`; }),
@@ -51,11 +57,19 @@ export function lines(all: Things, dream: boolean): string[] {
 /** The step that lays the island out like this. On the real island only what someone owns is put down. */
 export function layOut(all: Things, plan: readonly string[], dream: boolean): Step | undefined {
   const dyes = Object.keys(DYES) as Dye[], have = dream ? undefined : owned(all), used = new Map<GoodId, number>(), next = new Map<string, unknown>();
-  const old = Object.keys(all).filter((k) => KINDS.some((s) => k.startsWith(place(dream, s))) && all[k]!.v !== null), names = Object.keys(all).filter((k) => k.startsWith(place(dream, 'put:')));
+  const old = Object.keys(all).filter((k) => KINDS.some((s) => k.startsWith(place(dream, s))) && all[k]!.v !== null), names = Object.keys(all).filter((k) => k.startsWith(place(dream, 'put:')) && !bedOf(k.slice(place(dream, 'put:').length)));
+  let beds = 0;
   for (const line of plan) {
     const [k, a = '', ...rest] = line.split(' '), n = rest.map(Number);
     if (n.some((v) => !Number.isInteger(v))) continue;
-    if (k === 'p') {
+    // A planter of the real island keeps its number. One from the dream island, or one that is not there, gets the next.
+    if (k === 'b' || (k === 'p' && a === 'planter' && !dream)) {
+      const p = readPut('', { g: 'planter', x: n[0]! * GRID, z: n[1]! * GRID, r: n[2], ...(n[3] !== undefined && { c: dyes[n[3]] }) });
+      if (!p) continue;
+      if (dream) { next.set(names.shift() ?? place(dream, `put:${uid()}`), writePut(p, dream)[1]); continue; }
+      const own = k === 'b' ? Number(a) : ++beds;
+      if (own <= Math.min(BEDS, have!.get('planter') ?? 0) && !next.has(`put:bed${own}`)) next.set(`put:bed${own}`, writePut(p, dream)[1]);
+    } else if (k === 'p') {
       const p = readPut('', { g: a, x: n[0]! * GRID, z: n[1]! * GRID, r: n[2], ...(n[3] !== undefined && { c: dyes[n[3]] }) }), count = p && (used.get(p.g) ?? 0);
       if (!p || (have && count! >= (have.get(p.g) ?? 0)) || next.size >= MOST_PLACED * 2) continue;
       used.set(p.g, count! + 1); next.set(names.shift() ?? place(dream, `put:${uid()}`), writePut(p, dream)[1]);
@@ -85,5 +99,5 @@ export function planAt(all: Things, slot: number): Plan | undefined {
   const parts = Array.from({ length: Math.min(head.n, 60) }, (_, i) => get(all, `plan:${slot}:${i}`) as { mark?: unknown; l?: unknown } | undefined);
   if (parts.some((p) => !p || p.mark !== head.mark || !Array.isArray(p.l))) return undefined;
   const list = parts.flatMap((p) => p!.l as unknown[]).filter((l): l is string => typeof l === 'string');
-  return { at: head.at, count: list.filter((l) => l.startsWith('p ')).length, lines: list };
+  return { at: head.at, count: list.filter((l) => /^[pb] /.test(l)).length, lines: list };
 }

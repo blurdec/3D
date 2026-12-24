@@ -147,6 +147,22 @@ def shovel(k):
         k.rod([(0, -.03, .58), (0, -.03, .88)], .055, BERRY)
 
 
+def can(k):
+    k.turned(.06, 0, .02, [(0, 0), (.27, 0), (.3, .04), (.27, .4), (.25, .44), (.22, .44), (.22, .4), (0, .4)], MINT, seg=30)
+    k.ball(.06, 0, .4, (.22, .22, .02), '#9ad4ee')
+    k.rod([(-.16, 0, .12), (-.32, 0, .3), (-.46, 0, .56)], [.07, .055, .05], MINT)
+    with k.at(-.48, 0, .6, lean=-.55):
+        k.turned(0, 0, -.03, [(.05, 0), (.12, .06), (.12, .09), (0, .1)], '#8fd3b4', seg=20)
+    k.rod([(.3, 0, .1), (.52, 0, .16), (.5, 0, .4), (.28, 0, .4)], .038, '#8fd3b4').rod([(-.12, 0, .44), (-.04, 0, .68), (.18, 0, .7), (.26, 0, .44)], .036, '#8fd3b4')
+    with k.at(.08, -.29, .22):
+        for i in range(6):
+            a = i / 6 * TAU
+            k.ball(math.cos(a) * .075, 0, math.sin(a) * .075, (.056, .03, .056), PINK)
+        k.ball(0, -.015, 0, (.045, .035, .045), BUTTER)
+    for x, z in ((-.52, .46), (-.6, .34), (-.5, .26)):
+        k.ball(x, 0, z, (.03, .03, .045), '#8ecbf0')
+
+
 def basket(k):
     k.turned(0, 0, .04, [(0, 0), (.3, 0), (.36, .1), (.42, .36), (.46, .4), (.44, .45), (.38, .42), (.3, .34), (0, .34)], WOOD, seg=30)
     for z, r in ((.14, .365), (.24, .395), (.34, .42)):
@@ -267,7 +283,7 @@ def saver(k):
         k.plate(circle(.045, x=0, z=.54), .07, INK, soft=.01)
 
 
-ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

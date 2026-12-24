@@ -117,7 +117,7 @@ class Kit:
         return s.put(v, f, n, c, **k)
 
     def plate(s, outline, deep, c, soft=.012, back=False, **k):
-        """A flat shape with a soft edge, standing in the x-z plane and coming `deep` towards you."""
+        """A flat shape with a soft edge, standing in the x-z plane and coming `deep` towards you. `back` closes it behind."""
         o = np.asarray(outline, F)
         if np.sum(o[:, 0] * np.roll(o[:, 1], -1) - np.roll(o[:, 0], -1) * o[:, 1]) < 0:
             o = o[::-1]
@@ -134,6 +134,9 @@ class Kit:
                 a, b = r * m + i, r * m + (i + 1) % m
                 f += [(a, b, b + m), (a, b + m, a + m)]
         f += [(4 * m, 3 * m + i, 3 * m + (i + 1) % m) for i in range(m)]
+        if back:  # seen from behind too
+            v, n = np.concatenate([v, np.stack([o[:, 0], np.zeros(m), o[:, 1]], 1), [[o[:, 0].mean(), 0, o[:, 1].mean()]]]), np.concatenate([n, np.tile([[0, 1., 0]], (m + 1, 1))])
+            f += [(5 * m + 1, 4 * m + 1 + i, 4 * m + 1 + (i + 1) % m) for i in range(m)]
         col = c(v) if callable(c) else c
         return s.put(v, f, n, col, **k)
 

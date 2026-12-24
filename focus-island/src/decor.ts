@@ -8,7 +8,7 @@ import { get, type Things } from './things';
 import { townAt } from './world/layout';
 
 export interface Decor { items: readonly Item[]; placed: readonly Placed[]; town: readonly Standing[]; theme: ThemeId }
-const PARTS = /^(dream:)?(put|move|site|look|buy|town):/;
+const PARTS = /^(dream:)?(put|move|site|look|buy|crop|town):/;
 export function themesOf(all: Things, dream = false): ThemeId[] { const have = owned(all); return (Object.keys(THEMES) as ThemeId[]).filter((t) => t === 'spring' || dream || have.has(`theme_${t}` as GoodId)); }
 export function themeOf(all: Things, dream = false): ThemeId { const t = get(all, `${dream ? 'dream:' : ''}town:theme`); return isTheme(t) && themesOf(all, dream).includes(t) ? t : 'spring'; }
 export const TOWN_NAME = 24;

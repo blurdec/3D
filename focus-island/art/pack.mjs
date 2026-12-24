@@ -20,7 +20,7 @@ function thin(doc) {
     p.getIndices().setArray(index); compactPrimitive(p);
   }
 }
-for (const file of readdirSync(from).filter((f) => f.endsWith('.glb') && (!only.length || only.includes(f.slice(0, -4))))) {
+for (const file of readdirSync(from).filter((f) => f.endsWith('.glb') && (!only.length || only.some((o) => f === `${o}.glb` || (o === 'plants' && f.startsWith('plant_')))))) {
   const doc = await io.read(join(from, file));
   await doc.transform(weld()); thin(doc);
   // Bones that never leave their place need no keys, and curves need only as many as the eye can tell apart.
