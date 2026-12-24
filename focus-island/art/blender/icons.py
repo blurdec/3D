@@ -163,6 +163,18 @@ def can(k):
         k.ball(x, 0, z, (.03, .03, .045), '#8ecbf0')
 
 
+def hanger(k):
+    """A little dress on a hanger."""
+    k.rod([(-.4, 0, .5), (-.2, 0, .6), (0, 0, .68), (.2, 0, .6), (.4, 0, .5)], .032, '#d79c62')
+    k.rod([(0, 0, .68), (0, 0, .76), (.07, 0, .8), (.075, 0, .88), (0, 0, .92), (-.06, 0, .88)], .026, '#f0c15f')
+    k.turned(0, 0, -.02, [(0, 0), (.44, 0), (.45, .025), (.36, .2), (.23, .38), (.21, .42), (.24, .58), (.17, .64), (0, .64)], LAV, seg=30)
+    k.turned(0, 0, -.03, [(.38, 0), (.455, 0), (.462, .035), (.38, .05)], CREAM, seg=30).turned(0, 0, .37, [(.18, 0), (.25, 0), (.25, .05), (.18, .05)], CREAM, seg=26)
+    for s in (1, -1):
+        k.ball(s * .25, -.02, .53, (.11, .1, .085), LAV)
+        k.ball(s * .07, -.26, .395, (.072, .035, .05), PINK)
+    k.ball(0, -.275, .395, (.03, .03, .03), BERRY)
+
+
 def basket(k):
     k.turned(0, 0, .04, [(0, 0), (.3, 0), (.36, .1), (.42, .36), (.46, .4), (.44, .45), (.38, .42), (.3, .34), (0, .34)], WOOD, seg=30)
     for z, r in ((.14, .365), (.24, .395), (.34, .42)):
@@ -283,7 +295,7 @@ def saver(k):
         k.plate(circle(.045, x=0, z=.54), .07, INK, soft=.01)
 
 
-ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
-import type { Wear } from '../pal';
 import { CAT, height } from './layout';
 import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
 import type { Temper } from '../temper';
+import type { Outfit } from '../wardrobe';
 
 export type Mood = 'idle' | 'focus' | 'paused' | 'rest';
 type Plan = readonly (readonly [Clip | 'Stroll', share: number])[];
@@ -34,7 +34,7 @@ export interface Buddy {
   /** Where its head is. */
   head(to: THREE.Vector3): THREE.Vector3;
   /** Bring this one here. Someone else says goodbye first. */
-  invite(who: Species, wear: Wear | undefined, size: number, temper: Temper): void;
+  invite(who: Species, outfit: Outfit, size: number, temper: Temper): void;
   /** Stroked on the head. */
   stroke(): void;
   /** Hold one pose and look at the camera, for a photo. Without one, go on with the day. */
@@ -48,7 +48,7 @@ export interface Buddy {
 export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
   const group = new THREE.Group();
   group.position.set(CAT.x, 0, CAT.z); group.rotation.y = CAT.turn;
-  let pal: Pal | undefined, want: Species | undefined, wear: Wear | undefined, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
+  let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
   const home = { x: CAT.x, z: CAT.z };
   const start = (what: Clip | 'Stroll'): void => {
     if (!pal) return;
@@ -68,7 +68,7 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
       const fresh = await buildPal(who);
       if (want !== who) return;
       if (pal) group.remove(pal.group);
-      pal = fresh; pal.dress(wear); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
+      pal = fresh; pal.dress(outfit, changed); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
       group.position.x = home.x; group.position.z = home.z;
       changed();
     } catch (e) { console.error(e); }
@@ -77,7 +77,7 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
     group,
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.62 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
-      wear = w; size = s; temper = t; pal?.dress(w);
+      outfit = w; size = s; temper = t; pal?.dress(w, changed);
       if (want !== who) { want = who; void fetch(); }
       changed();
     },

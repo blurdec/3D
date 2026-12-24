@@ -104,6 +104,13 @@ npm run deploy
 - เกาะฝันมีของครบทุกชิ้นให้ลองฟรี และไม่กระทบเกาะจริงจนกว่าจะกดใช้
 - กฎอยู่ใน `src/build.ts` `src/edit.ts` ของทั้งหมดอยู่ใน `src/goods.ts` และธีมอยู่ใน `src/theme.ts`
 
+## ตู้เสื้อผ้า
+
+- 24 ชิ้น ใส่ได้ห้าที่ (หัว หน้า คอ ตัว หลัง) ลองกับน้องได้ก่อนซื้อ ซื้อครั้งเดียวใส่ได้ทุกตัว และเปลี่ยนสีได้
+- ของขวัญจากมิตรภาพอยู่ในตู้เดียวกัน ตัวที่เคยเลือกใส่ไว้ก่อนมีตู้ยังใส่อยู่เหมือนเดิม
+- เพื่อนบ้านใส่ชุดของตัวเองตอนเดินเล่นด้วย
+- รายชื่ออยู่ใน `src/clothes.ts` กฎอยู่ใน `src/wardrobe.ts` และเสื้อผ้าโหลดเฉพาะชิ้นที่ใส่ (`src/world/sewing.ts`)
+
 ## สวน
 
 - แปลงปลูกแรกได้ฟรี มีได้ถึง 8 แปลง เลือกเมล็ดก่อนเริ่มรอบ แล้วต้นไม้โตเฉพาะนาทีที่โฟกัส หยุดไปนานแค่ไหนก็ไม่เหี่ยว
@@ -183,8 +190,10 @@ npm run deploy
 python3.13 -m venv v && v/bin/pip install bpy==5.3.1 numpy scikit-image pillow
 v/bin/python art/blender/make_pals.py                      # สัตว์ โครงกระดูก และท่าทาง
 v/bin/python art/blender/make_town.py                      # บ้าน ร้าน แลนด์มาร์ก ต้นไม้
+v/bin/python art/blender/make_clothes.py                   # เสื้อผ้าที่ตัดตามตัวสัตว์แต่ละตัว
 node art/pack.mjs art/build src/assets/3d                  # บีบให้เล็กพอสำหรับมือถือ
 PX=192 v/bin/python art/blender/shopshots.py goods.png 72 all 8   # รูปของในร้าน
+v/bin/python art/blender/clothshots.py sheet clothes.png 40        # รูปเสื้อผ้าในตู้
 v/bin/python art/blender/portraits.py photo cat out/       # รูปบนบัตร
 ```
 

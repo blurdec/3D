@@ -7,7 +7,9 @@ import fox from '../assets/3d/pals/fox.glb?url';
 import panda from '../assets/3d/pals/panda.glb?url';
 import rabbit from '../assets/3d/pals/rabbit.glb?url';
 import type { Species } from '../card';
-import type { Wear } from '../pal';
+import { isCloth, type ClothId, type Slot } from '../clothes';
+import type { Outfit, Worn } from '../wardrobe';
+import { patternOf, sew } from './sewing';
 import { fetchModel, plushMaterial } from './toy';
 
 /* The animals. Blender made the bodies, the bones and every movement (art/blender/pals.py, rig.py, moves.py). */
@@ -26,7 +28,8 @@ export interface Pal {
   /** Change to something else. Things that happen once come to rest and then `done` is true. */
   play(clip: Clip, fade?: number): void;
   readonly done: boolean;
-  dress(wear: Wear | undefined): void;
+  /** What it wears from now on. Clothes may need a moment to arrive; `then` is called when they are on. */
+  dress(outfit: Outfit, then?: () => void): void;
   /** Close its eyes in delight for a while, and lean into the hand. */
   bliss(seconds: number): void;
   move(dt: number): void;
@@ -64,6 +67,8 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   const ears = extra('EarTwitch', /^ear.*quaternion$/), tail = extra('TailWag', /^tail.*quaternion$/);
   const face = [...FACE].map((n) => ({ n, bone: bones.get(n)! }));
 
+  let wants = '', sewn: THREE.SkinnedMesh[] = [];
+  const strip = (): void => { for (const m of sewn) { m.removeFromParent(); m.skeleton.dispose(); } sewn = []; };
   let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, bliss = 0, lean = 0, clock = 0, blink = -1, twitch = 3 + Math.random() * 5;
   action.play();
   const look = (): void => {
@@ -92,7 +97,18 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       next.play(); if (next !== action) { if (fade) action.crossFadeTo(next, fade, false); else action.stop(); }
       action = next; doing = clip;
     },
-    dress(wear) { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = o.name === `wear_${wear}`; },
+    dress(outfit, then) {
+      const all = Object.entries(outfit) as [Slot, Worn][], key = JSON.stringify(all.sort()), bought = all.filter(([, w]) => isCloth(w.id));
+      if (key === wants) return;
+      wants = key;
+      const gifts = (): void => { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = all.some(([, w]) => o.name === `wear_${w.id}`); };
+      if (!bought.length) { strip(); gifts(); then?.(); return; }
+      // Everything changes at the same moment, so nobody stands there half dressed.
+      Promise.all(bought.map(([slot, w]) => patternOf(who, slot, w.id as ClothId, w.c))).then((all) => {
+        if (key !== wants) return;
+        strip(); gifts(); sewn = all.map((p) => sew(p, bones)); body.add(...sewn); then?.();
+      }, (e: unknown) => { console.error(e); if (key === wants) { wants = ''; gifts(); then?.(); } });
+    },
     bliss(seconds) { bliss = Math.max(bliss, seconds); },
     move(dt) {
       bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));

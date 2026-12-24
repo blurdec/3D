@@ -25,8 +25,8 @@ export const months = (p: PlantId): string => { const { season } = plant$(p); re
 const SHOWN = (Object.keys(SHELVES) as Shelf[]).filter((k) => FOR_SALE.some((g) => good$(g).shelf === k));
 const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** The stall. `place` puts one on the island right away, `dress` gives the island another theme, `peek` only shows it for a moment, `sow` takes a new seed to the garden. */
-export function setupShop(current: () => Save, commit: (next: Partial<Save>) => void, place: (g: GoodId, c?: Dye) => void, dress: (theme: string) => void, peek: (theme: string) => void, sow: (p: PlantId) => void): Shop {
+/** The stall. `place` puts one on the island right away, `dress` gives the island another theme, `peek` only shows it for a moment, `sow` takes a new seed to the garden, `fit` opens the wardrobe, where clothes are tried on and bought. */
+export function setupShop(current: () => Save, commit: (next: Partial<Save>) => void, place: (g: GoodId, c?: Dye) => void, dress: (theme: string) => void, peek: (theme: string) => void, sow: (p: PlantId) => void, fit: () => void): Shop {
   const box = $('shop'), body = $('shop-body');
   let shelf: Shelf = 'seat', good: GoodId | undefined, view: 'shelf' | 'good' | 'sure' | 'got' | 'purse' = 'shelf', count = 1, dye: Dye | undefined, days = 7;
   const top = tabletop(body);
@@ -71,7 +71,8 @@ ${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), d = b?.dataset;
     if (!d) return;
-    if (d.shelf) { shelf = d.shelf as Shelf; paint(); body.querySelector<HTMLElement>(`[data-shelf="${shelf}"]`)?.focus(); }
+    if (d.shelf === 'wear') { box.hidePopover(); fit(); }
+    else if (d.shelf) { shelf = d.shelf as Shelf; paint(); body.querySelector<HTMLElement>(`[data-shelf="${shelf}"]`)?.focus(); }
     else if (d.good) { good = d.good as GoodId; count = 1; dye = undefined; show('good'); }
     else if (d.dye) { dye = d.dye as Dye; paint(); body.querySelector<HTMLElement>(`[data-dye="${dye}"]`)?.focus(); }
     else if (d.step) { count = Math.min(good === 'planter' ? BEDS - (owned(current().things).get(good) ?? 0) : 20, Math.max(1, count + Number(d.step))); paint(); body.querySelector<HTMLElement>(`[data-step="${d.step}"]`)?.focus(); }

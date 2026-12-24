@@ -10,7 +10,7 @@ import { hear, playing } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
-import { bondOf, companion, nameOfPal, neighbours, sizeOf, together, wearing, WEARS } from './pal';
+import { bondOf, companion, FOLK, nameOfPal, neighbours, sizeOf, together, WEARS } from './pal';
 import type { Species } from './card';
 import { holdOn, offline } from './offline';
 import { debug, empty, KEY, load, setAside, store, type Save } from './save';
@@ -29,18 +29,21 @@ import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
 import { setupGarden } from './ui/garden';
 import { setupShop } from './ui/shop';
+import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
 import alarmIcon from './ui/icons/alarm.webp';
 import canIcon from './ui/icons/can.webp';
 import cameraIcon from './ui/icons/camera.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
+import hangerIcon from './ui/icons/hanger.webp';
 import mailIcon from './ui/icons/mail.webp';
 import radioIcon from './ui/icons/radio.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
 import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
+import { outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
 import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
@@ -112,7 +115,7 @@ function paint(): void {
   paintBag(); paintLetters(); paintPrefs();
   groups.report();
   world?.update(save, company(), decor());
-  builder?.paint(); shop?.paint(); garden?.paint();
+  builder?.paint(); shop?.paint(); garden?.paint(); closet.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   paintSounds();
@@ -167,7 +170,7 @@ function complete(ended: Timer, now: number): void {
 
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
 /** Who lives on the island now, how big the companion has grown, and what it wears. */
-function company(): Company { const who = companion(save.pals), b = bond(save); return { who, wear: wearing(save.pals, who, b.gifts), size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) }; }
+function company(): Company { const who = companion(save.pals), b = bond(save); return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, outfit(save, k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) }; }
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
   const a = bond(before), b = bond(save), gift = b.gifts.at(-1);
@@ -212,7 +215,8 @@ function playSounds(): void {
 $('sounds').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save);
-const paintPal = setupPal(() => save, commit);
+const closet = setupCloset(() => save, commit);
+const paintPal = setupPal(() => save, commit, closet.open);
 const paintLetters = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
 const photo = setupPhoto(() => world, () => ({ who: companion(save.pals), name: nameOfPal(save.pals), town: townName(save.things) || 'Focus Island', near: save.near }), (near) => see(near));
 shop = setupShop(() => save, commit, (g, c) => builder!.open(g, c), (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); see(false); }, (t) => {
@@ -220,7 +224,7 @@ shop = setupShop(() => save, commit, (g, c) => builder!.open(g, c), (t) => { con
   trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
   toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
-}, (p) => garden!.open(undefined, p));
+}, (p) => garden!.open(undefined, p), () => closet.open());
 builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
 function live(): Live | undefined {
@@ -235,6 +239,7 @@ garden = setupGarden({
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
+  { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
   { picture: shovelIcon, name: 'แต่งเกาะ', go: () => builder!.open(), here: () => !!world },
   { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },

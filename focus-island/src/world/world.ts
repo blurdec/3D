@@ -7,7 +7,7 @@ import type { Decor } from '../decor';
 import { good$, type Dye, type GoodId } from '../goods';
 import { KINDS, type Island } from '../island';
 import { THEMES, toneOf } from '../theme';
-import type { Wear } from '../pal';
+import type { Outfit } from '../wardrobe';
 import type { Temper } from '../temper';
 import type { Clip } from './pals';
 import { buildBeds, type Growing } from './beds';
@@ -32,7 +32,7 @@ import { buildVillage } from './village';
 
 export type { Mood } from './buddy';
 /** The companion as it is now, and who else may live here. */
-export interface Company { who: Species; wear: Wear | undefined; size: number; temper: Temper; neighbours: readonly Species[] }
+export interface Company { who: Species; /** What each of them wears. */ outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper; neighbours: readonly Species[] }
 export interface World {
   /** Show this island. Anything it did not have before springs up. */
   update(next: Island, company: Company, decor: Decor): void;
@@ -231,7 +231,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     }
   }
   function meet(next: Company, rounds: number): void {
-    company = next; buddy.invite(next.who, next.wear, next.size, next.temper); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds);
+    company = next; buddy.invite(next.who, next.outfits[next.who], next.size, next.temper); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds, next.outfits);
   }
 
   /* What can be tapped. */
