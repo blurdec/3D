@@ -219,6 +219,7 @@ body:not(.calm) :is(.dock, .tools, .phase, .task, .friend) { transition-duration
 .field :is(input, select) { width: 100%; height: 46px; padding: 0 14px; border: 0; border-radius: 14px; background: #f6f0e8; font: inherit; font-size: 16px; color: var(--ink); }
 .form .row { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: linear-gradient(transparent, var(--paper) 10px); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row + .row { margin-top: 10px; }
 fieldset { border: 0; padding: 0; min-width: 0; display: flex; gap: 8px; }
 legend { font-size: 14px; color: var(--soft); padding: 0 0 4px; }
 fieldset label { position: relative; cursor: pointer; }

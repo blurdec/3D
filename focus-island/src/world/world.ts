@@ -228,7 +228,12 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let tour: gsap.core.Tween | undefined;
   return {
     update(next, now) { want = next; meet(now, next.rounds); if (shown) stand(next.rounds, false, 0); },
-    visit(place) { tour?.kill(); stage.visit(place); },
+    visit(place) {
+      tour?.kill();
+      // The tree of the round may still be a seedling, so go as close as its size asks for.
+      const g = place?.id === 'tree' ? 0.3 + 0.7 * growth() : 1;
+      stage.visit(place && g < 1 ? { ...place, y: place.y - 1.25 * (1 - g), away: place.away * g } : place);
+    },
     settle(on) { tour?.kill(); stage.settle(on, true); },
     cheer() {
       buddy.cheer();
