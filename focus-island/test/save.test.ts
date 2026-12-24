@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { empty, parse } from '../src/save';
-import { sources } from '../src/sound';
+import { playing, sources } from '../src/sound';
 import { daysOf } from '../src/stats';
 
-const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta' };
+const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta', song: { on: true, loud: 0.45 } };
 const USUAL = { up: false, auto: false, awake: true, nudge: false };
 
 describe('reading the save', () => {
@@ -37,6 +37,20 @@ describe('sounds', () => {
     const s = read({ on: ['beat', 'forest'], beat: 'alpha' });
     expect(sources(s, true, 'day')).toEqual({ alpha: 0.6, birds: 0.6 });
     expect(sources(s, false, 'night')).toEqual({ night: 0.6 });
+  });
+  it('plays the song from the start, until it is turned off or the page is left', () => {
+    const idle = { running: false, focus: true, trying: false, away: false, part: 'day' as const }, s = read({ on: ['rain'] });
+    expect(playing(s, idle)).toEqual({ song: 0.45 });
+    expect(playing(s, { ...idle, away: true })).toEqual({});
+    expect(playing(read({ song: { on: false, loud: 0.3 } }), idle)).toEqual({});
+    const focus = playing(s, { ...idle, running: true, away: true });
+    expect(Object.keys(focus)).toEqual(['rain', 'song']);
+    expect(focus.song).toBeLessThan(0.45);
+  });
+  it('never plays two pieces of music at once', () => {
+    const s = read({ on: ['music'] });
+    expect(playing(s, { running: true, focus: true, trying: false, away: false, part: 'day' })).toEqual({ music: 0.6 });
+    expect(playing(s, { running: false, focus: true, trying: false, away: false, part: 'day' })).toEqual({ song: 0.45 });
   });
 });
 

@@ -2,14 +2,17 @@
 
 const NOTES = { focus: [523.25, 659.25, 783.99, 1046.5], rest: [783.99, 659.25, 523.25] };
 export let ctx: AudioContext | undefined;
+/** When sound was last allowed to start. Never, until then. */
+export let began = Infinity;
 
-/** Browsers allow sound only after a tap or key press, so call this from one. */
+/** Browsers allow sound only after a tap or key press, so call this from one. Before one it does no harm: some browsers let a page they know play at once. */
 export function unlock(): void {
-  try { ctx ??= new AudioContext(); if (ctx.state !== 'running') void ctx.resume(); } catch { /* no sound on this device */ }
+  try { if (!ctx) { const c = ctx = new AudioContext(); c.onstatechange = () => { began = c.state === 'running' ? performance.now() : Infinity; }; } if (ctx.state !== 'running') void ctx.resume(); } catch { /* no sound on this device */ }
 }
 
 export function chime(kind: keyof typeof NOTES): void {
-  if (!ctx) return;
+  // Notes given to a sleeping device would all ring later, at the first tap.
+  if (ctx?.state !== 'running') return;
   const c = ctx, out = c.createGain(), soft = c.createBiquadFilter();
   soft.type = 'lowpass'; soft.frequency.value = 2400;
   out.gain.value = 0.16;

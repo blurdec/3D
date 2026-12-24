@@ -6,7 +6,7 @@ import { members } from './account';
 import { awake } from './awake';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
-import { hear, sources } from './sound';
+import { hear, playing } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
@@ -199,10 +199,9 @@ const paintSounds = setupSounds(() => save.settings, (next) => {
   commit({ settings: { ...save.settings, ...next } });
   if (next.muted === false) chime('rest');
 });
-/** Sounds play while a round runs, and while their window is open so they can be tried. */
 function playSounds(): void {
-  const { timer, settings } = save, open = $('sounds').matches(':popover-open');
-  hear(open || timer.status === 'running' ? sources(settings.sound, open || timer.phase === 'focus', partOf(hour())) : {});
+  const { timer, settings } = save;
+  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open'), away: document.hidden, part: partOf(hour()) }));
 }
 $('sounds').addEventListener('toggle', playSounds);
 
@@ -232,7 +231,8 @@ const paintBag = setupBag([
 paintGroup = setupGroup(groups, me, name, toast);
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
-for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
+// A finger counts as a tap only once it lifts.
+for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
 
 /** Test mode can pick an hour. Everyone else gets the real one. */
@@ -276,7 +276,7 @@ function wake(): void {
   paintSky();
   tick();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
 paint();
 wake();
@@ -326,6 +326,10 @@ import('./world/world').then(async ({ createWorld }) => {
 }).catch((e: unknown) => {
   console.error(e);
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
+}).finally(() => {
+  // The song gets ready once the island is there, and starts with the first tap, or at once where the browser lets it.
+  if (save.settings.sound.song.on) unlock();
+  playSounds();
 });
 
 if (debug) {

@@ -1,4 +1,4 @@
-/* What plays while a round runs: any mix of the island's sounds, and a tone made of two close pitches, one for each ear. */
+/* What plays: the island's own song from the moment someone comes in, and while a round runs any mix of the island's sounds, and a tone made of two close pitches, one for each ear. */
 import { ctx } from './chime';
 import type { Part } from './daylight';
 import { RATE, type Loop, type Stereo } from './noise';
@@ -8,7 +8,7 @@ export type Layer = (typeof LAYERS)[number];
 /** How many times a second the two ears drift apart and together. */
 export const BEATS = { alpha: 10, beta: 15, gamma: 40 } as const;
 export type Beat = keyof typeof BEATS;
-export interface Sound { on: Layer[]; /** 0–1 for each. */ loud: Record<Layer, number>; beat: Beat }
+export interface Sound { on: Layer[]; /** 0–1 for each. */ loud: Record<Layer, number>; beat: Beat; /** The song of the island. */ song: { on: boolean; loud: number } }
 
 type Source = Loop | Beat;
 /** What should be heard right now, and how loud. The tone is for focus only, and the forest changes with the hour. */
@@ -18,8 +18,18 @@ export function sources(s: Sound, focus: boolean, part: Part): Partial<Record<So
   return out;
 }
 
+/** Everything that should be heard, given what goes on. */
+export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; part: Part }): Partial<Record<Source, number>> {
+  const mix = now.running || now.trying ? sources(s, now.focus || now.trying, now.part) : {};
+  // It steps back a little during focus, and altogether for the other music. Nobody wants a song from a page they left.
+  if (s.song.on && !('music' in mix) && (now.running || !now.away)) mix.song = s.song.loud * (now.running && now.focus && !now.trying ? 0.8 : 1);
+  return mix;
+}
+
 const CARRIER = 200;
 let worker: Worker | undefined, out: AudioNode | undefined;
+/** Where the song was when it stopped. It goes on from there. */
+let spot = 0;
 let want: Partial<Record<Source, number>> = {};
 const ready = new Map<Loop, AudioBuffer>(), asked = new Set<Loop>();
 const live = new Map<Source, { gain: GainNode; stop: () => void; ending: number }>();
@@ -43,7 +53,7 @@ function start(c: AudioContext, name: Source): (() => void) | undefined {
   gain.gain.value = 0;
   if (!out) { const squeeze = c.createDynamicsCompressor(); squeeze.threshold.value = -10; squeeze.connect(c.destination); out = squeeze; }
   gain.connect(out);
-  let players: AudioScheduledSourceNode[];
+  let players: AudioScheduledSourceNode[], ended = (): void => {};
   if (name in BEATS) {
     const join = c.createChannelMerger(2), apart = BEATS[name as Beat] / 2;
     players = [-apart, apart].map((d, ear) => { const o = c.createOscillator(); o.frequency.value = CARRIER + d; o.connect(join, 0, ear); o.start(); return o; });
@@ -51,10 +61,13 @@ function start(c: AudioContext, name: Source): (() => void) | undefined {
   } else {
     const buffer = ready.get(name as Loop);
     if (!buffer) { ask(name as Loop); return; }
-    const p = c.createBufferSource(); p.buffer = buffer; p.loop = true; p.connect(gain); p.start(0, Math.random() * buffer.duration);
+    const p = c.createBufferSource(); p.buffer = buffer; p.loop = true; p.connect(gain);
+    const from = name === 'song' ? spot : Math.random() * buffer.duration, at = c.currentTime;
+    p.start(0, from);
+    if (name === 'song') ended = () => { spot = (from + c.currentTime - at) % buffer.duration; };
     players = [p];
   }
-  const stop = (): void => { for (const p of players) p.stop(); gain.disconnect(); live.delete(name); };
+  const stop = (): void => { ended(); for (const p of players) p.stop(); gain.disconnect(); live.delete(name); };
   live.set(name, { gain, stop, ending: 0 });
   return stop;
 }
@@ -63,14 +76,14 @@ function start(c: AudioContext, name: Source): (() => void) | undefined {
 export function hear(mix: Partial<Record<Source, number>>): void {
   want = mix;
   if (!ctx) return; // nothing may play before the first tap; that tap calls again
-  // On an iPhone this lets it play with the ring switch off, but only while something is asked for.
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = Object.keys(mix).length ? 'playback' : 'auto';
+  // On an iPhone the sounds someone chose play even with the ring switch off. The song alone respects the switch, and other music goes on.
+  if (session) session.type = Object.keys(mix).some((k) => k !== 'song') ? 'playback' : 'song' in mix ? 'ambient' : 'auto';
   for (const name of Object.keys(mix) as Source[]) if (!live.has(name)) start(ctx, name);
   for (const [name, l] of live) {
     const loud = mix[name];
     // Ears hear in steps of double, so the slider is squared. The bare tone is far louder than noise at the same number.
-    l.gain.gain.setTargetAtTime(loud === undefined ? 0 : loud ** 2 * (name in BEATS ? 0.16 : 2.2), ctx.currentTime, loud === undefined ? 0.5 : 0.35);
+    l.gain.gain.setTargetAtTime(loud === undefined ? 0 : loud ** 2 * (name in BEATS ? 0.16 : 2.2), ctx.currentTime, loud === undefined ? 0.4 : name === 'song' && !l.ending && l.gain.gain.value < 0.01 ? 1.6 : 0.35);
     if (loud !== undefined) { clearTimeout(l.ending); l.ending = 0; } else l.ending ||= window.setTimeout(l.stop, 3500);
   }
 }

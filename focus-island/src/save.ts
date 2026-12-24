@@ -55,6 +55,7 @@ function readSound(v: unknown): Sound {
     on: LAYERS.filter((l) => Array.isArray(s.on) && s.on.includes(l)),
     loud: Object.fromEntries(LAYERS.map((l) => [l, num(loud[l], 0.05, 1, 0.6)])) as Record<Layer, number>,
     beat: typeof s.beat === 'string' && Object.hasOwn(BEATS, s.beat) ? (s.beat as Beat) : 'beta',
+    song: { on: obj(s.song).on !== false, loud: num(obj(s.song).loud, 0.05, 1, 0.45) },
   };
 }
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
