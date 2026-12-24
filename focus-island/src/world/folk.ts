@@ -1,0 +1,62 @@
+import * as THREE from 'three';
+import type { Species } from '../card';
+import { turnTo } from './buddy';
+import { CAT, fromTown, height, LANES, PATH, settled, stageAt, townAt } from './layout';
+import { buildPal, type Clip, type Pal } from './pals';
+import { phone } from './shared';
+
+/* The other animals. Each one moves in with its home, and then walks about the island. */
+export interface Folk { group: THREE.Group; /** Who has moved in. */ come(who: readonly Species[], rounds: number): void; move(dt: number, focus: boolean): void; heads(): readonly { who: Species; at: THREE.Vector3 }[] }
+
+type Point = readonly [x: number, z: number];
+const lane = (i: number): Point[] => LANES[i]!.points.map((p) => fromTown(p.u, p.v));
+/** From the green over the first island, round the tree. */
+const visit = (): Point[] => [...lane(0).reverse(), [-3.4, -8.4], [-2.2, -5.2], ...PATH.slice(2, 11).map((p): Point => [p.x, p.z + 0.15])];
+const ROUTES: readonly (() => Point[])[] = [visit, () => lane(2), () => lane(3), () => lane(1).slice(0, 26), () => lane(4)];
+const STOPS: Record<Species, readonly Clip[]> = { cat: ['Sitting', 'Special'], dog: ['Special', 'Waving'], rabbit: ['Snacking', 'Idle'], bear: ['Waving', 'Sitting'], fox: ['Special', 'Idle'], panda: ['Sitting', 'Snacking'] };
+
+export function buildFolk(changed: () => void, still: () => boolean): Folk {
+  const group = new THREE.Group(), MOST = phone ? 3 : 5, SEAT = { x: CAT.x + 1.28, z: CAT.z + 0.28 };
+  interface One { who: Species; pal?: Pal; route: Point[]; at: number; way: 1 | -1; rest: number; seated: boolean }
+  let all: One[] = [], stage = 0;
+  const y = (x: number, z: number): number => height(stage, x, z) + 0.02;
+  return {
+    group,
+    come(who, rounds) {
+      stage = stageAt(rounds);
+      const now = who.slice(0, Math.min(MOST, settled(townAt(rounds))));
+      if (now.join() === all.map((o) => o.who).join()) return;
+      for (const o of all) if (o.pal) group.remove(o.pal.group);
+      all = now.map((w, i) => { const route = ROUTES[i]!(); return { who: w, route, at: Math.floor(route.length * (0.25 + i * 0.13)), way: 1, rest: 0, seated: false }; });
+      for (const o of all) buildPal(o.who, true).then((pal) => {
+        if (!all.includes(o)) return;
+        o.pal = pal; const [x, z] = o.route[o.at]!; pal.group.position.set(x, y(x, z), z); pal.group.scale.setScalar(0.86); pal.play(still() ? 'Sitting' : 'Walking', 0); pal.move(Math.random() * 2); group.add(pal.group); changed();
+      }, (e: unknown) => console.error(e));
+    },
+    move(dt, focus) {
+      if (still()) return;
+      all.forEach((o, i) => {
+        const { pal } = o;
+        if (!pal) return;
+        const g = pal.group;
+        // The first neighbour comes over to read along.
+        const sit = i === 0 && focus && Math.hypot(g.position.x - SEAT.x, g.position.z - SEAT.z) < 4.5;
+        if (sit || (o.seated && focus)) {
+          const dx = SEAT.x - g.position.x, dz = SEAT.z - g.position.z, d = Math.hypot(dx, dz);
+          if (d > 0.04) { pal.play('Walking'); g.rotation.y = turnTo(g.rotation.y, Math.atan2(dx, dz), dt * 4); const s = Math.min(d, dt * 0.5); g.position.x += (dx / d) * s; g.position.z += (dz / d) * s; } else { o.seated = true; g.rotation.y = turnTo(g.rotation.y, -0.42, dt * 3); pal.play('Reading'); }
+          g.position.y = y(g.position.x, g.position.z); pal.move(dt); return;
+        }
+        if (o.seated) { o.seated = false; o.at = o.route.length - 1; o.way = -1; pal.play('Walking'); }
+        if (o.rest > 0) { o.rest -= dt; if (o.rest <= 0 || pal.done) { o.rest = 0; pal.play('Walking'); } pal.move(dt); return; }
+        const [tx, tz] = o.route[o.at]!, dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz), s = Math.min(d, dt * 0.46);
+        if (d < 0.05) {
+          if (o.at + o.way < 0 || o.at + o.way >= o.route.length) o.way = o.way === 1 ? -1 : 1;
+          o.at += o.way;
+          if (Math.random() < 0.05) { o.rest = 7 + Math.random() * 8; pal.play(STOPS[o.who][Math.floor(Math.random() * 2)]!); }
+        } else { g.position.x += (dx / d) * s; g.position.z += (dz / d) * s; g.rotation.y = turnTo(g.rotation.y, Math.atan2(dx, dz), dt * 3); }
+        g.position.y = y(g.position.x, g.position.z); pal.move(dt);
+      });
+    },
+    heads: () => all.flatMap((o) => (o.pal ? [{ who: o.who, at: o.pal.group.position.clone().setY(o.pal.group.position.y + 0.5) }] : [])),
+  };
+}

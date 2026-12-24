@@ -60,27 +60,29 @@ export function buildOcean(): Ocean {
       uniform float time, near, far; uniform sampler2D noise; uniform vec3 shallow, deep; varying vec3 vAt; varying vec2 vTilt; varying float vOff;
       void main() {
         vec2 w = vAt.xz; vec3 V = cameraPosition - vAt; float dist = length(V); V /= dist;
-        vec4 a = texture2D(noise, w * .035 + time * vec2(.0052, .0031)), b = texture2D(noise, w * .087 - time * vec2(.0094, .0061)), c = texture2D(noise, w * .29 + time * vec2(.017, -.013));
-        float still = mix(.5, 1., smoothstep(0., 6., vOff)), away = smoothstep(30., 260., dist);
-        vec2 ripple = ((a.ba - .5) * 1.1 + (b.ba - .5) * .95 + (c.ba - .5) * .6) * still;
-        vec3 N = normalize(vec3(-vTilt.x - ripple.x * mix(.42, .2, away), 1., -vTilt.y - ripple.y * mix(.42, .2, away)));
-        float depth = 5. * (1. - exp(-max(vOff, 0.) * .1)), nv = max(dot(N, V), .02);
-        float F = .02 + .9 * pow(1. - nv, 5.);
-        vec3 R = reflect(-V, N); R.y = abs(R.y) + .02; R = normalize(R);
-        vec3 sky = skyBase(R);
-        vec3 body = mix(shallow, deep, 1. - exp(-depth * .62)) * (.86 + .28 * a.r);
-        // Light coming through the backs of small waves.
-        body += shallow * .16 * max(dot(vTilt, -sunDir.xz) * 5. + (b.r - .5), 0.) * min(sunPower, 1.);
-        float cover = 1. - exp(-depth * 2.1);
+        vec4 a = texture2D(noise, w * .03 + time * vec2(.0042, .0026)), b = texture2D(noise, w * .072 - time * vec2(.0074, .0051));
+        float away = smoothstep(30., 220., dist);
+        vec2 ripple = (a.ba - .5) * .8 + (b.ba - .5) * .7;
+        vec3 N = normalize(vec3(-vTilt.x - ripple.x * mix(.3, .12, away), 1., -vTilt.y - ripple.y * mix(.3, .12, away)));
+        float nv = max(dot(N, V), .02), F = .02 + .5 * pow(1. - nv, 4.);
+        vec3 R = reflect(-V, N); R.y = abs(R.y) + .05;
+        // Three calm blues from the shore outwards, with soft edges between them.
+        float out2 = vOff + (a.r - .5) * 5.;
+        vec3 body = mix(shallow, mix(shallow, deep, .5), smoothstep(3., 5.4, out2));
+        body = mix(body, deep, smoothstep(9., 15., out2 + (b.r - .5) * 3.));
+        body += (smoothstep(.52, .62, b.r) - .3) * .035 * min(sunPower, 1.) * (1. - away);
+        // Curved lines of light that wander over the water.
+        float line = abs(b.r - .5 + (a.r - .5) * .6), glint = smoothstep(.022, .006, line) * smoothstep(.45, .62, a.g) * (1. - smoothstep(35., 120., dist));
         vec3 H = normalize(V + sunDir), S = normalize(vec3(N.x * 1.35, N.y, N.z * 1.35));
-        float spark = pow(max(dot(S, H), 0.), 420.) * 2.6 + pow(max(dot(N, H), 0.), 60.) * .1;
-        // Foam: a lace at the waterline, and lines of surf rolling in.
-        float lace = b.g * .5 + c.r * .5, roll = fract(vOff * .3 + time * .07 + (a.r - .5) * .5);
-        float surf = smoothstep(.78, .98, roll) * smoothstep(3.6, .4, vOff) * smoothstep(.34, .62, lace + .12);
-        float wash = vOff + sin(time * .7 + a.r * 14.) * .12, edge = 1. - smoothstep(.0, .55, wash - (lace - .5) * 1.1);
-        float foam = clamp(max(edge * smoothstep(.3, .66, lace + .22 * (1. - smoothstep(0., .3, wash))) * .9, surf * .7), 0., 1.) * step(-.6, vOff);
-        vec3 white = mix(low, vec3(1.), .5) * clamp(.22 + sunPower * .4, .2, .96);
-        vec3 color = body * cover * (1. - F) + sky * F + sunColor * spark * min(sunPower, 2.);
+        float spark = smoothstep(.5, .9, pow(max(dot(S, H), 0.), 260.)) * .8;
+        float cover = smoothstep(-.5, 1.4, vOff) * .34 + .6 * smoothstep(.4, 5., vOff) + .06 * smoothstep(3., 9., vOff);
+        // Foam: a rounded white hem at the waterline that breathes in and out, and a thinner one following it.
+        float breath = sin(time * .55 + a.r * 9.) * .16, edge = vOff + (b.r - .5) * .7 + breath;
+        float hem = smoothstep(-.35, -.1, edge) * (1. - smoothstep(.3, .46, edge));
+        float roll = fract(time * .06 + a.r * .6), second = smoothstep(.16, .06, abs(edge - 2.6 + roll * 1.9)) * smoothstep(0., .25, roll) * (1. - roll);
+        float foam = clamp(hem * .95 + second * .75 + glint * .35, 0., 1.);
+        vec3 white = mix(low, vec3(1.), .8) * clamp(.42 + sunPower * .22, .4, 1.);
+        vec3 color = body * cover * (1. - F) + skyBase(normalize(R)) * F + mix(sunColor, vec3(1.), .4) * spark * min(sunPower, 1.4);
         float alpha = max(cover, F);
         color = mix(color, white, foam); alpha = max(alpha, foam);
         float haze = smoothstep(near, far, dist);

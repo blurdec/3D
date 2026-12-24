@@ -1,0 +1,105 @@
+import * as THREE from 'three';
+import type { Species } from '../card';
+import type { Wear } from '../pal';
+import { CAT, height } from './layout';
+import { buildPal, type Clip, type Pal } from './pals';
+import { shared } from './shared';
+
+export type Mood = 'idle' | 'focus' | 'paused' | 'rest';
+type Plan = readonly (readonly [Clip | 'Stroll', share: number])[];
+/** What each one likes to do, and how often. During focus they only do quiet things. */
+const HABITS: Record<Species, Record<'focus' | 'rest' | 'idle', Plan>> = {
+  cat: { focus: [['Reading', 5], ['Writing', 2], ['Studying', 1]], rest: [['Stretching', 3], ['Sleeping', 3], ['Special', 3], ['Drinking', 1]], idle: [['Sitting', 4], ['Special', 3], ['Idle', 1], ['Sleeping', 2]] },
+  dog: { focus: [['Studying', 4], ['Reading', 3], ['Writing', 2]], rest: [['Stroll', 5], ['Special', 3], ['Drinking', 2], ['Snacking', 2]], idle: [['Idle', 3], ['Waving', 2], ['Special', 3], ['Stroll', 2]] },
+  rabbit: { focus: [['Writing', 4], ['Reading', 4], ['Studying', 1]], rest: [['Snacking', 4], ['Stroll', 2], ['Special', 2], ['Stretching', 2]], idle: [['Sitting', 3], ['Special', 2], ['Snacking', 2], ['Idle', 2]] },
+  bear: { focus: [['Reading', 4], ['Studying', 3], ['Writing', 2]], rest: [['Snacking', 4], ['Drinking', 3], ['Stretching', 2], ['Special', 2]], idle: [['Sitting', 3], ['Idle', 2], ['Waving', 2], ['Special', 2]] },
+  fox: { focus: [['Studying', 4], ['Writing', 4], ['Reading', 2]], rest: [['Stroll', 4], ['Special', 4], ['Stretching', 1], ['Drinking', 1]], idle: [['Special', 3], ['Idle', 3], ['Waving', 2], ['Stroll', 2]] },
+  panda: { focus: [['Reading', 4], ['Studying', 2], ['Writing', 2]], rest: [['Sleeping', 4], ['Snacking', 4], ['Drinking', 2], ['Stretching', 1]], idle: [['Sitting', 4], ['Sleeping', 2], ['Snacking', 2], ['Special', 2]] },
+};
+const pick = (plan: Plan, not?: string): Clip | 'Stroll' => {
+  const list = plan.filter(([c]) => c !== not), all = list.reduce((n, [, w]) => n + w, 0); let r = Math.random() * all;
+  return (list.find(([, w]) => (r -= w) < 0) ?? list[0]!)[0];
+};
+const LAST: Partial<Record<Clip, number>> = { Reading: 70, Writing: 45, Studying: 45, Sleeping: 40, Sitting: 16, Special: 10.1, Idle: 11, Drinking: 10.1, Snacking: 10.1 };
+/** A short way round the front of the rug, in steps from its middle. */
+const ROUND: readonly (readonly [number, number])[] = [[0.75, 0.95], [0.1, 1.55], [-0.75, 1.5], [-0.2, 0.9], [0, 0]];
+const PACE = 0.52;
+
+/** Turn towards an angle the short way round. */
+export const turnTo = (from: number, to: number, most: number): number => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + Math.max(-most, Math.min(most, d)); };
+
+export interface Buddy {
+  readonly group: THREE.Group;
+  /** Where its head is. */
+  head(to: THREE.Vector3): THREE.Vector3;
+  /** Bring this one here. Someone else says goodbye first. */
+  invite(who: Species, wear: Wear | undefined, size: number): void;
+  move(dt: number, mood: Mood): void;
+  /** Someone tapped it. */
+  greet(): void;
+  cheer(): void;
+}
+
+export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
+  const group = new THREE.Group();
+  group.position.set(CAT.x, 0, CAT.z); group.rotation.y = CAT.turn;
+  let pal: Pal | undefined, want: Species | undefined, wear: Wear | undefined, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false;
+  const home = { x: CAT.x, z: CAT.z };
+  const start = (what: Clip | 'Stroll'): void => {
+    if (!pal) return;
+    if (what === 'Stroll') { leg = 0; pal.play('Walking'); left = 99; return; }
+    leg = -1; pal.play(what); left = (LAST[what] ?? 6) * (0.85 + Math.random() * 0.4);
+  };
+  function next(mood: Mood): void {
+    if (!pal) return;
+    if (mood === 'focus') start(pick(HABITS[pal.who].focus, pal.doing));
+    else if (mood === 'paused') start('Sitting');
+    else if (night && mood === 'idle') start('Sleeping');
+    else start(pick(HABITS[pal.who][mood], pal.doing));
+  }
+  async function fetch(): Promise<void> {
+    const who = want!;
+    try {
+      const fresh = await buildPal(who);
+      if (want !== who) return;
+      if (pal) group.remove(pal.group);
+      pal = fresh; pal.dress(wear); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
+      group.position.x = home.x; group.position.z = home.z;
+      changed();
+    } catch (e) { console.error(e); }
+  }
+  return {
+    group,
+    head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.62 : 1.02) * group.scale.y); },
+    invite(who, w, s) {
+      wear = w; size = s; pal?.dress(w);
+      if (want !== who) { want = who; void fetch(); }
+      changed();
+    },
+    move(dt, mood) {
+      if (!pal) return;
+      night = shared.glow.value > 0.9;
+      group.position.y = height(0, group.position.x, group.position.z) + (leg < 0 || Math.hypot(group.position.x - home.x, group.position.z - home.z) < 0.86 ? 0.07 : 0.01);
+      if (still()) {
+        // Quiet pictures: the right pose for the moment, without the movement.
+        const pose: Clip = mood === 'focus' ? 'Reading' : mood === 'idle' && night ? 'Sleeping' : 'Sitting';
+        if (pal.doing !== pose || was === undefined) { pal.play(pose, 0); pal.move(0.4); was = mood; group.scale.setScalar(size); changed(); }
+        return;
+      }
+      if (mood !== was && !busy) { was = mood; if (leg >= 0) { group.position.x = home.x; group.position.z = home.z; } next(mood); }
+      left -= dt;
+      if (leg >= 0) {
+        const [x, z] = ROUND[leg]!, c = Math.cos(CAT.turn), s = Math.sin(CAT.turn), tx = home.x + x * c + z * s, tz = home.z + z * c - x * s, dx = tx - group.position.x, dz = tz - group.position.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * PACE * size);
+        group.rotation.y = turnTo(group.rotation.y, Math.atan2(dx, dz), dt * 3.4);
+        if (d > 0.02) { group.position.x += (dx / d) * step; group.position.z += (dz / d) * step; } else if (++leg >= ROUND.length) { leg = -1; busy = false; next(mood); }
+      } else {
+        group.rotation.y = turnTo(group.rotation.y, CAT.turn, dt * 2.6);
+        if (pal.done || left <= 0) { busy = false; was = mood; next(mood); }
+      }
+      pop += (1 - pop) * (1 - Math.exp(-dt * 7)); group.scale.setScalar(size * pop);
+      pal.move(dt);
+    },
+    greet() { if (!pal || still()) return; if (leg >= 0) { group.position.x = home.x; group.position.z = home.z; } leg = -1; busy = true; pal.play(was === 'focus' ? 'Waving' : Math.random() < 0.6 ? 'Waving' : 'Celebrating', 0.25); left = 9; },
+    cheer() { if (!pal || still()) return; leg = -1; group.position.x = home.x; group.position.z = home.z; busy = true; pal.play('Celebrating', 0.2); left = 9; },
+  };
+}

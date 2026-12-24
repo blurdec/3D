@@ -1,55 +1,24 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { verify } from './google';
+import { groups } from './groups';
+import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
-interface User { id: string; created: number; name: string; card: string; prefs: string; saved: number; island: string | null; island_rounds: number; rev: number; slug: string | null }
-interface Env { ASSETS: Fetcher; DB: D1Database; GOOGLE_CLIENT_ID: string; GOOGLE_KEYS: string }
-
-const COOKIE = '__Host-session', DAY = 86_400_000, STAY = 90 * DAY, BIG = 1_500_000;
+const COOKIE = '__Host-session', STAY = 90 * DAY;
 /** Rounds taken and given in one call. A longer history goes in several. */
 const PAGE = 3000;
-
-/** An answer that is not the usual one. */
-class Refused extends Error { constructor(readonly status: number, readonly why: string) { super(why); } }
-const json = (data: unknown, init?: ResponseInit): Response => {
-  const r = Response.json(data, init);
-  r.headers.set('Cache-Control', 'no-store'); r.headers.set('X-Content-Type-Options', 'nosniff');
-  return r;
-};
-
-const hex = (b: ArrayBuffer | Uint8Array): string => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
-const random = (n: number): string => hex(crypto.getRandomValues(new Uint8Array(n)));
-const hash = async (s: string): Promise<string> => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 /** 11 letters and digits, about 65 bits: a link nobody finds by trying. */
 const slug = (): string => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(11)), (n) => set[n % set.length]).join(''); };
 
-const tokenOf = (request: Request): string | undefined => request.headers.get('Cookie')?.split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
-const cookie = (token: string, seconds: number): string => `${COOKIE}=${token}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`;
-
-type Loose = Record<string, unknown>;
-/** The body of a call. Only our own pages may make one, so another site cannot act for someone signed in. */
-async function bodyOf(request: Request): Promise<Loose> {
-  if (request.headers.get('Origin') !== new URL(request.url).origin) throw new Refused(403, 'origin');
-  if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new Refused(415, 'type');
-  if (Number(request.headers.get('Content-Length') ?? 0) > BIG) throw new Refused(413, 'size');
-  // The length can be left out or be a lie, so count while reading.
-  const parts: Uint8Array[] = []; let size = 0;
-  for await (const part of request.body ?? []) { size += part.length; if (size > BIG) throw new Refused(413, 'size'); parts.push(part); }
-  let v: unknown;
-  try { v = JSON.parse(await new Blob(parts).text()); } catch { throw new Refused(400, 'json'); }
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Refused(400, 'json');
-  return v as Loose;
-}
-
 async function userOf(request: Request, env: Env): Promise<{ user: User; hash: string; renew: string | undefined }> {
-  const token = tokenOf(request);
+  const token = cookieOf(request, COOKIE);
   if (!token || token.length > 100) throw new Refused(401, 'signed out');
   const h = await hash(token), now = Date.now();
   const row = await env.DB.prepare('SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number }>();
   if (!row) throw new Refused(401, 'signed out');
   // Someone who keeps coming back stays signed in.
   let renew: string | undefined;
-  if (row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(token, STAY / 1000); }
+  if (row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(COOKIE, token, STAY / 1000); }
   return { user: row, hash: h, renew };
 }
 
@@ -80,10 +49,8 @@ async function login(request: Request, env: Env): Promise<Response> {
     env.DB.prepare('DELETE FROM sessions WHERE user = ? AND expires <= ?').bind(user.id, now),
     env.DB.prepare('INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)').bind(await hash(token), user.id, now + STAY),
   ]);
-  return json({ user: view(user), fresh }, { headers: { 'Set-Cookie': cookie(token, STAY / 1000) } });
+  return json({ user: view(user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
 }
-
-const whole = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 
 /**
  * Take what this browser has that we do not, and give back the opposite. A round is named by the
@@ -127,6 +94,10 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
     return json({ google: env.GOOGLE_CLIENT_ID, user: found ? view(found.user) : null }, found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
+  if (path.startsWith('/groups/')) {
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return groups(request, env, call, found?.user);
+  }
   if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout'].includes(call)) throw new Refused(404, 'path');
   const { user, hash: session, renew } = await userOf(request, env), db = env.DB;
   let answer: unknown = {}, set = renew;
@@ -144,10 +115,10 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       answer = { user: view({ ...user, slug: next }) };
     } else if (call === 'POST /logout') {
       await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(session).run();
-      set = cookie('', 0);
+      set = cookie(COOKIE, '', 0);
     } else {
-      await db.batch(['DELETE FROM rounds WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM identities WHERE user = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(user.id)));
-      set = cookie('', 0);
+      await db.batch(['DELETE FROM mates WHERE user = ?', 'DELETE FROM rounds WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM identities WHERE user = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(user.id)));
+      set = cookie(COOKIE, '', 0);
     }
   }
   return json(answer, set ? { headers: { 'Set-Cookie': set } } : {});

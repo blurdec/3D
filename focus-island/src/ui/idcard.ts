@@ -6,7 +6,7 @@ import { SPECIES, STONES, type Card, type Color } from '../card';
 import { rankAt } from '../island';
 import { long } from '../stats';
 import { esc } from './dom';
-import { PHOTOS } from './portraits';
+import { PHOTOS, SHADES } from './portraits';
 
 export interface Holder { name: string; card: Card; created: number; rounds: number; streak: number; minutes: number }
 
@@ -54,6 +54,7 @@ export function cardArt(h: Holder, photo = PHOTOS[h.card.species]): string {
 <linearGradient id="c-back-${card.color}" x2="0" y2="1"><stop stop-color="${t.hot}"/><stop offset=".19" stop-color="${t.hot}"/><stop offset=".29" stop-color="${t.soft}"/><stop offset=".66" stop-color="${t.paper}"/><stop offset="1" stop-color="${t.soft}"/></linearGradient>
 <radialGradient id="c-puff" cx=".36" cy=".28" r=".85"><stop stop-color="#ffe3ee"/><stop offset=".45" stop-color="#ff9fc4"/><stop offset="1" stop-color="#e2609a"/></radialGradient>
 <radialGradient id="c-leaf" cx=".36" cy=".25" r=".95"><stop stop-color="#d9f6c9"/><stop offset=".5" stop-color="#93d58d"/><stop offset="1" stop-color="#4fa377"/></radialGradient>
+<radialGradient id="c-shade-${card.species}" cy=".4" r=".72"><stop stop-color="${SHADES[card.species][0]}"/><stop offset="1" stop-color="${SHADES[card.species][1]}"/></radialGradient>
 <clipPath id="c-card"><rect width="640" height="400" rx="26"/></clipPath><clipPath id="c-photo"><rect x="42" y="110" width="184" height="208" rx="3"/></clipPath></defs>
 <g class="ic" clip-path="url(#c-card)" style="--i:${t.ink};--h:${t.hot}"><rect width="640" height="400" fill="url(#c-back-${card.color})"/>
 ${crest(t.ink)}
@@ -63,7 +64,7 @@ ${pixel(TWINKLE, 322, 22, 2, '#fff', 'opacity=".85"')}${pixel(LEAF, 352, 23, 2, 
 <text x="608" y="68" class="c-title">ISLANDER ID CARD</text>
 ${pixel(RING, 8, 292, 3.2, t.hot, 'opacity=".5"')}${pixel(HEART, 240, 116, 2.4, t.hot, 'opacity=".45"')}
 <g transform="rotate(-1.5 134 214)"><rect x="35" y="104" width="200" height="222" rx="5" fill="${t.ink}" opacity=".18" transform="translate(3 4)"/><rect x="34" y="102" width="200" height="224" rx="5" fill="#fff"/>
-<g clip-path="url(#c-photo)"><image href="${photo}" x="33" y="103" width="202" height="229" preserveAspectRatio="xMidYMid slice"/><path d="M42 110h184v3H42z" fill="#000" opacity=".12"/></g></g>
+<g clip-path="url(#c-photo)"><rect x="42" y="110" width="184" height="208" fill="url(#c-shade-${card.species})"/><image href="${photo}" x="33" y="103" width="202" height="229" preserveAspectRatio="xMidYMid slice"/><path d="M42 110h184v3H42z" fill="#000" opacity=".12"/></g></g>
 ${puffyHeart(44, 116, 0.82, -16)}${puffySprout(232, 306, 0.72, 10)}
 ${label(262, 124, 'ชื่อ')}${value(262, 166, esc(h.name), fit(h.name, 344, 33))}
 ${label(262, 199, 'ชนิด')}${value(262, 230, SPECIES[card.species])}${label(392, 199, 'อัญมณีเดือนเกิด')}${stone}

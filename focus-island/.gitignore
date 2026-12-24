@@ -5,3 +5,8 @@ dist
 .env*
 .cloudflare
 .dev.vars*
+
+# Blender: backups, unpacked models and caches
+*.blend1
+art/build/
+__pycache__/

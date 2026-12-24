@@ -131,8 +131,8 @@ describe('saving the island', () => {
 
 describe('the map', () => {
   it('opens every place in the round that earns it', () => {
-    // The pond comes with the larger land.
-    for (const p of PLACES) if (p.at) expect(UNLOCKS.find((u) => u.id === (p.id === 'pond' ? 'land2' : p.id))?.at, p.id).toBe(p.at);
+    // The square and the pond come with the land they are on.
+    for (const p of PLACES) if (p.at) expect(UNLOCKS.find((u) => u.id === ({ pond: 'land2', square: 'land1' }[p.id] ?? p.id))?.at, p.id).toBe(p.at);
   });
   it('lists every landmark, so nothing earned is missing', () => {
     expect(UNLOCKS.filter((u) => !u.id.startsWith('land') && !PLACES.some((p) => p.id === u.id))).toEqual([]);

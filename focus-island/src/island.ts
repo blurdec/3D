@@ -24,6 +24,9 @@ export type Kind = keyof typeof KINDS;
 export interface Item { kind: Kind; x: number; z: number; turn: number; size: number; tone: number; grown: number }
 export interface Island { seed: number; rounds: number; items: Item[] }
 
+/** What the nth round brought, counted from 0. On a full island it made something grow instead. */
+export const broughtBy = ({ items }: Island, n: number): Kind => items[n < items.length ? Math.max(0, n) : n % (items.length || 1)]?.kind ?? 'raintree';
+
 export const UNLOCKS = [
   { at: 5, id: 'house', name: 'บ้าน' },
   { at: 10, id: 'bridge', name: 'สะพานไม้' },

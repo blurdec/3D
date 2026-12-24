@@ -9,8 +9,10 @@ import { hear, sources } from './sound';
 import { hourNow, partOf } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
+import { bondOf, companion, nameOfPal, NAMES, neighbours, sizeOf, together, wearing, WEARS } from './pal';
+import type { Species } from './card';
 import { debug, empty, KEY, load, store, type Save } from './save';
-import { dayKey, daysOf, note } from './stats';
+import { dayKey, daysOf, long, note } from './stats';
 import { begin, drop, due, finish, hold, left, progress, resume, settle, type Phase, type Timer } from './timer';
 import { $ } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
@@ -19,10 +21,13 @@ import { setupSubjects } from './ui/subjects';
 import { setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { hide, toast } from './ui/toast';
+import { setupPal } from './ui/pal';
+import { setupGroup } from './ui/group';
+import { together as circles } from './together';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import type { Place } from './world/places';
-import type { World } from './world/world';
+import type { Company, World } from './world/world';
 
 const opening = load();
 let save = opening;
@@ -41,8 +46,18 @@ function set(next: Save): void {
 function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
 
 /** Test mode has no account, so its rounds never reach a real one. */
-const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => paintMe());
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); });
 let paintMe = (): void => {};
+
+/* Groups. The name friends see is the one given there, or the account's. Test mode joins none. */
+const NICK = `${KEY}:nick`;
+let nick = ''; try { nick = localStorage.getItem(NICK) ?? ''; } catch { /* asked again next time */ }
+const name = (text: string): void => { nick = text; try { if (text) localStorage.setItem(NICK, text); else localStorage.removeItem(NICK); } catch { /* kept until this page closes */ } };
+const me = (): { name: string; species: Species } => ({ name: nick || account?.user?.name || '', species: companion(save.pals) });
+const groups = circles(() => save, me, () => !!account?.user, () => paintGroup(), (from) => toast(from.length === 1 ? `${from[0]!.name} ส่งกำลังใจให้คุณ` : `${from[0]!.name} กับเพื่อนอีก ${from.length - 1} คน ส่งกำลังใจให้คุณ`));
+let paintGroup = (): void => {}, someone = account?.user?.id;
+/** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
+function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); }
 let card: Promise<void> | undefined;
 $('me').addEventListener('beforetoggle', () => {
   // This fails after a new version came out while the page was open: the old file is gone.
@@ -52,11 +67,14 @@ $('me').addEventListener('beforetoggle', () => {
 function paint(): void {
   const { timer } = save;
   paintPanel(timer);
+  paintLook();
   paintNext(save.rounds);
   paintStats();
   paintSubjects();
+  paintPal();
   paintMe();
-  world?.update(save);
+  groups.report();
+  world?.update(save, company());
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   paintSounds();
@@ -76,14 +94,24 @@ function tick(): void {
 
 function complete(ended: Timer, now: number): void {
   stir();
-  const focus = ended.phase === 'focus', timer = finish(ended), gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
+  const before = save, focus = ended.phase === 'focus', timer = finish(ended), gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
   if (!focus) commit({ timer });
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
   if (!late && !save.settings.muted) chime(focus ? 'focus' : 'rest');
   if (focus) world?.cheer();
+  const grew = focus ? closer(before) : '';
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
-  toast(focus ? (late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift) : `หมดเวลาพัก${at}`);
+  toast(focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}` : `หมดเวลาพัก${at}`);
+}
+
+const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
+/** Who lives on the island now, how big the companion has grown, and what it wears. */
+function company(): Company { const who = companion(save.pals), b = bond(save); return { who, wear: wearing(save.pals, who, b.gifts), size: sizeOf(b), neighbours: neighbours(save.pals) }; }
+/** Did this round bring the two of you closer? */
+function closer(before: Save): string {
+  const a = bond(before), b = bond(save), gift = b.gifts.at(-1);
+  return b.level === a.level ? '' : `${nameOfPal(save.pals)}กับคุณเป็น${b.name}แล้ว${b.gifts.length > a.gifts.length && gift ? ` ได้${WEARS[gift]}` : ''}`;
 }
 
 /** Give the reward for a finished focus round, and say what it was. */
@@ -94,7 +122,7 @@ function award(ended: number, minutes: number, timer: Timer): string {
   if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
   const b = builtBy(rounds);
   if ((CASTLE as readonly number[]).includes(rounds)) return `ปราสาทต่อเติมขึ้นอีกส่วน และ${got}`;
-  return b ? `${got} กับ${nameOf(b)}ในหมู่บ้าน` : got;
+  return b ? `${got} กับ${nameOf(b, neighbours(save.pals).map((w) => nameOfPal(save.pals, w)))}ในหมู่บ้าน` : got;
 }
 
 $('go').onclick = () => {
@@ -124,6 +152,8 @@ function playSounds(): void {
 $('sounds').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save);
+const paintPal = setupPal(() => save, commit);
+paintGroup = setupGroup(groups, me, name, toast);
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 for (const e of ['pointerdown', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
@@ -165,29 +195,42 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 paint();
 wake();
 
-/** What the cat says: something about right now. */
-function talk(): string {
-  const { timer, log } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = daysOf(log)[dayKey(now)]?.minutes ?? 0;
+/** What each neighbour says when you tap it. */
+const HELLO: Record<Species, readonly string[]> = {
+  cat: ['ง่วงจัง แต่อยากอยู่ด้วย', 'ลูบหัวหน่อยสิ'], dog: ['ไปวิ่งเล่นกันไหม', 'วันนี้อากาศดีเนอะ'], rabbit: ['อ๊ะ ตกใจหมดเลย', 'แครอตที่สวนโตแล้วนะ'],
+  bear: ['แวะกินคุกกี้ที่บ้านเราไหม', 'กอดหน่อย'], fox: ['เราเจอทางลัดใหม่ล่ะ', 'ทายสิว่าในกระเป๋ามีอะไร'], panda: ['ไม่ต้องรีบหรอกนะ', 'เดินช้าๆ ก็ถึงเหมือนกัน'],
+};
+/** What an animal says: the companion something about right now, the others something of their own. */
+function talk(who: Species): string {
+  if (who !== companion(save.pals)) { const h = HELLO[who]; return h[(said = said + 1) % h.length]!; }
+  const { timer, log } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = daysOf(log)[dayKey(now)]?.minutes ?? 0, b = bond(save);
   const lines = timer.phase !== 'focus' ? ['ลุกไปยืดเส้นก่อนนะ', 'ดื่มน้ำหรือยัง', 'มองไกลๆ พักสายตาหน่อย']
     : timer.status === 'running' ? [min > 1 ? `อีก ${min} นาที ไหวอยู่แล้ว` : 'ใกล้ครบแล้ว สู้ๆ', 'เราอ่านเป็นเพื่อนนะ', 'ต้นไม้กำลังโตเลย']
     : timer.status === 'paused' ? ['เรารออยู่ตรงนี้นะ', 'พร้อมแล้วกดทำต่อได้เลย']
-    : [today ? `วันนี้โฟกัสไป ${today} นาทีแล้ว เก่งมาก` : 'วันนี้เริ่มสักรอบไหม', 'พร้อมเมื่อไหร่กดเริ่มได้เลย', 'เดี๋ยวเราอ่านเป็นเพื่อน'];
-  return lines[(said = (said + 1) % lines.length)]!;
+    : [today ? `วันนี้โฟกัสไป ${today} นาทีแล้ว เก่งมาก` : 'วันนี้เริ่มสักรอบไหม', 'พร้อมเมื่อไหร่กดเริ่มได้เลย', b.minutes ? `เราอยู่ด้วยกันมา ${long(b.minutes)}แล้วนะ` : `เรา${NAMES[who] === nameOfPal(save.pals) ? 'ชื่อ' : 'ได้ชื่อใหม่ว่า'}${nameOfPal(save.pals)} ยินดีที่ได้รู้จัก`];
+  return lines[(said = said + 1) % lines.length]!;
 }
 let said = -1;
-const tell = (p: Place): void => toast(p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save.rounds, (p) => { world?.visit(p); if (p) tell(p); });
+const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(save.pals) : p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
+const paintPlaces = setupPlaces(() => save.rounds, (p) => { if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals));
+
+/** Two views are kept: close to the companion, or the whole island. */
+function see(near: boolean): void { commit({ near }); world?.settle(near); }
+$('look').onclick = () => see(!save.near);
+function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', save.near ? '#i-island' : '#i-paw'); }
 
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer, Date.now()) : 1);
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
-import('./world/world').then(({ createWorld }) => {
+import('./world/world').then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
-  world = createWorld(view, [$('hud'), $('dock')], $('bubble'), {
+  world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     growth, hour, talk, visited: tell,
-    mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : 'idle'),
-  }, opening);
-  world.update(save);
+    mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
+    calm: () => document.body.classList.contains('calm'),
+  }, opening, company(), save.near);
+  world.update(save, company());
+  paintLook();
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {
   console.error(e);

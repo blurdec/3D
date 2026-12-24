@@ -46,45 +46,39 @@ export function buildTerrain(): Terrain {
       uniform sampler2D noise, stains; uniform vec4 stainBox; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
       float wetness, stone; vec4 stain;`,
     color_fragment: `
-      vec4 n1 = texture2D(noise, vAt.xz * .021), n2 = texture2D(noise, vAt.xz * .13 + .3), n3 = mix(texture2D(noise, vAt.xz * .9), texture2D(noise, mat2(.8, .6, -.6, .8) * vAt.xz * .21), smoothstep(14., 70., length(vViewPosition)) * .75), n4 = texture2D(noise, vAt.xz * .37 + vAt.y * .2);
-      float steep = 1. - normalize(vUp).y, wallward = smoothstep(.08, .26, steep);
-      // On steep ground a picture from above would smear, so look from the side.
-      vec2 face = vec2((vAt.x - vAt.z) * .7, vAt.y * 1.15 + (vAt.x + vAt.z) * .12);
-      n4 = mix(n4, texture2D(noise, face * .34), wallward); n3 = mix(n3, texture2D(noise, face * .95), wallward);
-      vec3 sand = mix(vec3(.72, .60, .42), vec3(.88, .79, .62), n2.r) * (.93 + .14 * n3.g);
-      wetness = 1. - smoothstep(.03, .24, vAt.y + (n2.r - .5) * .12);
-      sand *= mix(vec3(1.), vec3(.72, .67, .62), wetness);
-      // Shells and driftwood along the high water line.
-      sand *= 1. - .28 * smoothstep(.62, .75, n3.g) * smoothstep(.12, .0, abs(vAt.y - .42 - (n2.r - .5) * .2));
-      vec3 grass = mix(vec3(.42, .54, .20), vec3(.60, .68, .28), n1.r);
-      grass = mix(grass, vec3(.72, .68, .36), smoothstep(.55, .85, n2.r) * .45);
-      grass *= .84 + .32 * mix(n3.r, n3.g, .5);
-      vec3 rock = mix(vec3(.40, .36, .32), vec3(.62, .57, .50), n4.r) * (.72 + .5 * n3.g);
-      rock *= .82 + .3 * sin(vAt.y * 7. + n2.r * 9. + n4.r * 5.) * .5 + .12;
-      rock *= mix(vec3(1.), vec3(.5, .5, .47), wetness);
-      float green = smoothstep(2.1, 3.1, vCoast + (n2.r - .5) * 1.7 + (n3.r - .5) * .7);
-      stone = smoothstep(.2, .42, steep + (n4.r - .5) * .22);
+      vec4 n1 = texture2D(noise, vAt.xz * .021), n2 = texture2D(noise, vAt.xz * .13 + .3), n4 = texture2D(noise, vAt.xz * .37 + vAt.y * .2);
+      float steep = 1. - normalize(vUp).y;
+      wetness = 1. - smoothstep(.02, .2, vAt.y + (n2.r - .5) * .1);
+      vec3 sand = mix(vec3(.965, .885, .745), vec3(1., .945, .84), n2.r) * mix(vec3(1.), vec3(.93, .87, .82), wetness);
+      // Grass in large soft patches, with a paler rim where it meets the sand, like felt cut with scissors.
+      vec3 grass = mix(vec3(.62, .83, .52), vec3(.74, .89, .58), smoothstep(.3, .7, n1.r));
+      grass = mix(grass, vec3(.58, .82, .60), smoothstep(.52, .66, n2.r) * .5);
+      grass = mix(grass, vec3(.80, .92, .63), smoothstep(.60, .74, n4.r) * .35);
+      float turf = vCoast + (n2.r - .5) * 1.3, green = smoothstep(2.35, 2.75, turf);
+      grass = mix(vec3(.84, .94, .68), grass, smoothstep(2.6, 3.7, turf));
+      vec3 rock = mix(vec3(.86, .80, .83), vec3(.95, .90, .88), smoothstep(.35, .65, n4.r));
+      rock = mix(rock, vec3(.80, .74, .80), .35 * smoothstep(.4, .6, fract(vAt.y * .9 + n2.r * 1.2)));
+      stone = smoothstep(.24, .4, steep + (n4.r - .5) * .16);
       stain = texture2D(stains, (vAt.xz - stainBox.xy) / stainBox.zw);
-      vec3 earth = mix(vec3(.46, .36, .25), vec3(.60, .49, .35), n2.r) * (.8 + .4 * n3.g);
       vec3 ground = mix(sand, grass, green);
-      ground = mix(ground, earth, clamp(stain.g * 1.6 - .3 * (1. - n3.r), 0., 1.));
+      ground = mix(ground, vec3(.90, .80, .64), clamp(stain.g * 1.5 - .15, 0., 1.) * .8);
       ground = mix(ground, rock, stone);
-      // Lanes of small round stones, with grass between them at the edges.
-      float laid = smoothstep(.62, .95, stain.g);
+      // Lanes of rounded cream bricks, a peach or lilac one here and there.
+      float laid = smoothstep(.66, .8, stain.g);
       if (laid > .01) {
-        vec2 q = vAt.xz * 4.3 + (n2.ba - .5) * .5, c = floor(q), f = fract(q); float d1 = 9., d2 = 9., id = 0.;
-        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)); float h = hash2(c + g), k = hash2(c + g + 31.); float d = length(g + .5 + (vec2(h, k) - .5) * .62 - f); if (d < d1) { d2 = d1; d1 = d; id = h; } else if (d < d2) d2 = d; }
-        float far = smoothstep(16., 55., length(vViewPosition)), gap = mix(smoothstep(.02, .17, d2 - d1), .8, far);
-        vec3 cobble = mix(vec3(.80, .73, .62), vec3(.64, .60, .55), id) * (.82 + .3 * n3.g) * mix(1.06 - d1 * .3, 1., far), between = mix(vec3(.50, .42, .30), grass * .8, smoothstep(.45, .7, n2.r));
-        ground = mix(ground, mix(between, cobble, gap), laid);
+        vec2 q = vAt.xz * 3.1 + (n2.ba - .5) * .35, c = floor(q), f = fract(q); float d1 = 9., d2 = 9., id = 0.;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 g = vec2(float(i), float(j)); float h = hash2(c + g), k = hash2(c + g + 31.); float d = length(g + .5 + (vec2(h, k) - .5) * .5 - f); if (d < d1) { d2 = d1; d1 = d; id = h; } else if (d < d2) d2 = d; }
+        float far = smoothstep(18., 60., length(vViewPosition)), gap = mix(smoothstep(.05, .16, d2 - d1), .86, far);
+        vec3 brick = id > .86 ? vec3(.98, .84, .76) : id < .1 ? vec3(.91, .86, .95) : mix(vec3(.985, .93, .82), vec3(.96, .885, .78), fract(id * 7.));
+        ground = mix(ground, mix(vec3(.87, .79, .64), brick, gap), laid);
       }
-      diffuseColor.rgb = pow(ground, vec3(2.2)) * (1. - stain.r * .72);`,
+      diffuseColor.rgb = pow(ground, vec3(2.2)) * (1. - stain.r * .42);`,
     // Pools of lamplight.
-    emissivemap_fragment: 'totalEmissiveRadiance += (diffuseColor.rgb * 1.6 + .015) * vec3(1., .52, .2) * stain.b * glow * 1.15;',
-    roughnessmap_fragment: 'roughnessFactor = mix(.96, .42, wetness * (1. - stone * .4));',
+    emissivemap_fragment: 'totalEmissiveRadiance += (diffuseColor.rgb * 1.2 + .02) * vec3(1., .62, .28) * stain.b * glow * 1.1;',
+    roughnessmap_fragment: 'roughnessFactor = mix(.95, .5, wetness * (1. - stone * .4));',
     normal_fragment_maps: `
-      vec2 lean = (n4.ba - .5) * (.7 + stone * 2.6) + (n2.ba - .5) * .5 + (texture2D(noise, vAt.xz * 1.3 + vAt.y).ba - .5) * (.5 + stone) * (1. - smoothstep(12., 50., length(vViewPosition)));
-      normal = normalize((viewMatrix * vec4(normalize(vUp) - vec3(lean.x, stone * lean.y * .6, lean.y) * (1. - wetness * .75), 0.)).xyz);`,
+      vec2 lean = (n2.ba - .5) * (.28 + stone * .8) + (n4.ba - .5) * stone * .7;
+      normal = normalize((viewMatrix * vec4(normalize(vUp) - vec3(lean.x, 0., lean.y) * (1. - wetness * .75), 0.)).xyz);`,
   });
   const mesh = new THREE.Mesh(g, material);
   mesh.castShadow = mesh.receiveShadow = true;

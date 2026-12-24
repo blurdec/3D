@@ -41,12 +41,17 @@
   <symbol id="i-card" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10.800" r="1.900"/><path d="M5.900 16c.5-1.700 1.700-2.500 3.100-2.500s2.600.8 3.100 2.500M14.500 10h3M14.500 13.500h3"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4.500v10M8 11l4 4 4-4M5 18.500h14"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.500V4.500M8 8l4-4 4 4M6.500 11.500v7h11v-7"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.4-3.600 2.700-5.500 6-5.500s5.600 1.900 6 5.500M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.500 13.900c2 .7 3.200 2.400 3.500 5.100"/></symbol>
+  <symbol id="i-island" viewBox="0 0 24 24"><path d="M4 16.500c1.500-2.500 4.500-4 8-4s6.500 1.500 8 4M12 12.500c-.3-2.500 0-4.500 1-6.500M13 6c-2-1.600-4.200-1.400-5.600.4M13 6c.2-2 1.800-3 4-2.600M13 6c1.800-.2 3.400.8 3.800 2.800M3 20c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0"/></symbol>
+  <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12.500c-2.800 0-5 2.300-5 4.700 0 1.600 1.200 2.500 2.600 2.300 1-.2 1.600-.5 2.400-.5s1.400.3 2.400.5c1.400.2 2.600-.7 2.600-2.300 0-2.400-2.200-4.700-5-4.700z"/><ellipse cx="5.500" cy="11" rx="1.600" ry="2.100"/><ellipse cx="9.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="14.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="18.500" cy="11" rx="1.600" ry="2.100"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.500" y="10.500" width="13" height="9" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></symbol>
 </svg>
 
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
 <div class="lens" aria-hidden="true"></div>
-<div class="scrim" aria-hidden="true"></div>
 <main id="hud" class="hud">
   <div class="phase"><h1 id="phase">โฟกัส</h1><ol id="cycle" class="cycle"></ol></div>
   <div id="clock" class="clock" role="timer"></div>
@@ -60,12 +65,16 @@
   <div class="actions">
     <button id="drop" class="pill" type="button" hidden>ยกเลิก</button>
     <button id="go" class="pill main" type="button"><svg aria-hidden="true"><use id="go-icon" href="#i-play"/></svg><span id="go-text">เริ่มโฟกัส</span></button>
+    <button id="look" class="pill round" type="button" aria-label="ดูทั้งเกาะ" disabled><svg aria-hidden="true"><use id="look-icon" href="#i-island"/></svg></button>
   </div>
   <div class="next"><p id="next"></p><div class="track"><i id="next-bar"></i></div></div>
 </section>
 
+<button id="friend" class="friend" type="button" popovertarget="pal"><span class="face"><img id="friend-face" alt="" width="552" height="624"></span><span class="who"><b id="friend-name"></b><small id="friend-bond"></small></span></button>
+
 <nav class="tools" aria-label="เครื่องมือ">
   <button class="tool" type="button" popovertarget="me" aria-label="บัตรของฉัน"><svg aria-hidden="true"><use href="#i-card"/></svg></button>
+  <button class="tool" type="button" popovertarget="group" aria-label="กลุ่ม"><svg aria-hidden="true"><use href="#i-people"/></svg><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
   <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
   <button class="tool" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
   <button class="tool" type="button" popovertarget="times" aria-label="ตั้งเวลา"><svg aria-hidden="true"><use href="#i-clock"/></svg></button>
@@ -75,6 +84,16 @@
 <section id="me" class="win sheet" data-tone="pink" popover aria-labelledby="me-title">
   <header class="bar"><h2 id="me-title">บัตรของฉัน</h2><button class="close" type="button" popovertarget="me" popovertargetaction="hide" aria-label="ปิดบัตรของฉัน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body"><div id="me-card" class="show"></div><div id="me-body"></div></div>
+</section>
+
+<section id="pal" class="win sheet" data-tone="lemon" popover aria-labelledby="pal-title">
+  <header class="bar"><h2 id="pal-title">เพื่อนคู่หู</h2><button class="close" type="button" popovertarget="pal" popovertargetaction="hide" aria-label="ปิดหน้าต่างเพื่อนคู่หู"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="pal-body" class="body"></div>
+</section>
+
+<section id="group" class="win sheet" data-tone="sky" popover aria-labelledby="group-title">
+  <header class="bar"><h2 id="group-title">อ่านด้วยกัน</h2><button class="close" type="button" popovertarget="group" popovertargetaction="hide" aria-label="ปิดหน้าต่างกลุ่ม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="group-body" class="body"></div>
 </section>
 
 <section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">

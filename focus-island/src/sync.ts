@@ -5,11 +5,12 @@
  */
 import type { Card } from './card';
 import { earn, type Island } from './island';
+import { readPals, type Pals } from './pal';
 import { minutes, parse, readSubjects, type Entry, type Save, type Subject } from './save';
 import { dayKey } from './stats';
 
 export interface Me { id: string; created: number; name: string; card: Card; slug: string | null }
-export interface Prefs { focus: number; short: number; long: number; subjects: readonly Subject[] }
+export interface Prefs { focus: number; short: number; long: number; subjects: readonly Subject[]; pals: Pals }
 /** What is remembered about the account between calls. */
 export interface Account { user: Me; cursor: number; rev: number; /** Rounds of the island it holds. */ isle: number; saved: number; /** The settings both sides agreed on. Nothing before the first call. */ prefs: Prefs | null }
 export const joined = (user: Me): Account => ({ user, cursor: 0, rev: -1, isle: -1, saved: -1, prefs: null });
@@ -19,8 +20,8 @@ export interface Ask { cursor: number; rev: number; saved: number; rounds?: (rea
 export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown }
 const PAGE = 3000;
 
-const prefsOf = (s: Save): Prefs => ({ focus: s.settings.focus, short: s.settings.short, long: s.settings.long, subjects: s.subjects });
-const readPrefs = (v: unknown): Prefs => { const p = (v ?? {}) as Record<string, unknown>; return { focus: minutes('focus', p.focus), short: minutes('short', p.short), long: minutes('long', p.long), subjects: readSubjects(p.subjects) }; };
+const prefsOf = (s: Save): Prefs => ({ focus: s.settings.focus, short: s.settings.short, long: s.settings.long, subjects: s.subjects, pals: s.pals });
+const readPrefs = (v: unknown): Prefs => { const p = (v ?? {}) as Record<string, unknown>; return { focus: minutes('focus', p.focus), short: minutes('short', p.short), long: minutes('long', p.long), subjects: readSubjects(p.subjects), pals: readPals(p.pals) }; };
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** What this browser has that the account lacks. The very first call only listens. */
@@ -35,10 +36,16 @@ export const behind = (save: Save, a: Account): boolean => Object.keys(ask(save,
 
 /** For each value, whoever changed it since `base` is right. When both did, this browser is. */
 const pick = <T>(base: T, mine: T, theirs: T): T => (same(base, mine) ? theirs : mine);
+/** Who was the companion when is joined from both sides, and names and clothes one animal at a time. */
+function joinPals(base: Pals, mine: Pals, theirs: Pals): Pals {
+  const each = <T>(b: Readonly<Record<string, T>>, m: Readonly<Record<string, T>>, t: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries([...new Set([...Object.keys(t), ...Object.keys(m)])].flatMap((k) => { const v = pick(b[k], m[k], t[k]); return v === undefined ? [] : [[k, v]]; }));
+  const gone = (from: Pals): Set<number> => new Set(base.since.map(([at]) => at).filter((at) => !from.since.some(([x]) => x === at))), out = [gone(mine), gone(theirs)];
+  return readPals({ since: [...new Map([...theirs.since, ...mine.since].filter(([at]) => !out.some((s) => s.has(at))).map((e) => [e[0], e])).values()], names: each(base.names as Record<string, string>, mine.names as Record<string, string>, theirs.names as Record<string, string>), wears: each(base.wears as Record<string, string>, mine.wears as Record<string, string>, theirs.wears as Record<string, string>) });
+}
 function join(base: Prefs, mine: Prefs, theirs: Prefs): Prefs {
   const by = (p: Prefs): Map<string, Subject> => new Map(p.subjects.map((s) => [s.id, s])), b = by(base), m = by(mine), t = by(theirs);
   const subjects = [...new Set([...t.keys(), ...m.keys()])].map((id) => (m.has(id) && t.has(id) ? pick(b.get(id), m.get(id)!, t.get(id)!) : (m.get(id) ?? t.get(id))!) as Subject);
-  return { focus: pick(base.focus, mine.focus, theirs.focus), short: pick(base.short, mine.short, theirs.short), long: pick(base.long, mine.long, theirs.long), subjects };
+  return { focus: pick(base.focus, mine.focus, theirs.focus), short: pick(base.short, mine.short, theirs.short), long: pick(base.long, mine.long, theirs.long), subjects, pals: joinPals(base.pals, mine.pals, theirs.pals) };
 }
 
 /** The save and the account after an answer. The save may have moved on while waiting, so it is the one of now. */
@@ -50,7 +57,7 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
     const twin = new Map(mine.subjects.flatMap((s) => { const t = theirs.subjects.find((x) => x.name === s.name); return t ? [[s.id, t.id] as const] : []; }));
     log = log.map((e) => (twin.has(e.sub) ? { ...e, sub: twin.get(e.sub)! } : e));
     subject = twin.get(subject) ?? subject;
-    mine = { ...theirs, subjects: mine.subjects.filter((s) => !twin.has(s.id)) };
+    mine = { ...theirs, subjects: mine.subjects.filter((s) => !twin.has(s.id)), pals: { ...theirs.pals, since: mine.pals.since } };
   }
   const prefs = join(first ? theirs : a.prefs!, mine, theirs);
 
@@ -64,7 +71,7 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   while (island.rounds < next.length) island = earn(island).island;
 
   return {
-    save: { ...save, seed: island.seed, rounds: island.rounds, items: island.items, log: next, subjects: prefs.subjects, subject: prefs.subjects.some((s) => s.id === subject && !s.gone) ? subject : '', settings: { ...save.settings, focus: prefs.focus, short: prefs.short, long: prefs.long } },
+    save: { ...save, seed: island.seed, rounds: island.rounds, items: island.items, log: next, subjects: prefs.subjects, pals: prefs.pals, subject: prefs.subjects.some((s) => s.id === subject && !s.gone) ? subject : '', settings: { ...save.settings, focus: prefs.focus, short: prefs.short, long: prefs.long } },
     account: { user: r.user, cursor: r.cursor, rev: r.rev, isle: r.isle, saved: r.saved, prefs: theirs },
   };
 }

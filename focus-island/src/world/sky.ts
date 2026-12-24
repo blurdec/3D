@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { dice } from './layout';
 import { shared, SKY_GLSL } from './shared';
 
-export interface Sky { mesh: THREE.Mesh; /** The same sky lighting everything from all sides. */ light(renderer: THREE.WebGLRenderer): THREE.Texture; stars: THREE.PointsMaterial }
+export interface Sky { mesh: THREE.Mesh; /** The same sky lighting everything from all sides. */ light(renderer: THREE.WebGLRenderer): THREE.Texture; /** The graphics card lost everything it was given. */ forget(): void; stars: THREE.PointsMaterial }
 
 export function buildSky(): Sky {
   const floor = { value: new THREE.Color() }, inside = { value: 0 };
@@ -16,17 +16,12 @@ export function buildSky(): Sky {
       void main() {
         vec3 d = normalize(v), c = skyBase(d);
         float up = max(d.y, 0.);
-        if (d.y > .0) {
-          vec2 p = d.xz / (up + .16) * 1.15 + vec2(time * .006, time * .002);
-          float n = puff(p), cover = smoothstep(.47, .72, n), toSun = puff(p + sunDir.xz * .22);
-          vec3 lit = cloud + sunColor * min(sunPower, 1.4) * .22 * clamp(.5 + (n - toSun) * 4., 0., 1.);
-          vec3 shade = mix(low, top, .35) * .55 + cloud * .4;
-          c = mix(c, mix(shade, lit, clamp(.55 + (n - toSun) * 3.2, 0., 1.)), cover * smoothstep(.012, .1, up) * .92);
-        }
+        // A few thin veils high up. The round clouds are shapes of their own (life.ts).
+        if (d.y > .0) { vec2 p = d.xz / (up + .22) + time * .004; c = mix(c, cloud, smoothstep(.5, .75, puff(p)) * smoothstep(.05, .4, up) * .3); }
         // The disc of the sun or moon.
-        float disc = smoothstep(.99955, .9997, dot(d, sunDir));
+        float disc = smoothstep(.99885, .9991, dot(d, sunDir));
         c = mix(c, mix(sunColor * 1.25, vec3(1., .98, .93), glow), disc * (1. - inside));
-        if (inside > .5) c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(1.03, 1., .95), .42); // the blue of the whole sky would drown the colours
+        if (inside > .5) c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(1.03, 1., .95), .3); // the blue of the whole sky would drown the colours
         if (inside > .5 && d.y < 0.) c = mix(low * .55, ground, smoothstep(0., -.25, d.y));
         gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
@@ -47,10 +42,11 @@ export function buildSky(): Sky {
   let pmrem: THREE.PMREMGenerator | undefined, last: THREE.WebGLRenderTarget | undefined;
   return {
     mesh, stars,
+    forget() { pmrem?.dispose(); last?.dispose(); pmrem = last = undefined; },
     light(renderer) {
       pmrem ??= new THREE.PMREMGenerator(renderer);
       // What bounces up from grass and stone.
-      floor.value.set('#77705a').multiplyScalar(0.12 + 0.5 * Math.min(1, shared.sunPower.value / 2.5));
+      floor.value.set('#cfd8a8').multiplyScalar(0.2 + 0.5 * Math.min(1, shared.sunPower.value / 2.5));
       const next = pmrem.fromScene(alone, 0.02, 1, 1000);
       last?.dispose(); last = next;
       return next.texture;

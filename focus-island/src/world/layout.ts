@@ -68,6 +68,9 @@ export const PATH: readonly { x: number; z: number; r: number }[] = Array.from({
 });
 /** Where the bridge meets each shore. */
 export const BRIDGE = { from: { x: 10.2, z: -4.9 }, to: { x: 16.9, z: -7.75 } };
+/** Where the companion spends its days, and which way it looks. The ground there is level. */
+export const CAT = { x: 1.62, z: 0.02, turn: -0.12 };
+const SEAT_Y = 1.34;
 export const PIER = { x: -6.9, z: 8.7, turn: 2.24, long: 8.4 };
 
 /** Ground level. `stage` is how many times the land has grown. */
@@ -79,7 +82,7 @@ export function height(stage: number, x: number, z: number): number {
   const sand = mix(2.5, 0.35, rock), rise = step(sand, sand + mix(1.9, 1.05, rock), d);
   const hills = (fbm(x * 0.13 + 2, z * 0.13) - 0.35) * 1.9 * step(3, 8, d), crags = rock * (fbm(x * 0.9, z * 0.9) - 0.5) * 0.9 * step(0.1, 1, d) * step(4.5, 2.2, d);
   const wild = d * mix(0.24, 0.32, rock) * (1 - rise) + rise * (TOWN.y - 0.05 + isle * 0.35) + hills + crags;
-  const home = mix(wild, TOWN.y, step(4, 2.1, hypot(x - HOUSE.x, z - HOUSE.z)));
+  const home = mix(mix(wild, TOWN.y, step(4, 2.1, hypot(x - HOUSE.x, z - HOUSE.z))), SEAT_Y, step(2.1, 1.15, hypot(x - CAT.x, z - CAT.z)));
   if (!stage) return home;
   const [u, v] = toTown(x, z), inner = step(1.8, -1, outside(stage, u, v)) * step(1.5, 5, d);
   return inner ? mix(home, meadow(u, v), inner) : home;
@@ -102,6 +105,9 @@ const rolling = (u: number, v: number): number => {
   const hill = 4.6 * step(15.5, 6.2, hypot(u, (v + 3) * 1.06)), mound = 1.3 * step(6.5, 2, hypot(u - SPECIAL.windmill.u, v - SPECIAL.windmill.v));
   return TOWN.y + hill + mound + (fbm(u * 0.12 + 20, v * 0.12) - 0.42) * 1.5 * step(6, 11, hypot(u, v + 3));
 };
+
+/** The square with the fountain, where the lanes meet. */
+export const SQUARE = { u: 0.2, v: 15.1, r: 1.9 };
 
 export interface Lane { points: readonly Spot[]; wide: number; stage: number }
 const lane = (stage: number, wide: number, ...through: readonly (readonly [u: number, v: number])[]): Lane => {
@@ -135,7 +141,7 @@ export function offLane(stage: number, u: number, v: number): number {
 
 export type Tier = 1 | 2 | 3 | 4;
 /** The small things between the houses. */
-export const NOOKS = ['บ่อน้ำ', 'สวนดอกไม้', 'กองฟางกับเกวียน', 'ราวตากผ้า', 'แปลงผัก', 'ซุ้มหินเก่า', 'สวนแอปเปิล', 'คอกแกะ', 'แผงขายของ', 'รังผึ้ง', 'สระเป็ด', 'ม้านั่งใต้ต้นไม้'] as const;
+export const NOOKS = ['บ่อน้ำ', 'สวนดอกไม้', 'จุดปิกนิก', 'ราวตากผ้า', 'แปลงผัก', 'ศาลาพักผ่อน', 'สวนแอปเปิล', 'คอกแกะ', 'แผงขายของ', 'รังผึ้ง', 'สระเป็ด', 'ม้านั่งใต้ต้นไม้'] as const;
 export interface Lot extends Spot { /** The front of a house looks at the lane. */ turn: number; y: number; stage: number; /** The largest house it may ever have. */ cap: Tier; ring: number; nook: boolean }
 export const LOTS: readonly Lot[] = (() => {
   const roll = dice(611), out: Lot[] = [], centre = { u: 0, v: 13 };
@@ -186,6 +192,20 @@ const STEPS: readonly Built[] = (() => {
   }
   return out;
 })();
+/**
+ * Lots with something of their own instead of an ordinary house, in the order they are first built on:
+ * the other animals move in, and shops open between them. This only says what a building looks like; when
+ * each one comes is decided above.
+ */
+export const SHOPS = { bakery: 'ร้านเบเกอรี่', cafe: 'คาเฟ่', florist: 'ร้านดอกไม้', bookshop: 'ร้านหนังสือ', parlour: 'ร้านไอศกรีม', stationer: 'ร้านเครื่องเขียน', greenhouse: 'เรือนกระจก' } as const;
+export type Shop = keyof typeof SHOPS;
+const PLAN: readonly (Shop | number | undefined)[] = [0, undefined, 'bakery', undefined, 1, 'cafe', undefined, 2, 'florist', undefined, 'bookshop', 3, 'parlour', 'stationer', 4, undefined, 'greenhouse'];
+/** By lot: a shop, or the number of a neighbour. */
+export const OWN: ReadonlyMap<number, Shop | number> = (() => {
+  const seen = new Set<number>(), out = new Map<number, Shop | number>();
+  for (const { lot } of STEPS) { if (LOTS[lot]!.nook || seen.has(lot)) continue; const what = PLAN[seen.size]; seen.add(lot); if (what !== undefined) out.set(lot, what); }
+  return out;
+})();
 export const FULL_TOWN = STAGES[0].at + STEPS.length;
 /** Every building that stands after this many rounds, at most one for each lot. */
 export function townAt(rounds: number): Built[] {
@@ -193,8 +213,17 @@ export function townAt(rounds: number): Built[] {
   for (const s of STEPS.slice(0, max(0, rounds - STAGES[0].at))) now.set(s.lot, s);
   return [...now.values()];
 }
-/** What the round built, in words. */
-export const nameOf = (b: Built): string => (LOTS[b.lot]!.nook ? NOOKS[b.style % NOOKS.length]! : ['บ้านหลังเล็ก', 'บ้านสองชั้น', 'บ้านหลังใหญ่', 'บ้านหอคอย'][b.tier - 1]!);
+/** How many homes of neighbours stand. */
+export const settled = (town: readonly Built[]): number => town.filter((b) => typeof OWN.get(b.lot) === 'number').length;
+/** Rounds it takes until neighbour `n` has a home. */
+export function homeAt(n: number): number { for (let r: number = STAGES[0].at; r <= FULL_TOWN; r++) if (settled(townAt(r)) > n) return r; return FULL_TOWN; }
+/** What the round built, in words. `neighbours` are the names of whoever may live here. */
+export const nameOf = (b: Built, neighbours: readonly string[] = []): string => {
+  const own = OWN.get(b.lot);
+  if (typeof own === 'number') return b.tier > 1 ? `บ้านของ${neighbours[own] ?? 'เพื่อนบ้าน'}ที่ขยายใหญ่ขึ้น` : `บ้านของ${neighbours[own] ?? 'เพื่อนบ้าน'}`;
+  if (own) return b.tier > 1 ? `${SHOPS[own]}ที่ขยายใหญ่ขึ้น` : SHOPS[own];
+  return LOTS[b.lot]!.nook ? NOOKS[b.style % NOOKS.length]! : ['บ้านหลังเล็ก', 'บ้านสองชั้น', 'บ้านหลังใหญ่', 'บ้านหอคอย'][b.tier - 1]!;
+};
 
 /** The castle rises part by part, each at its own round. */
 export const CASTLE = [100, 110, 120, 131, 142, 154, 166, 178, 192, 208, 228, 250] as const;

@@ -39,7 +39,7 @@ beforeAll(async () => {
   const jwk = await crypto.subtle.exportKey('jwk', good.publicKey);
   google = createServer((_, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [{ ...jwk, kid: 'k1', use: 'sig' }] })); });
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });
-  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`) } }] });
+  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }) } }] });
   await server.listen();
 }, 60_000);
 beforeEach(async () => {
@@ -201,4 +201,96 @@ test('deleting the account leaves nothing behind', async () => {
   expect((await DB.prepare('SELECT COUNT(*) AS n FROM rounds').first<{ n: number }>()).n).toBe(0);
   expect((await call('GET', '/me', undefined, other.cookie)).body.user).not.toBeNull();
   expect((await signIn()).fresh).toBe(true);
+});
+
+describe('reading together', () => {
+  const today = new Date().toISOString().slice(0, 10), who = (name: string, species = 'cat') => ({ name, species });
+  const start = (name = 'มิน', more: Body = {}, cookie?: string) => call('POST', '/groups/new', { who: who(name), name: 'เตรียมสอบ', goal: 120, day: today, days: [[today, 25]], ...more }, cookie);
+  const enter = (code: string, name: string, more: Body = {}, cookie?: string) => call('POST', '/groups/join', { who: who(name, 'dog'), code, day: today, ...more }, cookie);
+  const now = (cookie: string, more: Body = {}) => call('POST', '/groups/now', { day: today, ...more }, cookie);
+
+  test('a guest starts a group, a friend finds it by its code and both see each other', async () => {
+    const a = await start(), one = a.body.room.circles[0];
+    expect(a.status).toBe(200);
+    expect(a.cookie).toMatch(/^__Host-pass=[0-9a-f]{64}$/);
+    expect(one).toMatchObject({ name: 'เตรียมสอบ', goal: 120, note: '', mates: [{ name: 'มิน', species: 'cat', doing: 'off', days: { [today]: 25 } }] });
+    expect(one.code).toMatch(/^[A-HJKMNP-Z2-9]{8}$/);
+    expect((await call('POST', '/groups/look', { code: one.code.toLowerCase() })).body).toEqual({ name: 'เตรียมสอบ', count: 1, goal: 120 });
+    const until = Date.now() + 600_000, since = until - 1_500_000, b = await enter(one.code, 'ปอ', { doing: 'focus', since, until });
+    expect(b.body.room.circles[0].mates.map((m: Body) => m.name)).toEqual(['มิน', 'ปอ']);
+    expect((await now(a.cookie!)).body.room.circles[0].mates[1]).toMatchObject({ species: 'dog', doing: 'focus', since, until });
+    // Coming in twice changes nothing.
+    expect((await enter(one.code, 'ปอ', {}, b.cookie)).body.room.circles[0].mates).toHaveLength(2);
+  });
+  test('nothing is made for a visitor who only looks', async () => {
+    const r = await call('POST', '/groups/now', { day: today, days: [[today, 25]], who: who('ใครก็ได้') });
+    expect(r).toMatchObject({ status: 200, cookie: undefined, body: { room: { me: '', circles: [], sent: [] } } });
+    expect((await call('POST', '/groups/look', { code: 'AAAAAAAA' })).status).toBe(404);
+  });
+  test('days only grow, and dates that cannot be are left out', async () => {
+    const a = await start(), send = async (days: unknown) => (await now(a.cookie!, { days })).body.room.circles[0].mates[0].days;
+    expect(await send([[today, 50], ['2020-01-01', 90], ['x', 5], [today]])).toEqual({ [today]: 50 });
+    expect(await send([[today, 30]])).toEqual({ [today]: 50 });
+    expect(await send([[today, 99999]])).toEqual({ [today]: 50 });
+  });
+  test('a stretch that cannot be is not believed', async () => {
+    const a = await start(), t = Date.now(), doing = async (more: Body) => (await now(a.cookie!, more)).body.room.circles[0].mates[0].doing;
+    expect(await doing({ doing: 'focus', since: t, until: t + 7 * 3_600_000 })).toBe('off');
+    expect(await doing({ doing: 'focus', since: t, until: t - 1 })).toBe('off');
+    expect(await doing({ doing: 'dancing', since: t, until: t + 1000 })).toBe('off');
+    expect(await doing({ doing: 'rest', since: t, until: t + 300_000 })).toBe('rest');
+    expect(await doing({ doing: 'off' })).toBe('off');
+  });
+  test('only the one who looks after it can change it, and whoever is put out cannot come back with the old code', async () => {
+    const a = await start(), { id, code } = a.body.room.circles[0], b = await enter(code, 'ปอ'), out = b.body.room.me;
+    expect((await call('PUT', '/groups/edit', { id, name: 'ยึดแล้ว' }, b.cookie)).status).toBe(403);
+    expect((await call('POST', '/groups/kick', { id, mate: a.body.room.me }, b.cookie)).status).toBe(403);
+    expect((await call('PUT', '/groups/edit', { id, name: 'ห้องเงียบ', note: 'สอบวันศุกร์\n<b>', goal: 240 }, a.cookie)).body.room.circles[0]).toMatchObject({ name: 'ห้องเงียบ', note: 'สอบวันศุกร์ <b>', goal: 240, code });
+    const c = (await call('POST', '/groups/kick', { id, mate: out }, a.cookie)).body.room.circles[0];
+    expect(c.mates).toHaveLength(1); expect(c.code).not.toBe(code);
+    expect((await enter(code, 'ปอ')).status).toBe(404);
+    expect((await now(b.cookie!)).body.room.circles).toEqual([]);
+    expect((await call('POST', '/groups/leave', { id }, (await start('อื่น')).cookie)).status).toBe(404);
+  });
+  test('leaving hands the group on, and the last one closes it', async () => {
+    const a = await start(), { id, code } = a.body.room.circles[0], b = await enter(code, 'ปอ');
+    const gone = await call('POST', '/groups/leave', { id }, a.cookie);
+    expect(gone.body.room.circles).toEqual([]); expect(gone.cookie).toBe('__Host-pass=');
+    expect((await call('PUT', '/groups/edit', { id, name: 'ของปอ', goal: 60 }, b.cookie)).body.room.circles[0].name).toBe('ของปอ');
+    await call('POST', '/groups/leave', { id }, b.cookie);
+    expect((await call('POST', '/groups/look', { code })).status).toBe(404);
+  });
+  test('a cheer arrives once, only within a group, once a day', async () => {
+    const a = await start(), b = await enter(a.body.room.circles[0].code, 'ปอ'), z = await start('คนนอก'), me = a.body.room.me;
+    expect((await call('POST', '/groups/cheer', { mate: me, day: today }, b.cookie)).body.room.sent).toEqual([me]);
+    await call('POST', '/groups/cheer', { mate: me, day: today }, b.cookie);
+    expect((await call('POST', '/groups/cheer', { mate: me, day: today }, z.cookie)).body.room.sent).toEqual([]);
+    expect((await now(a.cookie!)).body.cheers).toEqual([{ name: 'ปอ', species: 'dog' }]);
+    expect((await now(a.cookie!)).body.cheers).toEqual([]);
+  });
+  test('the groups of a guest follow them into their account, and joining two keeps both', async () => {
+    const a = await start('มิน', { days: [[today, 40]] }), me = await signIn(), both = `${a.cookie}; ${me.cookie}`;
+    const first = await now(both);
+    expect(first.body.room.circles[0].mates[0]).toMatchObject({ name: 'มิน', days: { [today]: 40 } });
+    expect(first.cookie).toBe('__Host-pass=');
+    expect((await now(a.cookie!)).body.room.circles).toEqual([]);
+    // Another browser, a guest again, then the same account.
+    const g = await start('มินอีกเครื่อง', { name: 'กลุ่มที่สอง', days: [[today, 90]] }), all = (await now(`${g.cookie}; ${me.cookie}`)).body.room;
+    expect(all.circles.map((c: Body) => c.name).sort()).toEqual(['กลุ่มที่สอง', 'เตรียมสอบ']);
+    expect(all.circles[0].mates).toMatchObject([{ id: all.me, days: { [today]: 90 } }]);
+    // Deleting the account takes them out of every group.
+    const b = await enter(a.body.room.circles[0].code, 'ปอ');
+    await call('DELETE', '/me', {}, me.cookie);
+    expect((await now(b.cookie!)).body.room.circles[0].mates.map((m: Body) => m.name)).toEqual(['ปอ']);
+  });
+  test('a group has 30 seats, and other sites cannot act for anyone', async () => {
+    const a = await start(), { code } = a.body.room.circles[0];
+    const all = await Promise.all(Array.from({ length: 32 }, (_, i) => enter(code, `คนที่ ${i}`)));
+    expect(all.filter((r) => r.status === 200)).toHaveLength(29);
+    expect(all.filter((r) => r.status === 409).every((r) => r.body.error === 'full')).toBe(true);
+    expect((await call('POST', '/groups/now', {}, a.cookie, { Origin: 'https://evil.example' })).status).toBe(403);
+    // Trying codes one after another is stopped.
+    const tries = await Promise.all(Array.from({ length: 70 }, () => call('POST', '/groups/look', { code: 'AAAAAAAA' })));
+    expect(tries.some((r) => r.status === 429)).toBe(true);
+  });
 });

@@ -1,0 +1,96 @@
+/* Keeping up with the groups. Someone who never joined one never calls the server from here. */
+import type { Species } from './card';
+import { LIMITS, type Doing, type Room } from './group';
+import { KEY, type Save } from './save';
+import { back, dayKey, daysOf } from './stats';
+import { left } from './timer';
+
+const HOME = `${KEY}:groups`, OPEN = 20_000, SHUT = 180_000;
+export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'server';
+type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer';
+
+/** What the others may know: what I am doing, and the minutes of the last seven days. Never the subject or the task. */
+export function telling(save: Save, now: number): { day: string; doing: Doing; since: number; until: number; days: [string, number][] } {
+  const t = save.timer, days = daysOf(save.log), on = t.status === 'running' && t.endsAt > now;
+  return {
+    day: dayKey(now), doing: !on ? 'off' : t.phase === 'focus' ? 'focus' : 'rest',
+    since: on ? Math.round(t.endsAt - Math.max(t.length, left(t, now))) : 0, until: on ? Math.round(t.endsAt) : 0,
+    days: Array.from({ length: LIMITS.days }, (_, i) => dayKey(back(now, i).getTime())).flatMap((d): [string, number][] => { const min = Math.round(days[d]?.minutes ?? 0); return min ? [[d, Math.min(1440, min)]] : []; }),
+  };
+}
+
+export interface Together {
+  /** Nothing until the server has answered once. */
+  readonly room: Room | undefined;
+  readonly trouble: Trouble;
+  /** Tell the others when what I am doing has changed. */
+  report(): void;
+  /** Ask more often while the window is open. */
+  watch(open: boolean): void;
+  /** Someone signed in or out here, so the groups are another person's. */
+  again(): void;
+  act(what: Call, body?: Record<string, unknown>): Promise<Trouble>;
+  look(code: string): Promise<{ name: string; count: number; goal: number } | Trouble>;
+}
+
+export function together(current: () => Save, who: () => { name: string; species: Species }, signedIn: () => boolean, changed: () => void, cheered: (from: readonly { name: string; species: Species }[]) => void): Together {
+  let room: Room | undefined, trouble: Trouble = '', told = '', open = false, asked = 0, id = 0, turn = 0;
+  const member = (): boolean => { try { return localStorage.getItem(HOME) === '1'; } catch { return false; } };
+  const remember = (is: boolean): void => { try { if (is) localStorage.setItem(HOME, '1'); else localStorage.removeItem(HOME); } catch { /* it asks when the window opens */ } };
+  const worded = (said: ReturnType<typeof telling>): string => JSON.stringify([said, who()]);
+
+  async function call(path: string, body: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
+    const r = await fetch(`/api/groups/${path}`, { method: path === 'edit' ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  }
+  const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down'] as const).find((w) => w === why) ?? 'server';
+
+  async function act(what: Call, body: Record<string, unknown> = {}): Promise<Trouble> {
+    const mine = ++turn, said = telling(current(), Date.now()), words = worded(said);
+    asked = Date.now();
+    try {
+      const r = await call(what, { ...said, who: who(), ...body });
+      if (r.status !== 200) { if (what === 'now') { trouble = 'server'; changed(); } return problem(r.body.error); }
+      // A slower answer to an older question must not undo a newer one.
+      if (mine === turn) { room = r.body.room as Room; if (what === 'now' || what === 'new' || what === 'join') told = words; }
+      trouble = '';
+      remember(!!room?.circles.length);
+      changed();
+      const cheers = r.body.cheers as { name: string; species: Species }[] | undefined;
+      if (cheers?.length) cheered(cheers);
+      return '';
+    } catch (e) {
+      if (!(e instanceof TypeError)) console.error(e);
+      if (what === 'now') { trouble = 'offline'; changed(); }
+      return 'offline';
+    } finally { plan(); }
+  }
+  const belongs = (): boolean => !!room?.circles.length || member();
+  function plan(): void {
+    clearTimeout(id);
+    if (document.hidden || !(open || belongs())) return;
+    id = window.setTimeout(() => void act('now'), Math.max(1000, asked + (open ? OPEN : SHUT) - Date.now()));
+  }
+  function report(): void {
+    if (!belongs() || worded(telling(current(), Date.now())) === told) return;
+    // A moment later, so a finished round and the break after it go in one call.
+    clearTimeout(id); id = window.setTimeout(() => void act('now'), 1200);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { if (open || belongs()) { if (Date.now() - asked > OPEN) void act('now'); else plan(); } }
+    else { clearTimeout(id); if (belongs() && worded(telling(current(), Date.now())) !== told) void act('now'); }
+  });
+  addEventListener('online', () => { if (trouble) void act('now'); });
+  if (member() || signedIn()) id = window.setTimeout(() => void act('now'), 2500);
+
+  return {
+    get room() { return room; }, get trouble() { return trouble; },
+    report,
+    watch(next) { open = next; if (open && Date.now() - asked > 3000) void act('now'); else plan(); },
+    again() { room = undefined; told = ''; turn++; if (signedIn()) void act('now'); else { remember(false); clearTimeout(id); changed(); } },
+    act,
+    async look(code) {
+      try { const r = await call('look', { code }); return r.status === 200 ? (r.body as { name: string; count: number; goal: number }) : problem(r.body.error); } catch { return 'offline'; }
+    },
+  };
+}

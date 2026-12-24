@@ -1,0 +1,55 @@
+import { SPECIES, type Species } from '../card';
+import { bondOf, choose, companion, FOLK, LEVELS, nameOfPal, NAMES, NATURE, neighbours, PAL_NAME, together, wearing, WEARS, type Wear } from '../pal';
+import type { Save } from '../save';
+import { long } from '../stats';
+import { homeAt } from '../world/layout';
+import { $, esc, icon, say } from './dom';
+import { BACKS, PHOTOS } from './portraits';
+
+const face = (who: Species, size = ''): string => `<img src="${PHOTOS[who]}" alt="" width="552" height="624" style="background:${BACKS[who]}"${size}>`;
+
+/** The companion: the chip in the corner, and its window to name, dress and change it. */
+export function setupPal(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
+  const box = $('pal'), body = $('pal-body'), chip = $('friend'), img = $<HTMLImageElement>('friend-face');
+  let was = '';
+
+  function window_(): string {
+    const { pals, log, rounds } = current(), who = companion(pals), all = together(pals, log), b = bondOf(all[who]), on = wearing(pals, who, b.gifts), next = LEVELS[b.level + 1], others = neighbours(pals);
+    const wear = (w: Wear | '', name: string): string => { const at = w && LEVELS.find((l) => l.gift === w)!.min, shut = !!at && b.minutes < at; return `<button type="button" data-wear="${w}" aria-pressed="${(on ?? '') === w}"${shut ? ' disabled' : ''}>${shut ? icon('lock') : ''}${name}${shut ? ` ${long(at)}` : ''}</button>`; };
+    const home = (k: Species): string => { const i = others.indexOf(k), at = i < 0 ? 0 : homeAt(i); return i < 0 ? 'คู่หูตอนนี้' : rounds >= at ? 'อยู่บนเกาะแล้ว' : `ย้ายมาตอน ${at} รอบ`; };
+    return `<div class="pal">${face(who)}<input id="pal-name" maxlength="${PAL_NAME}" autocomplete="off" enterkeyhint="done" aria-label="ชื่อของ${SPECIES[who]}" placeholder="${NAMES[who]}" value="${esc(nameOfPal(pals))}"><p>${NATURE[who]}</p></div>
+<div class="bond"><div><b>${b.name}</b><span>${b.minutes ? `โฟกัสด้วยกัน ${long(b.minutes)}` : 'ยังไม่เคยโฟกัสด้วยกัน'}</span></div><div class="meter"><i style="width:${(b.share * 100).toFixed(1)}%"></i></div>${next ? `<p>อีก ${long(b.togo!)} เป็น${next.name}${next.gift ? ` และได้${WEARS[next.gift]}` : ''}</p>` : '<p>สนิทกันที่สุดแล้ว</p>'}</div>
+<h3 class="part">แต่งตัว</h3><div class="wears">${wear('', 'ไม่ใส่')}${(Object.keys(WEARS) as Wear[]).map((w) => wear(w, WEARS[w])).join('')}</div>
+<h3 class="part">เปลี่ยนคู่หู</h3><div class="folk">${FOLK.map((k) => `<button type="button" data-who="${k}" aria-pressed="${k === who}">${face(k)}<b>${esc(nameOfPal(pals, k))}</b><small>${home(k)}</small></button>`).join('')}</div>
+<p class="hint">เปลี่ยนได้ทุกเมื่อ ความผูกพันของแต่ละตัวไม่หาย</p>`;
+  }
+  function paint(): void {
+    const { pals, log } = current(), who = companion(pals), b = bondOf(together(pals, log)[who]), name = nameOfPal(pals);
+    say($('friend-name'), name); say($('friend-bond'), b.name);
+    if (img.dataset.who !== who) { img.dataset.who = who; img.src = PHOTOS[who]; img.style.background = BACKS[who]; }
+    chip.style.setProperty('--share', String(b.share)); chip.ariaLabel = `${name} ${b.name}`;
+    if (!box.matches(':popover-open')) return;
+    const html = window_();
+    // Never redrawn under someone who is typing the name.
+    if (html === was || document.activeElement?.id === 'pal-name') return;
+    const had = document.activeElement instanceof HTMLElement && body.contains(document.activeElement) ? document.activeElement.dataset : undefined;
+    was = html; body.innerHTML = html;
+    if (had?.who) body.querySelector<HTMLElement>(`[data-who="${had.who}"]`)?.focus(); else if (had?.wear !== undefined) body.querySelector<HTMLElement>(`[data-wear="${had.wear}"]`)?.focus();
+  }
+  function rename(input: HTMLInputElement): void {
+    const { pals } = current(), who = companion(pals), text = input.value.trim(), names = { ...pals.names };
+    if (text && text !== NAMES[who]) names[who] = text; else delete names[who];
+    if (names[who] !== pals.names[who]) commit({ pals: { ...pals, names } });
+  }
+  body.addEventListener('change', (e) => { if (e.target instanceof HTMLInputElement) rename(e.target); });
+  // A moment later, so a tap that ended the typing still lands on its button.
+  body.addEventListener('focusout', (e) => { if (!e.relatedTarget) setTimeout(paint, 300); });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target instanceof HTMLInputElement) e.target.blur(); });
+  body.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button'), { pals, log } = current();
+    if (b?.dataset.who) { commit({ pals: choose(pals, b.dataset.who as Species, Date.now(), log.at(-1)?.at ?? 0) }); body.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (b?.dataset.wear !== undefined) commit({ pals: { ...pals, wears: { ...pals.wears, [companion(pals)]: b.dataset.wear } } });
+  });
+  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; paint(); } });
+  return paint;
+}

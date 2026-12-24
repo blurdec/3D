@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const FLATTEST = 1.38; // radians from straight up: the camera always stays well above the sea
 
 export interface Frame { time: number; dt: number }
+export interface Spot { x: number; y: number; z: number; away: number; tilt: number }
 export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -13,7 +14,19 @@ export interface Stage {
   /** Points the opening view must show. */
   frame(points: readonly THREE.Vector3[], smooth: boolean): void;
   /** Fly to a place. Without one, back to the view of everything. */
-  visit(to?: { x: number; y: number; z: number; away: number; tilt: number }): void;
+  visit(to?: Spot): void;
+  /** The view that is kept: close to the companion, or everything. */
+  settle(near: boolean, smooth: boolean): void;
+  /** Where the companion is, and how much around it must be seen. */
+  hero: { x: number; y: number; z: number; tilt: number; turn: number; high: number; wide: number };
+  /** Has someone moved the camera since it last came to rest by itself? */
+  readonly held: boolean;
+  /** Is the camera down with the companion? */
+  readonly near: boolean;
+  /** Half the frames are enough while nobody is watching. */
+  easy: boolean;
+  /** The graphics card lost everything and got it back. */
+  revived: () => void;
   /** Called with the line of sight when someone taps. Say true when something was there. */
   tap: (ray: THREE.Ray) => boolean;
   /** How high the camera must stay at a place, so it never ends up inside a hill or a building. */
@@ -30,7 +43,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // Shadows are drawn again only when something on the island changes, not every frame.
   renderer.shadowMap.autoUpdate = false;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.6, 1300);
 
   const quiet = matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,10 +55,10 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   controls.minPolarAngle = 0.25;
   controls.maxPolarAngle = FLATTEST;
   controls.dampingFactor = 0.07;
-  let dirty = true, touched = false;
+  let dirty = true, touched = false, near = false, held = false;
   controls.addEventListener('change', () => { dirty = true; });
   // Taking hold of the view ends any flight.
-  controls.addEventListener('start', () => { touched = true; glide?.kill(); });
+  controls.addEventListener('start', () => { touched = held = true; glide?.kill(); });
   let visiting = false;
   const calm = (): void => { controls.enableDamping = !quiet.matches; dirty = true; };
   quiet.addEventListener('change', calm); calm();
@@ -80,9 +93,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       d = distance(to);
     }
     const from = center.clone(), d0 = far, was = new THREE.Vector3();
-    controls.minDistance = 3; controls.maxDistance = Math.min(d * 1.4, 230);
+    controls.minDistance = 2.4; controls.maxDistance = Math.min(d * 1.4, 230);
     // Looking at one place, or on the way there: stay. Only remember where the view of everything is now.
-    if (touched && (keep || glide?.isActive() || controls.target.distanceTo(center) > 1.5)) { center.copy(to); far = d; dirty = true; return; }
+    if (near || (touched && (keep || glide?.isActive() || controls.target.distanceTo(center) > 1.5))) { center.copy(to); far = d; dirty = true; return; }
     const go = (t: number): void => {
       was.copy(center); center.lerpVectors(from, to, t); far = THREE.MathUtils.lerp(d0, d, t);
       // Once someone has turned the island, their view is theirs: only follow the middle.
@@ -92,13 +105,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     glide?.kill();
     if (smooth) { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 2.6, ease: 'power2.inOut', onUpdate: () => go(s.t) }); } else go(1);
   }
-  function fly(target: THREE.Vector3, from: THREE.Vector3): void {
+  function fly(target: THREE.Vector3, from: THREE.Vector3, long = 1.5): void {
     const at = controls.target.clone(), was = camera.position.clone(), go = (t: number): void => {
       controls.target.lerpVectors(at, target, t); camera.position.lerpVectors(was, from, t);
       camera.position.y += Math.sin(t * Math.PI) * at.distanceTo(target) * 0.22; dirty = true; // over the rooftops
     };
     touched = true; glide?.kill();
-    if (quiet.matches) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: 1.5, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
+    if (quiet.matches || !long) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: long, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
   }
   /** Double tap the ground to go there. Double tap again to see everything. */
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2), sight = (e: MouseEvent): THREE.Ray => { ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera); return ray.ray; };
@@ -107,8 +120,8 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('pointerup', (e) => { if (down && e.isPrimary && e.timeStamp - down.timeStamp < 400 && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 7) hit = me.tap(sight(e)); });
   canvas.addEventListener('dblclick', (e) => {
     if (hit) return;
-    const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, close = camera.position.distanceTo(at) < far * 0.55;
-    if (close || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
+    const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, zoomed = camera.position.distanceTo(at) < far * 0.55;
+    if (zoomed || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
   });
   function layout(): void {
     W = innerWidth; H = innerHeight;
@@ -122,6 +135,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     camera.updateProjectionMatrix();
     renderer.setSize(W, H, false);
     aim(false, true);
+    if (near && !held && !visiting) close(0);
+  }
+  /** Near the companion: all of it on the free part of the screen, the tree and the house behind. */
+  function close(long: number): void {
+    const { x, y, z, tilt, turn, high, wide } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), at = new THREE.Vector3(x, y, z);
+    const d = Math.max((high * unit) / freeH, (wide * unit) / freeW, 3.4), dir = new THREE.Vector3(Math.sin(turn), tilt, Math.cos(turn)).normalize();
+    fly(at, at.clone().addScaledVector(dir, d), long); held = false;
   }
 
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
@@ -139,15 +159,18 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
 
   const work: ((f: Frame) => void)[] = [];
-  let time = 0;
+  let time = 0, spare = 0;
   function draw(_: number, ms: number): void {
     if (document.hidden) return;
+    // Thirty pictures a second while nobody touches anything: a phone stays cool for a whole round.
+    spare += ms; if (me.easy && !glide?.isActive() && spare < 30) return;
+    ms = spare; spare = 0;
     const dt = Math.min(ms / 1000, 0.1);
-    if (!quiet.matches) { time += dt; dirty = true; watch(ms / 1000); }
+    if (!quiet.matches) { time += dt; dirty = true; if (!me.easy) watch(ms / 1000); }
     // Stay near the land, and above whatever stands under the camera.
     const c = controls.target, x = THREE.MathUtils.clamp(c.x, land.min.x, land.max.x), z = THREE.MathUtils.clamp(c.z, land.min.z, land.max.z);
     if (x !== c.x || z !== c.z) { camera.position.x += x - c.x; camera.position.z += z - c.z; c.x = x; c.z = z; }
-    if (!glide?.isActive() && !visiting) c.y += (0.8 - c.y) * 0.1;
+    if (!glide?.isActive() && !visiting && !near) c.y += (0.8 - c.y) * 0.1;
     controls.update();
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
@@ -160,12 +183,19 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   document.addEventListener('visibilitychange', nap);
   const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
   addEventListener('resize', layout);
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => { me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false,
+    scene, camera, renderer, floor: () => 1, tap: () => false, easy: false, revived: () => {},
+    hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
+    get held() { return held; },
+    get near() { return near && !visiting; },
+    settle(on, smooth) { near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
     visit(to) {
       visiting = !!to;
-      if (!to) { fly(center.clone(), center.clone().addScaledVector(way, far)); touched = false; return; }
+      if (!to && near) { close(1.7); return; }
+      if (!to) { held = false; fly(center.clone(), center.clone().addScaledVector(way, far)); touched = false; return; }
       const at = new THREE.Vector3(to.x, to.y, to.z), dir = new THREE.Vector3(way.x, to.tilt, way.z).normalize();
       // Narrow screens need to stand further back.
       fly(at, at.clone().addScaledVector(dir, to.away * Math.max(1, 0.72 * (freeH / freeW), 380 / freeH)));

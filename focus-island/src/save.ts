@@ -1,4 +1,5 @@
 import { KINDS, MOST, type Island, type Item, type Kind } from './island';
+import { nobody, readPals, type Pals } from './pal';
 import { BEATS, LAYERS, type Beat, type Layer, type Sound } from './sound';
 import { daysOf } from './stats';
 import { CYCLE, fresh, type Phase, type Timer } from './timer';
@@ -10,7 +11,7 @@ export interface Day { minutes: number; rounds: number }
 export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true; /** The account has it. */ up?: true }
 /** Something to study. One that was removed stays, so old rounds keep their name. */
 export interface Subject { id: string; name: string; tone: number; gone?: true }
-export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string }
+export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string; pals: Pals; /** Stay close to the companion, or see the whole island. */ near: boolean }
 
 /** Shortest, longest and usual minutes for each kind of round. */
 export const RANGE: Record<Phase, readonly [min: number, max: number, usual: number]> = {
@@ -89,6 +90,8 @@ export function parse(raw: string | null): Save {
     subjects,
     subject: subjects.find((x) => x.id === v.subject && !x.gone)?.id ?? '',
     timer: readTimer(v.timer),
+    pals: v.pals ? readPals(v.pals) : nobody(),
+    near: v.near !== false,
     settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound) },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
   };

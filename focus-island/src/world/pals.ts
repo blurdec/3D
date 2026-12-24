@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import bear from '../assets/3d/pals/bear.glb?url';
+import cat from '../assets/3d/pals/cat.glb?url';
+import dog from '../assets/3d/pals/dog.glb?url';
+import fox from '../assets/3d/pals/fox.glb?url';
+import panda from '../assets/3d/pals/panda.glb?url';
+import rabbit from '../assets/3d/pals/rabbit.glb?url';
+import type { Species } from '../card';
+import type { Wear } from '../pal';
+import { fetchModel, plushMaterial } from './toy';
+
+/* The animals. Blender made the bodies, the bones and every movement (art/blender/pals.py, rig.py, moves.py). */
+const FILES: Record<Species, string> = { cat, dog, rabbit, bear, fox, panda };
+export type Clip = 'Idle' | 'Sitting' | 'Reading' | 'Writing' | 'Studying' | 'Walking' | 'Sleeping' | 'Stretching' | 'Drinking' | 'Snacking' | 'Waving' | 'Celebrating' | 'Special';
+/** Small movements laid over whatever else is going on. */
+type Extra = 'Blink' | 'EarTwitch' | 'TailWag';
+const ONCE: readonly Clip[] = ['Waving', 'Celebrating', 'Stretching'];
+const FACE = new Set(['eyes', 'joy', 'mouth', 'shut', 'yum']);
+
+export interface Pal {
+  readonly who: Species;
+  readonly group: THREE.Group;
+  /** What it is doing now. */
+  readonly doing: Clip;
+  /** Change to something else. Things that happen once come to rest and then `done` is true. */
+  play(clip: Clip, fade?: number): void;
+  readonly done: boolean;
+  dress(wear: Wear | undefined): void;
+  move(dt: number): void;
+}
+
+let material: THREE.MeshStandardMaterial | undefined;
+/** `far` animals are lighter to draw: for the neighbours. */
+export async function buildPal(who: Species, far = false): Promise<Pal> {
+  const { scene, animations } = await fetchModel(FILES[who]), group = new THREE.Group(), body = clone(scene), meshes: THREE.Mesh[] = [];
+  body.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); });
+  for (const o of meshes) {
+    if (o.name.endsWith(far ? '_body' : '_far') || (far && o.name.startsWith('prop_desk'))) { o.removeFromParent(); continue; }
+    o.material = material ??= plushMaterial();
+    o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+    if (o.name.startsWith('wear_')) o.visible = false;
+  }
+  group.add(body);
+  const bones = new Map<string, THREE.Object3D>();
+  body.traverse((o) => { if (!(o instanceof THREE.Mesh)) bones.set(o.name, o); });
+  const mixer = new THREE.AnimationMixer(body);
+
+  /* A face is there or it is not, so it must never fade halfway between two: it follows the newest movement alone. */
+  const faces = new Map<string, Map<string, THREE.KeyframeTrack>>();
+  const bare = new Map(animations.map((a) => {
+    const own = new Map<string, THREE.KeyframeTrack>(), tracks = a.tracks.filter((t) => { const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(t.name); if (!FACE.has(nodeName)) return true; if (propertyName === 'scale') own.set(nodeName, t); return false; });
+    faces.set(a.name, own);
+    return [a.name, new THREE.AnimationClip(a.name, a.duration, tracks)] as const;
+  }));
+  /** Only the bones a small movement is about, as a change on top of the rest. */
+  const extra = (name: Extra, only: RegExp): THREE.AnimationAction => {
+    const from = bare.get(name)!, c = new THREE.AnimationClip(name, from.duration, from.tracks.filter((t) => only.test(t.name)).map((t) => t.clone()));
+    THREE.AnimationUtils.makeClipAdditive(c);
+    const a = mixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); return a;
+  };
+  const ears = extra('EarTwitch', /^ear.*quaternion$/), tail = extra('TailWag', /^tail.*quaternion$/);
+  const face = [...FACE].map((n) => ({ n, bone: bones.get(n)! }));
+
+  let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, blink = -1, twitch = 3 + Math.random() * 5;
+  action.play();
+  const look = (): void => {
+    const f = faces.get(doing)!, t = action.time;
+    let open = 0;
+    for (const { n, bone } of face) {
+      const track = f.get(n);
+      if (!track) continue;
+      let i = track.times.length - 1; while (i > 0 && track.times[i]! > t + 1e-3) i--;
+      const v = track.values[i * 3 + 1]!;
+      bone.scale.setScalar(v < 0.5 ? 0.0001 : 1);
+      if (n === 'eyes') open = v;
+    }
+    // Close the eyes for a moment, now and then.
+    if (blink > 0 && open > 0.5) { bones.get('eyes')!.scale.setScalar(0.0001); bones.get('shut')!.scale.setScalar(1); }
+  };
+  const me: Pal = {
+    who, group,
+    get doing() { return doing; },
+    get done() { return ONCE.includes(doing) && !action.isRunning(); },
+    play(clip, fade = 0.45) {
+      if (clip === doing && !me.done) return;
+      const next = mixer.clipAction(bare.get(clip)!), once = ONCE.includes(clip);
+      next.reset().setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity); next.clampWhenFinished = once;
+      next.play(); if (next !== action) { if (fade) action.crossFadeTo(next, fade, false); else action.stop(); }
+      action = next; doing = clip;
+    },
+    dress(wear) { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = o.name === `wear_${wear}`; },
+    move(dt) {
+      wait -= dt; twitch -= dt; blink -= dt;
+      if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
+      if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
+      mixer.update(dt); look();
+    },
+  };
+  return me;
+}
