@@ -59,7 +59,7 @@ export function letters(save: Save, now: number): Letter[] {
     if (day !== last) {
       const d = new Date(e.at), yesterday = dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).getTime());
       run = last === yesterday ? run + 1 : 1; last = day;
-      if (run > most) { most = run; if (RUNS[run]) add(`run-${run}`, who, e.at, RUNS[run]); }
+      if (run > most) { most = run; const row = RUNS[run]; if (row) add(`run-${run}`, who, e.at, row); }
     }
   });
   // Only animals that have spent some time with you write on their birthday, and only once you know the day.

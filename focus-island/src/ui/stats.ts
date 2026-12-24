@@ -1,3 +1,4 @@
+import { doneIn, goalOf, SPANS, type Span } from '../goals';
 import { broughtBy, rankAt } from '../island';
 import type { Save } from '../save';
 import { back, dayKey, daysOf, long, month, streak, total, week, within, type Dated } from '../stats';
@@ -17,7 +18,7 @@ type View = 'day' | 'week' | 'month';
 /** The statistics window: one day, seven days or a month, and any of them earlier. */
 export function setupStats(current: () => Save): () => void {
   const box = $('stats'), page = $('stats-page'), tip = $('tip'), tabs = [...$('stats-tabs').querySelectorAll('button')];
-  let view: View = 'month', steps = 0;
+  let view: View = 'month', steps = 0, wanted = '';
   const go = (v: View, n: number): void => { view = v; steps = n; tip.hidden = true; paint(); };
   for (const t of tabs) t.onclick = () => go(t.value as View, 0);
   $('stats-prev').onclick = () => go(view, steps + 1);
@@ -47,6 +48,8 @@ export function setupStats(current: () => Save): () => void {
     say($('s-today'), long(days[today]?.minutes ?? 0));
     say($('s-streak'), `${count(streak(days, now))} วัน`);
     say($('s-rounds'), `${count(rounds)} รอบ`); say($('s-rank'), rankAt(rounds));
+    const goals = (Object.keys(SPANS) as Span[]).flatMap((s) => { const want = goalOf(save.things, s), done = doneIn(days, s, now); return want ? [`<div><b>${SPANS[s]}</b><span>${done >= want ? 'ครบแล้ว' : `${long(done)} จาก ${long(want)}`}</span><i class="meter"><i style="width:${Math.min(100, (done / want) * 100).toFixed(1)}%"></i></i></div>`] : []; }).join('') || '<button type="button" class="text" popovertarget="times">ตั้งเป้าหมายการอ่าน</button>';
+    if (goals !== wanted) { wanted = goals; $('stats-goals').innerHTML = goals; }
     for (const t of tabs) t.ariaPressed = String(t.value === view);
     let list: Dated[], title: string;
     if (view === 'day') { const date = back(now, steps); list = [{ date, ...(days[dayKey(date.getTime())] ?? { minutes: 0, rounds: 0 }) }]; title = steps === 0 ? 'วันนี้' : steps === 1 ? 'เมื่อวาน' : FULL.format(date); }

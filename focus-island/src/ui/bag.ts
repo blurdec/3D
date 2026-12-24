@@ -1,0 +1,22 @@
+import { $ } from './dom';
+
+export interface Tile { picture: string; name: string; /** Opens this window, or does something else. */ go: string | (() => void); /** Left out when it cannot work here. */ here?: () => boolean; /** How many new things are inside. */ news?: () => number }
+
+/** The bag: everything that is not needed every minute, as small toys. */
+export function setupBag(tiles: readonly Tile[]): () => void {
+  const box = $('bag'), badge = $('bag-count');
+  const all = tiles.map((t) => {
+    const li = document.createElement('li'), b = document.createElement('button'), img = new Image(192, 192), name = document.createElement('span'), dot = document.createElement('i');
+    img.src = t.picture; img.alt = ''; name.textContent = t.name; dot.className = 'count'; dot.ariaHidden = 'true';
+    b.type = 'button'; b.append(img, name, dot); li.append(b); $('bag-list').append(li);
+    b.onclick = () => { box.hidePopover(); if (typeof t.go === 'string') $(t.go).showPopover(); else t.go(); };
+    return { t, li, b, dot };
+  });
+  const paint = (): void => {
+    let sum = 0;
+    for (const { t, li, b, dot } of all) { const n = t.news?.() ?? 0; sum += n; li.hidden = t.here ? !t.here() : false; dot.hidden = !n; dot.textContent = String(n); b.ariaLabel = n ? `${t.name} ใหม่ ${n}` : t.name; }
+    badge.hidden = !sum; badge.textContent = String(sum);
+  };
+  box.addEventListener('beforetoggle', paint);
+  return paint;
+}

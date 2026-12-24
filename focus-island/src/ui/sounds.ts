@@ -48,6 +48,5 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
       for (const { beat, b } of r.beats) b.ariaPressed = String(beat === sound.beat);
     }
     bell.ariaChecked = String(!muted);
-    $('sound-icon').setAttribute('href', muted && !sound.on.length ? '#i-mute' : '#i-sound');
   };
 }

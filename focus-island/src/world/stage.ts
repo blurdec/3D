@@ -17,6 +17,8 @@ export interface Stage {
   frame(points: readonly THREE.Vector3[], smooth: boolean): void;
   /** Fly to a place. Without one, back to the view of everything. */
   visit(to?: Spot): void;
+  /** Use only this part of the screen, whatever stands on it. Without one, the part between the clock and the buttons. */
+  within(box?: { x: number; y: number; width: number; height: number }): void;
   /** The view that is kept: close to the companion, or everything. */
   settle(near: boolean, smooth: boolean): void;
   /** Where the companion is, and how much around it must be seen. */
@@ -155,13 +157,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, zoomed = camera.position.distanceTo(at) < far * 0.55;
     if (zoomed || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
   });
-  let left = 0, top = 0;
+  let left = 0, top = 0, room: { x: number; y: number; width: number; height: number } | undefined;
   function layout(): void {
     W = innerWidth; H = innerHeight;
     const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
     // On a phone held sideways the clock stands beside the island instead.
-    const x0 = beside ? Math.max(a.right, b.right) : 0, y0 = beside ? 0 : a.bottom - 14, y1 = beside ? H : b.top;
-    freeW = W - x0; freeH = y1 - y0;
+    const x0 = room ? room.x : beside ? Math.max(a.right, b.right) : 0, y0 = room ? room.y : beside ? 0 : a.bottom - 14, y1 = room ? room.y + room.height : beside ? H : b.top;
+    freeW = room ? room.width : W - x0; freeH = y1 - y0;
     camera.fov = freeW < freeH ? 44 : 36;
     camera.aspect = W / H;
     left = W / 2 - (x0 + freeW / 2); top = H / 2 - (y0 + freeH / 2);
@@ -244,6 +246,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     get held() { return held; },
     get near() { return near && !visiting; },
+    within(box) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; layout(); if (near) close(0); },
     settle(on, smooth) { near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
     visit(to) {
       visiting = !!to;

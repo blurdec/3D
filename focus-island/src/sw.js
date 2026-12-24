@@ -43,3 +43,7 @@ self.addEventListener('message', (e) => {
   if (!Array.isArray(e.data?.keep)) return;
   e.waitUntil(Promise.allSettled(['/', ...e.data.keep.filter((p) => ASSETS.has(p))].map(keep)));
 });
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((all) => (all[0] ? all[0].focus() : self.clients.openWindow('/'))));
+});

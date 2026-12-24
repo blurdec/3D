@@ -38,6 +38,8 @@ export interface World {
   cheer(): void;
   /** The companion holds this pose for a photo. Without one, everything goes on. */
   pose(clip: Clip | undefined): void;
+  /** Show things inside this part of the screen only, or on all of it again. */
+  within(box: { x: number; y: number; width: number; height: number } | undefined): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
 }
@@ -266,6 +268,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     },
     settle(on) { tour?.kill(); stage.settle(on, true); },
     pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); buddy.pose(clip, camera.position); },
+    within: (box) => stage.within(box),
     snap: (box, wide) => stage.snap(box, wide),
     cheer() {
       buddy.cheer();

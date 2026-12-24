@@ -23,6 +23,19 @@ import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
 import { setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
+import { setupBag } from './ui/bag';
+import { newMail, setupLetters } from './ui/letters';
+import { setupPhoto } from './ui/photo';
+import { setupPrefs } from './ui/prefs';
+import alarmIcon from './ui/icons/alarm.webp';
+import cameraIcon from './ui/icons/camera.webp';
+import cardIcon from './ui/icons/idcard.webp';
+import gearIcon from './ui/icons/gear.webp';
+import mailIcon from './ui/icons/mail.webp';
+import radioIcon from './ui/icons/radio.webp';
+import screenIcon from './ui/icons/screen.webp';
+import { reached, SPANS } from './goals';
+import { nudge } from './nudge';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
@@ -81,6 +94,7 @@ function paint(): void {
   paintSubjects();
   paintPal();
   paintMe();
+  paintBag(); paintLetters(); paintPrefs();
   groups.report();
   world?.update(save, company());
   paintClock(timer, Date.now(), lengthOf(timer.phase));
@@ -113,7 +127,10 @@ function complete(ended: Timer, now: number): void {
   if (focus) world?.cheer();
   const grew = focus ? closer(before) : '';
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
-  toast(focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}` : `หมดเวลาพัก${at}`);
+  const goals = focus ? reached(save.things, daysOf(save.log), ended.minutes, ended.endsAt).map((s) => SPANS[s]) : [];
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}` : `หมดเวลาพัก${at}`;
+  toast(words);
+  if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
@@ -150,7 +167,7 @@ $('drop').onclick = () => {
 };
 task.oninput = () => commit({ task: task.value });
 task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); };
-const paintTimes = setupTimes(() => save.settings, (phase, v) => commit({ settings: { ...save.settings, [phase]: v } }));
+const paintTimes = setupTimes(() => save, commit);
 
 const paintSounds = setupSounds(() => save.settings, (next) => {
   commit({ settings: { ...save.settings, ...next } });
@@ -165,6 +182,18 @@ $('sounds').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save);
 const paintPal = setupPal(() => save, commit);
+const paintLetters = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
+const photo = setupPhoto(() => world, () => ({ who: companion(save.pals), name: nameOfPal(save.pals), near: save.near }), (near) => see(near));
+const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
+const paintBag = setupBag([
+  { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
+  { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
+  { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
+  { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
+  { picture: radioIcon, name: 'เสียง', go: 'sounds' },
+  { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
+  { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
+]);
 paintGroup = setupGroup(groups, me, name, toast);
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
