@@ -1,6 +1,4 @@
-/* Mitr writes its zero with a slash, which reads as code on a clock, so the digits come from Fredoka. */
-@font-face { font-family: Digits; font-weight: 400; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-400-normal.woff2") format("woff2"); unicode-range: U+30-3A; }
-@font-face { font-family: Digits; font-weight: 500; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-500-normal.woff2") format("woff2"); unicode-range: U+30-3A; }
+@import "./digits.css";
 
 :root {
   --paper: #fffdf8;
@@ -221,9 +219,9 @@ legend { font-size: 14px; color: var(--soft); padding: 0 0 4px; }
 fieldset label { position: relative; cursor: pointer; }
 fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-.kinds svg { width: 100%; height: auto; padding: 5px 4px 0; border-radius: 14px; background: #f6f0e8; stroke-width: 1; transition: background-color 160ms; }
-.kinds :checked + svg { background: var(--bar); box-shadow: 0 0 0 2.5px var(--deep); }
-.kinds :focus-visible + svg, .tints label:has(:focus-visible) { outline: 3px solid #4d8fc4; outline-offset: 3px; }
+.kinds img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; object-position: 50% 42%; border-radius: 14px; }
+.kinds :checked + img { box-shadow: 0 0 0 2.5px var(--deep); }
+.kinds :focus-visible + img, .tints label:has(:focus-visible) { outline: 3px solid #4d8fc4; outline-offset: 3px; }
 .tints label { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0 15px, transparent 15.5px); }
 .tints label:has(:checked) { box-shadow: inset 0 0 0 2.5px var(--deep); }
 

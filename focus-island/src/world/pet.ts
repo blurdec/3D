@@ -1,73 +1,105 @@
 import gsap from 'gsap';
 import * as THREE from 'three';
+import { furry, lampAt, type Furry } from './fur';
 import { Kit, kitMesh, look, S } from './kit';
+import { EU, EV, EW, EYE, K, LINE, smile, START, type Casts, type Part } from './mali';
+import { blend, clamp, step, tone, type Cast, type V3 } from './sculpt';
 import { shared } from './shared';
 
 /** What the timer is doing, which is what the cat does too. */
 export type Mood = 'focus' | 'rest' | 'idle';
-export interface Pet { group: THREE.Group; move(time: number, mood: Mood): void; hop(times?: number): void }
-const { PI, sin, cos } = Math;
+export interface Pet { group: THREE.Group; move(time: number, mood: Mood, eye: THREE.Vector3): void; hop(times?: number): void }
+const { PI, sin, cos, hypot, max, min, exp } = Math;
 
-/** Mali the cat, who reads along while you focus. Made from turned shapes, like everything else. */
-export function buildPet(): Pet {
-  const cream = look(S.plaster, '#fff3df'), ginger = look(S.plaster, '#f0ac68'), pink = look(S.plaster, '#f7a8b4'), ink = look(S.metal, '#2c2624'), scarf = look(S.plaster, '#8fd0b6'), white = look(S.lamp, '#ffffff', 0, -2), paper = look(S.plaster, '#fffaf0'), cover = look(S.plaster, '#7fb3dc');
-  const part = (draw: (k: Kit) => void): THREE.Mesh => { const k = new Kit(); draw(k); return kitMesh(k.build()); };
-  /** A thin line that hangs like a smile, `wide` to each side. */
-  const curve = (k: Kit, x: number, y: number, wide: number, z: number, thick = 0.0036): void => { for (let i = 0; i < 6; i++) { const at = (t: number): [number, number, number] => [x + cos(t) * wide, y - sin(t) * wide * 0.8, z]; k.bar(at((i / 6) * PI), at(((i + 1) / 6) * PI), thick, ink, 5); } };
-  const body = part((k) => {
-    k.lathe(0, 0, [[0.0001, 0], [0.17, 0.005], [0.215, 0.07], [0.205, 0.17], [0.16, 0.28], [0.1, 0.36], [0.0001, 0.38]], 26, cream, undefined, true);
-    k.lathe(0, 0, [[0.115, 0.31], [0.15, 0.335], [0.15, 0.36], [0.1, 0.385]], 18, scarf).place(0.07, 0.29, 0.125, 0.2, () => k.box(0, -0.06, 0, 0.055, 0.11, 0.022, scarf), -0.25);
-    for (const s of [-1, 1]) k.ball(s * 0.115, 0.045, 0.15, 0.072, cream, 12, 0.72).ball(s * 0.115, 0.05, 0.212, 0.018, pink, 7, 0.8);
-  });
-  const head = part((k) => {
-    k.ball(0, 0.15, 0, 0.205, cream, 28, 0.86);
-    for (const s of [-1, 1]) {
-      k.place(s * 0.118, 0.255, -0.005, 0, () => k.lathe(0, 0, [[0.08, 0], [0.05, 0.06], [0.006, 0.125]], 12, s > 0 ? ginger : cream), 0.05, s * -0.34);
-      k.place(s * 0.118, 0.258, 0.034, 0, () => k.lathe(0, 0, [[0.046, 0], [0.004, 0.082]], 9, pink), 0.1, s * -0.34);
-      k.ball(s * 0.128, 0.108, 0.148, 0.027, pink, 9, 0.6);
-    }
-    k.ball(0, 0.118, 0.195, 0.013, pink, 8, 0.7);
-    // A smile: two small curves that meet under the nose.
-    for (const s of [-1, 1]) curve(k, s * 0.013, 0.106, 0.013, 0.197);
-    // A ginger patch over one ear.
-    k.place(0.085, 0.215, 0.02, 0.5, () => k.ball(0, 0, 0, 0.115, ginger, 20, 0.82));
-    for (const s of [-1, 1]) for (const y of [0.112, 0.09]) k.bar([s * 0.12, y, 0.17], [s * 0.225, y + (y - 0.1) * 1.4, 0.15], 0.0022, ink, 3);
-  });
-  const awake = part((k) => { for (const s of [-1, 1]) k.ball(s * 0.08, 0.15, 0.178, 0.026, ink, 12, 1.2).ball(s * 0.08 + 0.009, 0.162, 0.2, 0.0085, white, 7); });
-  const shut = part((k) => { for (const s of [-1, 1]) curve(k, s * 0.08, 0.152, 0.024, 0.188, 0.0048); });
-  const paw = (): THREE.Mesh => part((k) => k.ball(0, -0.055, 0.045, 0.045, cream, 10).bar([0, 0, 0], [0, -0.05, 0.04], 0.042, cream, 9));
-  const left = paw(), right = paw(), book = part((k) => {
-    for (const s of [-1, 1]) k.place(0, 0, 0, 0, () => k.box(s * 0.066, 0, 0, 0.13, 0.012, 0.17, cover, { bottom: true }).box(s * 0.063, 0.012, 0, 0.12, 0.014, 0.156, paper), 0, s * 0.22);
-  }), leaf = part((k) => k.quad([0, 0, 0.075], [0.115, 0, 0.075], [0.115, 0, -0.075], [0, 0, -0.075], paper, undefined, true)), tail = part((k) => {
-    let last: [number, number, number] = [0, 0, 0];
-    for (let i = 1; i <= 9; i++) { const t = i / 9, next: [number, number, number] = [sin(t * 2.6) * 0.17, t * 0.05 + t * t * 0.2, -cos(t * 1.4) * 0.02 - sin(t * 2.2) * 0.14]; k.bar(last, next, 0.036 - t * 0.008, i > 6 ? ginger : cream, 9, 0.035 - t * 0.008).ball(...next, 0.0345 - t * 0.008, i > 6 ? ginger : cream, 9); last = next; }
-  });
-  const iron = look(S.metal, '#4a4038'), lantern = part((k) => {
+/** An eye: a clear wet ball with a painted iris. */
+function eyeBall(): THREE.Mesh {
+  const g = new THREE.SphereGeometry(EYE.r * K, 48, 40).rotateX(PI / 2), p = g.getAttribute('position'), tones = new Float32Array(p.count * 3), iris = tone('#b39a45'), ring = tone('#6b5524'), dark = tone('#050404'), pale = tone('#d8cdbf');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / (EYE.r * K), y = p.getY(i) / (EYE.r * K), z = p.getZ(i), out = z > 0 ? hypot(x, y) / 0.93 : 2, hole = hypot(x / 0.97, y) / 0.93, spoke = 0.5 + 0.5 * sin(Math.atan2(y, x) * 40);
+    let c = blend(iris, ring, clamp(step(0.6, 1, out) + spoke * 0.3)); c = blend(c, tone('#d9d48a'), 0.35 * step(0.3, -0.8, y)); c = blend(c, dark, step(0.77, 0.71, hole)); c = blend(blend(c, dark, 0.7 * exp(-(((out - 1) / 0.05) ** 2))), pale, step(1.02, 1.08, out)); tones.set(c, i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(tones, 3));
+  return new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.07 }));
+}
+const light = new THREE.MeshBasicMaterial({ color: '#fffdf6' });
+/** The two bright spots that make an eye look alive, a large one and a small one opposite. */
+const sparkle = (): THREE.Mesh[] => [[-0.27, 0.36, 0.2], [0.26, -0.3, 0.095]].map(([x, y, size]) => {
+  const r = EYE.r * K, m = new THREE.Mesh(new THREE.CircleGeometry(size! * r, 20), light); m.position.set(x!, y!, Math.sqrt(1 - x! * x! - y! * y!)).multiplyScalar(r * 1.012); m.lookAt(m.position.clone().multiplyScalar(2)); return m;
+});
+
+/** An upper eyelid: half a ball that turns down over the eye, with short fur and a dark edge. */
+function eyeLid(fur: V3): Furry {
+  const r = EYE.r * K, g = new THREE.SphereGeometry(r * 1.045, 30, 14, 0, PI * 2, 0, PI / 2), position = g.getAttribute('position').array as Float32Array, normal = g.getAttribute('normal').array as Float32Array, n = position.length / 3, color = new Float32Array(n * 3), hair = new Float32Array(n), comb = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const y = position[i * 3 + 1]! / r, up = new THREE.Vector3(0, 1, 0).addScaledVector(new THREE.Vector3().fromArray(normal, i * 3), -normal[i * 3 + 1]!).normalize();
+    color.set(blend(LINE, fur, step(0.07, 0.12, y)), i * 3); hair[i] = 0.0065 * step(0.08, 0.2, y); up.toArray(comb, i * 3);
+  }
+  const c: Cast = { index: new Uint32Array(g.index!.array), position, normal, color, hair, comb };
+  return furry(c, c);
+}
+
+/** Mali the cat, who reads along while you focus. */
+function assemble(casts: Casts, touch: () => void, still: () => boolean): Pet {
+  const iron = look(S.metal, '#4a4038'), part = (draw: (k: Kit) => void): THREE.Mesh => { const k = new Kit(); draw(k); return kitMesh(k.build()); }, lantern = part((k) => {
     k.lathe(0.36, 0.05, [[0.0001, 0], [0.066, 0.002], [0.066, 0.022], [0.05, 0.03]], 10, iron).lathe(0.36, 0.05, [[0.044, 0.03], [0.048, 0.08], [0.04, 0.13]], 10, look(S.lamp, '#ffcf87', 0, -0.9)).lathe(0.36, 0.05, [[0.064, 0.128], [0.03, 0.165], [0.012, 0.175], [0.0001, 0.176]], 10, iron);
     for (let i = 0; i < 4; i++) { const a = (i / 4) * PI * 2 + 0.6; k.bar([0.36 + sin(a) * 0.052, 0.025, 0.05 + cos(a) * 0.052], [0.36 + sin(a) * 0.05, 0.132, 0.05 + cos(a) * 0.05], 0.005, iron, 4); }
     for (let i = 0; i < 6; i++) { const at = (t: number): [number, number, number] => [0.36 + cos(t) * 0.036, 0.172 + sin(t) * 0.045, 0.05]; k.bar(at((i / 6) * PI), at(((i + 1) / 6) * PI), 0.004, iron, 4); }
   });
-  const whole = new THREE.Group(), neck = new THREE.Group(), hold = new THREE.Group(), group = new THREE.Group();
-  neck.position.y = 0.33; neck.add(head, awake, shut); left.position.set(-0.13, 0.27, 0.09); right.position.set(0.13, 0.27, 0.09); tail.position.set(0.05, 0.05, -0.17);
-  book.position.y = 0; leaf.position.y = 0.03; hold.add(book, leaf); hold.position.set(0, 0.2, 0.25); hold.rotation.x = 0.85;
-  whole.add(body, neck, left, right, tail, hold); group.add(whole, lantern);
-  let shown = '', page = 0;
-  const ease = { read: 0, nod: 0 };
+  const whole = new THREE.Group(), neck = new THREE.Group(), hold = new THREE.Group(), group = new THREE.Group(), body = new THREE.Group();
+  const make = (k: Part): Furry => furry(...casts[k]), head = make('head'), trunk = make('trunk'), leg = [make('leg'), make('leg')] as const, tail = make('tail'), scarf = make('scarf');
+  const parts = [head, trunk, ...leg, tail, scarf];
+  head.group.position.set(0, 0.125, 0.025); neck.position.set(0, 0.435, 0.03); neck.add(head.group);
+  const balls: THREE.Mesh[] = [], lids: Furry[] = [], lashes: THREE.Mesh[] = [];
+  for (const s of [-1, 1]) {
+    const at = new THREE.Group(), ball = eyeBall(), lid = eyeLid(tone('#dfa066'));
+    // Lashes, which the fur of her cheeks would hide if they were only painted on. Over open eyes they would look like a frown.
+    const lash = part((k) => { const at = (i: number): V3 => { const a = PI * (0.12 + 0.76 * i / 14), r = EYE.r * K * (1.05 + 0.12 * sin(a)); return [cos(a) * r, 0.0035, sin(a) * r]; }; for (let i = 0; i < 14; i++) k.bar(at(i), at(i + 1), 0.0022, look(S.plaster, '#3a241a'), 5); }); lashes.push(lash); lid.group.add(lash);
+    at.position.set(EYE.at[0] * K * s, EYE.at[1] * K, EYE.at[2] * K); at.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(EU[0], EU[1] * s, EU[2] * s), new THREE.Vector3(EV[0] * s, EV[1], EV[2]), new THREE.Vector3(EW[0] * s, EW[1], EW[2])));
+    // The eyes look ahead rather than along their sockets, which point a little outwards.
+    ball.rotation.y = -s * 0.17; at.add(ball, ...sparkle(), lid.group); head.group.add(at); balls.push(ball); lids.push(lid);
+  }
+  const hairs = part((k) => {
+    for (const s of [-1, 1]) smile(s).forEach((p, i, all) => { const next = all[i + 1]; if (next) k.bar(p, next, 0.0019, look(S.plaster, '#5a3a30'), 5); });
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) {
+      const row = i % 3, col = (i - row) / 3, a: V3 = [s * (0.024 + col * 0.008), -0.048 - row * 0.0085, 0.168 - col * 0.009], long = 0.15 + 0.03 * ((i * 7) % 5) / 4, at = (t: number): V3 => [a[0] + s * long * t, a[1] + long * t * (0.2 - row * 0.15) - 0.035 * t * t, a[2] + long * t * (0.1 - col * 0.1) - 0.04 * t * t];
+      for (let j = 0; j < 4; j++) k.bar(at(j / 4), at((j + 1) / 4), 0.0011 * (1 - j / 5), look(S.plaster, '#fffdf8'), 3, 0.0011 * (1 - (j + 1) / 5));
+    }
+  });
+  head.group.add(hairs);
+  const paper = look(S.plaster, '#fffaf0'), cover = look(S.cloth, '#5d93bf'), book = part((k) => {
+    for (const s of [-1, 1]) k.place(0, 0, 0, 0, () => { k.box(s * 0.076, 0, 0, 0.15, 0.01, 0.2, cover, { bottom: true }).box(s * 0.072, 0.01, 0, 0.138, 0.016, 0.184, paper); for (let i = 0; i < 8; i++) k.box(s * 0.072, 0.0262, -0.068 + i * 0.0185, 0.1 - (i % 3) * 0.012, 0.0006, 0.004, look(S.plaster, '#a99f92')); }, 0, s * 0.1);
+  }), leaf = part((k) => k.quad([0, 0, 0.088], [0.135, 0, 0.088], [0.135, 0, -0.088], [0, 0, -0.088], paper, undefined, true));
+  const [left, right] = leg; left.group.position.set(-0.056, 0.302, 0.085); right.group.position.set(0.056, 0.302, 0.085);
+  // The tail swings from where it grows.
+  const wag = new THREE.Group(); wag.position.set(START[0], 0, START[2]); tail.group.position.set(-START[0], 0, -START[2]); wag.add(tail.group);
+  leaf.position.y = 0.03; hold.add(book, leaf); hold.position.set(0, 0.012, 0.345); hold.rotation.x = 0.16;
+  body.add(trunk.group, scarf.group); whole.add(body, neck, left.group, right.group, wag, hold); group.add(whole, lantern);
+  let shown = '', page = 0, blink = 3, layers = 0;
+  const ease = { read: 0, nod: 0 }, lamp = new THREE.Vector3(), middle = new THREE.Vector3();
   return {
     group,
-    move(time, mood) {
+    move(time, mood, eye) {
       const asleep = mood === 'idle' && shared.glow.value > 0.6, now = asleep ? 'asleep' : mood;
-      if (now !== shown) { shown = now; gsap.to(ease, { read: mood === 'focus' ? 1 : 0, nod: asleep ? 1 : 0, duration: 0.7, ease: 'power2.inOut' }); }
+      if (now !== shown) { shown = now; gsap.to(ease, { read: mood === 'focus' ? 1 : 0, nod: asleep ? 1 : 0, duration: still() ? 0 : 0.9, ease: 'power2.inOut', onUpdate: touch }); }
       const { read, nod } = ease, glad = mood === 'rest' ? 1 : 0;
-      shut.visible = nod > 0.5; awake.visible = !shut.visible;
-      hold.visible = read > 0.02; hold.scale.setScalar(Math.max(read, 0.01));
-      // Turn a page every eight seconds.
-      page = Math.min(1, (time % 8) / 0.9); leaf.rotation.z = 0.25 + page * (PI - 0.5); leaf.visible = page < 1;
-      body.scale.set(1 + sin(time * 1.7) * 0.008, 1 + sin(time * 1.7) * 0.016, 1);
-      neck.rotation.set(read * (0.4 + sin(time * 0.6) * 0.04) + nod * (0.42 + sin(time * 1.1) * 0.05), (1 - read) * (1 - nod) * sin(time * 0.45) * 0.35 + read * sin(time * 0.5) * 0.12, glad * sin(time * 2.2) * 0.12 + nod * 0.12);
-      const lift = glad * (1.9 + sin(time * 4.4) * 0.35);
-      left.rotation.set(-read * 0.75 - lift, 0, -glad * 0.3); right.rotation.set(-read * 0.75 - glad * (1.9 - sin(time * 4.4) * 0.35), 0, glad * 0.3);
-      tail.rotation.set(0, sin(time * (nod ? 0.4 : 1.6)) * 0.35, 0);
+      group.localToWorld(lampAt.copy(lamp.set(0.36, 0.13, 0.05)));
+      // Single hairs only matter close by.
+      const away = eye.distanceTo(group.getWorldPosition(middle)), n = away < 5 ? 14 : away < 11 ? 8 : away < 20 ? 4 : 2;
+      if (n !== layers) { layers = n; for (const p of parts) p.layers(n); for (const l of lids) l.layers(n); }
+      hold.visible = read > 0.02; hold.scale.setScalar(max(read, 0.01));
+      // Turn a page every eight seconds, with a paw.
+      page = min(1, (time % 8) / 0.9); leaf.rotation.z = 0.12 + page * (PI - 0.24); leaf.visible = page < 1;
+      const turn = read * (page < 1 ? sin(page * PI) : 0);
+      // A blink now and then, sleepy eyes while reading, shut when asleep.
+      if (time > blink + 0.22 || time < blink - 8) blink = time + 2 + ((time * 7.3) % 4);
+      const shut = clamp(max(nod * 1.02, time > blink ? sin(((time - blink) / 0.22) * PI) : 0, glad * 0.1)); for (const l of lids) { l.group.rotation.x = -0.72 + 1.38 * shut; l.group.scale.setScalar(1 + 0.18 * step(0.6, 1, shut)); } for (const l of lashes) l.visible = shut > 0.8;
+      balls.forEach((b, i) => { b.rotation.x = read * 0.42; b.rotation.y = (i ? -0.17 : 0.17) + read * sin(time * 0.5) * 0.1; });
+      const breath = sin(time * (nod > 0.5 ? 1.1 : 1.7)); body.scale.set(1 + breath * 0.008, 1 + breath * 0.006, 1 + breath * 0.012);
+      neck.rotation.set(read * (0.26 + sin(time * 0.6) * 0.03) + nod * (0.2 + breath * 0.025), (1 - read) * (1 - nod) * sin(time * 0.45) * 0.35 + read * sin(time * 0.5) * 0.1, glad * sin(time * 2.2) * 0.1 + nod * 0.14);
+      neck.position.z = 0.03 + read * 0.025 + nod * 0.015; neck.position.y = 0.435 - nod * 0.02;
+      // A wave with one paw while resting.
+      left.group.rotation.set(-glad * (2.1 + sin(time * 4.4) * 0.3), 0, -glad * 0.25); right.group.rotation.set(-turn * 0.62, 0, -turn * 0.15);
+      wag.rotation.y = sin(time * (nod ? 0.4 : 1.3)) * 0.07 + 0.03;
     },
     hop(times = 1) {
       gsap.killTweensOf([whole.position, whole.scale]); whole.position.y = 0; whole.scale.set(1, 1, 1);
@@ -76,3 +108,10 @@ export function buildPet(): Pet {
     },
   };
 }
+
+/** She joins the island as soon as she is ready. `touch` asks for a new frame, `still` says whether nothing may move. */
+export const buildPet = (touch: () => void, still: () => boolean): Promise<Pet> => new Promise((done, fail) => {
+  const w = new Worker(new URL('./pet.worker.ts', import.meta.url), { type: 'module' });
+  w.onmessage = ({ data }: MessageEvent<Casts>) => { w.terminate(); done(assemble(data, touch, still)); };
+  w.onerror = (e) => { w.terminate(); fail(new Error(e.message || 'pet worker')); };
+});

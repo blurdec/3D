@@ -1,12 +1,12 @@
 /*
  * The islander's card as one SVG. The app, the public page and the saved picture all draw it from
- * here. Every shape is ours; only the letters come from fonts (cardfonts.ts).
+ * here. The letters come from fonts (cardfonts.ts) and the animal from a photo (portraits.ts).
  */
 import { SPECIES, STONES, type Card, type Color } from '../card';
 import { rankAt } from '../island';
 import { long } from '../stats';
 import { esc } from './dom';
-import { portrait } from './portraits';
+import { PHOTOS } from './portraits';
 
 export interface Holder { name: string; card: Card; created: number; rounds: number; streak: number; minutes: number }
 
@@ -45,14 +45,13 @@ const wide = (text: string): number => [...text.replace(/\p{M}/gu, '')].reduce((
 const fit = (text: string, room: number, most: number): number => Math.min(most, Math.floor((room / Math.max(1, wide(text))) * 10) / 10);
 
 export const WIDE = 640, HIGH = 400;
-/** What is inside the card's <svg>, 640 × 400. */
-export function cardArt(h: Holder): string {
+/** What is inside the card's <svg>, 640 × 400. A picture made from it cannot fetch the photo, so it brings its own. */
+export function cardArt(h: Holder, photo = PHOTOS[h.card.species]): string {
   const { card } = h, t = TINTS[card.color], sign = card.sign || h.name;
   const label = (x: number, y: number, text: string): string => `<text x="${x}" y="${y}" class="c-label">${text}</text>`, value = (x: number, y: number, text: string, size = 25): string => `<text x="${x}" y="${y}" class="c-value" font-size="${size}">${text}</text>`;
   const stone = card.month ? `${gem(403, 221, GEMS[card.month - 1]!)}${value(422, 230, `${STONES[card.month - 1]} <tspan font-size="17">${MONTHS[card.month - 1]}</tspan>`)}` : value(392, 230, 'ความลับ');
   return `<defs>
 <linearGradient id="c-back-${card.color}" x2="0" y2="1"><stop stop-color="${t.hot}"/><stop offset=".19" stop-color="${t.hot}"/><stop offset=".29" stop-color="${t.soft}"/><stop offset=".66" stop-color="${t.paper}"/><stop offset="1" stop-color="${t.soft}"/></linearGradient>
-<linearGradient id="c-sky" x2="0" y2="1"><stop stop-color="#cfe9fa"/><stop offset=".72" stop-color="#f3fbff"/></linearGradient>
 <radialGradient id="c-puff" cx=".36" cy=".28" r=".85"><stop stop-color="#ffe3ee"/><stop offset=".45" stop-color="#ff9fc4"/><stop offset="1" stop-color="#e2609a"/></radialGradient>
 <radialGradient id="c-leaf" cx=".36" cy=".25" r=".95"><stop stop-color="#d9f6c9"/><stop offset=".5" stop-color="#93d58d"/><stop offset="1" stop-color="#4fa377"/></radialGradient>
 <clipPath id="c-card"><rect width="640" height="400" rx="26"/></clipPath><clipPath id="c-photo"><rect x="42" y="110" width="184" height="208" rx="3"/></clipPath></defs>
@@ -64,7 +63,7 @@ ${pixel(TWINKLE, 322, 22, 2, '#fff', 'opacity=".85"')}${pixel(LEAF, 352, 23, 2, 
 <text x="608" y="68" class="c-title">ISLANDER ID CARD</text>
 ${pixel(RING, 8, 292, 3.2, t.hot, 'opacity=".5"')}${pixel(HEART, 240, 116, 2.4, t.hot, 'opacity=".45"')}
 <g transform="rotate(-1.5 134 214)"><rect x="35" y="104" width="200" height="222" rx="5" fill="${t.ink}" opacity=".18" transform="translate(3 4)"/><rect x="34" y="102" width="200" height="224" rx="5" fill="#fff"/>
-<g clip-path="url(#c-photo)"><rect x="42" y="110" width="184" height="208" fill="url(#c-sky)"/><path d="M42 250c30-8 60-8 92-2s62 4 92-4v80H42z" fill="#a9dbe9"/><path d="M42 268c40-7 70 4 100 0s60-6 84-1v60H42z" fill="#8ccbdf"/><g transform="translate(34 100) scale(1)">${portrait(card.species)}</g></g></g>
+<g clip-path="url(#c-photo)"><image href="${photo}" x="33" y="103" width="202" height="229" preserveAspectRatio="xMidYMid slice"/><path d="M42 110h184v3H42z" fill="#000" opacity=".12"/></g></g>
 ${puffyHeart(44, 116, 0.82, -16)}${puffySprout(232, 306, 0.72, 10)}
 ${label(262, 124, 'ชื่อ')}${value(262, 166, esc(h.name), fit(h.name, 344, 33))}
 ${label(262, 199, 'ชนิด')}${value(262, 230, SPECIES[card.species])}${label(392, 199, 'อัญมณีเดือนเกิด')}${stone}
@@ -73,6 +72,6 @@ ${label(262, 332, 'ลายเซ็น')}<path d="M326 338H608" stroke="${t.ho
 <rect y="354" width="640" height="30" fill="#fff" opacity=".78"/><text x="320" y="375" class="c-strip">${rankAt(h.rounds)} · อ่านทีละนิด เกาะโตทีละหน่อย</text>
 ${[[34, HEART], [68, LEAF], [102, TWINKLE], [524, TWINKLE], [558, LEAF], [592, HEART]].map(([x, p]) => pixel(p as string, x as number, 363, 2, t.hot)).join('')}
 </g>
-<style>.ic text{fill:var(--i)}.ic .c-label{font:italic 600 15px Taviraj,serif;opacity:.86}.ic .c-value{font-family:Taviraj,serif;font-weight:600}.ic .c-word{font:700 37px "Pixelify Sans",monospace;fill:#fff}.ic .c-title{font:600 25px Taviraj,serif;text-anchor:end;fill:#fff;letter-spacing:.3px}.ic .c-date{font:italic 600 15px Taviraj,serif;text-anchor:end;fill:#fff}.ic .c-sign{font-family:Charmonman,cursive;font-weight:700;text-anchor:middle;fill:var(--h)}.ic .c-strip{font:500 15px Digits,Mitr,sans-serif;text-anchor:middle}</style>`;
+<style>.ic text{fill:var(--i);font-family:Digits,Mitr,sans-serif;font-weight:500}.ic .c-label{font-size:14px;font-weight:400;opacity:.86}.ic .c-word{font:700 37px "Pixelify Sans",monospace;fill:#fff}.ic .c-title{font-size:23px;text-anchor:end;fill:#fff;letter-spacing:.6px}.ic .c-date{font-size:14px;font-weight:400;text-anchor:end;fill:#fff}.ic .c-sign{font-weight:400;text-anchor:middle;fill:var(--h)}.ic .c-strip{font-size:15px;text-anchor:middle}</style>`;
 }
 export const cardSvg = (h: Holder): string => `<svg class="idcard" viewBox="0 0 ${WIDE} ${HIGH}" role="img" aria-label="บัตรชาวเกาะของ ${esc(h.name)} ${SPECIES[h.card.species]} สะสม ${count(h.rounds)} รอบ ต่อเนื่อง ${count(h.streak)} วัน โฟกัสรวม ${long(h.minutes)}">${cardArt(h)}</svg>`;

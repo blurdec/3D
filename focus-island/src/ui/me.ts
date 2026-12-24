@@ -6,7 +6,7 @@ import type { Me } from '../sync';
 import { cardFonts } from './cardfonts';
 import { $, esc, icon } from './dom';
 import { cardSvg, MONTHS, TINTS, type Holder } from './idcard';
-import { portrait } from './portraits';
+import { PHOTOS } from './portraits';
 import { toast } from './toast';
 
 interface Google { accounts: { id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
@@ -51,7 +51,7 @@ ${user.slug ? `<div class="row"><button class="btn main" type="button" data-do="
 <div class="foot"><span>${SAYS[account!.state]}</span><button class="text" type="button" data-do="logout">ออกจากระบบ</button><button class="text" type="button" data-do="ask">ลบบัญชี</button></div>`;
   const sure = '<h3 class="lead">ลบบัญชีนี้ไหม</h3><p class="note">ข้อมูลบนเซิร์ฟเวอร์และลิงก์บัตรจะหายถาวร เกาะในเครื่องนี้ยังอยู่</p><div class="row"><button class="btn" type="button" data-do="back">ไม่ลบ</button><button class="btn danger" type="button" data-do="remove">ลบบัญชี</button></div>';
   function edit({ name, card }: { name: string; card: Card }): string {
-    const kinds = (Object.keys(SPECIES) as Species[]).map((k) => `<label><input type="radio" name="species" value="${k}"${k === card.species ? ' checked' : ''}><svg viewBox="4 0 192 176" aria-hidden="true">${portrait(k)}</svg><span class="sr">${SPECIES[k]}</span></label>`);
+    const kinds = (Object.keys(SPECIES) as Species[]).map((k) => `<label><input type="radio" name="species" value="${k}"${k === card.species ? ' checked' : ''}><img src="${PHOTOS[k]}" alt="" width="138" height="138"><span class="sr">${SPECIES[k]}</span></label>`);
     const tints = COLORS.map((c) => `<label style="--c:${TINTS[c].hot}"><input type="radio" name="color" value="${c}"${c === card.color ? ' checked' : ''}><span class="sr">สี${TINTS[c].name}</span></label>`);
     return `<form id="me-form" class="form"><label class="field">ชื่อบนบัตร<input name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}"></label>
 <fieldset class="kinds"><legend>ชนิด</legend>${kinds.join('')}</fieldset><fieldset class="tints"><legend>สี</legend>${tints.join('')}</fieldset>

@@ -7,7 +7,7 @@ import { castleAt, fromTown, height, inland, KEEP_Y, LOTS, SPECIAL, stageAt, tow
 import { buildLighting } from './lighting';
 import { clockTower, library, pond, sails, watermill, windmill } from './marks';
 import { buildOcean } from './ocean';
-import { buildPet, type Mood } from './pet';
+import { buildPet, type Mood, type Pet } from './pet';
 import { CAT, PLACES, type Place } from './places';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
@@ -133,11 +133,13 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
   }
 
   /* The cat, and what can be tapped. */
-  const pet = buildPet(), above = new THREE.Vector3(), ball = new THREE.Sphere();
-  pet.group.position.set(CAT.x, height(0, CAT.x, CAT.z) + 0.01, CAT.z); pet.group.rotation.y = -0.3; pet.group.scale.setScalar(1.15); scene.add(pet.group);
+  const spot = new THREE.Group(), above = new THREE.Vector3(), ball = new THREE.Sphere();
+  let pet: Pet | undefined;
+  spot.position.set(CAT.x, height(0, CAT.x, CAT.z) + 0.01, CAT.z); spot.rotation.y = -0.3; spot.scale.setScalar(1.15); scene.add(spot);
+  buildPet(() => stage.touch(), () => stage.still).then((p) => { pet = p; spot.add(p.group); shadows(); stage.touch(); }, (e: unknown) => console.error(e));
   let hush = 0;
   stage.tap = (ray) => {
-    if (ray.intersectsSphere(ball.set(above.copy(pet.group.position).setY(pet.group.position.y + 0.35), 0.5))) {
+    if (pet && ray.intersectsSphere(ball.set(above.copy(spot.position).setY(spot.position.y + 0.4), 0.52))) {
       pet.hop(); bubble.textContent = talk(); bubble.classList.add('on');
       clearTimeout(hush); hush = window.setTimeout(() => bubble.classList.remove('on'), 4200);
       stage.touch();
@@ -151,7 +153,7 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
   /** Keep the speech bubble over the cat's head. */
   function follow(): void {
     if (!bubble.classList.contains('on')) return;
-    above.copy(pet.group.position).setY(pet.group.position.y + 0.82).project(camera);
+    above.copy(spot.position).setY(spot.position.y + 0.95).project(camera);
     bubble.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 
@@ -163,7 +165,7 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
     if (want !== shown) sync();
     shared.time.value = time;
     for (const m of built.values()) m.move?.(time, hour());
-    pet.move(time, mood()); follow(); village.watch(camera, phone ? 1.5 : 1);
+    pet?.move(time, mood(), camera.position); follow(); village.watch(camera, phone ? 1.5 : 1);
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);
@@ -171,5 +173,5 @@ export function createWorld(canvas: HTMLCanvasElement, around: readonly [above: 
     if (Math.abs(next - grown) > 0.0002) { grown = next; props.tree(grown); stage.touch(); }
     if (Math.abs(grown - shaded) > 0.006) { shaded = grown; shadows(); }
   });
-  return { update(next) { want = next; }, visit: stage.visit, cheer: () => pet.hop(3) };
+  return { update(next) { want = next; }, visit: stage.visit, cheer: () => pet?.hop(3) };
 }
