@@ -4,8 +4,7 @@
  */
 import { GRID, MOST_PLACED, placed, readPut, type Look, type Placed, type Pose } from './build';
 import { DYES, type Dye, type GoodId } from './goods';
-import { owned } from './economy';
-import { uid } from './purse';
+import { owned, uid } from './purse';
 import { isTheme } from './theme';
 import { get, LIMIT, put, under, type Things } from './things';
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { fair, FOR_SALE, income, owned, priceOf, RATES, sum, type Round, type Won } from '../src/economy';
+import { fair, FOR_SALE, income, priceOf, RATES, sum, type Round, type Won } from '../src/economy';
+import { owned } from '../src/purse';
 import { GOODS, good$ } from '../src/goods';
 import { buy, purse } from '../src/purse';
 import { put, type Things } from '../src/things';

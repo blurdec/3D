@@ -8,7 +8,7 @@
  * The dream island keeps the same names after "dream:". No page and no Three.js here.
  */
 import { DYES, good$, GOODS, isGood, stands, type Dye, type GoodId } from './goods';
-import { owned } from './economy';
+import { owned } from './purse';
 import { KINDS, type Item } from './island';
 import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, offLane, outsideTown, PATH, PIER, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
 import { get, under, type Things } from './things';

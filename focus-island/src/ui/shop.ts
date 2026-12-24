@@ -1,6 +1,6 @@
-import { FOR_SALE, owned, priceOf, RATES, type Line } from '../economy';
+import { FOR_SALE, priceOf, RATES, type Line } from '../economy';
 import { DYES, good$, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
-import { buy, purse } from '../purse';
+import { buy, owned, purse } from '../purse';
 import { debug, type Save } from '../save';
 import { dayKey } from '../stats';
 import { $, icon } from './dom';

@@ -4,7 +4,7 @@
  * once and for good. The page and the server run this same file; the server's answer is the one that counts.
  */
 import config from './economy.json';
-import { GOODS, isGood, packOf, type GoodId } from './goods';
+import type { GoodId } from './goods';
 import type { Things } from './things';
 
 export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>> }
@@ -12,7 +12,8 @@ export const RATES: Rates = config.rates;
 const PRICES: Readonly<Record<string, number>> = config.prices;
 /** Nothing when it is not for sale. */
 export const priceOf = (g: GoodId): number | undefined => PRICES[g];
-export const FOR_SALE = (Object.keys(GOODS) as GoodId[]).filter((g) => priceOf(g) !== undefined);
+/** Everything that has a price, in the order of the shelves. What has been sold once must keep its line here. */
+export const FOR_SALE = Object.keys(PRICES) as GoodId[];
 
 /** One finished round, as the server keeps it. `day` is the local date where it was done. */
 export interface Round { at: number; day: string; min: number; vague?: boolean }
@@ -52,14 +53,8 @@ export const sum = (lines: readonly Line[]): number => lines.reduce((s, l) => s 
 
 /** A receipt. `p` is what was paid, so an old purchase keeps its price. */
 export interface Bought { g: GoodId; p: number }
-export const readBought = (v: unknown): Bought | undefined => { const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return isGood(b.g) && typeof b.p === 'number' && Number.isInteger(b.p) && b.p >= 0 ? { g: b.g, p: b.p } : undefined; };
+export const readBought = (v: unknown): Bought | undefined => { const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return typeof b.g === 'string' && Object.hasOwn(PRICES, b.g) && typeof b.p === 'number' && Number.isInteger(b.p) && b.p >= 0 ? { g: b.g as GoodId, p: b.p } : undefined; };
 /** A receipt the server can take now: a thing that is for sale, at today's price. */
 export const fair = (v: unknown): Bought | undefined => { const b = readBought(v); return b && priceOf(b.g) === b.p && Object.keys(v as object).length === 2 ? b : undefined; };
 export const BUY = 'buy:', WON = 'won:';
 export const receipts = (all: Things): (Bought & { id: string; at: number })[] => Object.entries(all).flatMap(([k, x]) => { const b = k.startsWith(BUY) ? readBought(x.v) : undefined; return b ? [{ ...b, id: k.slice(BUY.length), at: x.t }] : []; });
-/** How many of each thing someone owns, before any are put somewhere. */
-export function owned(all: Things): Map<GoodId, number> {
-  const out = new Map<GoodId, number>();
-  for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
-  return out;
-}

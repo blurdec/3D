@@ -1,7 +1,7 @@
 /* What someone changed about the island, ready for the scene. Nothing here changes identity unless it really changed. */
 import { arranged, placed, standing, type Placed, type Standing } from './build';
 import { DYES, type Dye, type GoodId } from './goods';
-import { owned } from './economy';
+import { owned } from './purse';
 import type { Item } from './island';
 import { isTheme, THEMES, type ThemeId } from './theme';
 import { get, type Things } from './things';

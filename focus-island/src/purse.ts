@@ -1,6 +1,6 @@
 /* The shells of this save: what came in, what went out, and what is left. */
 import { BUY, income, priceOf, receipts, sum, WON, type Line } from './economy';
-import type { GoodId } from './goods';
+import { packOf, type GoodId } from './goods';
 import type { Save } from './save';
 import { dayKey } from './stats';
 import { put, under, type Things } from './things';
@@ -26,4 +26,10 @@ export function buy(save: Pick<Save, 'log' | 'things'>, g: GoodId, now: number, 
   let { things } = save;
   for (let i = 0; i < count; i++) things = put(things, `${BUY}${id()}`, { g, p }, now);
   return things;
+}
+/** How many of each thing someone owns, before any are put somewhere. */
+export function owned(all: Things): Map<GoodId, number> {
+  const out = new Map<GoodId, number>();
+  for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
+  return out;
 }
