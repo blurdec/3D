@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
 import { turnTo } from './buddy';
-import { CAT, fromTown, height, LANES, PATH, settled, stageAt, townAt } from './layout';
+import { fromTown, GUEST as SEAT, height, LANES, settled, stageAt, townAt, WALK } from './layout';
 import { buildPal, type Clip, type Pal } from './pals';
 import { phone } from './shared';
 
@@ -10,13 +10,11 @@ export interface Folk { group: THREE.Group; /** Who has moved in. */ come(who: r
 
 type Point = readonly [x: number, z: number];
 const lane = (i: number): Point[] => LANES[i]!.points.map((p) => fromTown(p.u, p.v));
-/** From the green over the first island, round the tree. */
-const visit = (): Point[] => [...lane(0).reverse(), [-3.4, -8.4], [-2.2, -5.2], ...PATH.slice(2, 11).map((p): Point => [p.x, p.z + 0.15])];
-const ROUTES: readonly (() => Point[])[] = [visit, () => lane(2), () => lane(3), () => lane(1).slice(0, 26), () => lane(4)];
+const ROUTES: readonly (() => Point[])[] = [() => [...WALK], () => lane(2), () => lane(3), () => lane(1).slice(0, 26), () => lane(4)];
 const STOPS: Record<Species, readonly Clip[]> = { cat: ['Sitting', 'Special'], dog: ['Special', 'Waving'], rabbit: ['Snacking', 'Idle'], bear: ['Waving', 'Sitting'], fox: ['Special', 'Idle'], panda: ['Sitting', 'Snacking'] };
 
 export function buildFolk(changed: () => void, still: () => boolean): Folk {
-  const group = new THREE.Group(), MOST = phone ? 3 : 5, SEAT = { x: CAT.x + 1.28, z: CAT.z + 0.28 };
+  const group = new THREE.Group(), MOST = phone ? 3 : 5;
   interface One { who: Species; pal?: Pal; route: Point[]; at: number; way: 1 | -1; rest: number; seated: boolean }
   let all: One[] = [], stage = 0;
   const y = (x: number, z: number): number => height(stage, x, z) + 0.02;

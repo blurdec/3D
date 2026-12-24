@@ -1,0 +1,29 @@
+/* Purchases. The browser only asks; whether there are enough shells is worked out here from the rounds this account holds. */
+import { BUY, fair, income, sum, WON } from '../src/economy';
+import { LIMIT } from '../src/things';
+
+/**
+ * Take what can be paid for, after doing `before`. Gives back the names of the rest. Two devices that spend the
+ * same shells at the same moment cannot both succeed: what was spent is added up inside the statement that writes.
+ */
+export async function settle(db: D1Database, user: string, buys: readonly (readonly [name: string, value: string, at: number])[], before: D1PreparedStatement[]): Promise<string[]> {
+  const good = buys.flatMap(([name, value, at]) => { const b = fair(JSON.parse(value)); return b ? [[name, value, at, b.p] as const] : []; });
+  const [rounds, won] = (await db.batch([...before,
+    db.prepare('SELECT at, day, min, vague FROM rounds WHERE user = ? ORDER BY at').bind(user),
+    db.prepare('SELECT name, value FROM things WHERE user = ? AND name >= ? AND name < ?').bind(user, WON, `${WON}~`),
+  ])).slice(-2) as [D1Result<{ at: number; day: string; min: number; vague: number }>, D1Result<{ name: string; value: string }>];
+  // Rounds are never taken back, so this can only have grown by the time it is used.
+  const earned = sum(income(rounds.results.map((r) => ({ ...r, vague: !!r.vague })), won.results.map((w) => [w.name.slice(WON.length), JSON.parse(w.value) as unknown] as const), Date.now()));
+  const names = JSON.stringify(buys.map(([name]) => name));
+  const out = await db.batch([
+    db.prepare(`INSERT INTO things (user, name, value, at, seq)
+      SELECT ?1, name, value, at, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM (
+        SELECT value->>0 AS name, value->>1 AS value, value->>2 AS at, key, SUM(value->>3) OVER (ORDER BY key) AS run FROM json_each(?2)
+        WHERE NOT EXISTS (SELECT 1 FROM things t WHERE t.user = ?1 AND t.name = value->>0))
+      WHERE run + (SELECT COALESCE(SUM(t.value->>'p'), 0) FROM things t WHERE t.user = ?1 AND t.name >= ?4 AND t.name < ?5) <= ?3 AND (SELECT COUNT(*) FROM things WHERE user = ?1) < ?6
+      ON CONFLICT DO NOTHING`).bind(user, JSON.stringify(good), earned, BUY, `${BUY}~`, LIMIT.count),
+    db.prepare('SELECT name FROM things WHERE user = ?1 AND name IN (SELECT value FROM json_each(?2))').bind(user, names),
+  ]);
+  const there = new Set((out[1]!.results as { name: string }[]).map((r) => r.name));
+  return buys.flatMap(([name]) => (there.has(name) ? [] : [name]));
+}

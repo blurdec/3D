@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import cottages
+import goods
 import homes
 import kit
 import marks
@@ -15,7 +16,7 @@ import shops
 import toy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = {**{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
+FILES = {'goods': (goods.GOODS, True), **{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
          'village': ({**cottages.COTTAGES, **shops.SHOPS, **cottages.NOOKS, 'fountain': marks.MARKS['fountain'], }, True), 'marks': ({k: v for k, v in marks.MARKS.items() if k != 'fountain'}, False), 'castle': ({**marks.CASTLE, 'scaffold': marks.scaffold}, True)}
 names = sys.argv[1].split(',') if len(sys.argv) > 1 else list(FILES)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', 'build')

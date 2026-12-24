@@ -29,7 +29,7 @@ export interface Members {
   remove(): Promise<void>;
 }
 
-export function members(current: () => Save, change: (s: Save) => void, changed: () => void): Members {
+export function members(current: () => Save, change: (s: Save) => void, changed: () => void, refused: (count: number) => void = () => {}): Members {
   let mine = recall(), state: State = mine ? 'saved' : 'guest', id = 0, busy: Promise<boolean> | undefined;
   const keep = (a: Account | undefined): void => { mine = a; try { if (a) localStorage.setItem(HOME, JSON.stringify(a)); else localStorage.removeItem(HOME); } catch { /* it asks for everything again next time */ } };
   const show = (s: State): void => { state = s; changed(); };
@@ -46,6 +46,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
           if (recall()?.user.id !== who) return false;
           const next = take(current(), mine, sent, r);
           change(next.save); keep(next.account);
+          if (r.refused?.length) refused(r.refused.length);
           more = r.more || behind(next.save, next.account);
         }
         show(mine ? 'saved' : 'guest');

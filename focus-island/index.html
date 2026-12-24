@@ -29,6 +29,12 @@
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.500C9.500 4.800 6 4.800 3.500 5.800v12.700c2.500-1 6-1 8.500.8 2.500-1.800 6-1.800 8.500-.8V5.800C18 4.800 14.500 4.800 12 6.500zM12 6.500v12.800"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.500 11.500L12 4.500l8.500 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.500c4.500-5 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2 6 6.500 11z"/><circle cx="12" cy="9.500" r="2.300"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.500 11.500L9 16M5 11.500h9.500a5 5 0 0 1 0 10H12"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l4.500 4.500L15 16M19 11.500H9.500a5 5 0 0 0 0 10H12"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 9.500h16v8.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 9.500l2-5h12l2 5M9.500 13.500h5"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3.400"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.500v13M15 6.500v13"/></symbol>
   <symbol id="i-beat" viewBox="0 0 24 24"><path d="M4.500 14v-1.500a7.500 7.500 0 0 1 15 0V14M4.500 14.500h3v5h-1.500a1.500 1.500 0 0 1-1.500-1.500zM19.500 14.500h-3v5H18a1.500 1.500 0 0 0 1.500-1.500z"/></symbol>
   <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3 9.500c2.250-2.500 4.500-2.500 6 0s3.750 2.500 6 0 4.500-2.500 6 0M3 15.500c2.250-2.500 4.500-2.500 6 0s3.750 2.500 6 0 4.500-2.500 6 0"/></symbol>
@@ -167,6 +173,25 @@
     <p class="hint">เล่นตอนจับเวลา ตอนนี้ลองฟังได้เลย</p>
     <ul id="sound-list" class="sounds"></ul>
   </div>
+</section>
+
+<section id="shop" class="win sheet stall" data-tone="pink" popover aria-labelledby="shop-title">
+  <header class="bar"><h2 id="shop-title">ร้านค้า</h2><button class="close" type="button" popovertarget="shop" popovertargetaction="hide" aria-label="ปิดร้านค้า"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="shop-body" class="body"></div>
+</section>
+
+<section id="build" class="build-page" data-tone="leaf" aria-label="แต่งเกาะ" hidden>
+  <header id="build-top" class="build-top">
+    <button id="build-done" class="chip" type="button">เสร็จ</button>
+    <div class="town"><button id="build-name" class="sign" type="button"><span id="build-sign"></span><svg aria-hidden="true"><use href="#i-pencil"/></svg></button><input id="build-field" class="sign" type="text" aria-label="ชื่อเกาะ" autocomplete="off" hidden><small id="build-clock" class="chip tiny"></small></div>
+    <div class="chip trio"><button id="build-undo" type="button" aria-label="ย้อนกลับ"><svg aria-hidden="true"><use href="#i-undo"/></svg></button><button id="build-redo" type="button" aria-label="ทำซ้ำ"><svg aria-hidden="true"><use href="#i-redo"/></svg></button><button type="button" popovertarget="build-menu" aria-label="ธีมและแบบที่บันทึกไว้"><svg aria-hidden="true"><use href="#i-dots"/></svg></button></div>
+  </header>
+  <p id="build-why" class="build-why" role="status" hidden></p>
+  <div id="build-panel" class="build-panel"></div>
+</section>
+<section id="build-menu" class="win sheet" data-tone="leaf" popover aria-labelledby="build-menu-title">
+  <header class="bar"><h2 id="build-menu-title">ธีมและแบบ</h2><button class="close" type="button" popovertarget="build-menu" popovertargetaction="hide" aria-label="ปิดธีมและแบบ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="build-menu-body" class="body"></div>
 </section>
 
 <section id="photo" class="photo-page" aria-label="ถ่ายรูป" hidden>

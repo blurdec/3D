@@ -3,7 +3,9 @@
  * once the answer is here. Rounds are joined, the larger island stays, and settings are joined by
  * what each side changed since they last agreed.
  */
+import { settledOn } from './build';
 import type { Card } from './card';
+import { BUY } from './economy';
 import { earn, type Island } from './island';
 import { readPals, type Pals } from './pal';
 import { minutes, parse, readSubjects, type Entry, type Save, type Subject } from './save';
@@ -19,7 +21,7 @@ export const joined = (user: Me): Account => ({ user, cursor: 0, rev: -1, isle: 
 type Row = readonly [at: number, min: number, sub: string, vague: number];
 type Note = readonly [name: string, value: unknown, t: number];
 export interface Ask { cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number])[]; island?: Island; prefs?: Prefs; things?: Note[] }
-export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown; things?: readonly Note[]; seen?: number }
+export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown; things?: readonly Note[]; seen?: number; /** Purchases the account cannot pay for. */ refused?: readonly string[] }
 const PAGE = 3000, NOTES = 400;
 
 const prefsOf = (s: Save): Prefs => ({ focus: s.settings.focus, short: s.settings.short, long: s.settings.long, subjects: s.subjects, pals: s.pals });
@@ -30,8 +32,9 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 export function ask(save: Save, a: Account): Ask {
   const base: Ask = { cursor: a.cursor, rev: a.rev, saved: a.saved, seen: a.seen ?? 0 };
   if (!a.prefs) return base;
-  const rounds = save.log.filter((e) => !e.up).slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0] as const), prefs = prefsOf(save);
-  const things = Object.entries(save.things).filter(([, x]) => !x.up).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
+  const fresh = save.log.filter((e) => !e.up), rounds = fresh.slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0] as const), prefs = prefsOf(save);
+  // What was bought is paid with rounds, so it goes along once all of those do.
+  const things = Object.entries(save.things).filter(([k, x]) => !x.up && !(fresh.length > PAGE && k.startsWith(BUY))).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
   return { ...base, ...(rounds.length && { rounds }), ...(save.rounds > a.isle && { island: { seed: save.seed, rounds: save.rounds, items: save.items } }), ...(!same(prefs, a.prefs) && { prefs }), ...(things.length && { things }) };
 }
 /** True when there is something to send. */
@@ -71,11 +74,12 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   const other = r.island ? parse(JSON.stringify(r.island)) : undefined;
   let island: Island = other && other.rounds >= save.rounds ? other : save;
   // Rounds from another device earn their things here, in the same way.
-  while (island.rounds < next.length) island = earn(island).island;
+  while (island.rounds < next.length) island = earn(island, settledOn(save.things, island.items)).island;
 
   /* What was sent has arrived, unless it changed again meanwhile. What came back is right, unless something newer waits here. */
   const things: Record<string, Thing> = { ...save.things }, told = new Map(sent.things?.map(([k, , t]) => [k, t]));
   for (const [k, t] of told) if (things[k]?.t === t) things[k] = { v: things[k].v, t, up: true };
+  for (const k of r.refused ?? []) if (told.has(k)) delete things[k];
   for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || x.up || t >= x.t)) things[k] = { v, t, up: true }; }
 
   return {

@@ -12,7 +12,7 @@ type Trim = keyof typeof TRIMS;
 /** Width, height and name of each size. */
 const SIZES = { post: [1080, 1350, '4:5'], story: [1080, 1920, '9:16'], square: [1080, 1080, '1:1'] } as const;
 type Size = keyof typeof SIZES;
-interface Subject { who: Species; name: string; near: boolean }
+interface Subject { who: Species; name: string; /** The name of the island. */ town: string; near: boolean }
 
 /** Where the picture itself goes, inside its frame. */
 function hole(trim: Trim, w: number, h: number): { x: number; y: number; width: number; height: number } {
@@ -59,11 +59,11 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
   /** As large as fits in the space the controls leave. */
   function paint(): void {
     if (!on) return;
-    const { who, name, near } = about(), [w, h] = SIZES[size], panel = $('photo-panel').getBoundingClientRect(), aside = panel.left > innerWidth * 0.4;
+    const { who, name, town, near } = about(), [w, h] = SIZES[size], panel = $('photo-panel').getBoundingClientRect(), aside = panel.left > innerWidth * 0.4;
     const W = aside ? panel.left : innerWidth, H = aside ? innerHeight : panel.top, k = Math.min((W - 32) / w, (H - 32) / h);
     const width = Math.round(w * k), height = Math.round(h * k), left = Math.round((W - width) / 2), top = Math.round((H - height) / 2);
     Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-    trimmed.width = w; trimmed.height = h; frame(trimmed.getContext('2d')!, trim, w, h, near ? name : 'Focus Island', who);
+    trimmed.width = w; trimmed.height = h; frame(trimmed.getContext('2d')!, trim, w, h, near ? name : town, who);
     const inner = hole(trim, width, height); world()?.within({ ...inner, x: inner.x + left, y: inner.y + top });
     for (const r of rows) r();
     $('photo-poses').hidden = !near;
@@ -78,12 +78,12 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
   addEventListener('keydown', (e) => { if (e.key === 'Escape') shut(); });
   addEventListener('resize', () => requestAnimationFrame(paint));
   take.onclick = async () => {
-    const { who, name, near } = about(), [w, h] = SIZES[size], at = hole(trim, w, h), seen = box.getBoundingClientRect(), k = seen.width / w;
+    const { who, name, town, near } = about(), [w, h] = SIZES[size], at = hole(trim, w, h), seen = box.getBoundingClientRect(), k = seen.width / w;
     take.disabled = true;
     try {
       const shot = world()!.snap({ x: seen.left + at.x * k, y: seen.top + at.y * k, width: at.width * k, height: at.height * k }, Math.round(at.width));
       const out = document.createElement('canvas'), over = document.createElement('canvas'); out.width = over.width = w; out.height = over.height = h;
-      frame(over.getContext('2d')!, trim, w, h, near ? name : 'Focus Island', who);
+      frame(over.getContext('2d')!, trim, w, h, near ? name : town, who);
       const g = out.getContext('2d')!; g.drawImage(shot, at.x, at.y, at.width, at.height); g.drawImage(over, 0, 0);
       const blob = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('photo'))), 'image/png'));
       if (await keep(blob, `focus-island-${Date.now()}.png`)) toast('ถ่ายรูปแล้ว');

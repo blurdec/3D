@@ -17,6 +17,8 @@ export interface Stage {
   frame(points: readonly THREE.Vector3[], smooth: boolean): void;
   /** Fly to a place. Without one, back to the view of everything. */
   visit(to?: Spot): void;
+  /** Slide over if this place is out of sight. */
+  bring(x: number, y: number, z: number): void;
   /** Use only this part of the screen, whatever stands on it. Without one, the part between the clock and the buttons. */
   within(box?: { x: number; y: number; width: number; height: number }): void;
   /** The view that is kept: close to the companion, or everything. */
@@ -35,7 +37,9 @@ export interface Stage {
   revived: () => void;
   /** Is this where stroking starts? If so, `stroke` hears how far the finger has moved, until it lifts. */
   touching: (ray: THREE.Ray) => boolean;
-  stroke: (length: number, over: boolean) => void;
+  stroke: (length: number, over: boolean, ray: THREE.Ray) => void;
+  /** One finger, or the left button, slides along the island instead of turning it. */
+  slide(on: boolean): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** Called with the line of sight when someone taps. Say true when something was there. */
@@ -138,7 +142,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     if (relay) return;
     if (hand) {
       // A second finger wants to zoom, so hand both of them over.
-      const { first, x, y } = hand; if (hand.far > 0) me.stroke(hand.far, true); letGo(); relay = true;
+      const { first, x, y } = hand; if (hand.far > 0) me.stroke(hand.far, true, sight(first)); letGo(); relay = true;
       canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: first.pointerId, pointerType: first.pointerType, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1, bubbles: true })); relay = false;
       return;
     }
@@ -147,9 +151,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('pointermove', (e) => {
     if (!hand || e.pointerId !== hand.id) return;
     hand.far += Math.hypot(e.clientX - hand.x, e.clientY - hand.y); hand.x = e.clientX; hand.y = e.clientY;
-    if (hand.far > 7) me.stroke(hand.far, false);
+    if (hand.far > 7) me.stroke(hand.far, false, sight(e));
   });
-  for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, (e) => { if (hand?.id === e.pointerId) { if (hand.far > 7) me.stroke(hand.far, true); letGo(); } });
+  for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, (e) => { if (hand?.id === e.pointerId) { if (hand.far > 7) me.stroke(hand.far, true, sight(e)); letGo(); } });
   canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary ? e : undefined; });
   canvas.addEventListener('pointerup', (e) => { if (down && e.isPrimary && e.timeStamp - down.timeStamp < 400 && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 7) hit = me.tap(sight(e)); });
   canvas.addEventListener('dblclick', (e) => {
@@ -246,7 +250,12 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     get held() { return held; },
     get near() { return near && !visiting; },
-    within(box) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; layout(); if (near) close(0); },
+    within(box) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; layout(); if (near && !visiting) close(0); },
+    slide(on) {
+      controls.minDistance = on ? 7 : 2.4;
+      controls.touches = on ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE } : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+      controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    },
     settle(on, smooth) { near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
     visit(to) {
       visiting = !!to;
@@ -255,6 +264,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       const at = new THREE.Vector3(to.x, to.y, to.z), dir = new THREE.Vector3(way.x, to.tilt, way.z).normalize();
       // Narrow screens need to stand further back.
       fly(at, at.clone().addScaledVector(dir, to.away * Math.max(1, 0.72 * (freeH / freeW), 380 / freeH)));
+    },
+    bring(x, y, z) {
+      const p = new THREE.Vector3(x, y, z), q = p.clone().project(camera), u = (q.x + 1) * W / 2, w = (1 - q.y) * H / 2, r = room ?? { x: 0, y: 0, width: W, height: H };
+      if (glide?.isActive() || (u > r.x + 54 && u < r.x + r.width - 54 && w > r.y + 70 && w < r.y + r.height - 44)) return;
+      fly(p, camera.position.clone().sub(controls.target).add(p), 0.7);
     },
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },

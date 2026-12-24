@@ -38,12 +38,12 @@ export function buildTerrain(): Terrain {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('coast', new THREE.BufferAttribute(coast, 1));
 
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  patch(material, { noise: shared.noise, stains: shared.stains, stainBox: shared.stainBox, time: shared.time, glow: shared.glow }, {
+  patch(material, { noise: shared.noise, stains: shared.stains, stainBox: shared.stainBox, time: shared.time, glow: shared.glow, grassy: shared.grass, grid: shared.grid }, {
     common: 'attribute float coast; varying float vCoast; varying vec3 vAt, vUp;',
     begin_vertex: 'vCoast = coast; vAt = position; vUp = normal;',
   }, {
     common: `float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      uniform sampler2D noise, stains; uniform vec4 stainBox; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
+      uniform sampler2D noise, stains; uniform vec4 stainBox; uniform vec3 grassy[5], grid; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
       float wetness, stone; vec4 stain;`,
     color_fragment: `
       vec4 n1 = texture2D(noise, vAt.xz * .021), n2 = texture2D(noise, vAt.xz * .13 + .3), n4 = texture2D(noise, vAt.xz * .37 + vAt.y * .2);
@@ -51,11 +51,11 @@ export function buildTerrain(): Terrain {
       wetness = 1. - smoothstep(.02, .2, vAt.y + (n2.r - .5) * .1);
       vec3 sand = mix(vec3(.965, .885, .745), vec3(1., .945, .84), n2.r) * mix(vec3(1.), vec3(.93, .87, .82), wetness);
       // Grass in large soft patches, with a paler rim where it meets the sand, like felt cut with scissors.
-      vec3 grass = mix(vec3(.62, .83, .52), vec3(.74, .89, .58), smoothstep(.3, .7, n1.r));
-      grass = mix(grass, vec3(.58, .82, .60), smoothstep(.52, .66, n2.r) * .5);
-      grass = mix(grass, vec3(.80, .92, .63), smoothstep(.60, .74, n4.r) * .35);
+      vec3 grass = mix(grassy[0], grassy[1], smoothstep(.3, .7, n1.r));
+      grass = mix(grass, grassy[2], smoothstep(.52, .66, n2.r) * .5);
+      grass = mix(grass, grassy[3], smoothstep(.60, .74, n4.r) * .35);
       float turf = vCoast + (n2.r - .5) * 1.3, green = smoothstep(2.35, 2.75, turf);
-      grass = mix(vec3(.84, .94, .68), grass, smoothstep(2.6, 3.7, turf));
+      grass = mix(grassy[4], grass, smoothstep(2.6, 3.7, turf));
       vec3 rock = mix(vec3(.86, .80, .83), vec3(.95, .90, .88), smoothstep(.35, .65, n4.r));
       rock = mix(rock, vec3(.80, .74, .80), .35 * smoothstep(.4, .6, fract(vAt.y * .9 + n2.r * 1.2)));
       stone = smoothstep(.24, .4, steep + (n4.r - .5) * .16);
@@ -71,6 +71,10 @@ export function buildTerrain(): Terrain {
         float far = smoothstep(18., 60., length(vViewPosition)), gap = mix(smoothstep(.05, .16, d2 - d1), .86, far);
         vec3 brick = id > .86 ? vec3(.98, .84, .76) : id < .1 ? vec3(.91, .86, .95) : mix(vec3(.985, .93, .82), vec3(.96, .885, .78), fract(id * 7.));
         ground = mix(ground, mix(vec3(.87, .79, .64), brick, gap), laid);
+      }
+      if (grid.z > 0.) {
+        vec2 g = abs(fract(vAt.xz * 2. + .5) - .5); float far = distance(vAt.xz, grid.xy), e = fwidth(vAt.x) * 2.;
+        ground = mix(ground, vec3(1.), (1. - smoothstep(.07, .1 + e, length(g))) * grid.z * (1. - smoothstep(2., 5.5, far)) * step(.7, vCoast) * .85);
       }
       diffuseColor.rgb = pow(ground, vec3(2.2)) * (1. - stain.r * .42);`,
     // Pools of lamplight.

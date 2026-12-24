@@ -11,7 +11,7 @@ import { patch, shared } from './shared';
  * share of people is awake.
  */
 const VERTEX = (more = ''): Record<string, string> => ({
-  common: 'varying vec2 vKind; varying vec3 vOwn; uniform float time;',
+  common: 'varying vec2 vKind; varying vec3 vOwn; uniform float time; uniform vec3 walls[8];',
   begin_vertex: `vKind = vec2(uv.x, 1. - uv.y); vOwn = vec3(0.);
   #ifdef USE_INSTANCING
     vOwn = instanceMatrix[3].xyz;
@@ -24,7 +24,9 @@ const VERTEX = (more = ''): Record<string, string> => ({
 const HEAD = 'uniform vec3 low, top; uniform float glow, awake, sunPower; varying vec2 vKind; varying vec3 vOwn;';
 /** Felt catches light at its edges. */
 const FELT = (much: number): string => `{ float edge = 1. - saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(low, vec3(1., .97, .94), .6) * edge * edge * ${much.toFixed(2)} * mix(1., .4, glow); }`;
-const uniforms = { low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time };
+/** Paint for the walls of a house, over their own cream. The alpha of a copy says which: 2 and up. In the order of `DYES` in src/goods.ts. */
+const WALLS = ['#ffd3dc', '#cfe3fb', '#ffeab0', '#cdf0dd', '#e2d6fb', '#ffd9c0', '#ffc6c6', '#ffffff'];
+const uniforms = { low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time, walls: { value: WALLS.map((c) => new THREE.Color(c)) } };
 
 /** `sway` is how far the top of a plant moves in the wind. */
 export function toyMaterial(sway = 0): THREE.MeshStandardMaterial {
@@ -38,7 +40,8 @@ export function toyMaterial(sway = 0): THREE.MeshStandardMaterial {
         vColor.rgb *= mix(vec3(1.), instanceColor.rgb, own);
       #endif
       #ifdef USE_BATCHING_COLOR
-        vColor.rgb *= mix(vec3(1.), getBatchingColor(getIndirectIndex(gl_DrawID)).rgb, own);
+        vec4 dye = getBatchingColor(getIndirectIndex(gl_DrawID)); int wall = int(dye.a + .5) - 2;
+        vColor.rgb *= mix(wall < 0 ? vec3(1.) : walls[wall], dye.rgb, own);
       #endif
     }`,
   }, {

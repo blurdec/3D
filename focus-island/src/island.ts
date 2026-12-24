@@ -54,6 +54,7 @@ export const MOST = 700;
 const CHANCE: readonly [Group, number][] = [['tree', 0.45], ['flower', 0.33], ['rock', 0.22]];
 const KEEP_OFF = [{ x: 0, z: 0, r: 2.1 }, HOUSE, ...PATH, { x: PIER.x, z: PIER.z, r: 1 }];
 type Spot = Pick<Item, 'kind' | 'x' | 'z'>;
+interface Taken { x: number; z: number; r: number }
 
 export const apart = (a: Spot, b: Spot): boolean => Math.hypot(a.x - b.x, a.z - b.z) >= KINDS[a.kind].room + KINDS[b.kind].room;
 /** Off the middle tree, the house, the path and the village, even where those are still to come. */
@@ -62,8 +63,8 @@ export const clear = (s: Spot): boolean => KEEP_OFF.every((k) => Math.hypot(s.x 
 export const onGrass = (stage: number, s: Spot): boolean => inland(stage, s.x, s.z) >= 3.4 + KINDS[s.kind].room * 0.6;
 
 const round = (v: number): number => Math.round(v * 100) / 100;
-function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () => number): Spot | undefined {
-  const { room } = KINDS[kind], taken = [...KEEP_OFF, ...items.map((i) => ({ x: i.x, z: i.z, r: KINDS[i.kind].room }))];
+function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () => number, more: readonly Taken[]): Spot | undefined {
+  const { room } = KINDS[kind], taken = [...KEEP_OFF, ...more, ...items.map((i) => ({ x: i.x, z: i.z, r: KINDS[i.kind].room }))];
   const fits = (x: number, z: number): boolean => {
     for (const t of taken) { const dx = x - t.x, dz = z - t.z, d = t.r + room; if (dx * dx + dz * dz < d * d) return false; }
     return outsideTown(3, x, z) >= room && onGrass(stage, { kind, x, z });
@@ -79,9 +80,9 @@ function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () =>
 
 /**
  * Add the reward for one finished focus round. The same island always gets the same reward, so two
- * tabs that finish a round at the same moment agree.
+ * tabs that finish a round at the same moment agree. `more` are places someone else has taken.
  */
-export function earn(island: Island): { island: Island; index: number; grew: boolean } {
+export function earn(island: Island, more: readonly Taken[] = []): { island: Island; index: number; grew: boolean } {
   const rounds = island.rounds + 1, roll = dice(island.seed + rounds * 7919), stage = stageAt(island.rounds); // land won by this round is still rising
   let r = roll();
   const group = CHANCE.find(([, p]) => (r -= p) < 0)?.[0] ?? 'flower';
@@ -89,7 +90,7 @@ export function earn(island: Island): { island: Island; index: number; grew: boo
   const pick = (g: Group): Kind => { const all = of(g); return all[Math.floor(roll() * all.length)]!; };
   // When a tree no longer fits, a smaller thing may.
   for (const kind of [pick(group), pick('rock'), pick('flower')]) {
-    const spot = island.items.length < MOST && findSpot(kind, island.items, stage, roll);
+    const spot = island.items.length < MOST && findSpot(kind, island.items, stage, roll, more);
     if (spot) {
       const item: Item = { ...spot, turn: round(roll() * Math.PI * 2), size: round(0.88 + roll() * 0.24), tone: Math.floor(roll() * KINDS[kind].tones.length), grown: 0 };
       return { island: { ...island, rounds, items: [...island.items, item] }, index: island.items.length, grew: false };

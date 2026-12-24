@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import villageFile from '../assets/3d/village.glb?url';
+import { boxOf, roundMeets, TURN, type Placed, type Standing } from '../build';
 import type { Species } from '../card';
+import { DYES, type Dye } from '../goods';
+import { THEMES, type Theme } from '../theme';
 import { Crowd } from './crowd';
-import { castleAt, dice, fromTown, inPond, KEEP_Y, LANES, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SPECIAL, SQUARE, TOWN, toTown, type Built } from './layout';
+import { castleAt, dice, fromTown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SEATS, SPECIAL, SQUARE, TOWN, toTown } from './layout';
 import { buildCastle, homeOf } from './marks';
 import { phone, shared } from './shared';
 import { fetchShapes, toyMaterial, type Shapes } from './toy';
@@ -15,7 +18,9 @@ export interface Village {
   /** Lanes, lanterns and trees at one stage, going to another; `t` from 0 to 1. */
   land(from: number, to: number, t: number): void;
   /** What stands now, and how far each has risen, 0 to 1. */
-  buildings(list: readonly { b: Built; v: number }[]): void;
+  buildings(list: readonly { b: Standing; v: number }[]): void;
+  /** Trees and flowers step aside for what was put down, and everything takes the colours of a theme. */
+  dress(placed: readonly Placed[], theme: Theme): void;
   castle(rounds: number, newest: number): void;
   /** Who lives in the homes of the neighbours, in the order they come. */
   neighbours(who: readonly Species[]): void;
@@ -25,28 +30,16 @@ export interface Village {
   roof(x: number, z: number): number;
 }
 const NOOK_SIZE = 1, HOME_SIZE = 0.68;
-const beside = (every: number, from: number, gap: number, room: number, apart: number, taken: readonly { u: number; v: number }[] = []): { u: number; v: number; turn: number; stage: number }[] => {
-  const out: { u: number; v: number; turn: number; stage: number }[] = [];
-  for (const l of LANES) for (let i = from, side = 1; i < l.points.length - 2; i += every, side = -side) {
-    const a = l.points[i - 1]!, b = l.points[i + 1]!, p = l.points[i]!, n = Math.hypot(b.u - a.u, b.v - a.v), nu = ((b.v - a.v) / n) * side, nv = (-(b.u - a.u) / n) * side, u = p.u + nu * (l.wide / 2 + gap), v = p.v + nv * (l.wide / 2 + gap);
-    if (offLane(3, u, v) > gap * 0.55 && Math.hypot(u - SQUARE.u, v - SQUARE.v) > SQUARE.r + 0.5 && LOTS.every((q) => Math.hypot(q.u - u, q.v - v) > room) && [...out, ...taken].every((q) => Math.hypot(q.u - u, q.v - v) > apart) && Object.values(SPECIAL).every((k) => Math.hypot(k.u - u, k.v - v) > k.r + 0.1)) out.push({ u, v, stage: l.stage, turn: Math.atan2(-nu, -nv) });
-  }
-  return out;
-};
-/** Lanterns along the lanes. */
-export const LANTERNS = beside(9, 5, 0.3, 1.6, 2.6);
-const SEATS = beside(23, 12, 0.55, 1.9, 1.4, LANTERNS);
 const first = (u: number, v: number): number => { const [x, z] = fromTown(u, v); return [1, 2, 3].find((s) => outsideTown(s, x, z) < -0.6) ?? 9; };
 
-/** Roofs, awnings and doors: one of these for each building. */
-const DYES = ['#f7a9b8', '#a9c9ee', '#f8d383', '#a5dcc0', '#c8b6f0', '#f9bb94', '#f3a0a0', '#9fd6d6'];
+const PAINTS = Object.keys(DYES) as Dye[];
 const COTS = [['cot_1a', 'cot_1b'], ['cot_2a', 'cot_2b'], ['cot_3a', 'cot_3b'], ['cot_4a', 'cot_4b']] as const;
 
 /** The mouths of the chimneys (art/blender: `chimney`). */
 const FLUES: Readonly<Record<string, readonly [x: number, y: number, z: number]>> = { bakery: [0.72, 2.76, -0.62], cot_1b: [0.52, 2.3, -0.28], cot_2a: [0.66, 3.12, -0.4], cot_3a: [0.85, 2.98, -0.5], cot_4a: [0.5, 3.8, -0.25] };
 
 export function buildVillage(nature: Shapes, changed: () => void): Village {
-  const group = new THREE.Group(), roll = dice(404), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), eye = new THREE.Vector3();
+  const group = new THREE.Group(), roll = dice(404), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), eye = new THREE.Vector3(), paint = new THREE.Vector4();
   group.position.set(TOWN.x, 0, TOWN.z); group.rotation.y = TOWN.turn;
   const keepOf = buildCastle(), material = toyMaterial();
 
@@ -65,16 +58,16 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
       batch = b; group.add(b); draw(); changed();
     }, (e: unknown) => { asked = false; console.error(e); });
   }
-  const put = (name: string, u: number, y: number, v: number, turn: number, wide: number, high: number, dye: string): void => {
+  const put = (name: string, u: number, y: number, v: number, turn: number, wide: number, high: number, dye: string, wall?: Dye): void => {
     if (!batch) return;
     const i = used++, w = (what[i] ??= { near: 0, far: 0, away: true, x: 0, y: 0, z: 0 });
     w.near = ids.get(name)!; w.far = ids.get(`${name}_far`)!; w.x = u; w.y = y; w.z = v;
-    batch.setGeometryIdAt(i, w.away ? w.far : w.near); batch.setMatrixAt(i, m.compose(p.set(u, y, v), q.setFromAxisAngle(up, turn), s.set(wide, high, wide))); batch.setColorAt(i, color.set(dye)); batch.setVisibleAt(i, true);
+    batch.setGeometryIdAt(i, w.away ? w.far : w.near); batch.setMatrixAt(i, m.compose(p.set(u, y, v), q.setFromAxisAngle(up, turn), s.set(wide, high, wide))); color.set(dye); batch.setColorAt(i, paint.set(color.r, color.g, color.b, wall ? 2 + PAINTS.indexOf(wall) : 1)); batch.setVisibleAt(i, true);
   };
   /* The homes of the neighbours are too different to share. */
   let folk: readonly Species[] = [];
   const homes = new Map<number, { who: Species; box: THREE.Group }>();
-  function home(i: number, lot: number, size: number, v: number): void {
+  function home(i: number, lot: number, more: number, size: number, v: number): void {
     const who = folk[i], l = LOTS[lot]!; let h = homes.get(i);
     if (!who) return;
     if (h?.who !== who) {
@@ -82,19 +75,21 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
       const box = new THREE.Group(); h = { who, box }; homes.set(i, h); group.add(box);
       homeOf(who).then((o) => { box.add(o); changed(); }, (e: unknown) => { console.error(e); if (homes.get(i)?.box === box) homes.delete(i); });
     }
-    h.box.visible = v > 0; h.box.position.set(l.u, l.y - 0.02, l.v); h.box.rotation.y = l.turn; h.box.scale.set(size, size * Math.max(v, 0.001), size);
+    h.box.visible = v > 0; h.box.position.set(l.u, l.y - 0.02, l.v); h.box.rotation.y = l.turn + more; h.box.scale.set(size, size * Math.max(v, 0.001), size);
   }
 
   /* Trees, bushes, flowers, grass, lanterns, benches and the stones that line the lanes. */
-  interface Bit { u: number; v: number; turn: number; size: number; stage: number; tone: string; y?: number }
+  interface Bit { u: number; v: number; turn: number; size: number; stage: number; tone: string; y?: number; gone?: boolean }
   const pick = (list: readonly string[]): string => list[Math.floor(roll() * list.length)]!;
   const spots = (count: number, tries: number, ok: (u: number, v: number) => boolean, size: () => number, tones: readonly string[]): Bit[] => { const out: Bit[] = []; for (let i = 0; i < tries && out.length < count; i++) { const u = (roll() * 2 - 1) * 29.5, v = (roll() * 2 - 1) * 24, stage = first(u, v); if (stage < 4 && ok(u, v)) out.push({ u, v, turn: roll() * 6.3, size: size(), stage, tone: pick(tones) }); } return out; };
   const near = (u: number, v: number, r: number): boolean => LOTS.some((l) => Math.hypot(l.u - u, l.v - v) < r) || Math.hypot(u - SQUARE.u, v - SQUARE.v) < SQUARE.r + r * 0.4 || Object.values(SPECIAL).some((k) => Math.hypot(k.u - u, k.v - v) < k.r - 0.2 + r * 0.2);
   const free = (gap: number, r: number) => (u: number, v: number): boolean => offLane(3, u, v) > gap && !near(u, v, r) && inPond(u, v) < -0.6;
-  const greens = ['#a5d98a', '#93cf86', '#bbe08f'], pinks = ['#f9b4c6', '#fbc6d2', '#f5a3bd'], firs = ['#86cdb0', '#97d6b4', '#7cc4a6'], petals = ['#ffffff', '#ffc9d6', '#ffe08f', '#d6c6fa', '#bfe0ff'];
+  const { raintree: greens, trumpet: pinks, pine: firs } = THEMES.spring.tones, { petals } = THEMES.spring;
   const half = phone ? 0.6 : 1, hill = (n: number, tones: readonly string[]): Bit[] => Array.from({ length: n }, () => { const a = roll() * 6.3, r = 7.4 + roll() * 4.6, u = Math.sin(a) * r, v = -3 + Math.cos(a) * r; return { u, v, turn: a, size: 0.8 + roll() * 0.55, stage: first(u, v), tone: pick(tones) }; }).filter((b) => b.stage < 4 && offLane(3, b.u, b.v) > 0.6 && !near(b.u, b.v, 1.9));
   const swaying = toyMaterial(0.011), low = toyMaterial(0.12);
-  const layer = (name: string, list: readonly Bit[], mat: THREE.Material, limit: number, opts: { cast?: boolean; far?: boolean } = {}): { list: Bit[]; crowd: Crowd } => { const order = [...list].sort((a, b) => a.stage - b.stage), crowd = new Crowd(group, nature, name, mat, order.length, limit, opts); order.forEach((b, i) => crowd.tone(i, color.set(b.tone))); return { list: order, crowd }; };
+  /** How much ground each kind takes, so it steps aside when something is put there. */
+  const ROOM: Readonly<Record<string, number>> = { raintree: 0.62, trumpet: 0.55, pine: 0.45, shrub: 0.35, daisy: 0.3, lavender: 0.3, tulips: 0.2, seat: 0.4, lanepost: -9 };
+  const layer = (name: string, list: readonly Bit[], mat: THREE.Material, limit: number, opts: { cast?: boolean; far?: boolean } = {}): { name: string; room: number; list: Bit[]; crowd: Crowd } => { const order = [...list].sort((a, b) => a.stage - b.stage), crowd = new Crowd(group, nature, name, mat, order.length, limit, opts); order.forEach((b, i) => crowd.tone(i, color.set(b.tone))); return { name, room: ROOM[name] ?? 0.05, list: order, crowd }; };
   const kerb: Bit[] = LANES.flatMap((l) => l.points.flatMap((a, i) => { const b = l.points[i + 1]; if (!b || i % 2) return []; const n = Math.hypot(b.u - a.u, b.v - a.v); return [-1, 1].flatMap((side) => { const off = l.wide / 2 + 0.05 + roll() * 0.08, u = a.u + ((b.v - a.v) / n) * off * side, v = a.v - ((b.u - a.u) / n) * off * side; return offLane(3, u, v) > -0.1 && roll() < 0.6 ? [{ u, v, turn: roll() * 6.3, size: 0.8 + roll() * 0.6, stage: l.stage, tone: pick(['#f6ece6', '#ece0ea', '#fbe6d6']) }] : []; }); }));
   const fixed = (list: readonly { u: number; v: number; turn: number; stage: number }[]): Bit[] => list.map((l) => ({ ...l, size: 1, tone: '#ffffff' }));
   const layers = [
@@ -106,7 +101,7 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
     layer('lavender', spots(Math.round(60 * half), 6000, free(0.3, 1.6), () => 0.8 + roll() * 0.5, ['#c0aaf0', '#aab4f3', '#e3b2ec']), low, 15, { cast: false }),
     layer('tulips', spots(Math.round(120 * half), 8000, (u, v) => { const d = offLane(3, u, v); return d > 0.22 && d < 0.9 && !near(u, v, 1.4) && inPond(u, v) < -0.4; }, () => 0.9 + roll() * 0.4, petals), low, 15, { cast: false }),
     layer('bud', spots(Math.round(1500 * half), 20000, (u, v) => offLane(3, u, v) > 0.1 && !near(u, v, 1.1) && inPond(u, v) < -0.3 && noise(u * 0.3 + 3, v * 0.3) > 0.45, () => 1 + roll() * 0.9, petals), low, 24, { cast: false }),
-    layer('tuft', spots(Math.round(2600 * half), 30000, (u, v) => offLane(3, u, v) > 0.06 && inPond(u, v) < -0.2 && Math.hypot(u, v + 3) > 5.6, () => 1 + roll() * 0.9, ['#8fcf7c', '#a4d98a', '#83c479']), low, 24, { cast: false, far: false }),
+    layer('tuft', spots(Math.round(2600 * half), 30000, (u, v) => offLane(3, u, v) > 0.06 && inPond(u, v) < -0.2 && Math.hypot(u, v + 3) > 5.6, () => 1 + roll() * 0.9, THEMES.spring.tufts), low, 24, { cast: false, far: false }),
     layer('pebble', kerb, material, 20, { cast: false }),
     layer('lanepost', fixed(LANTERNS), material, 18),
     layer('seat', fixed(SEATS), material, 18),
@@ -134,7 +129,7 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
   air.onBeforeRender = (renderer) => { (air.material as THREE.ShaderMaterial).uniforms.high!.value = renderer.domElement.height; };
 
   let heights = new Map<number, number>(), keep = 0, stage = 0;
-  let houses: readonly { b: Built; v: number }[] = [];
+  let houses: readonly { b: Standing; v: number }[] = [], theme: Theme = THEMES.spring, bare = '', last: readonly [number, number, number] = [0, 0, 0];
   function draw(): void {
     if (batch) for (let i = 0; i < used; i++) batch.setVisibleAt(i, false);
     used = 0; heights = new Map();
@@ -143,27 +138,28 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
     if (stage) put('fountain', SQUARE.u, meadow(SQUARE.u, SQUARE.v), SQUARE.v, 0.3, 0.78, 0.78, '#ffffff');
     for (const { b, v } of houses) {
       if (v <= 0) continue;
-      const l = LOTS[b.lot]!, own = OWN.get(b.lot), bigger = 0.9 + b.tier * 0.045;
-      if (typeof own === 'number') { home(own, b.lot, HOME_SIZE * bigger, v); heights.set(b.lot, 2.6 * v); continue; }
+      const l = LOTS[b.at]!, own = OWN.get(b.lot), bigger = 0.9 + b.tier * 0.045, more = (b.look.r ?? 0) * TURN, turn = l.turn + more;
+      if (typeof own === 'number') { home(own, b.at, more, HOME_SIZE * bigger, v); heights.set(b.at, 2.6 * v); continue; }
       const name = l.nook ? `nook_${String(b.style % NOOKS.length).padStart(2, '0')}` : own ?? COTS[b.tier - 1]![b.style % 2]!, size = l.nook ? NOOK_SIZE : own ? bigger : 0.95 + ((b.style * 7 + b.tone) % 9) * 0.012, wide = size * (0.8 + 0.2 * Math.min(1, v));
-      heights.set(b.lot, (tall.get(name) ?? 2) * size * v);
+      heights.set(b.at, (tall.get(name) ?? 2) * size * v);
       const top = FLUES[name];
-      if (top && v >= 1 && smokers < SMOKERS && (b.lot * 7) % 5 < 3) { const c = Math.cos(l.turn), n = Math.sin(l.turn), at = lights + smokers++ * PUFFS; for (let j = 0; j < PUFFS; j++) seat.set([l.u + (top[0] * c + top[2] * n) * size, l.y + top[1] * size, l.v + (top[2] * c - top[0] * n) * size], (at + j) * 3); }
-      put(name, l.u, meadow(l.u, l.v) - 0.02, l.v, l.turn, wide, size * v, DYES[b.tone % DYES.length]!);
+      if (top && v >= 1 && smokers < SMOKERS && (b.lot * 7) % 5 < 3) { const c = Math.cos(turn), n = Math.sin(turn), at = lights + smokers++ * PUFFS; for (let j = 0; j < PUFFS; j++) seat.set([l.u + (top[0] * c + top[2] * n) * size, l.y + top[1] * size, l.v + (top[2] * c - top[0] * n) * size], (at + j) * 3); }
+      put(name, l.u, meadow(l.u, l.v) - 0.02, l.v, turn, wide, size * v, b.look.c ? DYES[b.look.c][1] : theme.dyes[b.tone % theme.dyes.length]!, b.look.w);
     }
     for (let i = lights + smokers * PUFFS; i < total; i++) seat[i * 3 + 1] = -9;
     soft.attributes.position!.needsUpdate = true;
   }
-  return {
+  const me: Village = {
     group, castleGroup: keepOf.group,
     land(from, to, t) {
+      last = [from, to, t];
       for (const { list, crowd } of layers) {
         let n = 0;
         for (const b of list) {
           if (b.stage > to) break;
           const v = b.stage <= from ? 1 : THREE.MathUtils.smoothstep(t, 0.3, 0.9);
           if (v <= 0) break;
-          crowd.set(n++, m.compose(p.set(b.u, b.y ??= meadow(b.u, b.v) - 0.015, b.v), q.setFromAxisAngle(up, b.turn), s.set(b.size, b.size * v, b.size)));
+          if (b.gone) crowd.set(n++, m.makeScale(0, 0, 0)); else crowd.set(n++, m.compose(p.set(b.u, b.y ??= meadow(b.u, b.v) - 0.015, b.v), q.setFromAxisAngle(up, b.turn), s.set(b.size, b.size * v, b.size)));
         }
         crowd.count = n;
       }
@@ -173,6 +169,20 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
       if (now !== stage) { stage = now; draw(); }
     },
     buildings(list) { houses = list; draw(); },
+    dress(placed, next) {
+      if (next !== theme) {
+        theme = next;
+        const was = THEMES.spring, sets: Partial<Record<string, readonly [from: readonly string[], to: readonly string[]]>> = { raintree: [greens, next.tones.raintree], trumpet: [pinks, next.tones.trumpet], pine: [firs, next.tones.pine], daisy: [petals, next.petals], tulips: [petals, next.petals], bud: [petals, next.petals], tuft: [was.tufts, next.tufts] };
+        for (const { name, list, crowd } of layers) { const set = sets[name]; if (set) list.forEach((b, i) => crowd.tone(i, color.set(set[1][Math.max(0, set[0].indexOf(b.tone)) % set[1].length]!))); }
+        draw();
+      }
+      // Only what stands in the village matters here.
+      const near = placed.filter((o) => outsideTown(3, o.x, o.z) < 3).map((o) => { const [u, v] = toTown(o.x, o.z), box = boxOf(o.g, o); return { u, v, box: { ...box, x: u, z: v, turn: box.turn - TOWN.turn } }; }), key = near.map((o) => `${o.u.toFixed(1)} ${o.v.toFixed(1)} ${o.box.w} ${o.box.turn.toFixed(1)}`).join();
+      if (key === bare) return;
+      bare = key;
+      for (const { list, room } of layers) for (const b of list) b.gone = near.some((o) => Math.abs(o.u - b.u) < 3 && Math.abs(o.v - b.v) < 3 && roundMeets(o.box, { x: b.u, z: b.v, r: room * b.size }));
+      me.land(...last);
+    },
     neighbours(who) { if (who.join() === folk.join()) return; folk = who; draw(); },
     watch(camera, scale) {
       group.worldToLocal(eye.copy(camera.position));
@@ -190,4 +200,5 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
       return top;
     },
   };
+  return me;
 }

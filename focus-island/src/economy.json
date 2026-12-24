@@ -1,0 +1,19 @@
+{
+  "rates": {
+    "minute": 1,
+    "longest": 180,
+    "day": 960,
+    "goal": { "day": 20, "week": 80 },
+    "least": { "day": 15, "week": 60 },
+    "milestones": { "1": 40, "5": 60, "10": 80, "20": 120, "40": 200, "70": 250, "100": 400, "150": 400, "180": 500, "250": 800, "350": 1000, "500": 1500 }
+  },
+  "prices": {
+    "heartseat": 110, "swing": 220, "hammock": 180, "teaset": 160, "lounger": 170, "campfire": 140, "piano": 380,
+    "starlamp": 90, "moonlamp": 210, "garland": 130, "jars": 95, "toro": 120, "glowcaps": 150,
+    "bloomarch": 240, "bloomcart": 170, "topcat": 260, "birdbath": 150, "tub": 60, "hedge": 35, "picket": 25, "sunflowers": 85,
+    "studydesk": 200, "bookcase": 190, "globe": 140, "easel": 120, "telescope": 230,
+    "mailbox": 90, "signpost": 70, "pinwheels": 75, "balloons": 80, "sandcastle": 160, "rowboat": 210, "tent": 250, "frogpool": 280, "cake": 300, "donut": 180,
+    "tilestone": 40, "tilebrick": 45, "tilewood": 45,
+    "theme_sakura": 350, "theme_autumn": 350, "theme_sea": 350
+  }
+}

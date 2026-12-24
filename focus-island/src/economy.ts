@@ -1,0 +1,65 @@
+/*
+ * Shells. What someone has earned is never stored: it follows from the rounds they finished, so nobody can
+ * write themselves a balance, and a round that arrives twice pays once. Only purchases are stored, each
+ * once and for good. The page and the server run this same file; the server's answer is the one that counts.
+ */
+import config from './economy.json';
+import { GOODS, isGood, packOf, type GoodId } from './goods';
+import type { Things } from './things';
+
+export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>> }
+export const RATES: Rates = config.rates;
+const PRICES: Readonly<Record<string, number>> = config.prices;
+/** Nothing when it is not for sale. */
+export const priceOf = (g: GoodId): number | undefined => PRICES[g];
+export const FOR_SALE = (Object.keys(GOODS) as GoodId[]).filter((g) => priceOf(g) !== undefined);
+
+/** One finished round, as the server keeps it. `day` is the local date where it was done. */
+export interface Round { at: number; day: string; min: number; vague?: boolean }
+/** Goals that were reached: `day:2026-12-24` or `week:2026-12-21` (a Monday), and how many minutes the goal was. */
+export type Won = readonly (readonly [name: string, goal: unknown])[];
+export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'buy'; shells: number; /** Rounds for a milestone. */ n?: number; good?: GoodId }
+
+const MINUTE = 60_000, DAY = 86_400_000;
+const from = (day: string): number => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
+const plus = (day: string, n: number): string => new Date(from(day) + n * DAY).toISOString().slice(0, 10);
+
+/**
+ * Everything earned, oldest first. A minute counts once even when two rounds cover it, a day has only so many
+ * minutes, and nothing in the future counts. `loose` leaves the first of these out, for five-second test rounds.
+ */
+export function income(rounds: readonly Round[], won: Won, now: number, rates: Rates = RATES, loose = false): Line[] {
+  const out: Line[] = [], days = new Map<string, { min: number; at: number }>();
+  let last = -Infinity, n = 0;
+  for (const r of [...rounds].sort((a, b) => a.at - b.at)) {
+    if (r.at > now + 10 * MINUTE) continue;
+    // Half a minute of grace: rounds are kept in whole minutes.
+    const gap = r.vague || loose ? Infinity : Math.floor((r.at - last) / MINUTE + 0.5), d = days.get(r.day) ?? { min: 0, at: 0 };
+    const min = Math.max(0, Math.floor(Math.min(r.min, rates.longest, gap, rates.day - d.min)));
+    last = Math.max(last, r.at); days.set(r.day, { min: d.min + min, at: r.at });
+    if (min) out.push({ at: r.at, what: 'round', shells: min * rates.minute });
+    if (min || r.vague) { const bonus = rates.milestones[String(++n)]; if (bonus) out.push({ at: r.at, what: 'milestone', shells: bonus, n }); }
+  }
+  for (const [name, goal] of won) {
+    const m = /^(day|week):(\d{4}-\d\d-\d\d)$/.exec(name), span = m?.[1] as 'day' | 'week' | undefined, day = m?.[2];
+    if (!span || !day || typeof goal !== 'number' || goal < rates.least[span] || Number.isNaN(from(day)) || (span === 'week' && new Date(from(day)).getUTCDay() !== 1)) continue;
+    const list = Array.from({ length: span === 'day' ? 1 : 7 }, (_, i) => days.get(plus(day, i))).filter((d) => d !== undefined);
+    if (list.reduce((s, d) => s + d.min, 0) >= goal) out.push({ at: Math.max(...list.map((d) => d.at)), what: span, shells: rates.goal[span] });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+export const sum = (lines: readonly Line[]): number => lines.reduce((s, l) => s + l.shells, 0);
+
+/** A receipt. `p` is what was paid, so an old purchase keeps its price. */
+export interface Bought { g: GoodId; p: number }
+export const readBought = (v: unknown): Bought | undefined => { const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return isGood(b.g) && typeof b.p === 'number' && Number.isInteger(b.p) && b.p >= 0 ? { g: b.g, p: b.p } : undefined; };
+/** A receipt the server can take now: a thing that is for sale, at today's price. */
+export const fair = (v: unknown): Bought | undefined => { const b = readBought(v); return b && priceOf(b.g) === b.p && Object.keys(v as object).length === 2 ? b : undefined; };
+export const BUY = 'buy:', WON = 'won:';
+export const receipts = (all: Things): (Bought & { id: string; at: number })[] => Object.entries(all).flatMap(([k, x]) => { const b = k.startsWith(BUY) ? readBought(x.v) : undefined; return b ? [{ ...b, id: k.slice(BUY.length), at: x.t }] : []; });
+/** How many of each thing someone owns, before any are put somewhere. */
+export function owned(all: Things): Map<GoodId, number> {
+  const out = new Map<GoodId, number>();
+  for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
+  return out;
+}

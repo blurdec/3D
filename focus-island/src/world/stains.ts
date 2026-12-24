@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import { KINDS, type Island } from '../island';
-import { CAT, BRIDGE, castleAt, fromTown, HOUSE, ISLET, LANES, LOTS, PATH, PIER, SPECIAL, SQUARE, townAt } from './layout';
+import type { Decor } from '../decor';
+import { good$, type GoodId } from '../goods';
+import { KINDS } from '../island';
+import { CAT, BRIDGE, castleAt, fromTown, HOUSE, ISLET, LANES, LANTERNS, LOTS, PATH, PIER, SPECIAL, SQUARE } from './layout';
 import { phone, shared } from './shared';
 import { BOX } from './terrain';
-import { LANTERNS } from './village';
+
+/** How far each of these lights the ground around it. */
+const LIT: Partial<Record<GoodId, number>> = { starlamp: 2.1, moonlamp: 2.2, garland: 2, jars: 1.7, toro: 1.7, glowcaps: 1.8, campfire: 2.6, studydesk: 1.5, tent: 1.6 };
 
 /**
  * A picture of the ground from above: red is the soft darkness under things, green is bare earth
  * and, at full strength, a cobbled lane, blue is lamplight. The ground reads it, which is far cheaper than working the light out.
  */
-export function buildStains(): { paint(island: Island, stage: number): void; again(): void } {
+export function buildStains(): { paint(rounds: number, stage: number, decor: Decor): void; again(): void } {
   const W = BOX.x1 - BOX.x0, D = BOX.z1 - BOX.z0, px = phone ? 10 : 18, canvas = document.createElement('canvas');
   canvas.width = Math.round(W * px); canvas.height = Math.round(D * px);
   const c = canvas.getContext('2d')!, t = new THREE.CanvasTexture(canvas);
@@ -23,10 +27,11 @@ export function buildStains(): { paint(island: Island, stage: number): void; aga
   const DARK = '255 0 0', EARTH = '0 255 0', LAMP = '0 0 255';
   return {
     again() { t.needsUpdate = true; },
-    paint({ rounds, items }, stage) {
+    paint(rounds, stage, { items, placed, town }) {
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, canvas.height);
       c.globalCompositeOperation = 'lighter'; c.setTransform(px, 0, 0, px, -BOX.x0 * px, -BOX.z0 * px);
-      for (const i of items) { const { room, group } = KINDS[i.kind], big = i.size * (1 + Math.min(i.grown, 12) * 0.07); spot(i.x, i.z, room * big * (group === 'tree' ? 1.5 : 1.25), DARK, group === 'tree' ? 0.42 : 0.55); }
+      for (const i of items) if (i.size > 0) { const { room, group } = KINDS[i.kind], big = i.size * (1 + Math.min(i.grown, 12) * 0.07); spot(i.x, i.z, room * big * (group === 'tree' ? 1.5 : 1.25), DARK, group === 'tree' ? 0.42 : 0.55); }
+      for (const o of placed) { const { size: [w, d], flat } = good$(o.g), lit = LIT[o.g]; if (!flat) spot(o.x, o.z, Math.hypot(w, d) * 0.62, DARK, 0.6, 0.3); if (lit) spot(o.x, o.z, lit, LAMP, 0.75, 0.04); }
       spot(0, 0, 1.5, DARK, 0.45); spot(CAT.x, CAT.z, 1.15, DARK, 0.75, 0.55); spot(CAT.x + 0.75, CAT.z - 0.35, 2.6, LAMP, 0.85, 0.05); // the tree, and the rug with its lantern
       if (rounds >= 5) {
         PATH.forEach((p, i) => { if (i < 9 || rounds >= 10) { spot(p.x, p.z, 0.55, DARK, 0.4, 0.5); } });
@@ -40,7 +45,7 @@ export function buildStains(): { paint(island: Island, stage: number): void; aga
         c.lineCap = c.lineJoin = 'round';
         for (const [extra, a] of [[0.55, 0.3], [0.1, 1]] as const) { c.filter = `blur(${px * (extra > 0.3 ? 0.2 : 0.05)}px)`; c.beginPath(); for (const l of LANES) if (l.stage <= stage) { l.points.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...fromTown(p.u, p.v))); } c.lineWidth = 1.05 + extra; c.strokeStyle = `rgb(${EARTH} / ${a})`; c.stroke(); }
         c.filter = 'none';
-        for (const b of townAt(rounds)) { const l = LOTS[b.lot]!, [x, z] = fromTown(l.u, l.v); spot(x, z, l.nook ? 1.3 : 2.1, DARK, l.nook ? 0.3 : 0.8, 0.45); if (!l.nook) { const [fx, fz] = fromTown(l.u + Math.sin(l.turn) * 1.5, l.v + Math.cos(l.turn) * 1.5); spot(fx, fz, 1.7, LAMP, 0.55, 0.05); } }
+        for (const b of town) { const l = LOTS[b.at]!, face = l.turn + (b.look.r ?? 0) * (Math.PI / 4), [x, z] = fromTown(l.u, l.v); spot(x, z, l.nook ? 1.3 : 2.1, DARK, l.nook ? 0.3 : 0.8, 0.45); if (!l.nook) { const [fx, fz] = fromTown(l.u + Math.sin(face) * 1.5, l.v + Math.cos(face) * 1.5); spot(fx, fz, 1.7, LAMP, 0.55, 0.05); } }
         { const [x, z] = fromTown(SQUARE.u, SQUARE.v); spot(x, z, SQUARE.r + 0.25, EARTH, 1, 0.88); spot(x, z, 1.35, DARK, 0.7, 0.6); }
         for (const l of LANTERNS) if (l.stage <= stage) spot(...fromTown(l.u, l.v), 2.1, LAMP, 0.75, 0.03);
         if (castleAt(rounds)) { const [x, z] = fromTown(SPECIAL.castle.u, SPECIAL.castle.v); spot(x, z, 6.2, EARTH, 1, 0.9); spot(x, z, 5, LAMP, 0.5, 0.2); }

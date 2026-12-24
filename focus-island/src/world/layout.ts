@@ -228,3 +228,20 @@ export const nameOf = (b: Built, neighbours: readonly string[] = []): string => 
 /** The castle rises part by part, each at its own round. */
 export const CASTLE = [100, 110, 120, 131, 142, 154, 166, 178, 192, 208, 228, 250] as const;
 export const castleAt = (rounds: number): number => CASTLE.filter((at) => rounds >= at).length;
+
+/** Things along both sides of the lanes, clear of everything else. */
+const beside = (every: number, from: number, gap: number, room: number, apart: number, taken: readonly { u: number; v: number }[] = []): { u: number; v: number; turn: number; stage: number }[] => {
+  const out: { u: number; v: number; turn: number; stage: number }[] = [];
+  for (const l of LANES) for (let i = from, side = 1; i < l.points.length - 2; i += every, side = -side) {
+    const a = l.points[i - 1]!, b = l.points[i + 1]!, p = l.points[i]!, n = hypot(b.u - a.u, b.v - a.v), nu = ((b.v - a.v) / n) * side, nv = (-(b.u - a.u) / n) * side, u = p.u + nu * (l.wide / 2 + gap), v = p.v + nv * (l.wide / 2 + gap);
+    if (offLane(3, u, v) > gap * 0.55 && hypot(u - SQUARE.u, v - SQUARE.v) > SQUARE.r + 0.5 && LOTS.every((q) => hypot(q.u - u, q.v - v) > room) && [...out, ...taken].every((q) => hypot(q.u - u, q.v - v) > apart) && Object.values(SPECIAL).every((k) => hypot(k.u - u, k.v - v) > k.r + 0.1)) out.push({ u, v, stage: l.stage, turn: Math.atan2(-nu, -nv) });
+  }
+  return out;
+};
+/** Lanterns along the lanes, and benches. */
+export const LANTERNS = beside(9, 5, 0.3, 1.6, 2.6);
+export const SEATS = beside(23, 12, 0.55, 1.9, 1.4, LANTERNS);
+/** The way the neighbours take from the green over the first island, round the tree. */
+export const WALK: readonly (readonly [x: number, z: number])[] = [...LANES[0]!.points.map((p) => fromTown(p.u, p.v)).reverse(), [-3.4, -8.4], [-2.2, -5.2], ...PATH.slice(2, 11).map((p) => [p.x, p.z + 0.15] as const)];
+/** Where one of them sits down to read along. */
+export const GUEST = { x: CAT.x + 1.28, z: CAT.z + 0.28 };

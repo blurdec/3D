@@ -25,7 +25,9 @@ import { setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
+import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
+import { setupShop } from './ui/shop';
 import { setupPrefs } from './ui/prefs';
 import alarmIcon from './ui/icons/alarm.webp';
 import cameraIcon from './ui/icons/camera.webp';
@@ -34,7 +36,16 @@ import gearIcon from './ui/icons/gear.webp';
 import mailIcon from './ui/icons/mail.webp';
 import radioIcon from './ui/icons/radio.webp';
 import screenIcon from './ui/icons/screen.webp';
-import { reached, SPANS } from './goals';
+import shovelIcon from './ui/icons/shovel.webp';
+import stallIcon from './ui/icons/stall.webp';
+import { settledOn } from './build';
+import { decorator, townName, type Decor } from './decor';
+import { WON } from './economy';
+import { go as take, step, writeTheme } from './edit';
+import { purse } from './purse';
+import { THEMES, type ThemeId } from './theme';
+import { put } from './things';
+import { daysIn, goalOf, reached, SPANS } from './goals';
 import { nudge } from './nudge';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
@@ -67,7 +78,7 @@ function set(next: Save): void {
 function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
 
 /** Test mode has no account, so its rounds never reach a real one. */
-const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); });
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
 
 /* Groups. The name friends see is the one given there, or the account's. Test mode joins none. */
@@ -96,7 +107,8 @@ function paint(): void {
   paintMe();
   paintBag(); paintLetters(); paintPrefs();
   groups.report();
-  world?.update(save, company());
+  world?.update(save, company(), decor());
+  builder?.paint(); shop?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   paintSounds();
@@ -113,6 +125,16 @@ function tick(): void {
     if (due(save.timer, now)) complete(save.timer, now); else paint();
   }
   paintClock(save.timer, now, lengthOf(save.timer.phase));
+  if (builder?.on) builder.clock(save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!);
+}
+
+/** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
+const decorate = decorator();
+let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, shop: ReturnType<typeof setupShop> | undefined;
+function decor(): Decor {
+  const d = decorate(save, builder?.dream);
+  if (!trying) return (tried = undefined, d);
+  return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
 }
 
 function complete(ended: Timer, now: number): void {
@@ -127,8 +149,12 @@ function complete(ended: Timer, now: number): void {
   if (focus) world?.cheer();
   const grew = focus ? closer(before) : '';
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
-  const goals = focus ? reached(save.things, daysOf(save.log), ended.minutes, ended.endsAt).map((s) => SPANS[s]) : [];
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}` : `หมดเวลาพัก${at}`;
+  const hit = focus ? reached(save.things, daysOf(save.log), ended.minutes, ended.endsAt) : [], goals = hit.map((s) => SPANS[s]);
+  // A goal pays once for its day or week. What it was is written down, so a later change does not matter.
+  const won = hit.flatMap((s) => (s === 'month' ? [] : [[`${WON}${s}:${daysIn(s, ended.endsAt).at(-1)!}`, goalOf(save.things, s)] as const]));
+  if (won.length) commit({ things: won.reduce((t, [k, v]) => put(t, k, v, now), save.things) });
+  const paid = purse(save, now, debug).left - purse(before, now, debug).left;
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
   toast(words);
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
@@ -144,7 +170,7 @@ function closer(before: Save): string {
 
 /** Give the reward for a finished focus round, and say what it was. */
 function award(ended: number, minutes: number, timer: Timer): string {
-  const r = earn(save), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
+  const r = earn(save, settledOn(save.things, save.items)), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
   commit({ timer, rounds, items, log: note(save.log, ended, minutes, save.subject) });
   const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
   if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
@@ -183,9 +209,18 @@ $('sounds').addEventListener('toggle', playSounds);
 const paintStats = setupStats(() => save);
 const paintPal = setupPal(() => save, commit);
 const paintLetters = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
-const photo = setupPhoto(() => world, () => ({ who: companion(save.pals), name: nameOfPal(save.pals), near: save.near }), (near) => see(near));
+const photo = setupPhoto(() => world, () => ({ who: companion(save.pals), name: nameOfPal(save.pals), town: townName(save.things) || 'Focus Island', near: save.near }), (near) => see(near));
+shop = setupShop(() => save, commit, (g, c) => builder!.open(g, c), (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); see(false); }, (t) => {
+  if (!(t in THEMES)) return;
+  trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
+  const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
+  toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
+});
+builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
+  { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
+  { picture: shovelIcon, name: 'แต่งเกาะ', go: () => builder!.open(), here: () => !!world },
   { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
   { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
   { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
@@ -284,8 +319,8 @@ import('./world/world').then(async ({ createWorld }) => {
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
-  }, opening, company(), save.near);
-  world.update(save, company());
+  }, opening, company(), decorate(opening), save.near);
+  world.update(save, company(), decor());
   paintLook();
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {

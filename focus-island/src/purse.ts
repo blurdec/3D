@@ -1,0 +1,29 @@
+/* The shells of this save: what came in, what went out, and what is left. */
+import { BUY, income, priceOf, receipts, sum, WON, type Line } from './economy';
+import type { GoodId } from './goods';
+import type { Save } from './save';
+import { dayKey } from './stats';
+import { put, under, type Things } from './things';
+
+export interface Purse { /** Oldest first. */ lines: readonly Line[]; left: number }
+let last: { log: Save['log']; things: Things; loose: boolean; day: string; purse: Purse } | undefined;
+/** Worked out anew only when a round, a goal or a purchase changed. */
+export function purse({ log, things }: Pick<Save, 'log' | 'things'>, now: number, loose = false): Purse {
+  const day = dayKey(now);
+  if (last && last.log === log && last.things === things && last.loose === loose && last.day === day) return last.purse;
+  const came = income(log.map((e) => ({ at: e.at, day: dayKey(e.at), min: Math.round(e.min), vague: !!e.vague })), under(things, WON), now, undefined, loose);
+  const went = receipts(things).map((b): Line => ({ at: b.at, what: 'buy', shells: -b.p, good: b.g }));
+  const lines = [...came, ...went].sort((a, b) => a.at - b.at), result = { lines, left: Math.max(0, sum(lines)) };
+  last = { log, things, loose, day, purse: result };
+  return result;
+}
+const id = (): string => Array.from(crypto.getRandomValues(new Uint8Array(9)), (n) => (n % 36).toString(36)).join('');
+export const uid = id;
+/** Buy one, or as many as asked. Nothing when there are not enough shells. */
+export function buy(save: Pick<Save, 'log' | 'things'>, g: GoodId, now: number, loose = false, count = 1): Things | undefined {
+  const p = priceOf(g);
+  if (p === undefined || purse(save, now, loose).left < p * count) return undefined;
+  let { things } = save;
+  for (let i = 0; i < count; i++) things = put(things, `${BUY}${id()}`, { g, p }, now);
+  return things;
+}

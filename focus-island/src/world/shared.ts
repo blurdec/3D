@@ -18,6 +18,10 @@ export const shared = {
   /** Soft darkness and bare earth around things on the ground, painted from above. */
   stains: { value: null as THREE.Texture | null },
   stainBox: { value: new THREE.Vector4() },
+  /** Five shades of grass (src/theme.ts). */
+  grass: { value: Array.from({ length: 5 }, () => new THREE.Vector3()) },
+  /** Where the grid shows while someone is arranging things: x, z, and how strongly. */
+  grid: { value: new THREE.Vector3() },
 };
 export const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 

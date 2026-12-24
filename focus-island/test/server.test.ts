@@ -170,6 +170,55 @@ describe('keeping devices alike', () => {
   });
 });
 
+describe('buying things', () => {
+  /** Four rounds and the first milestone are worth 140 shells; a tub costs 60. */
+  const four = [round(1), round(2), round(3), round(4)], tub = { g: 'tub', p: 60 };
+  const things = async (cookie: string): Promise<string[]> => (await call('POST', '/sync', { seen: 0 }, cookie)).body.things.map((n: [string]) => n[0]).filter((n: string) => n.startsWith('buy:')).sort();
+  test('is paid with the rounds that come along, and only as far as they go', async () => {
+    const { cookie } = await signIn();
+    const r = await call('POST', '/sync', { seen: 0, rounds: four, things: [['buy:a', tub, 5], ['buy:b', tub, 6], ['buy:c', tub, 7]] }, cookie);
+    expect(r.body.refused).toEqual(['buy:c']);
+    expect(await things(cookie)).toEqual(['buy:a', 'buy:b']);
+    // Sending it again neither pays twice nor fails.
+    expect((await call('POST', '/sync', { seen: 0, things: [['buy:a', tub, 5]] }, cookie)).body.refused).toBeUndefined();
+    expect((await call('POST', '/sync', { seen: 0, things: [['buy:d', { g: 'tub', p: 60 }, 8]] }, cookie)).body.refused).toEqual(['buy:d']);
+  });
+  test('needs the price of today for something that is sold', async () => {
+    const { cookie } = await signIn();
+    const bad = [{ g: 'tub', p: 1 }, { g: 'tub', p: -500 }, { g: 'gold', p: 1 }, { g: 'tub', p: 60, n: 50 }, null, 7].map((v, i) => [`buy:${i}`, v, 5]);
+    const r = await call('POST', '/sync', { seen: 0, rounds: four, things: bad }, cookie);
+    expect(r.body.refused.length).toBe(bad.length);
+    expect(await things(cookie)).toEqual([]);
+  });
+  test('a receipt can never be changed or taken back', async () => {
+    const { cookie } = await signIn();
+    await call('POST', '/sync', { seen: 0, rounds: four, things: [['buy:a', tub, 5]] }, cookie);
+    await call('POST', '/sync', { seen: 0, things: [['buy:a', null, 9e12]] }, cookie);
+    await call('POST', '/sync', { seen: 0, things: [['buy:a', { g: 'tilestone', p: 40 }, 9e12]] }, cookie);
+    const { body } = await call('POST', '/sync', { seen: 0 }, cookie);
+    expect(body.things.find((n: [string]) => n[0] === 'buy:a')[1]).toEqual(tub);
+  });
+  test('rounds that overlap or lie ahead pay for nothing', async () => {
+    const { cookie } = await signIn(), t = at(1), many = Array.from({ length: 50 }, (_, i) => [t + i, '2026-11-01', 25, '', 0]), soon = [Date.now() + 3_600_000 * 5, '2027-01-01', 120, '', 0];
+    const r = await call('POST', '/sync', { seen: 0, rounds: [...many, soon], things: [['buy:a', tub, 5], ['buy:b', tub, 6]] }, cookie);
+    expect(r.body.refused).toEqual(['buy:b']);
+  });
+  test('ten devices that spend the same shells at once get what there is, and no more', async () => {
+    const { cookie } = await signIn();
+    await call('POST', '/sync', { seen: 0, rounds: four }, cookie);
+    const all = await Promise.all(Array.from({ length: 10 }, (_, i) => call('POST', '/sync', { seen: 0, things: [[`buy:${i}`, tub, 5]] }, cookie)));
+    expect(all.every((r) => r.status === 200)).toBe(true);
+    expect(all.filter((r) => !r.body.refused).length).toBe(2);
+    expect((await things(cookie)).length).toBe(2);
+  });
+  test('a goal pays once its minutes are there', async () => {
+    const { cookie } = await signIn(), week = [['won:day:2026-11-01', 60, 1], ['won:week:2026-10-26', 100, 1], ['won:day:2026-11-02', 60, 1]];
+    // 140 and 20 for the day and 80 for the week make 240, which is four tubs.
+    const r = await call('POST', '/sync', { seen: 0, rounds: four, things: [...week, ...['a', 'b', 'c', 'd', 'e'].map((k, i) => [`buy:${k}`, tub, 5 + i])] }, cookie);
+    expect(r.body.refused).toEqual(['buy:e']);
+  });
+});
+
 describe('the card', () => {
   const page = async (slug: string) => { const r = await fetch(new URL(`/c/${slug}`, base)); return { status: r.status, headers: r.headers, text: await r.text() }; };
   const shown = (text: string): Body | null => JSON.parse(/<script type="application\/json" id="shown">(.*?)<\/script>/s.exec(text)![1]!) as Body | null;

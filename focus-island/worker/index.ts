@@ -1,8 +1,10 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
+import { BUY } from '../src/economy';
 import { fits, LIMIT } from '../src/things';
 import { verify } from './google';
 import { groups } from './groups';
+import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
 const COOKIE = '__Host-session', STAY = 90 * DAY;
@@ -78,11 +80,13 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const notes = Array.isArray(b.things) ? b.things : [];
   if (notes.length > NOTES) throw new Refused(413, 'things');
   // A clock that runs ahead must not keep its values the newest for ever.
-  const kept = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : []));
+  const all = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : [])), kept = all.filter(([k]) => !k.startsWith(BUY)), buys = all.filter(([k]) => k.startsWith(BUY));
   if (kept.length) work.push(db.prepare(`INSERT INTO things (user, name, value, at, seq)
     SELECT ?1, value->>0, value->>1, value->>2, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM json_each(?2)
     WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
     ON CONFLICT (user, name) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq WHERE excluded.at > things.at`).bind(user.id, JSON.stringify(kept), LIMIT.count));
+  // Rounds and goals first: they are what a purchase is paid with.
+  const refused = buys.length ? await settle(db, user.id, buys, work.splice(0)) : [];
   const cursor = whole(b.cursor, 0, Number.MAX_SAFE_INTEGER) ? b.cursor : 0;
   // A page from before there were small things does not ask for them.
   const seen = whole(b.seen, 0, Number.MAX_SAFE_INTEGER) ? b.seen : undefined;
@@ -98,7 +102,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
     isle: u.island_rounds, rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
     saved: u.saved, ...(u.saved !== b.saved && { prefs: JSON.parse(u.prefs) as unknown }),
-    ...(seen !== undefined && { things: mine.map((n) => [n.name, JSON.parse(n.value) as unknown, n.at]), seen: mine.at(-1)?.seq ?? seen }),
+    ...(seen !== undefined && { things: mine.map((n) => [n.name, JSON.parse(n.value) as unknown, n.at]), seen: mine.at(-1)?.seq ?? seen }), ...(refused.length && { refused }),
   };
 }
 
