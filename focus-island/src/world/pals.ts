@@ -27,6 +27,8 @@ export interface Pal {
   play(clip: Clip, fade?: number): void;
   readonly done: boolean;
   dress(wear: Wear | undefined): void;
+  /** Close its eyes in delight for a while, and lean into the hand. */
+  bliss(seconds: number): void;
   move(dt: number): void;
 }
 
@@ -62,7 +64,7 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   const ears = extra('EarTwitch', /^ear.*quaternion$/), tail = extra('TailWag', /^tail.*quaternion$/);
   const face = [...FACE].map((n) => ({ n, bone: bones.get(n)! }));
 
-  let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, blink = -1, twitch = 3 + Math.random() * 5;
+  let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, bliss = 0, lean = 0, clock = 0, blink = -1, twitch = 3 + Math.random() * 5;
   action.play();
   const look = (): void => {
     const f = faces.get(doing)!, t = action.time;
@@ -75,8 +77,9 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       bone.scale.setScalar(v < 0.5 ? 0.0001 : 1);
       if (n === 'eyes') open = v;
     }
+    if (bliss > 0) { for (const n of ['eyes', 'shut']) bones.get(n)!.scale.setScalar(0.0001); bones.get('joy')!.scale.setScalar(1); }
     // Close the eyes for a moment, now and then.
-    if (blink > 0 && open > 0.5) { bones.get('eyes')!.scale.setScalar(0.0001); bones.get('shut')!.scale.setScalar(1); }
+    else if (blink > 0 && open > 0.5) { bones.get('eyes')!.scale.setScalar(0.0001); bones.get('shut')!.scale.setScalar(1); }
   };
   const me: Pal = {
     who, group,
@@ -90,11 +93,14 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       action = next; doing = clip;
     },
     dress(wear) { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = o.name === `wear_${wear}`; },
+    bliss(seconds) { bliss = Math.max(bliss, seconds); },
     move(dt) {
+      bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));
       wait -= dt; twitch -= dt; blink -= dt;
       if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
       if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
       mixer.update(dt); look();
+      if (lean > 0.01) bones.get('head')!.rotateZ(lean * Math.sin(clock * 4.4) * 0.07);
     },
   };
   return me;

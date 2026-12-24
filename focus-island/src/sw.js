@@ -1,0 +1,45 @@
+/*
+ * Lets the timer open without a connection. The build puts the names of its files in ASSETS (see vite.config.ts).
+ * Pages come from the network whenever there is one, so nobody is stuck on an old version. Files under /assets never
+ * change under the same name, so they are kept. Accounts, groups and shared cards always need the network.
+ */
+const ASSETS = new Set(self.__ASSETS__), CACHE = 'focus-island', PAGES = ['/', '/privacy'];
+const mine = (url) => url.origin === location.origin && ASSETS.has(url.pathname);
+const good = (res) => res.ok && res.type === 'basic';
+
+async function keep(path) {
+  const cache = await caches.open(CACHE);
+  if (await cache.match(path)) return;
+  const res = await fetch(path); if (good(res)) await cache.put(path, res);
+}
+async function asset(request) {
+  const cache = await caches.open(CACHE), had = await cache.match(request.url);
+  if (had) return had;
+  const res = await fetch(request); if (good(res)) await cache.put(request.url, res.clone());
+  return res;
+}
+async function page(request, path) {
+  const cache = await caches.open(CACHE);
+  try {
+    const res = await fetch(request); if (good(res) && !res.redirected) await cache.put(path, res.clone());
+    return res;
+  } catch (e) { const had = await cache.match(path); if (had) return had; throw e; }
+}
+
+// A new version waits until the pages of the old one are closed, because those may still need the old files.
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  const cache = await caches.open(CACHE);
+  for (const r of await cache.keys()) { const { pathname } = new URL(r.url); if (pathname.startsWith('/assets/') && !ASSETS.has(pathname)) await cache.delete(r); }
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch', (e) => {
+  const { request } = e, url = new URL(request.url);
+  if (request.method !== 'GET') return;
+  if (mine(url)) e.respondWith(asset(request));
+  else if (request.mode === 'navigate' && url.origin === location.origin && PAGES.includes(url.pathname)) e.respondWith(page(request, url.pathname));
+});
+/** The first visit loads its files before this is awake, so the page says which ones it has. */
+self.addEventListener('message', (e) => {
+  if (!Array.isArray(e.data?.keep)) return;
+  e.waitUntil(Promise.allSettled(['/', ...e.data.keep.filter((p) => ASSETS.has(p))].map(keep)));
+});

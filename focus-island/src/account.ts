@@ -1,6 +1,6 @@
 /* The account: signing in and out, and keeping its copy of the save alike. Nothing here runs for a guest. */
 import type { Card } from './card';
-import { empty, KEY, load, type Save } from './save';
+import { dropSpare, empty, KEY, load, type Save } from './save';
 import { ask, behind, joined, take, type Account, type Me, type Reply } from './sync';
 
 const HOME = `${KEY}:account`;
@@ -68,6 +68,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
   function open(user: Me): void {
     if (mine?.user.id === user.id) { keep({ ...mine, user }); return; }
     if (mine) {
+      dropSpare();
       // Someone else's island is here because their session ended. Put it aside, so it is there when they are back.
       try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); } catch { /* the account has all but the last rounds */ }
       const aside = `${KEY}:${user.id}`;
@@ -77,7 +78,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
     keep(joined(user));
   }
   /** What stays after leaving: nothing of the account, only how this browser sounds. */
-  const blank = (): void => { const { settings } = current(), e = empty(); change({ ...e, settings: { ...e.settings, muted: settings.muted, sound: settings.sound } }); };
+  const blank = (): void => { const { settings } = current(), e = empty(); dropSpare(); change({ ...e, settings: { ...settings, focus: e.settings.focus, short: e.settings.short, long: e.settings.long } }); };
 
   addEventListener('storage', (e) => { if (e.key === HOME || e.key === null) { mine = recall(); show(mine ? (state === 'guest' || state === 'closed' ? 'saved' : state) : 'guest'); } });
   addEventListener('online', () => soon(0));
@@ -112,7 +113,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
       await call('DELETE', '/me');
       keep(undefined);
       // The island stays on this browser, as a guest's.
-      const s = current(); change({ ...s, log: s.log.map(({ up: _, ...e }) => e) });
+      const s = current(); change({ ...s, log: s.log.map(({ up: _, ...e }) => e), things: Object.fromEntries(Object.entries(s.things).map(([k, { v, t }]) => [k, { v, t }])) });
       show('guest');
     },
   };

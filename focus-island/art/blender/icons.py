@@ -1,0 +1,289 @@
+"""Little things that stand for a page of the bag: python art/blender/icons.py outdir [samples] [names]
+
+Each one is a toy about one unit tall, facing -y, made of the same blocks as the town.
+"""
+import math
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+import toy
+from kit import BERRY, BLUE, BUTTER, CREAM, Kit, LAV, LEAF, MINT, OAK, PEACH, PINK, STONE, TAU, WOOD
+
+INK = '#6b5a55'
+GOLD = '#f5c95c'
+circle = lambda r, n=28, x=0, z=0: [(x + r * math.cos(i / n * TAU), z + r * math.sin(i / n * TAU)) for i in range(n)]
+
+
+def soft(w, h, r=.08, n=6, x=0, z=0):
+    out = []
+    for cx, cz, a in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 1), (-w / 2 + r, -h / 2 + r, 2), (w / 2 - r, -h / 2 + r, 3)):
+        out += [(x + cx + r * math.cos((a + i / n) * TAU / 4), z + cz + r * math.sin((a + i / n) * TAU / 4)) for i in range(n + 1)]
+    return out
+
+
+def heart(r, x=0, z=0, n=36):
+    t = (np.arange(n) + .5) / n * TAU  # never on the two sharp points, where the edge has no direction
+    return [(x + r * 16 * math.sin(a) ** 3 / 17, z + r * (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)) / 17) for a in t]
+
+
+def star(r, x=0, z=0, n=5, deep=.55):
+    out = []
+    for i in range(n * 8):
+        a = i / (n * 8) * TAU + TAU / 4
+        w = .5 + .5 * math.cos(n * (a - TAU / 4))
+        out.append((x + r * (deep + (1 - deep) * w ** 1.4) * math.cos(a), z + r * (deep + (1 - deep) * w ** 1.4) * math.sin(a)))
+    return out
+
+
+def mail(k):
+    k.box(0, 0, .16, .98, .16, .68, CREAM, r=.07)
+    k.rod([(-.42, -.1, .78), (-.02, -.11, .47), (.02, -.11, .47), (.42, -.1, .78)], .018, PEACH, ends=1)
+    with k.at(0, -.08):
+        k.plate(heart(.17, 0, .5), .06, BERRY, soft=.012)
+
+
+def camera(k):
+    k.box(0, 0, .12, .98, .34, .62, PINK, r=.1)
+    k.box(0, 0, .12, .985, .345, .2, CREAM, r=.09)
+    k.box(-.26, 0, .7, .26, .2, .12, CREAM, r=.04)
+    k.box(.28, 0, .72, .16, .16, .07, BERRY, r=.03)
+    with k.at(0, -.17, .45, tip=TAU / 4):
+        k.turned(0, 0, 0, [(.27, 0), (.27, .1), (.25, .13), (.2, .13), (.19, .08), (0, .08)], CREAM, seg=28)
+        k.turned(0, 0, 0, [(.185, .085), (.16, .11), (.09, .125), (0, .13)], '#5d7fa8', seg=24, gloss=.9)
+    k.ball(-.06, -.31, .52, .028, '#ffffff')
+
+
+def gear(k):
+    n = 8
+    o = []
+    for i in range(n * 10):
+        a = i / (n * 10) * TAU
+        w = 1 / (1 + math.exp(-9 * (math.cos(n * a) - .05)))
+        o.append(((.36 + .12 * w) * math.cos(a), .5 + (.36 + .12 * w) * math.sin(a)))
+    with k.at(0, .09):
+        k.plate(o, .2, LAV, soft=.05)
+    with k.at(0, -.1):
+        k.plate(circle(.22, x=0, z=.5), .05, CREAM, soft=.03)
+        k.plate(heart(.12, 0, .5), .08, BERRY, soft=.01)
+
+
+def alarm(k):
+    for s in (1, -1):
+        k.ball(s * .27, 0, .86, (.17, .13, .13), BUTTER)
+        k.rod([(s * .22, 0, .18), (s * .32, 0, .02)], .045, OAK)
+    with k.at(0, .14, .48, tip=TAU / 4):
+        k.turned(0, 0, 0, [(0, 0), (.36, 0), (.42, .05), (.42, .2), (.4, .26), (.35, .27), (0, .27)], MINT, seg=36)
+        k.turned(0, 0, 0, [(.345, .272), (.33, .285), (0, .287)], '#fffdf6', seg=32)
+    k.rod([(0, -.17, .48), (0, -.17, .7)], .025, INK)
+    k.rod([(0, -.17, .48), (.14, -.17, .4)], .025, INK)
+    k.ball(0, -.17, .48, .04, BERRY)
+
+
+def radio(k):
+    k.box(0, 0, .08, 1., .34, .66, PEACH, r=.12)
+    with k.at(0, -.17):
+        k.plate(circle(.21, x=-.22, z=.4), .04, CREAM, soft=.02)
+        k.plate(soft(.32, .16, .05, x=.24, z=.52), .03, '#fffaf0', soft=.01)
+        for i in range(3):
+            k.ball(.12 + i * .12, -.01, .27, .042, (BERRY, BUTTER, MINT)[i])
+    for i in range(5):
+        for j in range(5):
+            if (i - 2) ** 2 + (j - 2) ** 2 < 6:
+                k.ball(-.22 + (i - 2) * .065, -.21, .4 + (j - 2) * .065, .015, INK, seg=8)
+    k.rod([(.2, -.205, .47), (.2, -.205, .57)], .012, BERRY)
+    k.rod([(.34, .04, .7), (.5, .04, 1.04)], .016, STONE)
+    k.ball(.5, .04, 1.05, .035, BERRY)
+
+
+def idcard(k):
+    k.box(0, 0, .12, 1.02, .07, .7, '#ffd9e2', r=.034)
+    with k.at(0, -.035):
+        k.plate(soft(.96, .13, .05, z=.72), .02, BERRY, soft=.008)
+        k.plate(soft(.3, .36, .07, x=-.27, z=.42), .025, BLUE, soft=.01)
+        k.plate(circle(.095, x=-.27, z=.42), .05, '#f7b27a', soft=.03)
+        k.plate([(-.36, .47), (-.33, .56), (-.28, .5)], .05, '#f7b27a', soft=.01)
+        k.plate([(-.18, .47), (-.21, .56), (-.26, .5)], .05, '#f7b27a', soft=.01)
+        for i, w in enumerate((.42, .34, .38)):
+            k.plate(soft(w, .055, .025, x=-.03 + w / 2, z=.53 - i * .12), .02, INK if i == 0 else '#e9b2c0', soft=.006)
+
+
+def shell(k):
+    n = 9
+    for i in range(n):
+        a = (i / (n - 1) - .5) * 2.35
+        r = .74 - .06 * abs(i - 4) / 4
+        x, z = math.sin(a), math.cos(a)
+        k.rod([(x * r * t, -.05 * math.sin(math.pi * t) - .03, .16 + z * r * t) for t in np.linspace(0, 1, 9)], [.025 + .1 * t for t in np.linspace(0, 1, 9)], ('#fcc3b2', '#fbd9c0')[i % 2], sides=10, ends=2)
+    k.box(0, -.02, .06, .36, .16, .14, '#f7a99a', r=.06)
+    k.ball(.0, -.17, .16, .085, '#fffaf2', gloss=.8)
+
+
+def stall(k):
+    k.box(0, .02, .04, .9, .4, .34, '#fffaf0', r=.05)
+    k.box(0, .02, .36, .98, .46, .07, WOOD, r=.03)
+    for s in (1, -1):
+        k.rod([(s * .42, -.1, .4), (s * .42, -.1, .82)], .028, WOOD)
+        k.rod([(s * .42, .16, .4), (s * .42, .16, .98)], .028, WOOD)
+    k.awning(0, .82, 1.06, out=.5, drop=.2, c=BERRY, y=.22)
+    for i, c in enumerate((BUTTER, PINK, MINT)):
+        k.ball(-.26 + i * .26, -.06, .49, .085, c)
+
+
+def shovel(k):
+    k.turned(.2, .05, .02, [(0, 0), (.17, 0), (.22, .24), (.25, .26), (.25, .32), (.2, .32), (.19, .28), (0, .28)], '#ee9b7d', seg=24)
+    k.ball(.2, .05, .29, (.19, .19, .05), '#9a6b4f')
+    k.rod([(.2, .05, .3), (.2, .04, .56)], .025, LEAF)
+    for s in (1, -1):
+        k.ball(.2 + s * .11, .02, .5 + s * .03, (.12, .05, .07), LEAF)
+    for i in range(6):
+        a = i / 6 * TAU
+        k.ball(.2 + math.cos(a) * .1, 0, .68 + math.sin(a) * .1, (.075, .05, .075), PINK)
+    k.ball(.2, -.04, .68, .06, BUTTER)
+    with k.at(-.24, -.06, .02, lean=-.2):
+        k.plate([(0, 0), (.12, .1), (.14, .3), (.1, .36), (-.1, .36), (-.14, .3), (-.12, .1)], .06, '#c7d6e2', soft=.025)
+        k.rod([(0, -.03, .34), (0, -.03, .62)], .03, STONE)
+        k.rod([(0, -.03, .58), (0, -.03, .88)], .055, BERRY)
+
+
+def basket(k):
+    k.turned(0, 0, .04, [(0, 0), (.3, 0), (.36, .1), (.42, .36), (.46, .4), (.44, .45), (.38, .42), (.3, .34), (0, .34)], WOOD, seg=30)
+    for z, r in ((.14, .365), (.24, .395), (.34, .42)):
+        k.rod([(math.cos(i / 32 * TAU) * r, math.sin(i / 32 * TAU) * r, z) for i in range(33)], .018, OAK, ends=1)
+    k.rod([(.42 * math.cos(a), 0, .46 + .46 * math.sin(a)) for a in np.linspace(0, math.pi, 17)], .035, OAK)
+    for x, y, z, r, c in ((-.18, -.1, .5, .15, BERRY), (.14, -.14, .48, .13, BUTTER), (.02, .12, .55, .15, PEACH), (.24, .08, .5, .11, MINT)):
+        k.ball(x, y, z, r, c)
+    k.ball(-.15, -.12, .66, (.06, .03, .04), LEAF)
+
+
+def book(k, cover, mark):
+    k.box(0, 0, .06, .74, .2, .92, cover, r=.045)
+    k.box(.04, 0, .09, .7, .15, .86, '#fffaf0', r=.02)
+    k.box(-.35, 0, .06, .08, .215, .92, mark, r=.035)
+
+
+def notebook(k):
+    book(k, MINT, '#7fc3a6')
+    with k.at(.03, -.1):
+        k.plate(soft(.5, .6, .05, z=.54), .02, '#fffaf0', soft=.008)
+        for i in range(3):
+            z = .7 - i * .17
+            k.plate(soft(.1, .1, .025, x=-.13, z=z), .035, (BERRY, BUTTER, '#e9e2d6')[i], soft=.01)
+            k.plate(soft(.22, .04, .018, x=.09, z=z), .03, '#cbbfb2', soft=.006)
+
+
+def diary(k):
+    book(k, LAV, '#b5a2e3')
+    with k.at(.03, -.1):
+        k.plate(heart(.21, 0, .55), .06, BERRY, soft=.012)
+
+
+def passport(k):
+    k.box(0, 0, .06, .7, .11, .94, '#7fa9d6', r=.045)
+    k.box(.03, .0, .09, .68, .08, .88, '#fffaf0', r=.02)
+    with k.at(0, -.055):
+        k.plate(circle(.2, x=0, z=.62), .025, GOLD, soft=.01)
+        k.plate(star(.14, 0, .62), .045, '#fff3cf', soft=.012)
+        k.plate(soft(.4, .055, .025, z=.3), .025, GOLD, soft=.008)
+        k.plate(soft(.26, .045, .02, z=.2), .025, GOLD, soft=.008)
+
+
+def calendar(k):
+    k.box(0, 0, .08, .9, .16, .82, '#fffaf0', r=.06)
+    k.box(0, -.01, .68, .905, .17, .23, BERRY, r=.06)
+    for x in (-.24, .24):
+        k.rod([(x, -.04, .84), (x, -.04, 1.)], .035, STONE)
+    with k.at(0, -.08):
+        for i in range(4):
+            for j in range(3):
+                on = (i, j) in ((1, 0), (2, 0), (0, 1), (2, 1))
+                k.plate(soft(.13, .11, .035, x=-.27 + i * .18, z=.56 - j * .16), .03, PINK if on else '#efe7db', soft=.01)
+        k.plate(heart(.09, .27, .24), .05, BERRY, soft=.006)
+
+
+def postcard(k):
+    with k.at(0, .05, 0, lean=.1):
+        k.box(0, .03, .16, .96, .05, .68, '#fffaf0', r=.024)
+        with k.at(0, .005):
+            k.plate(soft(.86, .58, .04, z=.5), .02, BLUE, soft=.008)
+            k.plate([(-.43, .21), (.43, .21), (.43, .36), (.2, .4), (0, .33), (-.22, .38), (-.43, .33)], .03, '#a9dfd2', soft=.008)
+            k.plate([(-.2, .34), (.3, .34), (.24, .42), (.05, .47), (-.12, .42)], .04, '#a9d483', soft=.012)
+            k.plate(circle(.075, x=-.24, z=.62), .035, BUTTER, soft=.02)
+        k.rod([(.06, -.04, .44), (.09, -.04, .62)], .02, OAK)
+        for a in (-.9, -.2, .5, 1.2):
+            k.ball(.09 + math.sin(a) * .08, -.05, .63 + math.cos(a) * .03, (.075, .025, .03), LEAF)
+
+
+def paper(k):
+    k.box(0, 0, .06, .84, .12, .94, '#fdf6e6', r=.04)
+    with k.at(0, -.06):
+        k.plate(soft(.7, .12, .03, z=.88), .02, INK, soft=.006)
+        k.plate(soft(.34, .28, .04, x=-.18, z=.62), .02, MINT, soft=.008)
+        k.plate(circle(.085, x=-.18, z=.6), .04, '#f7b27a', soft=.03)
+        for i in range(3):
+            k.plate(soft(.28, .04, .018, x=.2, z=.72 - i * .1), .02, '#c9bcae', soft=.006)
+        for i in range(4):
+            k.plate(soft(.66, .04, .018, z=.4 - i * .09), .02, '#d8ccbe', soft=.006)
+
+
+def jar(k):
+    k.turned(0, 0, .03, [(0, 0), (.3, 0), (.36, .06), (.37, .3), (.36, .56), (.28, .68), (.27, .72), (0, .72)], '#cfeaf4', seg=30, gloss=.95)
+    k.turned(0, 0, .73, [(0, 0), (.29, 0), (.3, .04), (.3, .14), (.26, .18), (0, .18)], WOOD, seg=28)
+    k.rod([(math.cos(i / 24 * TAU) * .3, math.sin(i / 24 * TAU) * .3, .71) for i in range(25)], .028, BERRY, ends=1)
+    with k.at(0, -.36):
+        k.plate(soft(.36, .28, .05, z=.38), .03, '#fffaf0', soft=.01)
+        k.plate(star(.1, 0, .38), .05, GOLD, soft=.015)
+
+
+def album(k):
+    book(k, PEACH, '#f3a985')
+    with k.at(.03, -.1):
+        k.plate(soft(.46, .42, .03, z=.56), .025, '#fffdf6', soft=.008)
+        k.plate(soft(.38, .29, .02, z=.59), .035, BLUE, soft=.006)
+        k.plate([(-.16, .46), (.19, .46), (.19, .53), (.05, .62), (-.06, .54), (-.16, .58)], .045, LEAF, soft=.008)
+        k.plate(circle(.04, x=.1, z=.67), .045, BUTTER, soft=.01)
+
+
+def screen(k):
+    k.box(0, 0, .22, 1.04, .1, .7, '#8fb9dc', r=.05)
+    with k.at(0, -.05):
+        k.plate(soft(.92, .58, .05, z=.57), .015, '#dff1fb', soft=.006)
+        for sx in (1, -1):
+            for sz in (1, -1):
+                x, z = sx * .33, .57 + sz * .18
+                k.rod([(x - sx * .12, -.03, z), (x, -.03, z), (x, -.03, z - sz * .12)], .028, BERRY, ends=1)
+    k.box(0, .02, .02, .44, .24, .05, STONE, r=.02)
+    k.box(0, .03, .05, .12, .08, .2, STONE, r=.02)
+
+
+def saver(k):
+    k.box(0, 0, .06, .92, .5, .5, WOOD, r=.05)
+    k.box(0, 0, .52, .98, .55, .26, OAK, r=.12)
+    for x in (-.32, .32):
+        k.box(x, -.01, .05, .08, .56, .72, GOLD, r=.03)
+    with k.at(0, -.27):
+        k.plate(soft(.22, .24, .06, z=.52), .05, GOLD, soft=.02)
+        k.plate(circle(.045, x=0, z=.54), .07, INK, soft=.01)
+
+
+ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+
+if __name__ == '__main__':
+    out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40
+    only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+    os.makedirs(out, exist_ok=True)
+    for f in ICONS:
+        if only and f.__name__ not in only:
+            continue
+        toy.reset()
+        k = Kit(3)
+        f(k)
+        o = toy.add(f.__name__, k.build(f.__name__, 24))
+        o.rotation_euler = (0, 0, math.radians(-20))
+        toy.studio(192, 192, samples)
+        for l in ('Key', 'Fill', 'Rim'):
+            bpy.data.objects[l].data.energy *= .7
+        bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value = .86
+        toy.shoot(os.path.join(out, f'{f.__name__}.png'), (0, -8, 3.3), (0, 0, .5), ortho=1.42)
+    print('icons', len(ICONS))

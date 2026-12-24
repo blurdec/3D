@@ -31,6 +31,11 @@ export interface Stage {
   edges: (top: Shade, foot: Shade) => void;
   /** The graphics card lost everything and got it back. */
   revived: () => void;
+  /** Is this where stroking starts? If so, `stroke` hears how far the finger has moved, until it lifts. */
+  touching: (ray: THREE.Ray) => boolean;
+  stroke: (length: number, over: boolean) => void;
+  /** A picture of the part of the screen inside `box`, `wide` dots across. */
+  snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** Called with the line of sight when someone taps. Say true when something was there. */
   tap: (ray: THREE.Ray) => boolean;
   /** How high the camera must stay at a place, so it never ends up inside a hill or a building. */
@@ -124,6 +129,25 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   /** Double tap the ground to go there. Double tap again to see everything. */
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2), sight = (e: MouseEvent): THREE.Ray => { ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera); return ray.ray; };
   let down: PointerEvent | undefined, hit = false;
+  /* A finger that lands on the head strokes it instead of turning the view. This listens before the controls do. */
+  let hand: { id: number; first: PointerEvent; x: number; y: number; far: number } | undefined, relay = false;
+  const letGo = (): void => { hand = undefined; if (!glide?.isActive()) controls.enabled = true; };
+  canvas.addEventListener('pointerdown', (e) => {
+    if (relay) return;
+    if (hand) {
+      // A second finger wants to zoom, so hand both of them over.
+      const { first, x, y } = hand; if (hand.far > 0) me.stroke(hand.far, true); letGo(); relay = true;
+      canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId: first.pointerId, pointerType: first.pointerType, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: 1, bubbles: true })); relay = false;
+      return;
+    }
+    if (e.isPrimary && e.button === 0 && controls.enabled && me.touching(sight(e))) { hand = { id: e.pointerId, first: e, x: e.clientX, y: e.clientY, far: 0 }; controls.enabled = false; canvas.setPointerCapture(e.pointerId); }
+  }, { capture: true });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!hand || e.pointerId !== hand.id) return;
+    hand.far += Math.hypot(e.clientX - hand.x, e.clientY - hand.y); hand.x = e.clientX; hand.y = e.clientY;
+    if (hand.far > 7) me.stroke(hand.far, false);
+  });
+  for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, (e) => { if (hand?.id === e.pointerId) { if (hand.far > 7) me.stroke(hand.far, true); letGo(); } });
   canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary ? e : undefined; });
   canvas.addEventListener('pointerup', (e) => { if (down && e.isPrimary && e.timeStamp - down.timeStamp < 400 && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 7) hit = me.tap(sight(e)); });
   canvas.addEventListener('dblclick', (e) => {
@@ -131,6 +155,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, zoomed = camera.position.distanceTo(at) < far * 0.55;
     if (zoomed || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
   });
+  let left = 0, top = 0;
   function layout(): void {
     W = innerWidth; H = innerHeight;
     const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
@@ -139,7 +164,8 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     freeW = W - x0; freeH = y1 - y0;
     camera.fov = freeW < freeH ? 44 : 36;
     camera.aspect = W / H;
-    camera.setViewOffset(W, H, W / 2 - (x0 + freeW / 2), H / 2 - (y0 + freeH / 2), W, H);
+    left = W / 2 - (x0 + freeW / 2); top = H / 2 - (y0 + freeH / 2);
+    camera.setViewOffset(W, H, left, top, W, H);
     camera.updateProjectionMatrix();
     renderer.setSize(W, H, false); told = false; rest = 0;
     aim(false, true);
@@ -214,7 +240,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('webglcontextrestored', () => { me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false, easy: false, revived: () => {}, edges: () => {},
+    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {},
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     get held() { return held; },
     get near() { return near && !visiting; },
@@ -229,6 +255,17 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     },
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
+    snap(box, wide) {
+      const out = document.createElement('canvas'), ratio = renderer.getPixelRatio();
+      out.width = wide; out.height = Math.round((box.height / box.width) * wide);
+      // Drawn anew at the size of the picture, so a small phone still makes a sharp one. The screen is put back before anyone sees it.
+      camera.setViewOffset(W, H, left + box.x, top + box.y, box.width, box.height); camera.updateProjectionMatrix();
+      renderer.setPixelRatio(1); renderer.setSize(out.width, out.height, false);
+      renderer.render(scene, camera); out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height);
+      camera.setViewOffset(W, H, left, top, W, H); camera.updateProjectionMatrix();
+      renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(scene, camera);
+      return out;
+    },
     touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },
     each(fn) { work.push(fn); },
   };

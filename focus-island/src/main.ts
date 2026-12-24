@@ -3,17 +3,20 @@ import '@fontsource/mitr/thai-500.css';
 import '@fontsource/mitr/latin-400.css';
 import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
+import { awake } from './awake';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { hear, sources } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
-import { bondOf, companion, nameOfPal, NAMES, neighbours, sizeOf, together, wearing, WEARS } from './pal';
+import { bondOf, companion, nameOfPal, neighbours, sizeOf, together, wearing, WEARS } from './pal';
 import type { Species } from './card';
-import { debug, empty, KEY, load, store, type Save } from './save';
-import { dayKey, daysOf, long, note } from './stats';
-import { begin, drop, due, finish, hold, left, progress, resume, settle, type Phase, type Timer } from './timer';
+import { holdOn, offline } from './offline';
+import { debug, empty, KEY, load, setAside, store, type Save } from './save';
+import { dayKey, daysOf, note } from './stats';
+import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
+import { lines, PURRS, temperOf } from './temper';
 import { $ } from './ui/dom';
 import { paintClock, paintNext, paintPanel, task } from './ui/panel';
 import { setupStats } from './ui/stats';
@@ -35,7 +38,11 @@ let save = opening;
 let world: World | undefined;
 let warned = false;
 
-const lengthOf = (phase: Phase): number => (debug ? 5000 : save.settings[phase] * 60_000);
+/** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
+const MINUTE = debug ? 200 : 60_000;
+const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : save.settings[phase] * 60_000);
+const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, true) : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const stay = awake();
 const beat = pulse(tick);
 
 function set(next: Save): void {
@@ -81,6 +88,7 @@ function paint(): void {
   paintSounds();
   playSounds();
   beat(timer.status === 'running');
+  stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
 }
 
 function tick(): void {
@@ -95,7 +103,9 @@ function tick(): void {
 
 function complete(ended: Timer, now: number): void {
   stir();
-  const before = save, focus = ended.phase === 'focus', timer = finish(ended), gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
+  const before = save, focus = ended.phase === 'focus', ready = finish(ended),
+    // The next round starts by itself only for someone who is still there, and never after the long break.
+    auto = save.settings.auto && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
   if (!focus) commit({ timer });
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
@@ -108,7 +118,7 @@ function complete(ended: Timer, now: number): void {
 
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
 /** Who lives on the island now, how big the companion has grown, and what it wears. */
-function company(): Company { const who = companion(save.pals), b = bond(save); return { who, wear: wearing(save.pals, who, b.gifts), size: sizeOf(b), neighbours: neighbours(save.pals) }; }
+function company(): Company { const who = companion(save.pals), b = bond(save); return { who, wear: wearing(save.pals, who, b.gifts), size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) }; }
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
   const a = bond(before), b = bond(save), gift = b.gifts.at(-1);
@@ -129,13 +139,14 @@ function award(ended: number, minutes: number, timer: Timer): string {
 $('go').onclick = () => {
   const { timer } = save, now = Date.now();
   hide();
-  commit({ timer: timer.status === 'running' ? hold(timer, now) : timer.status === 'paused' ? resume(timer, now) : begin(timer, save.settings[timer.phase], lengthOf(timer.phase), now) });
+  commit({ timer: timer.status === 'running' ? hold(timer, now) : timer.status === 'paused' ? resume(timer, now) : start(timer, now) });
 };
 $('drop').onclick = () => {
-  const before = save.timer;
+  const before = save.timer, now = Date.now(), whole = before.phase === 'focus' && before.up ? wrap(before, now, MINUTE) : undefined;
+  if (whole) { complete(whole, now); return; }
   commit({ timer: drop(before) });
   // The round is just an end time, so taking the cancel back puts it exactly where it would be.
-  if (before.phase === 'focus') toast('ยกเลิกรอบนี้แล้ว', { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
+  if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ` : 'ยกเลิกรอบนี้แล้ว', { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
 };
 task.oninput = () => commit({ task: task.value });
 task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); };
@@ -205,6 +216,9 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) wake
 
 paint();
 wake();
+if (!debug) setAside(Date.now());
+if (!debug && save.rounds) holdOn();
+offline();
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -214,14 +228,15 @@ const HELLO: Record<Species, readonly string[]> = {
 /** What an animal says: the companion something about right now, the others something of their own. */
 function talk(who: Species): string {
   if (who !== companion(save.pals)) { const h = HELLO[who]; return h[(said = said + 1) % h.length]!; }
-  const { timer, log } = save, now = Date.now(), min = Math.ceil(left(timer, now) / 60_000), today = daysOf(log)[dayKey(now)]?.minutes ?? 0, b = bond(save);
-  const lines = timer.phase !== 'focus' ? ['ลุกไปยืดเส้นก่อนนะ', 'ดื่มน้ำหรือยัง', 'มองไกลๆ พักสายตาหน่อย']
-    : timer.status === 'running' ? [min > 1 ? `อีก ${min} นาที ไหวอยู่แล้ว` : 'ใกล้ครบแล้ว สู้ๆ', 'เราอ่านเป็นเพื่อนนะ', 'ต้นไม้กำลังโตเลย']
-    : timer.status === 'paused' ? ['เรารออยู่ตรงนี้นะ', 'พร้อมแล้วกดทำต่อได้เลย']
-    : [today ? `วันนี้โฟกัสไป ${today} นาทีแล้ว เก่งมาก` : 'วันนี้เริ่มสักรอบไหม', 'พร้อมเมื่อไหร่กดเริ่มได้เลย', b.minutes ? `เราอยู่ด้วยกันมา ${long(b.minutes)}แล้วนะ` : `เรา${NAMES[who] === nameOfPal(save.pals) ? 'ชื่อ' : 'ได้ชื่อใหม่ว่า'}${nameOfPal(save.pals)} ยินดีที่ได้รู้จัก`];
-  return lines[(said = said + 1) % lines.length]!;
+  const { timer, log, things, pals } = save, now = Date.now(), all = lines({
+    timer, phase: timer.phase, minutes: timer.up ? Math.floor(passed(timer, now) / 60_000) : Math.ceil(left(timer, now) / 60_000),
+    today: daysOf(log)[dayKey(now)]?.minutes ?? 0, together: bond(save).minutes, hour: hour(), things, pals, who, now,
+  });
+  return all[(said = said + 1) % all.length]!;
 }
 let said = -1;
+/** What the companion says after being stroked. */
+const purr = (): string => { const all = PURRS[temperOf(save.things, companion(save.pals))]; return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(save.pals) : p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
 const paintPlaces = setupPlaces(() => save.rounds, (p) => { if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals));
 
@@ -231,12 +246,12 @@ $('look').onclick = () => see(!save.near);
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', save.near ? '#i-island' : '#i-paw'); }
 
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
-const growth = (): number => (save.timer.phase === 'focus' ? progress(save.timer, Date.now()) : 1);
+const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, talk, visited: tell,
+    growth, hour, talk, purr, visited: tell,
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,

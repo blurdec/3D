@@ -8,17 +8,19 @@ import { earn, type Island } from './island';
 import { readPals, type Pals } from './pal';
 import { minutes, parse, readSubjects, type Entry, type Save, type Subject } from './save';
 import { dayKey } from './stats';
+import { fits, type Thing } from './things';
 
 export interface Me { id: string; created: number; name: string; card: Card; slug: string | null }
 export interface Prefs { focus: number; short: number; long: number; subjects: readonly Subject[]; pals: Pals }
 /** What is remembered about the account between calls. */
-export interface Account { user: Me; cursor: number; rev: number; /** Rounds of the island it holds. */ isle: number; saved: number; /** The settings both sides agreed on. Nothing before the first call. */ prefs: Prefs | null }
+export interface Account { user: Me; cursor: number; rev: number; /** Rounds of the island it holds. */ isle: number; saved: number; /** The settings both sides agreed on. Nothing before the first call. */ prefs: Prefs | null; /** How far the small things have been read. */ seen?: number }
 export const joined = (user: Me): Account => ({ user, cursor: 0, rev: -1, isle: -1, saved: -1, prefs: null });
 
 type Row = readonly [at: number, min: number, sub: string, vague: number];
-export interface Ask { cursor: number; rev: number; saved: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number])[]; island?: Island; prefs?: Prefs }
-export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown }
-const PAGE = 3000;
+type Note = readonly [name: string, value: unknown, t: number];
+export interface Ask { cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number])[]; island?: Island; prefs?: Prefs; things?: Note[] }
+export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown; things?: readonly Note[]; seen?: number }
+const PAGE = 3000, NOTES = 400;
 
 const prefsOf = (s: Save): Prefs => ({ focus: s.settings.focus, short: s.settings.short, long: s.settings.long, subjects: s.subjects, pals: s.pals });
 const readPrefs = (v: unknown): Prefs => { const p = (v ?? {}) as Record<string, unknown>; return { focus: minutes('focus', p.focus), short: minutes('short', p.short), long: minutes('long', p.long), subjects: readSubjects(p.subjects), pals: readPals(p.pals) }; };
@@ -26,13 +28,14 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 
 /** What this browser has that the account lacks. The very first call only listens. */
 export function ask(save: Save, a: Account): Ask {
-  const base: Ask = { cursor: a.cursor, rev: a.rev, saved: a.saved };
+  const base: Ask = { cursor: a.cursor, rev: a.rev, saved: a.saved, seen: a.seen ?? 0 };
   if (!a.prefs) return base;
   const rounds = save.log.filter((e) => !e.up).slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0] as const), prefs = prefsOf(save);
-  return { ...base, ...(rounds.length && { rounds }), ...(save.rounds > a.isle && { island: { seed: save.seed, rounds: save.rounds, items: save.items } }), ...(!same(prefs, a.prefs) && { prefs }) };
+  const things = Object.entries(save.things).filter(([, x]) => !x.up).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
+  return { ...base, ...(rounds.length && { rounds }), ...(save.rounds > a.isle && { island: { seed: save.seed, rounds: save.rounds, items: save.items } }), ...(!same(prefs, a.prefs) && { prefs }), ...(things.length && { things }) };
 }
 /** True when there is something to send. */
-export const behind = (save: Save, a: Account): boolean => Object.keys(ask(save, a)).length > 3 || !a.prefs;
+export const behind = (save: Save, a: Account): boolean => { const q = ask(save, a); return !!(q.rounds ?? q.island ?? q.prefs ?? q.things) || !a.prefs; };
 
 /** For each value, whoever changed it since `base` is right. When both did, this browser is. */
 const pick = <T>(base: T, mine: T, theirs: T): T => (same(base, mine) ? theirs : mine);
@@ -70,8 +73,13 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   // Rounds from another device earn their things here, in the same way.
   while (island.rounds < next.length) island = earn(island).island;
 
+  /* What was sent has arrived, unless it changed again meanwhile. What came back is right, unless something newer waits here. */
+  const things: Record<string, Thing> = { ...save.things }, told = new Map(sent.things?.map(([k, , t]) => [k, t]));
+  for (const [k, t] of told) if (things[k]?.t === t) things[k] = { v: things[k].v, t, up: true };
+  for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || x.up || t >= x.t)) things[k] = { v, t, up: true }; }
+
   return {
-    save: { ...save, seed: island.seed, rounds: island.rounds, items: island.items, log: next, subjects: prefs.subjects, pals: prefs.pals, subject: prefs.subjects.some((s) => s.id === subject && !s.gone) ? subject : '', settings: { ...save.settings, focus: prefs.focus, short: prefs.short, long: prefs.long } },
-    account: { user: r.user, cursor: r.cursor, rev: r.rev, isle: r.isle, saved: r.saved, prefs: theirs },
+    save: { ...save, things, seed: island.seed, rounds: island.rounds, items: island.items, log: next, subjects: prefs.subjects, pals: prefs.pals, subject: prefs.subjects.some((s) => s.id === subject && !s.gone) ? subject : '', settings: { ...save.settings, focus: prefs.focus, short: prefs.short, long: prefs.long } },
+    account: { user: r.user, cursor: r.cursor, rev: r.rev, isle: r.isle, saved: r.saved, prefs: theirs, seen: r.seen ?? a.seen ?? 0 },
   };
 }

@@ -462,3 +462,9 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
   *, ::before, ::after { transition-duration: 1ms !important; }
 }
 @media (max-width: 359px) { .tool { width: 38px; } }
+
+/* ---- companion: stroking and birthday ---- */
+.love { position: fixed; left: 0; top: 0; width: 20px; height: 18px; pointer-events: none; background: #f58fa8; clip-path: path("M10 18C4 13 0 9.500 0 5.500 0 2.500 2.300 0 5.200 0 7.200 0 9 1 10 2.800 11 1 12.800 0 14.800 0 17.700 0 20 2.500 20 5.500 20 9.500 16 13 10 18Z"); animation: love 1300ms var(--out) forwards; }
+@keyframes love { from { opacity: 0; transform: translate(-50%, 0) scale(.7); } 20% { opacity: 1; } to { opacity: 0; transform: translate(calc(-50% + var(--drift)), -78px) scale(1.05); } }
+.born { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.born select { font: inherit; font-size: 16px; color: inherit; min-width: 0; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--dash); border-radius: 14px; background: #fff; }

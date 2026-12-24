@@ -1,5 +1,5 @@
 import { nextUnlock } from '../island';
-import { CYCLE, left, type Phase, type Timer } from '../timer';
+import { CYCLE, left, passed, type Phase, type Timer } from '../timer';
 import { $, say } from './dom';
 
 export const NAME: Record<Phase, string> = { focus: 'โฟกัส', short: 'พักสั้น', long: 'พักยาว' };
@@ -12,11 +12,11 @@ for (let i = 0; i < CYCLE; i++) { const li = document.createElement('li'); cycle
 const digits = Array.from({ length: 6 }, () => clock.appendChild(document.createElement('span')));
 
 export function paintClock(t: Timer, now: number, idle: number): void {
-  const s = Math.ceil((t.status === 'idle' ? idle : left(t, now)) / 1000);
+  const up = t.up && t.status !== 'idle', s = up ? Math.floor(passed(t, now) / 1000) : Math.ceil((t.status === 'idle' ? idle : left(t, now)) / 1000);
   const text = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   digits.forEach((d, i) => say(d, text[i] ?? ''));
   clock.classList.toggle('long', text.length > 5);
-  const words = `เหลือ ${Math.floor(s / 60)} นาที ${s % 60} วินาที`;
+  const words = `${up ? 'ผ่านไป' : 'เหลือ'} ${Math.floor(s / 60)} นาที ${s % 60} วินาที`;
   if (clock.ariaLabel !== words) clock.ariaLabel = words;
   const title = t.status === 'idle' ? 'Focus Island' : `${text} ${NAME[t.phase]}${t.status === 'paused' ? ' (หยุดอยู่)' : ''} · Focus Island`;
   if (document.title !== title) document.title = title;
@@ -33,7 +33,7 @@ export function paintPanel(t: Timer): void {
   $('go-icon').setAttribute('href', running ? '#i-pause' : '#i-play');
   go.classList.toggle('main', !running);
   stop.hidden = !rest && t.status === 'idle';
-  say(stop, rest ? 'ข้ามพัก' : 'ยกเลิก');
+  say(stop, rest ? 'ข้ามพัก' : t.up ? 'จบรอบ' : 'ยกเลิก');
 }
 
 /** What the next rounds lead to. */

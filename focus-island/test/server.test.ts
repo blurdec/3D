@@ -138,6 +138,31 @@ describe('keeping devices alike', () => {
     expect(await send({ focus: 40 }, 1)).toMatchObject({ saved: 2, prefs: { focus: 40 } });
     expect((await send(undefined, 2)).prefs).toBeUndefined();
   });
+  test('the newest of each small thing stays, and is told once', async () => {
+    const { cookie } = await signIn(), send = async (things: unknown, seen = 0) => (await call('POST', '/sync', { things, seen }, cookie)).body;
+    const a = await send([['goal:day', 60, 1000], ['read:x', { a: 'ก"\'' }, 1000]]);
+    expect(a.things).toEqual([['goal:day', 60, 1000], ['read:x', { a: 'ก"\'' }, 1000]]);
+    expect((await send([['goal:day', 50, 999]], a.seen as number)).things).toEqual([]);
+    const b = await send([['goal:day', 90, 2000]], a.seen as number);
+    expect(b.things).toEqual([['goal:day', 90, 2000]]);
+    expect((await send([['goal:day', null, 3000]], b.seen as number)).things).toEqual([['goal:day', null, 3000]]);
+    // Someone else's are never told, and a page from before them hears nothing of them.
+    const other = await signIn({ sub: '1002' });
+    expect((await call('POST', '/sync', { seen: 0 }, other.cookie)).body.things).toEqual([]);
+    expect((await call('POST', '/sync', {}, cookie)).body.things).toBeUndefined();
+  });
+  test('small things that cannot be right are left out, and a fast clock is held back', async () => {
+    const { cookie } = await signIn(), odd = [['b b', 1, 5], ['a', 'x'.repeat(4001), 5], ['c', 1, 'x'], 7, ['d', 1, -5], ['ok', 1, 9e15]];
+    const { things } = (await call('POST', '/sync', { things: odd, seen: 0 }, cookie)).body;
+    expect(things.map((t: unknown[]) => t[0])).toEqual(['ok']); expect(things[0][2]).toBeLessThan(Date.now() + 400_000);
+    expect((await call('POST', '/sync', { things: Array(401).fill(['a', 1, 1]) }, cookie)).status).toBe(413);
+  });
+  test('two devices writing at the same moment lose nothing', async () => {
+    const { cookie } = await signIn();
+    await Promise.all(Array.from({ length: 6 }, (_, d) => call('POST', '/sync', { things: Array.from({ length: 30 }, (_, i) => [`d${d}:${i}`, i, 1000 + i]), seen: 0 }, cookie)));
+    const all = (await call('POST', '/sync', { seen: 0 }, cookie)).body;
+    expect(all.things.length).toBe(180); expect(all.seen).toBeGreaterThanOrEqual(180);
+  });
   test('people never see each other', async () => {
     const a = await signIn(), b = await signIn({ sub: '2002', given_name: 'ส้ม' });
     await call('POST', '/sync', { rounds: [round(1)], island: { rounds: 9 } }, a.cookie);

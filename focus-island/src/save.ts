@@ -1,17 +1,24 @@
 import { KINDS, MOST, type Island, type Item, type Kind } from './island';
 import { nobody, readPals, type Pals } from './pal';
 import { BEATS, LAYERS, type Beat, type Layer, type Sound } from './sound';
-import { daysOf } from './stats';
-import { CYCLE, fresh, type Phase, type Timer } from './timer';
+import { dayKey, daysOf } from './stats';
+import { readThings, type Things } from './things';
+import { CYCLE, fresh, LONGEST, type Phase, type Timer } from './timer';
 
-export interface Settings { focus: number; short: number; long: number; muted: boolean; sound: Sound }
+export interface Settings {
+  focus: number; short: number; long: number; muted: boolean; sound: Sound;
+  /** Count up instead of down while focusing. */ up: boolean;
+  /** Start the next round by itself. */ auto: boolean;
+  /** Keep the screen on during focus. */ awake: boolean;
+  /** Tell when a round ends while the page is out of sight. */ nudge: boolean;
+}
 /** What was done on one day. */
 export interface Day { minutes: number; rounds: number }
 /** One finished focus round: when it ended, how long it was, and for which subject. */
 export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true; /** The account has it. */ up?: true }
 /** Something to study. One that was removed stays, so old rounds keep their name. */
 export interface Subject { id: string; name: string; tone: number; gone?: true }
-export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string; pals: Pals; /** Stay close to the companion, or see the whole island. */ near: boolean }
+export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string; pals: Pals; /** Stay close to the companion, or see the whole island. */ near: boolean; /** Everything small: goals, birthdays, letters that were read. */ things: Things }
 
 /** Shortest, longest and usual minutes for each kind of round. */
 export const RANGE: Record<Phase, readonly [min: number, max: number, usual: number]> = {
@@ -33,7 +40,7 @@ function readTimer(v: unknown): Timer {
   const phase: Phase = t.phase === 'short' || t.phase === 'long' ? t.phase : 'focus';
   const cycle = Math.floor(num(t.cycle, 0, CYCLE, 0)), length = num(t.length, 0, whole, 0), endsAt = num(t.endsAt, 0, whole, 0);
   const busy = (t.status === 'running' || t.status === 'paused') && length > 0 && endsAt > 0;
-  return { ...base, phase, cycle, length, endsAt, minutes: num(t.minutes, 0, 120, 0), held: num(t.held, 0, length, 0), status: busy ? (t.status as Timer['status']) : 'idle' };
+  return { ...base, phase, cycle, length, endsAt, minutes: num(t.minutes, 0, LONGEST, 0), held: num(t.held, 0, length, 0), status: busy ? (t.status as Timer['status']) : 'idle', ...(t.up === true && { up: true as const }) };
 }
 
 function readItem(v: unknown): Item[] {
@@ -92,13 +99,33 @@ export function parse(raw: string | null): Save {
     timer: readTimer(v.timer),
     pals: v.pals ? readPals(v.pals) : nobody(),
     near: v.near !== false,
-    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound) },
+    things: readThings(v.things),
+    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound), up: s.up === true, auto: s.auto === true, awake: s.awake !== false, nudge: s.nudge === true },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
   };
 }
 export const empty = (): Save => parse(null);
 
-export function load(key = KEY): Save { try { return parse(localStorage.getItem(key)); } catch { return empty(); } }
+/** A copy from an earlier day, in case the save itself is ever unreadable. */
+const SPARE = `${KEY}:spare`;
+const sound = (raw: string | null): boolean => { try { return !!raw && typeof (JSON.parse(raw) as { rounds?: unknown } | null)?.rounds === 'number'; } catch { return false; } };
+export function load(key = KEY): Save {
+  try {
+    const raw = localStorage.getItem(key);
+    if (key === KEY && raw !== null && !sound(raw)) { const spare = localStorage.getItem(SPARE); if (sound(spare)) return parse(spare); }
+    return parse(raw);
+  } catch { return empty(); }
+}
+/** The copy belongs to whoever was here. */
+export function dropSpare(): void { try { localStorage.removeItem(SPARE); localStorage.removeItem(`${SPARE}:day`); } catch { /* nothing was kept */ } }
+/** Once a day, put yesterday's save aside. One with less in it never replaces one with more. */
+export function setAside(now: number): void {
+  try {
+    const raw = localStorage.getItem(KEY), old = localStorage.getItem(SPARE), day = dayKey(now), had = localStorage.getItem(`${SPARE}:day`);
+    if (had === day || !sound(raw) || (sound(old) && parse(old).log.length > parse(raw).log.length + 50)) return;
+    localStorage.setItem(SPARE, raw!); localStorage.setItem(`${SPARE}:day`, day);
+  } catch { /* no room for a second copy */ }
+}
 /** False when the browser refuses to store, for example with storage blocked or full. */
 export function store(s: Save): boolean {
   // The day totals are for an older version still open in another tab, which would otherwise lose them.

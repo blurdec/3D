@@ -4,21 +4,22 @@ import { sources } from '../src/sound';
 import { daysOf } from '../src/stats';
 
 const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta' };
+const USUAL = { up: false, auto: false, awake: true, nudge: false };
 
 describe('reading the save', () => {
   it('starts empty when there is nothing, or nonsense', () => {
     for (const raw of [null, '', '{', '[]', '7', 'null', '{"timer":5,"settings":"x"}']) {
-      expect(parse(raw).settings).toEqual({ focus: 25, short: 5, long: 15, muted: false, sound: SILENT });
+      expect(parse(raw).settings).toEqual({ focus: 25, short: 5, long: 15, muted: false, sound: SILENT, ...USUAL });
       expect(parse(raw).timer.status).toBe('idle');
     }
   });
   it('keeps what was stored', () => {
-    const s = { ...empty(), task: 'อ่านหนังสือ', settings: { focus: 50, short: 10, long: 20, muted: true, sound: SILENT } };
+    const s = { ...empty(), task: 'อ่านหนังสือ', settings: { focus: 50, short: 10, long: 20, muted: true, sound: SILENT, ...USUAL, auto: true } };
     expect(parse(JSON.stringify(s))).toEqual(s);
   });
   it('pulls minutes back into range', () => {
     const s = parse(JSON.stringify({ settings: { focus: 0, short: 999, long: 'x' } }));
-    expect(s.settings).toEqual({ focus: 1, short: 60, long: 15, muted: false, sound: SILENT });
+    expect(s.settings).toEqual({ focus: 1, short: 60, long: 15, muted: false, sound: SILENT, ...USUAL });
   });
   it('drops a timer that cannot be right', () => {
     const s = parse(JSON.stringify({ timer: { phase: 'focus', status: 'running', length: null, endsAt: 'soon' } }));

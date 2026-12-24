@@ -15,7 +15,6 @@ export interface Pals {
   wears: Readonly<Partial<Record<Species, Wear | ''>>>;
 }
 export const NAMES: Record<Species, string> = { cat: 'มะลิ', dog: 'ข้าวตัง', rabbit: 'ปุยฝ้าย', bear: 'คุกกี้', fox: 'ส้มจี๊ด', panda: 'โมจิ' };
-export const NATURE: Record<Species, string> = { cat: 'ขี้เซา ขี้อ้อน ชอบนอนข้างหนังสือ', dog: 'ร่าเริง หางไม่เคยหยุดนิ่ง', rabbit: 'ขี้อาย หูกระดิกทุกครั้งที่ดีใจ', bear: 'ใจดี อบอุ่น กอดแน่นที่สุดบนเกาะ', fox: 'ซุกซน ช่างคิด เจอเรื่องสนุกเสมอ', panda: 'ใจเย็น ไม่รีบ งีบเก่งเป็นที่หนึ่ง' };
 export const PAL_NAME = 12;
 export const FOLK = Object.keys(SPECIES) as Species[];
 

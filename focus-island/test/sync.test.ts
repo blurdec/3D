@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { earn } from '../src/island';
 import { empty, parse, type Save } from '../src/save';
 import { note } from '../src/stats';
+import { get, merge, put, type Things } from '../src/things';
 import { ask, behind, joined, take, type Account, type Ask, type Me, type Reply } from '../src/sync';
 
 /* The browser's half against a small stand-in for the server that follows the same rules (test/server.test.ts checks the real one). */
@@ -10,13 +11,16 @@ const me: Me = { id: 'u', created: 1, name: 'มะลิ', card: { species: 'ca
 function store() {
   const rounds: { id: number; row: [number, number, string, number] }[] = [];
   let island: { rounds: number } | undefined, rev = 0, prefs: unknown = {}, saved = 0;
+  const notes = new Map<string, { row: [string, unknown, number]; seq: number }>();
   return (q: Ask, page = 3000): Reply => {
     const b = JSON.parse(JSON.stringify(q)) as Ask;
     for (const [at, , min, sub, vague] of b.rounds ?? []) if (!rounds.some((r) => r.row[0] === at)) rounds.push({ id: rounds.length + 1, row: [at, min, sub, vague] });
     if (b.island && b.island.rounds > (island?.rounds ?? -1)) { island = b.island; rev++; }
     if (b.prefs && b.saved === saved) { prefs = b.prefs; saved++; }
+    for (const [k, v, t] of b.things ?? []) if (t > (notes.get(k)?.row[2] ?? 0)) notes.set(k, { row: [k, v, t], seq: 1 + Math.max(0, ...[...notes.values()].map((n) => n.seq)) });
+    const told = [...notes.values()].filter((n) => n.seq > b.seen).sort((x, y) => x.seq - y.seq).slice(0, page);
     const news = rounds.filter((r) => r.id > b.cursor).slice(0, page);
-    return { user: me, rounds: news.map((r) => r.row), cursor: news.at(-1)?.id ?? b.cursor, more: news.length === page, isle: island?.rounds ?? -1, rev, ...(island && rev !== b.rev && { island }), saved, ...(saved !== b.saved && { prefs }) };
+    return { user: me, rounds: news.map((r) => r.row), cursor: news.at(-1)?.id ?? b.cursor, more: news.length === page || told.length === page, things: told.map((n) => n.row), seen: told.at(-1)?.seq ?? b.seen, isle: island?.rounds ?? -1, rev, ...(island && rev !== b.rev && { island }), saved, ...(saved !== b.saved && { prefs }) };
   };
 }
 class Device {
@@ -102,5 +106,39 @@ describe('two devices', () => {
     const server = store(), a = new Device(); for (let i = 0; i < 25; i++) a.read(i); a.sync(server);
     const b = new Device(); b.sync(server, 10);
     expect([b.save.log.length, b.save.rounds]).toEqual([25, 25]);
+  });
+});
+
+describe('small things', () => {
+  const keep = (d: Device, name: string, v: unknown, now: number): Device => { d.save = { ...d.save, things: put(d.save.things, name, v, now) }; return d; };
+  const values = (t: Things): Record<string, unknown> => Object.fromEntries(Object.entries(t).map(([k, x]) => [k, x.v]));
+  test('the newer of two values stays on both devices', () => {
+    const server = store(), a = keep(new Device(), 'goal:day', 60, 10); a.sync(server);
+    const b = new Device(); b.sync(server);
+    expect(get(b.save.things, 'goal:day')).toBe(60);
+    keep(a, 'goal:day', 90, 20); keep(b, 'goal:day', 120, 30); keep(b, 'read:x', true, 31);
+    a.sync(server); b.sync(server); a.sync(server);
+    for (const d of [a, b]) expect(values(d.save.things)).toEqual({ 'goal:day': 120, 'read:x': true });
+    expect(behind(a.save, a.account)).toBe(false);
+  });
+  test('many arrive in parts, and taking one away reaches the other device', () => {
+    const server = store(), a = new Device(); for (let i = 0; i < 25; i++) keep(a, `x:${i}`, i, 10 + i); a.sync(server);
+    const b = new Device(); b.sync(server, 10);
+    expect(Object.keys(b.save.things).length).toBe(25);
+    keep(b, 'x:3', null, 99); b.sync(server); a.sync(server);
+    expect(get(a.save.things, 'x:3')).toBeUndefined();
+  });
+  test('one that changes while the answer is on its way is sent again', () => {
+    const server = store(), a = keep(new Device(), 'goal:day', 60, 10); a.sync(server); keep(a, 'goal:day', 70, 20);
+    const q = ask(a.save, a.account), r = server(q); keep(a, 'goal:day', 80, 21);
+    ({ save: a.save, account: a.account } = take(a.save, a.account, q, r));
+    expect(get(a.save.things, 'goal:day')).toBe(80); expect(behind(a.save, a.account)).toBe(true);
+    a.sync(server); const b = new Device(); b.sync(server);
+    expect(merge(a.save.things, b.save.things)).toEqual(a.save.things); expect(get(b.save.things, 'goal:day')).toBe(80);
+  });
+  test('a server from before them changes nothing', () => {
+    const a = keep(new Device().read(1), 'goal:day', 60, 10); a.sync(store());
+    const q = ask(a.save, a.account), { things: _, seen: __, ...old } = store()(q);
+    expect(take(a.save, a.account, q, old).save.things).toEqual(a.save.things);
   });
 });

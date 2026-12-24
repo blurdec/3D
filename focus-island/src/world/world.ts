@@ -4,6 +4,8 @@ import natureFile from '../assets/3d/nature.glb?url';
 import type { Species } from '../card';
 import type { Island } from '../island';
 import type { Wear } from '../pal';
+import type { Temper } from '../temper';
+import type { Clip } from './pals';
 import { buildBuddy, type Mood } from './buddy';
 import { buildBurst } from './burst';
 import { buildFolk } from './folk';
@@ -24,7 +26,7 @@ import { buildVillage } from './village';
 
 export type { Mood } from './buddy';
 /** The companion as it is now, and who else may live here. */
-export interface Company { who: Species; wear: Wear | undefined; size: number; neighbours: readonly Species[] }
+export interface Company { who: Species; wear: Wear | undefined; size: number; temper: Temper; neighbours: readonly Species[] }
 export interface World {
   /** Show this island. Anything it did not have before springs up. */
   update(next: Island, company: Company): void;
@@ -34,6 +36,10 @@ export interface World {
   settle(near: boolean): void;
   /** The companion jumps for joy, and then the camera shows what the round brought. */
   cheer(): void;
+  /** The companion holds this pose for a photo. Without one, everything goes on. */
+  pose(clip: Clip | undefined): void;
+  /** A picture of the part of the screen inside `box`, `wide` dots across. */
+  snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
 }
 export interface Ways {
   /** How far the current focus round has come, 0 to 1. */
@@ -43,6 +49,8 @@ export interface Ways {
   mood(): Mood;
   /** What an animal says when someone taps it. */
   talk(who: Species): string;
+  /** The companion was stroked. Says something once the hand lifts. */
+  purr(): string;
   /** Someone tapped a place. */
   visited(place: Place): void;
   /** Everything but the time has stepped aside. */
@@ -64,7 +72,7 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, visited, calm, edges }: Ways, opening: Island, first: Company, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, purr, visited, calm, edges }: Ways, opening: Island, first: Company, near: boolean): Promise<World> {
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
@@ -173,20 +181,39 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     }
   }
   function meet(next: Company, rounds: number): void {
-    company = next; buddy.invite(next.who, next.wear, next.size); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds);
+    company = next; buddy.invite(next.who, next.wear, next.size, next.temper); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds);
   }
 
   /* What can be tapped. */
   const above = new THREE.Vector3(), ball = new THREE.Sphere();
   let hush = 0, speaker: (() => THREE.Vector3) | undefined;
-  function say(who: Species, at: () => THREE.Vector3): void {
-    speaker = at; bubble.textContent = talk(who); bubble.classList.add('on');
+  function say(words: string, at: () => THREE.Vector3): void {
+    speaker = at; bubble.textContent = words; bubble.classList.add('on');
     clearTimeout(hush); hush = window.setTimeout(() => bubble.classList.remove('on'), 4200);
     stage.touch();
   }
+  const crown = (): THREE.Vector3 => { const v = buddy.head(new THREE.Vector3()); return v.setY(v.y + 0.42); };
+  let posing = false, hearts = 0;
+  /** A small heart that floats up from its head. */
+  function heart(): void {
+    above.copy(crown()).project(camera);
+    const h = document.createElement('i'), x = ((above.x + 1) / 2) * innerWidth + (Math.random() - 0.5) * 70, y = ((1 - above.y) / 2) * innerHeight + 24;
+    h.className = 'love'; h.style.translate = `${x}px ${y}px`; h.style.setProperty('--drift', `${(Math.random() - 0.5) * 50}px`);
+    h.onanimationend = () => h.remove(); bubble.after(h);
+  }
+  stage.touching = (ray) => !posing && ray.intersectsSphere(ball.set(buddy.head(above), 0.4 * buddy.group.scale.y));
+  stage.stroke = (far, over) => {
+    buddy.stroke();
+    const n = Math.floor(far / 90);
+    if (n > hearts) { hearts = n; if (!stage.still) heart(); navigator.vibrate?.(8); }
+    if (!over) return;
+    if (far > 80) say(purr(), crown);
+    hearts = 0;
+  };
   stage.tap = (ray) => {
-    if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(company.who, () => { const v = buddy.head(new THREE.Vector3()); return v.setY(v.y + 0.42); }); return true; }
-    for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(who, () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
+    if (posing) return false;
+    if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
+    for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
     const close = PLACES.filter((p) => p.at > 0 && (shown?.rounds ?? 0) >= p.at && ray.intersectsSphere(ball.set(above.set(p.x, p.y, p.z), p.r))).sort((a, b) => ray.origin.distanceTo(above.set(a.x, a.y, a.z)) - ray.origin.distanceTo(ball.center.set(b.x, b.y, b.z)))[0];
     if (!close) return false;
     stage.visit(close); visited(close);
@@ -238,6 +265,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       stage.visit(place && g < 1 ? { ...place, y: place.y - 1.25 * (1 - g), away: place.away * g } : place);
     },
     settle(on) { tour?.kill(); stage.settle(on, true); },
+    pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); buddy.pose(clip, camera.position); },
+    snap: (box, wide) => stage.snap(box, wide),
     cheer() {
       buddy.cheer();
       // The round is over, so a short look at what it brought does not disturb anyone.

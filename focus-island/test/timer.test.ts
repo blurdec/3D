@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { begin, drop, due, finish, fresh, hold, left, progress, resume, settle, type Timer } from '../src/timer';
+import { begin, drop, due, finish, fresh, hold, left, LONGEST, passed, progress, resume, settle, type Timer, wrap, LEAST } from '../src/timer';
 
 const MIN = 60_000, T0 = 1_800_000_000_000;
 const running = (from: Timer = fresh()): Timer => begin(from, 25, 25 * MIN, T0);
@@ -23,6 +23,21 @@ describe('time left comes from timestamps', () => {
     const t = hold(running(), T0 + 5 * MIN);
     expect(left(t, T0 + 90 * MIN)).toBe(20 * MIN);
     expect(left(resume(t, T0 + 90 * MIN), T0 + 91 * MIN)).toBe(19 * MIN);
+  });
+});
+
+describe('counting up', () => {
+  const up = (): Timer => begin(fresh(), LONGEST, LONGEST * MIN, T0, true);
+  it('counts by the clock, through a pause', () => {
+    const t = hold(up(), T0 + 20 * MIN);
+    expect(passed(t, T0 + 90 * MIN)).toBe(20 * MIN);
+    expect(passed(resume(t, T0 + 90 * MIN), T0 + 95 * MIN)).toBe(25 * MIN);
+    expect(passed(fresh(), T0)).toBe(0);
+  });
+  it('ends by itself in the end, and the next round counts down unless asked again', () => {
+    expect(due(up(), T0 + LONGEST * MIN)).toBe(true);
+    expect(finish(up()).phase).toBe('short');
+    expect(begin(finish(up()), 5, 5 * MIN, T0).up).toBeUndefined();
   });
 });
 
@@ -55,5 +70,23 @@ describe('rounds', () => {
     const rest = finish(running());
     expect(settle(rest, T0 + 30 * MIN).phase).toBe('short');
     expect(settle(rest, T0 + 120 * MIN).phase).toBe('focus');
+  });
+});
+
+describe('a round that counts up, ended by hand', () => {
+  const up = begin(fresh(), LONGEST, LONGEST * MIN, T0, true);
+  it('is worth the whole minutes that went by', () => {
+    const done = wrap(up, T0 + 42.9 * MIN, MIN)!;
+    expect(done).toMatchObject({ minutes: 42, length: 42 * MIN, endsAt: T0 + 42.9 * MIN });
+    const next = finish(done); expect(next).toMatchObject({ phase: 'short', status: 'idle', cycle: 1 }); expect('up' in next).toBe(false);
+  });
+  it('does not count the time on hold', () => {
+    const held = hold(up, T0 + 10 * MIN);
+    expect(wrap(held, T0 + 90 * MIN, MIN)!.minutes).toBe(10);
+    expect(wrap(resume(held, T0 + 90 * MIN), T0 + 95 * MIN, MIN)!.minutes).toBe(15);
+  });
+  it('is no round before the least, and never more than the most', () => {
+    expect(wrap(up, T0 + (LEAST - 0.01) * MIN, MIN)).toBeUndefined(); expect(wrap(up, T0 + LEAST * MIN, MIN)!.minutes).toBe(LEAST);
+    expect(wrap(up, T0 + 9000 * MIN, MIN)!.minutes).toBe(LONGEST);
   });
 });

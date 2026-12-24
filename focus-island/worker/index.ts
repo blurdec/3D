@@ -1,5 +1,6 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
+import { fits, LIMIT } from '../src/things';
 import { verify } from './google';
 import { groups } from './groups';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
@@ -7,6 +8,8 @@ import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type
 const COOKIE = '__Host-session', STAY = 90 * DAY;
 /** Rounds taken and given in one call. A longer history goes in several. */
 const PAGE = 3000;
+/** Small things taken and given in one call. */
+const NOTES = 400;
 /** 11 letters and digits, about 65 bits: a link nobody finds by trying. */
 const slug = (): string => { const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(11)), (n) => set[n % set.length]).join(''); };
 
@@ -72,17 +75,30 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     const text = JSON.stringify(b.prefs);
     if (text.length < 20_000) work.push(db.prepare('UPDATE users SET prefs = ?1, saved = saved + 1 WHERE id = ?2 AND saved = ?3').bind(text, user.id, b.saved));
   }
+  const notes = Array.isArray(b.things) ? b.things : [];
+  if (notes.length > NOTES) throw new Refused(413, 'things');
+  // A clock that runs ahead must not keep its values the newest for ever.
+  const kept = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : []));
+  if (kept.length) work.push(db.prepare(`INSERT INTO things (user, name, value, at, seq)
+    SELECT ?1, value->>0, value->>1, value->>2, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM json_each(?2)
+    WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
+    ON CONFLICT (user, name) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq WHERE excluded.at > things.at`).bind(user.id, JSON.stringify(kept), LIMIT.count));
   const cursor = whole(b.cursor, 0, Number.MAX_SAFE_INTEGER) ? b.cursor : 0;
+  // A page from before there were small things does not ask for them.
+  const seen = whole(b.seen, 0, Number.MAX_SAFE_INTEGER) ? b.seen : undefined;
   const out = await db.batch([...work,
     db.prepare('SELECT id, at, min, sub, vague FROM rounds WHERE user = ? AND id > ? ORDER BY id LIMIT ?').bind(user.id, cursor, PAGE),
+    db.prepare('SELECT name, value, at, seq FROM things WHERE user = ? AND seq > ? ORDER BY seq LIMIT ?').bind(user.id, seen ?? Number.MAX_SAFE_INTEGER, NOTES),
     db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id),
   ]);
-  const list = out.at(-2)!.results as { id: number; at: number; min: number; sub: string; vague: number }[], u = out.at(-1)!.results[0] as unknown as User | undefined;
+  const mine = out.at(-2)!.results as { name: string; value: string; at: number; seq: number }[];
+  const list = out.at(-3)!.results as { id: number; at: number; min: number; sub: string; vague: number }[], u = out.at(-1)!.results[0] as unknown as User | undefined;
   if (!u) throw new Refused(401, 'signed out');
   return {
-    user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE,
+    user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
     isle: u.island_rounds, rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
     saved: u.saved, ...(u.saved !== b.saved && { prefs: JSON.parse(u.prefs) as unknown }),
+    ...(seen !== undefined && { things: mine.map((n) => [n.name, JSON.parse(n.value) as unknown, n.at]), seen: mine.at(-1)?.seq ?? seen }),
   };
 }
 
@@ -117,7 +133,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(session).run();
       set = cookie(COOKIE, '', 0);
     } else {
-      await db.batch(['DELETE FROM mates WHERE user = ?', 'DELETE FROM rounds WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM identities WHERE user = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(user.id)));
+      await db.batch(['DELETE FROM mates WHERE user = ?', 'DELETE FROM things WHERE user = ?', 'DELETE FROM rounds WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM identities WHERE user = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(user.id)));
       set = cookie(COOKIE, '', 0);
     }
   }

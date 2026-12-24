@@ -4,17 +4,18 @@ import type { Wear } from '../pal';
 import { CAT, height } from './layout';
 import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
+import type { Temper } from '../temper';
 
 export type Mood = 'idle' | 'focus' | 'paused' | 'rest';
 type Plan = readonly (readonly [Clip | 'Stroll', share: number])[];
 /** What each one likes to do, and how often. During focus they only do quiet things. */
-const HABITS: Record<Species, Record<'focus' | 'rest' | 'idle', Plan>> = {
-  cat: { focus: [['Reading', 5], ['Writing', 2], ['Studying', 1]], rest: [['Stretching', 3], ['Sleeping', 3], ['Special', 3], ['Drinking', 1]], idle: [['Sitting', 4], ['Special', 3], ['Idle', 1], ['Sleeping', 2]] },
-  dog: { focus: [['Studying', 4], ['Reading', 3], ['Writing', 2]], rest: [['Stroll', 5], ['Special', 3], ['Drinking', 2], ['Snacking', 2]], idle: [['Idle', 3], ['Waving', 2], ['Special', 3], ['Stroll', 2]] },
-  rabbit: { focus: [['Writing', 4], ['Reading', 4], ['Studying', 1]], rest: [['Snacking', 4], ['Stroll', 2], ['Special', 2], ['Stretching', 2]], idle: [['Sitting', 3], ['Special', 2], ['Snacking', 2], ['Idle', 2]] },
-  bear: { focus: [['Reading', 4], ['Studying', 3], ['Writing', 2]], rest: [['Snacking', 4], ['Drinking', 3], ['Stretching', 2], ['Special', 2]], idle: [['Sitting', 3], ['Idle', 2], ['Waving', 2], ['Special', 2]] },
-  fox: { focus: [['Studying', 4], ['Writing', 4], ['Reading', 2]], rest: [['Stroll', 4], ['Special', 4], ['Stretching', 1], ['Drinking', 1]], idle: [['Special', 3], ['Idle', 3], ['Waving', 2], ['Stroll', 2]] },
-  panda: { focus: [['Reading', 4], ['Studying', 2], ['Writing', 2]], rest: [['Sleeping', 4], ['Snacking', 4], ['Drinking', 2], ['Stretching', 1]], idle: [['Sitting', 4], ['Sleeping', 2], ['Snacking', 2], ['Special', 2]] },
+const HABITS: Record<Temper, Record<'focus' | 'rest' | 'idle', Plan>> = {
+  cuddly: { focus: [['Reading', 5], ['Writing', 2], ['Studying', 1]], rest: [['Stretching', 3], ['Sleeping', 3], ['Special', 3], ['Drinking', 1]], idle: [['Sitting', 4], ['Special', 3], ['Idle', 1], ['Sleeping', 2]] },
+  cheerful: { focus: [['Studying', 4], ['Reading', 3], ['Writing', 2]], rest: [['Stroll', 5], ['Special', 3], ['Drinking', 2], ['Snacking', 2]], idle: [['Idle', 3], ['Waving', 2], ['Special', 3], ['Stroll', 2]] },
+  shy: { focus: [['Writing', 4], ['Reading', 4], ['Studying', 1]], rest: [['Snacking', 4], ['Stroll', 2], ['Special', 2], ['Stretching', 2]], idle: [['Sitting', 3], ['Special', 2], ['Snacking', 2], ['Idle', 2]] },
+  warm: { focus: [['Reading', 4], ['Studying', 3], ['Writing', 2]], rest: [['Snacking', 4], ['Drinking', 3], ['Stretching', 2], ['Special', 2]], idle: [['Sitting', 3], ['Idle', 2], ['Waving', 2], ['Special', 2]] },
+  witty: { focus: [['Studying', 4], ['Writing', 4], ['Reading', 2]], rest: [['Stroll', 4], ['Special', 4], ['Stretching', 1], ['Drinking', 1]], idle: [['Special', 3], ['Idle', 3], ['Waving', 2], ['Stroll', 2]] },
+  calm: { focus: [['Reading', 4], ['Studying', 2], ['Writing', 2]], rest: [['Sleeping', 4], ['Snacking', 4], ['Drinking', 2], ['Stretching', 1]], idle: [['Sitting', 4], ['Sleeping', 2], ['Snacking', 2], ['Special', 2]] },
 };
 const pick = (plan: Plan, not?: string): Clip | 'Stroll' => {
   const list = plan.filter(([c]) => c !== not), all = list.reduce((n, [, w]) => n + w, 0); let r = Math.random() * all;
@@ -33,7 +34,11 @@ export interface Buddy {
   /** Where its head is. */
   head(to: THREE.Vector3): THREE.Vector3;
   /** Bring this one here. Someone else says goodbye first. */
-  invite(who: Species, wear: Wear | undefined, size: number): void;
+  invite(who: Species, wear: Wear | undefined, size: number, temper: Temper): void;
+  /** Stroked on the head. */
+  stroke(): void;
+  /** Hold one pose and look at the camera, for a photo. Without one, go on with the day. */
+  pose(clip: Clip | undefined, eye: THREE.Vector3): void;
   move(dt: number, mood: Mood): void;
   /** Someone tapped it. */
   greet(): void;
@@ -43,7 +48,7 @@ export interface Buddy {
 export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
   const group = new THREE.Group();
   group.position.set(CAT.x, 0, CAT.z); group.rotation.y = CAT.turn;
-  let pal: Pal | undefined, want: Species | undefined, wear: Wear | undefined, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false;
+  let pal: Pal | undefined, want: Species | undefined, wear: Wear | undefined, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
   const home = { x: CAT.x, z: CAT.z };
   const start = (what: Clip | 'Stroll'): void => {
     if (!pal) return;
@@ -52,10 +57,10 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
   };
   function next(mood: Mood): void {
     if (!pal) return;
-    if (mood === 'focus') start(pick(HABITS[pal.who].focus, pal.doing));
+    if (mood === 'focus') start(pick(HABITS[temper].focus, pal.doing));
     else if (mood === 'paused') start('Sitting');
     else if (night && mood === 'idle') start('Sleeping');
-    else start(pick(HABITS[pal.who][mood], pal.doing));
+    else start(pick(HABITS[temper][mood], pal.doing));
   }
   async function fetch(): Promise<void> {
     const who = want!;
@@ -71,8 +76,8 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
   return {
     group,
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.62 : 1.02) * group.scale.y); },
-    invite(who, w, s) {
-      wear = w; size = s; pal?.dress(w);
+    invite(who, w, s, t) {
+      wear = w; size = s; temper = t; pal?.dress(w);
       if (want !== who) { want = who; void fetch(); }
       changed();
     },
@@ -80,6 +85,12 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
       if (!pal) return;
       night = shared.glow.value > 0.9;
       group.position.y = height(0, group.position.x, group.position.z) + (leg < 0 || Math.hypot(group.position.x - home.x, group.position.z - home.z) < 0.86 ? 0.07 : 0.01);
+      if (held) {
+        if (pal.doing !== held || pal.done) { pal.play(held, still() ? 0 : 0.3); if (still()) pal.move(1.1); }
+        const to = eye ? Math.atan2(eye.x - group.position.x, eye.z - group.position.z) : CAT.turn;
+        group.rotation.y = still() ? to : turnTo(group.rotation.y, to, dt * 3); group.scale.setScalar(size); if (!still()) pal.move(dt); changed();
+        return;
+      }
       if (still()) {
         // Quiet pictures: the right pose for the moment, without the movement.
         const pose: Clip = mood === 'focus' ? 'Reading' : mood === 'idle' && night ? 'Sleeping' : 'Sitting';
@@ -98,6 +109,12 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
       }
       pop += (1 - pop) * (1 - Math.exp(-dt * 7)); group.scale.setScalar(size * pop);
       pal.move(dt);
+    },
+    stroke() { pal?.bliss(1.6); if (still()) { pal?.move(0.05); changed(); } },
+    pose(clip, from) {
+      if (clip && !held) { leg = -1; busy = false; group.position.x = home.x; group.position.z = home.z; }
+      held = clip; eye = from;
+      if (!clip) { was = undefined; left = 0; group.rotation.y = CAT.turn; changed(); }
     },
     greet() { if (!pal || still()) return; if (leg >= 0) { group.position.x = home.x; group.position.z = home.z; } leg = -1; busy = true; pal.play(was === 'focus' ? 'Waving' : Math.random() < 0.6 ? 'Waving' : 'Celebrating', 0.25); left = 9; },
     cheer() { if (!pal || still()) return; leg = -1; group.position.x = home.x; group.position.z = home.z; busy = true; pal.play('Celebrating', 0.2); left = 9; },
