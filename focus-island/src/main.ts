@@ -6,7 +6,7 @@ import { members } from './account';
 import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { hear, sources } from './sound';
-import { hourNow, partOf } from './daylight';
+import { hourNow, partOf, type Part } from './daylight';
 import { setupDebug } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { bondOf, companion, nameOfPal, NAMES, neighbours, sizeOf, together, wearing, WEARS } from './pal';
@@ -27,6 +27,7 @@ import { together as circles } from './together';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import type { Place } from './world/places';
+import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
 const opening = load();
@@ -167,7 +168,17 @@ function paintSky(): void {
   playSounds();
   if (document.body.dataset.sky === part) return;
   document.body.dataset.sky = part;
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#a5d5ee', evening: '#c3b3dd', night: '#1d2857' }[part];
+  document.body.style.setProperty('--veil', `rgb(${VEIL[part].join(' ')})`);
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#8fc4e6', evening: '#b99fc4', night: '#1d2857' }[part];
+}
+/** Deepens the sky behind the clock, so its plain white numbers can be read. The last number is how much. */
+const VEIL: Record<Part, readonly [number, number, number, '/', number]> = { day: [30, 112, 184, '/', 0.4], evening: [122, 72, 140, '/', 0.36], night: [16, 24, 74, '/', 0.3] };
+/** A phone's browser paints its bars in the colour of whatever lies along the edge of the page: sky above, grass or sea below. */
+function paintBars(top: Shade, foot: Shade): void {
+  const veil = VEIL[partOf(hour())], rgb = (c: readonly number[]): string => `rgb(${c.map(Math.round).join(' ')})`;
+  const sky = rgb(top.map((v, i) => v + ((veil[i] as number) - v) * veil[4]));
+  $('bar-top').style.backgroundColor = document.body.style.backgroundColor = sky; $('bar-foot').style.backgroundColor = rgb(foot);
+  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = sky;
 }
 paintSky();
 setInterval(paintSky, 20_000);
@@ -228,6 +239,7 @@ import('./world/world').then(async ({ createWorld }) => {
     growth, hour, talk, visited: tell,
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
     calm: () => document.body.classList.contains('calm'),
+    edges: paintBars,
   }, opening, company(), save.near);
   world.update(save, company());
   paintLook();

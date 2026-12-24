@@ -5,6 +5,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const FLATTEST = 1.38; // radians from straight up: the camera always stays well above the sea
 
 export interface Frame { time: number; dt: number }
+/** Red, green and blue, 0 to 255. */
+export type Shade = readonly [number, number, number];
 export interface Spot { x: number; y: number; z: number; away: number; tilt: number }
 export interface Stage {
   scene: THREE.Scene;
@@ -25,6 +27,8 @@ export interface Stage {
   readonly near: boolean;
   /** Half the frames are enough while nobody is watching. */
   easy: boolean;
+  /** The colours along the top and the bottom of the picture, told whenever the view has come to rest. */
+  edges: (top: Shade, foot: Shade) => void;
   /** The graphics card lost everything and got it back. */
   revived: () => void;
   /** Called with the line of sight when someone taps. Say true when something was there. */
@@ -111,7 +115,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       camera.position.y += Math.sin(t * Math.PI) * at.distanceTo(target) * 0.22; dirty = true; // over the rooftops
     };
     touched = true; glide?.kill();
-    if (quiet.matches || !long) go(1); else { const s = { t: 0 }; glide = gsap.to(s, { t: 1, duration: long, ease: 'power3.inOut', onUpdate: () => go(s.t) }); }
+    if (quiet.matches || !long) { go(1); return; }
+    // A finger resting on the screen must not strand the camera halfway, so it lets go until it has arrived.
+    const s = { t: 0 }, free = (): void => { controls.enabled = true; };
+    controls.enabled = false;
+    glide = gsap.to(s, { t: 1, duration: long, ease: 'power3.inOut', onUpdate: () => go(s.t), onComplete: free, onInterrupt: free });
   }
   /** Double tap the ground to go there. Double tap again to see everything. */
   const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.2), sight = (e: MouseEvent): THREE.Ray => { ray.setFromCamera(new THREE.Vector2((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2), camera); return ray.ray; };
@@ -133,7 +141,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     camera.aspect = W / H;
     camera.setViewOffset(W, H, W / 2 - (x0 + freeW / 2), H / 2 - (y0 + freeH / 2), W, H);
     camera.updateProjectionMatrix();
-    renderer.setSize(W, H, false);
+    renderer.setSize(W, H, false); told = false; rest = 0;
     aim(false, true);
     if (near && !held && !visiting) close(0);
   }
@@ -158,6 +166,23 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     before = mean; step++; setRatio();
   }
 
+  /* The bars of a phone's browser take these colours, so the scene seems to go on behind them. Reading the picture
+     back makes the graphics card wait, so only do it once the camera rests, and now and then as the sky changes. */
+  const seen = new THREE.Vector3(), looked = new THREE.Quaternion();
+  let rest = 0, told = false;
+  function row(y: number): Shade {
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, px = new Uint8Array(w * 4), sum = [0, 0, 0];
+    gl.readPixels(0, y, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4]! += px[i]! / w;
+    return [sum[0]!, sum[1]!, sum[2]!];
+  }
+  /** Is it time to read the edges of the next picture? */
+  function due(dt: number): boolean {
+    if (seen.distanceToSquared(camera.position) > 1e-4 || looked.angleTo(camera.quaternion) > 0.002) { seen.copy(camera.position); looked.copy(camera.quaternion); rest = 0; told = false; return false; }
+    rest += dt;
+    return told ? rest > 30 : rest > 0.35;
+  }
+
   const work: ((f: Frame) => void)[] = [];
   let time = 0, spare = 0;
   function draw(_: number, ms: number): void {
@@ -175,9 +200,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
     for (const fn of work) fn({ time, dt });
-    if (!dirty) return;
+    const read = due(ms / 1000);
+    if (!dirty && !read) return;
     dirty = false;
     renderer.render(scene, camera);
+    if (read) { rest = 0; told = true; if (!renderer.getContext().isContextLost()) me.edges(row(renderer.getContext().drawingBufferHeight - 1), row(0)); }
   }
   const nap = (): void => { if (document.hidden) gsap.ticker.sleep(); else gsap.ticker.wake(); };
   document.addEventListener('visibilitychange', nap);
@@ -187,7 +214,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('webglcontextrestored', () => { me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false, easy: false, revived: () => {},
+    scene, camera, renderer, floor: () => 1, tap: () => false, easy: false, revived: () => {}, edges: () => {},
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     get held() { return held; },
     get near() { return near && !visiting; },

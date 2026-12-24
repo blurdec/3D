@@ -16,7 +16,7 @@ import { PLACES, type Place } from './places';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
 import { buildSky } from './sky';
-import { buildStage } from './stage';
+import { buildStage, type Shade } from './stage';
 import { buildStains } from './stains';
 import { BOX, buildTerrain } from './terrain';
 import { fetchShapes } from './toy';
@@ -47,6 +47,8 @@ export interface Ways {
   visited(place: Place): void;
   /** Everything but the time has stepped aside. */
   calm(): boolean;
+  /** The colours along the top and the bottom of the picture. */
+  edges(top: Shade, foot: Shade): void;
 }
 
 /** Points along the waterline of the land at a stage. */
@@ -62,7 +64,7 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, visited, calm }: Ways, opening: Island, first: Company, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, visited, calm, edges }: Ways, opening: Island, first: Company, near: boolean): Promise<World> {
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
@@ -197,6 +199,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     bubble.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 
+  stage.edges = edges;
   stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.7 + (land ? village.roof(x, z) : 0);
   let grown = -1, shaded = -1, lit = -1, shade = 0;
   const eye = new THREE.Vector3(), ground = height(0, CAT.x, CAT.z);
