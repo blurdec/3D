@@ -10,7 +10,8 @@ import type { Species } from '../card';
 import { isCloth, type ClothId, type Slot } from '../clothes';
 import type { Outfit, Worn } from '../wardrobe';
 import { patternOf, sew } from './sewing';
-import { fetchModel, plushMaterial } from './toy';
+import { coat, fillStuff, type Coat } from './stuff';
+import { coatMaterial, fetchModel, plushMaterial, toyMaterial } from './toy';
 
 /* The animals. Blender made the bodies, the bones and every movement (art/blender/pals.py, rig.py, moves.py). */
 const FILES: Record<Species, string> = { cat, dog, rabbit, bear, fox, panda };
@@ -37,14 +38,19 @@ export interface Pal {
   leave(): void;
 }
 
-let material: THREE.MeshStandardMaterial | undefined;
+let material: THREE.MeshStandardMaterial | undefined, things: THREE.MeshStandardMaterial | undefined;
 /** `far` animals are lighter to draw: for the neighbours. */
 export async function buildPal(who: Species, far = false): Promise<Pal> {
   const { scene, animations } = await fetchModel(FILES[who]), group = new THREE.Group(), body = clone(scene), meshes: THREE.Mesh[] = [];
+  let fur: Coat | undefined;
   body.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); });
   for (const o of meshes) {
     if (o.name.endsWith(far ? '_body' : '_far') || (far && o.name.startsWith('prop_desk'))) { o.removeFromParent(); continue; }
-    o.material = material ??= plushMaterial();
+    const skin = /_(body|far)$/.test(o.name);
+    // What it carries is made of something else than the animal itself.
+    if (!skin && !o.geometry.getAttribute('stuff')) fillStuff(o.geometry as THREE.BufferGeometry, `${who}:${o.name}`);
+    o.material = skin ? (material ??= plushMaterial()) : (things ??= toyMaterial(0, false, false, 0.5));
+    if (skin && o instanceof THREE.SkinnedMesh) { fur = coat(o, who, far, coatMaterial); o.parent!.add(fur.mesh); }
     o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
     if (o.name.startsWith('wear_')) o.visible = false;
   }
@@ -103,22 +109,23 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       const all = Object.entries(outfit) as [Slot, Worn][], key = JSON.stringify(all.sort()), bought = all.filter(([, w]) => isCloth(w.id));
       if (key === wants) return;
       wants = key;
+      const clad = (): void => fur?.clad(bought.some(([slot]) => slot === 'body'));
       const gifts = (): void => { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = all.some(([, w]) => o.name === `wear_${w.id}`); };
-      if (!bought.length) { strip(); gifts(); then?.(); return; }
+      if (!bought.length) { strip(); gifts(); clad(); then?.(); return; }
       // Everything changes at the same moment, so nobody stands there half dressed.
       Promise.all(bought.map(([slot, w]) => patternOf(who, slot, w.id as ClothId, w.c))).then((all) => {
         if (key !== wants) return;
-        strip(); gifts(); sewn = all.map((p) => sew(p, bones)); body.add(...sewn); then?.();
+        strip(); gifts(); clad(); sewn = all.map((p) => sew(p, bones)); body.add(...sewn); then?.();
       }, (e: unknown) => { console.error(e); if (key === wants) { wants = ''; gifts(); then?.(); } });
     },
-    leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },
+    leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); if (fur) (fur.mesh.material as THREE.Material).dispose(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },
     bliss(seconds) { bliss = Math.max(bliss, seconds); },
     move(dt) {
       bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));
       wait -= dt; twitch -= dt; blink -= dt;
       if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
       if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
-      mixer.update(dt); look();
+      mixer.update(dt); look(); fur?.keep();
       if (lean > 0.01) bones.get('head')!.rotateZ(lean * Math.sin(clock * 4.4) * 0.07);
     },
   };

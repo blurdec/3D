@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import * as THREE from 'three';
+import { shared } from './shared';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const FLATTEST = 1.38; // radians from straight up: the camera always stays well above the sea
@@ -212,7 +213,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
   const steps = [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1].filter((v, i, all) => i === 0 || v < all[0]!);
   let step = 0, count = 0, spent = 0, before = 0, settled = false;
-  const setRatio = (): void => { renderer.setPixelRatio(steps[step]!); dirty = true; };
+  const setRatio = (): void => { shared.light.value = step > 0; renderer.setPixelRatio(steps[step]!); dirty = true; };
   setRatio();
   function watch(dt: number): void {
     if (settled || dt > 0.25) return;

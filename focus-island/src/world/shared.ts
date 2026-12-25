@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { switched } from '../stuffed';
 import { dice } from './layout';
 
 /** Values every material reads, so one change reaches the whole scene. */
@@ -17,6 +18,10 @@ export const shared = {
   awake: { value: 0 },
   /** The weather, each from 0 to 1: how grey the sky is, how much snow lies, how wet the ground is, and a rainbow. */
   over: { value: 0 }, snow: { value: 0 }, wet: { value: 0 }, bow: { value: 0 },
+  /** 1 while every surface shows what it is made of (stuff.ts), 0 for the plain look. */
+  stuffed: switched,
+  /** The device cannot keep up: animals get by with a thinner coat. */
+  light: { value: false },
   /** Soft darkness and bare earth around things on the ground, painted from above. */
   stains: { value: null as THREE.Texture | null },
   stainBox: { value: new THREE.Vector4() },
