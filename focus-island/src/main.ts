@@ -42,7 +42,7 @@ import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
-import { setupSounds } from './ui/sounds';
+import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
@@ -710,6 +710,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
 }).finally(() => {
   // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
   arrived = true; playSounds();
+  if (save.settings.sound.song.on) hintSong(() => save.settings.sound.song.on);
 });
 
 if (debug) {
