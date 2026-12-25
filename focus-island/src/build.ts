@@ -154,6 +154,18 @@ export function nearest(p: Pose, free: (p: Pose) => boolean, far = 14): Pose | u
   return undefined;
 }
 
+/** Where a festival would like its things: around the rug, as the camera beside the companion sees them. */
+const WISHES: readonly Pose[] = [{ x: 0.7, z: -2.1, r: 0 }, { x: 2.85, z: -1.35, r: 0 }, { x: -0.15, z: -0.7, r: 1 }, { x: 3.6, z: -2.6, r: 0 }, { x: 4, z: 0.6, r: 7 }];
+/** A festival puts its things on free ground only. When someone needs the place, they move over. */
+export function festoon(show: readonly GoodId[], scene: Scene): Placed[] {
+  const out: Placed[] = [];
+  show.forEach((g, i) => {
+    const wish = WISHES[i % WISHES.length]!, at = nearest(wish, (p) => !whyNot(g, p, { ...scene, placed: [...scene.placed, ...out] }), 4);
+    if (at) out.push({ id: `feast:${i}`, g, ...at });
+  });
+  return out;
+}
+
 /** What someone put or moved, as places where nothing new may grow. */
 export const settledOn = (all: Things, items: readonly Item[]): Round[] => [
   ...placed(all).map((p) => { const [w, d] = GOODS[p.g].size; return { x: p.x, z: p.z, r: Math.hypot(w, d) / 2 * 0.85 }; }),

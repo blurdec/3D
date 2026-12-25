@@ -1,6 +1,6 @@
-"""Pictures of everything that can be put on the island, in one sheet: python art/blender/shopshots.py out.png [samples] [names|all|homes] [columns]
+"""Pictures of everything that can be put on the island, in one sheet: python art/blender/shopshots.py out.png [samples] [names|all|homes|festive] [columns]
 
-`homes` is the second sheet: buildings with a room, furniture, sweets.
+`homes` is the second sheet: buildings with a room, furniture, sweets. `festive` is the third.
 The order is the one of `SHEET` in src/ui/shots.ts: what the shops sell, what the island earns, and the themes."""
 import math
 import os
@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 import cottages
+import festive
 import goods
 import houses
 import indoor
@@ -21,6 +22,8 @@ FIRST = dict(zip(goods.GOODS, 'pink mint butter pink blue cream lilac blue cream
 SECOND = {**houses.HOUSES, **indoor.INDOOR, **indoor.SWEETS}
 # Its colours (`dye` in src/goods.ts).
 FIRST2 = dict(zip(SECOND, 'blue pink butter berry lilac blue lilac butter pink lilac mint mint pink butter butter blue peach lilac pink blue mint peach peach blue butter pink blue peach mint butter lilac pink cream peach mint'.split()))
+# What the festivals bring, and its colours.
+FIRST3 = dict(zip(festive.FESTIVE, 'berry pink berry blue berry pink pink pink cream blue pink blue mint blue butter berry mint blue lilac cream butter pink pink pink pink'.split()))
 # What the island earns, in its first colour (src/theme.ts).
 EARNED = {'raintree': '#a5d98a', 'trumpet': '#f9b4c6', 'pine': '#86cdb0', 'palm': '#a9da8c', 'bougain': '#f49bb6', 'daisy': '#ffffff', 'lavender': '#c0aaf0', 'boulder': '#e2d8dd', 'stack': '#e8dfdc'}
 # A small garden in the colours of each theme: grass, two trees, the roof, flowers.
@@ -38,6 +41,8 @@ def parts(name):
         return [(goods.GOODS[name], DYES[FIRST[name]], 0, 0, 0, 1, 0)]
     if name in SECOND:
         return [(SECOND[name], DYES[FIRST2[name]], 0, 0, 0, 1, 0)]
+    if name in festive.FESTIVE:
+        return [(festive.FESTIVE[name], DYES[FIRST3[name]], 0, 0, 0, 1, 0)]
     if name in EARNED:
         return [(nature.NATURE[name], EARNED[name], 0, 0, 0, 1, 0)]
     grass, a, b, roof, petal = THEMES[name]
@@ -47,7 +52,7 @@ def parts(name):
 if __name__ == '__main__':
     names = [*goods.GOODS, *EARNED, *THEMES]
     if len(sys.argv) > 3 and sys.argv[3] != 'all':
-        names = list(SECOND) if sys.argv[3] == 'homes' else sys.argv[3].split(',')
+        names = list(SECOND) if sys.argv[3] == 'homes' else list(festive.FESTIVE) if sys.argv[3] == 'festive' else sys.argv[3].split(',')
     COLS, PX, TILT = int(sys.argv[4]) if len(sys.argv) > 4 else 8, int(os.environ.get('PX', 160)), math.radians(28)
     rows, TURN = math.ceil(len(names) / COLS), math.radians(-24)
     toy.reset()

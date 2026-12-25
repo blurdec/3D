@@ -2,6 +2,8 @@ import { backup, restore, table, unpack } from '../backup';
 import { allowNudge, canNudge } from '../nudge';
 import type { Save, Settings } from '../save';
 import { dayKey } from '../stats';
+import { decorate, decorates } from '../seasons';
+import { isKind, keepSky, KINDS, skyOf } from '../weather';
 import { $ } from './dom';
 import { flip } from './flip';
 import { hand } from './keep';
@@ -17,6 +19,7 @@ const apple = (): boolean => /iPhone|iPad/.test(navigator.userAgent) || (navigat
 export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
   const box = $('prefs'), body = $('prefs-body'), change = (next: Partial<Settings>): void => { commit({ settings: { ...current().settings, ...next } }); paint(); };
   body.innerHTML = `<h3 class="part first">ระหว่างจับเวลา</h3><ul class="sounds"></ul>
+<h3 class="part">อากาศบนเกาะ</h3><div id="prefs-sky" class="pick" role="group" aria-label="อากาศบนเกาะ"><button type="button" value="">ตามเกาะ</button>${Object.entries(KINDS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p class="hint flat">“ตามเกาะ” เปลี่ยนเองตามเดือนและเวลา ไม่ใช้ตำแหน่งของคุณ</p><ul class="sounds"></ul>
 <div id="prefs-app"><h3 class="part">ใช้เป็นแอป</h3><p id="prefs-how" class="hint flat"></p><button id="prefs-install" class="btn main wide" type="button">ติดตั้ง Focus Island</button></div>
 <h3 class="part">ข้อมูลของคุณ</h3><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
 <p class="hint">กู้คืนแล้วรอบโฟกัสจากไฟล์กับที่มีอยู่จะรวมกัน ไม่มีอะไรหาย</p><input id="prefs-file" type="file" accept="application/json,.json" hidden>
@@ -27,6 +30,8 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
     if (current().settings.nudge) { change({ nudge: false }); return; }
     void allowNudge().then((ok) => { if (ok) change({ nudge: true }); else toast('เบราว์เซอร์ยังไม่อนุญาต เปิดการแจ้งเตือนของเว็บนี้ในการตั้งค่าเบราว์เซอร์ก่อน'); });
   }) : undefined;
+  const party = flip(body.querySelectorAll('ul')[1]!, 'gift', 'ตกแต่งตามเทศกาล', 'ของตกแต่งชั่วคราว และหมวกของเพื่อนบ้าน', () => { const { things } = current(); commit({ things: decorate(things, !decorates(things), Date.now()) }); paint(); }), skies = $('prefs-sky');
+  skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   if (!awake && !nudge) { list.previousElementSibling!.remove(); list.remove(); }
 
   $('prefs-install').onclick = () => { void install?.prompt().then(({ outcome }) => { if (outcome === 'accepted') install = undefined; paint(); }); };
@@ -47,7 +52,8 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   };
 
   function paint(): void {
-    const { settings } = current();
+    const { settings, things } = current(), sky = skyOf(things) ?? '';
+    party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
     awake?.(settings.awake); nudge?.(settings.nudge && Notification.permission === 'granted');
     const phone = apple();
     $('prefs-app').hidden = inside() || (!install && !phone); $('prefs-install').hidden = !install;

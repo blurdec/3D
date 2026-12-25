@@ -295,7 +295,18 @@ def saver(k):
         k.plate(circle(.045, x=0, z=.54), .07, INK, soft=.01)
 
 
-ICONS = (mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+def present(k):
+    from festive import bow
+    k.box(0, 0, .04, .8, .7, .56, PINK, r=.06)
+    k.box(0, 0, .52, .9, .8, .2, '#f58fa6', r=.05)
+    k.box(0, 0, .03, .15, .725, .6, BUTTER, r=.02)
+    k.box(0, 0, .03, .825, .15, .6, BUTTER, r=.02)
+    k.box(0, 0, .515, .16, .83, .22, BUTTER, r=.02)
+    k.box(0, 0, .515, .93, .16, .22, BUTTER, r=.02)
+    bow(k, 0, 0, .8, .62, BUTTER)
+
+
+ICONS = (present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

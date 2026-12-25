@@ -8,7 +8,7 @@ import { chime, unlock } from './chime';
 import { pulse } from './pulse';
 import { hear, playing } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
-import { setupDebug } from './debug';
+import { setupDebug, travel } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { bondOf, companion, FOLK, nameOfPal, neighbours, sizeOf, together, WEARS } from './pal';
 import type { Species } from './card';
@@ -16,7 +16,11 @@ import { holdOn, offline } from './offline';
 import { debug, empty, KEY, load, setAside, store, type Save } from './save';
 import { dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
-import { lines, PURRS, temperOf } from './temper';
+import { bornOf, lines, PURRS, temperOf } from './temper';
+import { capOf, collect, current, decorates, FESTIVALS, greet, greeted, oddsFor, path, type Fest } from './seasons';
+import { airAt, isKind, skyOf, type Air } from './weather';
+import { good$ } from './goods';
+import { setupFeast } from './ui/feast';
 import { $ } from './ui/dom';
 import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
 import { bookOf, workOf } from './books';
@@ -45,6 +49,7 @@ import { setupPrefs } from './ui/prefs';
 import alarmIcon from './ui/icons/alarm.webp';
 import canIcon from './ui/icons/can.webp';
 import cameraIcon from './ui/icons/camera.webp';
+import presentIcon from './ui/icons/present.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
@@ -57,7 +62,7 @@ import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
 import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
-import { outfit } from './wardrobe';
+import { outfit, type Outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
 import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
@@ -78,6 +83,7 @@ import type { Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
+if (debug) travel();
 const opening = adopt(load(), uid(), Date.now());
 store(opening);
 let save = opening;
@@ -140,7 +146,7 @@ function paint(): void {
   stampSoon();
   paintPal();
   paintMe();
-  paintBag(); post.paint(); paintPrefs();
+  paintBag(); post.paint(); paintPrefs(); paintFeast();
   groups.report();
   world?.update(save, company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
@@ -161,7 +167,20 @@ function stamp(): string[] {
   commit({ things: p.things }); inked = save;
   return p.got.map((id) => stamp$(id).name);
 }
-function stampSoon(): void { if (!inking && (inked?.log !== save.log || inked.things !== save.things)) inking = window.setTimeout(stamp, 600); }
+function stampSoon(): void { if (!inking && (inked?.log !== save.log || inked.things !== save.things)) inking = window.setTimeout(() => { unwrap(); stamp(); }, 600); }
+
+/* Festivals and the weather. A birthday counts too: the companion's own. */
+const born = (): string | undefined => bornOf(save.things, companion(save.pals));
+const feast = (): Fest | undefined => current(Date.now(), born())[0];
+let feasting: string | undefined;
+const skyNow = new URLSearchParams(location.search).get('sky');
+const air = (): Air => airAt(Date.now(), oddsFor(born()), debug && isKind(skyNow) ? skyNow : skyOf(save.things));
+/** Keep the gifts a festival brought, and say which ones are new. */
+function unwrap(): string[] {
+  const g = collect(save, Date.now(), born());
+  if (g) commit({ things: g.things });
+  return g?.got.map(({ good }) => good$(good).name) ?? [];
+}
 
 function tick(): void {
   const now = Date.now();
@@ -181,7 +200,8 @@ function tick(): void {
 const decorate = decorator();
 let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
-  const d = decorate(save, builder?.dream);
+  const f = feast(), d = decorate(save, builder?.dream, f && decorates(save.things) ? f.id : undefined, builder?.on);
+  feasting = f && f.id + f.year;
   if (!trying) return (tried = undefined, d);
   return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
 }
@@ -207,15 +227,20 @@ function complete(ended: Timer, now: number): void {
   const job = focus ? jobOf(save.things, save.job) : undefined, today = dayKey(now), over = !!job && doneOn(job, today), full = !!job && !over && job.want > 0 && spentOf(save.log).get(job.id)?.rounds === job.want;
   const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
-  const stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  const presents = focus ? unwrap() : [], stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
   toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
 /** Who lives on the island now, how big the companion has grown, and what it wears. */
-function company(): Company { const who = companion(save.pals), b = bond(save); return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, outfit(save, k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) }; }
+function company(): Company {
+  const who = companion(save.pals), b = bond(save), f = feast(), cap = f && decorates(save.things) ? capOf(f) : undefined;
+  // Neighbours put on the hat of the festival, unless someone chose what they wear. The companion does only on its birthday.
+  const dressed = (k: Species): Outfit => { const on = outfit(save, k); return cap && !on.head && !save.things[`wear:${k}:head`] && (k !== who || f!.id === 'birthday') ? { ...on, head: { id: cap } } : on; };
+  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) };
+}
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
   const a = bond(before), b = bond(save), gift = b.gifts.at(-1);
@@ -267,7 +292,7 @@ const paintSounds = setupSounds(() => save.settings, (next) => {
 });
 function playSounds(): void {
   const { timer, settings } = save;
-  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, part: partOf(hour()) }));
+  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, part: partOf(hour()), rain: rooms?.at ? 0 : air().rain }));
 }
 $('sounds').addEventListener('toggle', playSounds);
 
@@ -310,7 +335,9 @@ rooms = setupInside({
   shelf: (id) => plan.open('books', id), dress: (book) => { if (book === 'plan') plan.dress(); else diary.open({ dress: true }); },
 });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
+const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
 const paintBag = setupBag([
+  { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
   { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
   { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
   { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
@@ -337,8 +364,10 @@ addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save
 let picked: number | undefined;
 const hour = (): number => picked ?? hourNow();
 function paintSky(): void {
-  const part = partOf(hour());
+  const part = partOf(hour()), f = feast();
   playSounds();
+  // A festival begins or ends at midnight, also for whoever is still up.
+  if (world && feasting !== (f && f.id + f.year)) paint();
   if (document.body.dataset.sky === part) return;
   document.body.dataset.sky = part;
   document.body.style.setProperty('--veil', `rgb(${VEIL[part].join(' ')})`);
@@ -406,13 +435,22 @@ function see(near: boolean): void { commit({ near }); world?.settle(near); }
 $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near); };
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
+/** Says once that a festival has begun. Never during a round, and not to someone who has just arrived. */
+function welcome(): void {
+  const f = feast();
+  if (!f || !save.rounds || save.timer.status !== 'idle' || greeted(save.things, f) || document.querySelector(':popover-open')) return;
+  commit({ things: greet(save.things, f, Date.now()) });
+  const first = path(f, save).gifts.find((g) => g.at === undefined), { name, say } = FESTIVALS[f.id];
+  toast(`${name}มาถึงแล้ว · ${say}`, first && { label: 'ดูของขวัญ', run: () => $('feast').showPopover() });
+}
+
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 import('./world/world').then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, talk, purr, visited: tell, 
+    growth, hour, air, talk, purr, visited: tell, 
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { setTimeout(() => garden!.tend(id)); },
     beds: () => (builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
@@ -422,11 +460,12 @@ import('./world/world').then(async ({ createWorld }) => {
     spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
-  }, opening, company(), decorate(opening), save.near);
+  }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor());
   paintLook();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
+  setTimeout(welcome, 3200);
 }).catch((e: unknown) => {
   console.error(e);
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');

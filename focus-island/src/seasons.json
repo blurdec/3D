@@ -1,0 +1,63 @@
+{
+  "weather": {
+    "about": "Chances in a hundred that three hours of a month are cloudy, rainy or snowy. The rest is sunshine.",
+    "months": [[20, 3, 25], [20, 4, 15], [20, 8, 0], [20, 12, 0], [25, 25, 0], [28, 28, 0], [28, 30, 0], [28, 32, 0], [26, 34, 0], [26, 24, 0], [22, 10, 0], [20, 3, 30]]
+  },
+  "steps": [25, 60, 120, 200, 300],
+  "festivals": {
+    "birthday": {
+      "on": true, "days": 7,
+      "name": "สัปดาห์วันเกิด", "say": "ปีนี้มีเค้ก มีลูกกวาด และมีคุณ",
+      "gifts": ["bunting", "wear_cake", "pinata"], "hat": "cake",
+      "show": ["bunting", "pinata"], "falls": "paper", "tones": ["#ffc4d2", "#bfe0ff", "#ffe08f", "#c9f0d8", "#d9c8fb"]
+    },
+    "valentine": {
+      "on": true, "from": "02-07", "to": "02-14",
+      "name": "วาเลนไทน์", "say": "ส่งใจให้คนที่ตั้งใจทุกวัน",
+      "gifts": ["chocobox", "wear_cupid", "bouquet", "heartarch"], "hat": "cupid",
+      "show": ["heartarch", "bouquet", "chocobox"], "falls": "heart", "tones": ["#ffb3c4", "#ff9fb4", "#ffd3dc", "#ffffff"]
+    },
+    "spring": {
+      "on": true, "from": "03-15", "to": "04-10",
+      "name": "ซากุระบาน", "say": "ปูเสื่อใต้ต้นไม้ แล้วอ่านให้จบบท",
+      "gifts": ["paperlamp", "wear_posy", "hanami"], "hat": "posy",
+      "show": ["hanami", "paperlamp", "paperlamp"], "falls": "petal", "tones": ["#ffc9d6", "#ffdbe4", "#ffb9cb", "#ffffff"]
+    },
+    "summer": {
+      "on": true, "from": "04-11", "to": "05-10",
+      "name": "ซัมเมอร์กับสงกรานต์", "say": "น้ำเย็น แตงโมหวาน และแดดกำลังดี",
+      "gifts": ["melon", "waterbowl", "wear_straw", "duckring", "parasol"], "hat": "straw",
+      "show": ["parasol", "duckring", "waterbowl", "melon"], "weather": [15, 6, 0]
+    },
+    "autumn": {
+      "on": true, "from": "10-01", "to": "10-23",
+      "name": "ปิกนิกใบไม้ร่วง", "say": "ลมเย็นลงแล้ว ใบไม้เปลี่ยนสีทั้งเกาะ",
+      "gifts": ["basket", "wear_acorn", "leafpile", "scarecrow"], "hat": "acorn",
+      "show": ["scarecrow", "leafpile", "basket"], "falls": "leaf", "tones": ["#f2a65a", "#e98a5b", "#f6c667", "#d9764a"], "weather": [25, 10, 0]
+    },
+    "halloween": {
+      "on": true, "from": "10-24", "to": "10-31",
+      "name": "ฮาโลวีน", "say": "ผีเกาะนี้ใจดี ชอบคนอ่านหนังสือ",
+      "gifts": ["jackos", "wear_pumpkin", "ghost", "cauldron"], "hat": "pumpkin",
+      "show": ["jackos", "ghost", "cauldron", "jackos"], "night": "bats", "weather": [40, 8, 0]
+    },
+    "loykrathong": {
+      "on": true, "dates": { "2026": ["11-20", "11-25"], "2027": ["11-10", "11-15"], "2028": ["10-31", "11-04"] },
+      "name": "ลอยกระทง", "say": "ลอยเรื่องหนักใจไปกับน้ำ",
+      "gifts": ["krathong", "wear_lotus", "skylantern"], "hat": "lotus",
+      "show": ["skylantern", "krathong", "skylantern"], "night": "lanterns", "weather": [10, 0, 0]
+    },
+    "christmas": {
+      "on": true, "from": "12-10", "to": "12-30",
+      "name": "คริสต์มาส", "say": "ใต้ต้นสนมีของรอคนที่ตั้งใจ",
+      "gifts": ["candycane", "wear_santa", "presents", "snowman", "xmastree"], "hat": "santa",
+      "show": ["xmastree", "presents", "snowman", "candycane"], "weather": [20, 0, 50]
+    },
+    "newyear": {
+      "on": true, "from": "12-31", "to": "01-07",
+      "name": "ปีใหม่", "say": "เริ่มหน้าใหม่ไปด้วยกันนะ",
+      "gifts": ["popper", "wear_cone", "lanternrow"], "hat": "cone",
+      "show": ["lanternrow", "popper"], "falls": "paper", "tones": ["#ffc4d2", "#bfe0ff", "#ffe08f", "#ffffff"], "night": "fireworks", "weather": [15, 0, 25]
+    }
+  }
+}

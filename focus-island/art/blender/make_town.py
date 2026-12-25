@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import cottages
+import festive
 import goods
 import homes
 import kit
@@ -17,7 +18,7 @@ import shops
 import toy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = {'goods': ({n: f for n, f in goods.GOODS.items() if n != 'planter'}, True), 'plants': ({'planter': goods.GOODS['planter'], **plants.grown()}, True), **{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
+FILES = {'goods': ({n: f for n, f in goods.GOODS.items() if n != 'planter'}, True), 'plants': ({'planter': goods.GOODS['planter'], **plants.grown()}, True), **{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'festive': ({**festive.FESTIVE, **festive.AIR}, True), 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
          'village': ({**cottages.COTTAGES, **shops.SHOPS, **cottages.NOOKS, 'fountain': marks.MARKS['fountain'], }, True), 'marks': ({k: v for k, v in marks.MARKS.items() if k != 'fountain'}, False), 'castle': ({**marks.CASTLE, 'scaffold': marks.scaffold}, True)}
 names = sys.argv[1].split(',') if len(sys.argv) > 1 else list(FILES)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', 'build')
@@ -32,13 +33,15 @@ for name in names:
             n = n if fine else n + '_far'
             objects.append(toy.add(n, make().build(n)))
     kit.FINE[0] = True
-    if name == 'plants':  # one small file for each plant, so only what was sown is fetched
+    if name in ('plants', 'festive'):  # one small file for each, so only what is on the island is fetched
         parts = {}
         for o in objects:
-            plant = o.name.split('_')[0]
-            parts.setdefault(plant if plant in plants.PLANTS else 'bed', []).append(o)
+            what = o.name.removesuffix('_far')
+            plant = what.split('_')[0]
+            part = f"plant_{plant if plant in plants.PLANTS else 'bed'}" if name == 'plants' else 'air' if what in festive.AIR else f'fe_{what}'
+            parts.setdefault(part, []).append(o)
         for part, some in parts.items():
-            toy.export(os.path.join(out, f'plant_{part}.glb'), some)
+            toy.export(os.path.join(out, f'{part}.glb'), some)
     else:
         toy.export(os.path.join(out, f'{name}.glb'), objects)
     # Side by side in the file people open; at the origin in the one the island loads.

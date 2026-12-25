@@ -26,7 +26,7 @@ function inColour(key: string, from: THREE.BufferGeometry, tone: string): THREE.
   return g;
 }
 export async function patternOf(who: Species, slot: Slot, id: ClothId, c?: Dye): Promise<Pattern> {
-  const { scene } = await fetchModel(FILES[`../assets/3d/clothes/${who}_${slot}.glb`]!), found = scene.getObjectByName(id), o = found instanceof THREE.SkinnedMesh ? found : undefined;
+  const { scene } = await fetchModel(FILES[`../assets/3d/clothes/${who}_${cloth$(id).feast ? 'party' : slot}.glb`]!), found = scene.getObjectByName(id), o = found instanceof THREE.SkinnedMesh ? found : undefined;
   if (!o) throw new Error(`nothing called ${id}`);
   const dye = c ?? cloth$(id).dye;
   return { shape: inColour(`${who}:${id}:${dye ?? ''}`, o.geometry as THREE.BufferGeometry, dye ? DYES[dye][1] : '#ffffff'), bones: o.skeleton.bones.map((b) => b.name), rest: o.skeleton.boneInverses, bind: o.bindMatrix };
@@ -34,7 +34,7 @@ export async function patternOf(who: Species, slot: Slot, id: ClothId, c?: Dye):
 let material: THREE.MeshStandardMaterial | undefined;
 /** Sewn onto the bones of the animal that wears it. */
 export function sew(p: Pattern, bones: ReadonlyMap<string, THREE.Object3D>): THREE.SkinnedMesh {
-  const mesh = new THREE.SkinnedMesh(p.shape, (material ??= toyMaterial()));
+  const mesh = new THREE.SkinnedMesh(p.shape, (material ??= toyMaterial(0, false, false)));
   mesh.bind(new THREE.Skeleton(p.bones.map((n) => bones.get(n) as THREE.Bone), p.rest), p.bind);
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
   return mesh;

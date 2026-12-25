@@ -1,6 +1,7 @@
 /* The shells of this save: what came in, what went out, and what is left. */
 import { BUY, income, priceOf, receipts, sum, WON, type Line } from './economy';
 import { good$, isGood, packOf, type GoodId } from './goods';
+import { gotten } from './seasons';
 import { isPlant, type PlantId } from './plants';
 import type { Save } from './save';
 import { dayKey } from './stats';
@@ -38,6 +39,7 @@ export const bakedOf = (all: Things): Map<GoodId, Crop> => new Map(under(all, 'b
 export function owned(all: Things): Map<GoodId, number> {
   const out = new Map<GoodId, number>([['planter', 1]]);
   for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
+  for (const { good } of gotten(all)) out.set(good, (out.get(good) ?? 0) + 1);
   for (const [p, { n, u }] of cropsOf(all)) if (n > u) out.set(`pot_${p}`, n - u);
   for (const [g, { n, u }] of bakedOf(all)) if (n > u) out.set(g, n - u);
   return out;

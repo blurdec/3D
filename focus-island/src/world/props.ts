@@ -42,7 +42,7 @@ export function buildProps(ground: (x: number, z: number) => number, shapes: Sha
   /* The tree of the round. Three shapes hand over to each other as the time goes by. */
   const tree = new THREE.Group(), grow = (['sprout', 'sapling', 'grandtree'] as const).map((n) => { const x = new THREE.Mesh(shapes.get(n), soft); x.castShadow = x.receiveShadow = true; x.visible = false; tree.add(x); return x; });
   /** The rug where the companion sits. */
-  const mat = new THREE.Mesh(shapes.get('mat'), still);
+  const mat = new THREE.Mesh(shapes.get('mat'), toyMaterial(0, false, false));
   mat.castShadow = mat.receiveShadow = true; mat.position.set(CAT.x, 0, CAT.z); mat.rotation.y = CAT.turn; mat.scale.setScalar(0.8); tree.rotation.y = 2.9;
   group.add(tree, mat);
 

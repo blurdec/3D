@@ -26,10 +26,10 @@ const HEAD = 'uniform vec3 low, top; uniform float glow, awake, sunPower; varyin
 /** Felt catches light at its edges. */
 const FELT = (much: number): string => `{ float edge = 1. - saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(low, vec3(1., .97, .94), .6) * edge * edge * ${much.toFixed(2)} * mix(1., .4, glow); }`;
 const PANE = 'abs(vKind.x - .4) < .008 && vKind.y > .02 && vKind.y < .97';
-const uniforms = { low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time, /** The alpha of a copy says which paint its walls have: 2 and up. */ walls: { value: Object.values(PAINT).map((c) => new THREE.Color(c)) } };
+const uniforms = { low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time, snowy: shared.snow, /** The alpha of a copy says which paint its walls have: 2 and up. */ walls: { value: Object.values(PAINT).map((c) => new THREE.Color(c)) } };
 
-/** `sway` is how far the top of a plant moves in the wind. `inside` turns the windows into a view of the sky. */
-export function toyMaterial(sway = 0, inside = false): THREE.MeshStandardMaterial {
+/** `sway` is how far the top of a plant moves in the wind. `inside` turns the windows into a view of the sky. `out` is for what stands outdoors all the time: snow settles on it. */
+export function toyMaterial(sway = 0, inside = false, out = !inside): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   m.defines = { ...m.defines, USE_UV: '' };
   const wind = sway ? `{ float gust = sin(time * .9 + vOwn.x * .35 + vOwn.z * .3) + .5 * sin(time * 2.1 + vOwn.x * 1.3 + position.y * 2.); transformed.xz += vec2(1., .45) * gust * position.y * position.y * ${sway.toFixed(4)}; }` : '';
@@ -45,7 +45,9 @@ export function toyMaterial(sway = 0, inside = false): THREE.MeshStandardMateria
       #endif
     }`,
   }, {
-    common: HEAD,
+    common: out ? `${HEAD} uniform float snowy;` : HEAD,
+    // Snow lies on whatever faces up, with an edge like icing. Lamps and windows stay clear.
+    ...(out && { normal_fragment_maps: `if (snowy > 0. && vKind.y < .02) { float lie = dot(viewMatrix[1].xyz, normal), edge = mix(1.05, .42, snowy) + .07 * sin(vOwn.x * 9. + vOwn.z * 7. + vViewPosition.x * 5.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .94, 1.), smoothstep(edge, edge + .16, lie) * .94); }` }),
     // From inside, a pane shows the sky and nothing of its own colour. Panes share one gloss (kit.window), which tells them from lampshades.
     ...(inside && { map_fragment: `if (${PANE}) diffuseColor.rgb *= .12;` }),
     roughnessmap_fragment: 'roughnessFactor = mix(.9, .18, clamp((vKind.x - step(.501, vKind.x) * .502) * 2., 0., 1.));',

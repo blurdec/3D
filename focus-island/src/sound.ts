@@ -10,7 +10,8 @@ export const BEATS = { alpha: 10, beta: 15, gamma: 40 } as const;
 export type Beat = keyof typeof BEATS;
 export interface Sound { on: Layer[]; /** 0–1 for each. */ loud: Record<Layer, number>; beat: Beat; /** The song of the island. */ song: { on: boolean; loud: number } }
 
-type Source = Loop | Beat;
+/** The rain that falls on the island comes with the song, and is not one of the sounds someone chose. */
+type Source = Loop | Beat | 'drizzle';
 /** What should be heard right now, and how loud. The tone is for focus only, and the forest changes with the hour. */
 export function sources(s: Sound, focus: boolean, part: Part): Partial<Record<Source, number>> {
   const out: Partial<Record<Source, number>> = {};
@@ -19,10 +20,11 @@ export function sources(s: Sound, focus: boolean, part: Part): Partial<Record<So
 }
 
 /** Everything that should be heard, given what goes on. */
-export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; part: Part }): Partial<Record<Source, number>> {
+export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; part: Part; /** How hard it rains out there, 0 to 1. */ rain?: number }): Partial<Record<Source, number>> {
   const mix = now.running || now.trying ? sources(s, now.focus || now.trying, now.part) : {};
   // It steps back a little during focus, and altogether for the other music. Nobody wants a song from a page they left.
   if (s.song.on && !('music' in mix) && (now.running || !now.away)) mix.song = s.song.loud * (now.running && now.focus && !now.trying ? 0.8 : 1);
+  if (s.song.on && now.rain && !('rain' in mix) && !now.trying && (now.running || !now.away)) mix.drizzle = 0.24 * now.rain;
   return mix;
 }
 
@@ -59,8 +61,8 @@ function start(c: AudioContext, name: Source): (() => void) | undefined {
     players = [-apart, apart].map((d, ear) => { const o = c.createOscillator(); o.frequency.value = CARRIER + d; o.connect(join, 0, ear); o.start(); return o; });
     join.connect(gain);
   } else {
-    const buffer = ready.get(name as Loop);
-    if (!buffer) { ask(name as Loop); return; }
+    const loop = name === 'drizzle' ? 'rain' : (name as Loop), buffer = ready.get(loop);
+    if (!buffer) { ask(loop); return; }
     const p = c.createBufferSource(); p.buffer = buffer; p.loop = true; p.connect(gain);
     const from = name === 'song' ? spot : Math.random() * buffer.duration, at = c.currentTime;
     p.start(0, from);
@@ -78,7 +80,7 @@ export function hear(mix: Partial<Record<Source, number>>): void {
   if (!ctx) return; // nothing may play before the first tap; that tap calls again
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   // On an iPhone the sounds someone chose play even with the ring switch off. The song alone respects the switch, and other music goes on.
-  if (session) session.type = Object.keys(mix).some((k) => k !== 'song') ? 'playback' : 'song' in mix ? 'ambient' : 'auto';
+  if (session) session.type = Object.keys(mix).some((k) => k !== 'song' && k !== 'drizzle') ? 'playback' : 'song' in mix ? 'ambient' : 'auto';
   for (const name of Object.keys(mix) as Source[]) if (!live.has(name)) start(ctx, name);
   for (const [name, l] of live) {
     const loud = mix[name];

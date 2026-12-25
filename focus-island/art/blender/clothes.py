@@ -615,12 +615,209 @@ def monocle(t):
     return [ring, *beads]
 
 
+# ---- for festivals (src/seasons.json); in a file of their own, because few need them on any day
+def valentine_(t, at, way, size, c, own=0., **b):
+    """A plump heart, round on both sides."""
+    n = unit(A(*way)[None])[0]
+    u = unit(np.cross(A(0, 0, 1), n)[None])[0]
+    w = np.cross(n, u)
+    m = 22
+    a = np.arange(m) * TAU / m + TAU / m / 2
+    o = np.stack([16 * np.sin(a) ** 3, 13 * np.cos(a) - 5 * np.cos(2 * a) - 2 * np.cos(3 * a) - np.cos(4 * a) + 1.5], 1) / 32
+    o = (np.roll(o, 1, 0) + 2 * o + np.roll(o, -1, 0)) / 4
+    out = []
+    for side in (1, -1):
+        rings = ((1., 0., 0.), (.93, .1, .45), (.7, .19, .8), (.36, .235, .95))
+        v = [A(*at) + (u * p[0] * k + w * p[1] * k + n * side * h) * size for k, h, _ in rings for p in o] + [A(*at) + n * side * .245 * size]
+        nor = [unit(((u * p[0] + w * p[1]) * 2 * (1 - e) + n * side * (e + .05))[None])[0] for _, _, e in rings for p in o] + [n * side]
+        f = [q for r in range(3) for i in range(m) for q in ((r * m + i, r * m + (i + 1) % m, (r + 1) * m + (i + 1) % m), (r * m + i, (r + 1) * m + (i + 1) % m, (r + 1) * m + i))] + [(3 * m + i, 3 * m + (i + 1) % m, 4 * m) for i in range(m)]
+        v, nor = np.array(v), np.array(nor)
+        f = np.array(f)
+        wrong = np.einsum('ij,ij->i', np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), nor[f].sum(1)) < 0
+        f[wrong] = f[wrong][:, ::-1]
+        out.append(Cut(v, [tuple(q) for q in f], nor, rgb(c), own, .35, **b))
+    return out
+
+
+def flower_(at, way, r, c='#fbbccb', own=0., middle='#f8d06a', n=5, **b):
+    d = unit(A(*way)[None])[0]
+    u = unit(np.cross(A(0, 0, 1) if abs(d[2]) < .95 else A(0, 1, 0), d)[None])[0]
+    w = np.cross(d, u)
+    out = []
+    for i in range(n):
+        a = TAU * i / n + .3
+        e = u * math.cos(a) + w * math.sin(a)
+        out.append(lump(A(*at) + e * r * .58 + d * r * .1, (r * .5, r * .42, r * .2), c, own, np.stack([e, np.cross(d, e), d]), 8, 5, **b))
+    return out + [lump(A(*at) + d * r * .24, (r * .28, r * .28, r * .2), middle, 0, np.stack([u, w, d]), 7, 5, **b)]
+
+
+def santa(t):
+    line_ = [((0, 0, .02), .138), ((.004, .0, .1), .116), ((.03, 0, .185), .086), ((.095, 0, .235), .062), ((.16, 0, .21), .046), ((.19, 0, .15), .034)]
+
+    def far(q):
+        d = np.full(len(q), 9.)
+        for (a, ra), (b, rb) in zip(line_, line_[1:]):
+            d = join(d, limb(q, a, b, ra, rb), .02)
+        d = np.maximum(d, -q[:, 2] - .03)
+        rim = np.hypot(np.hypot(q[:, 0], q[:, 1]) - .137, (q[:, 2] - .012) * .82) - .0345 - .0025 * np.sin(q[:, 0] * 90) * np.sin(q[:, 1] * 90) * np.sin(q[:, 2] * 90)
+        return np.minimum(d, rim)
+    fur = lambda q: step(.036, .04, np.hypot(np.hypot(q[:, 0], q[:, 1]) - .137, (q[:, 2] - .012) * .82))
+    out = [t.hat(far, 2300, lambda q: mix(flat('#fffdf8')(q), rgb(WHITE), fur(q)), fur, wide=.26, high=.31)]
+    return out + [t.pinned(lump((.196, 0, .112), (.047, .047, .047), '#fffdf8', 0, None, 16, 11, head=1))]
+
+
+def cone(t):
+    def far(q):
+        r = np.hypot(q[:, 0], q[:, 1])
+        body = np.maximum((r - (.125 - .36 * q[:, 2])) * .94, np.maximum(-q[:, 2] - .02, q[:, 2] - .315)) - .006
+        a = np.arctan2(q[:, 1], q[:, 0])
+        frill = np.hypot(r - .14, q[:, 2] - .004 - .008 * np.sin(a * 13)) - .014
+        return np.minimum(body, frill)
+    r = lambda q: np.hypot(q[:, 0], q[:, 1])
+    wind = lambda q: step(.42, .5, np.abs(((q[:, 2] / .105 + np.arctan2(q[:, 1], q[:, 0]) / TAU) % 1) - .5) * 2) * step(.012, .02, q[:, 2])
+    out = [t.hat(far, 2800, lambda q: mix(flat('#fff6e2')(q), rgb(WHITE), wind(q)), wind, wide=.18, high=.35)]
+    for i in range(9):
+        a = i * TAU / 9
+        out.append(t.pinned(lump((math.cos(a) * .012, math.sin(a) * .012, .325 + .018 * (i % 2)), (.026, .026, .026), ('#ffe08a', '#ffb3c0', '#a9dcff')[i % 3], 0, None, 8, 6, head=1)))
+    return out
+
+
+def cupid(t):
+    y = -.06 if t.bunny else -.02
+    far = lambda q: np.minimum(t.skull(q), 9)
+    a = np.linspace(.35, math.pi - .35, 23)
+    band = np.array([t.reach(far, (0, y, .7), (math.cos(k), 0, math.sin(k)), .012) for k in a])
+    out = [cord(band, .0165, WHITE, 1, 8, 2, .1, head=1)]
+    x = .055 if t.bunny else .075
+    for s in (1, -1):
+        foot = t.reach(far, (0, y, .7), (s * x / .3, 0, 1), .015)
+        tip = foot + A(s * .035, -.01, .1)
+        k = np.linspace(0, 1, 26)
+        line_ = foot + (tip - foot) * k[:, None] + np.stack([np.cos(k * TAU * 3.5), np.sin(k * TAU * 3.5), 0 * k], 1) * .0105
+        out.append(cord(line_, .0048, '#f3d9c8', 0, 5, 1, .3, head=1))
+        out += valentine_(t, tip + A(s * .006, 0, .034), (s * .12, -1, .12), .115, WHITE, 1., head=1)
+    return out
+
+
+def posy(t):
+    a = np.linspace(0, TAU, 25)
+    out = [t.pinned(cord(np.stack([np.cos(a) * .148, np.sin(a) * .148, .012 + .004 * np.sin(a * 3)], 1), .014, '#9ccf8a', 0, 7, 0, head=1))]
+    for i in range(9):
+        q = i * TAU / 9 - math.pi / 2
+        d = (math.cos(q), math.sin(q), .62)
+        r = (.056, .042, .047)[i % 3]
+        c, own = ((WHITE, 1.), ('#fffaf5', 0.), ('#fdd3dd', 0.))[i % 3]
+        for p in flower_((math.cos(q) * .152, math.sin(q) * .152, .026), d, r, c, own, head=1):
+            out.append(t.pinned(p))
+        e = q + TAU / 18
+        out.append(t.pinned(lump((math.cos(e) * .162, math.sin(e) * .162, .016), (.013, .028, .009), '#8fca7c', 0, np.stack([A(-math.sin(e), math.cos(e), 0), A(math.cos(e), math.sin(e), .3) / 1.044, A(-.3 * math.cos(e), -.3 * math.sin(e), 1) / 1.044]), 8, 5, head=1)))
+    return out
+
+
+def straw(t):
+    def far(q):
+        r = np.hypot(q[:, 0], q[:, 1])
+        dome = egg(q, (0, 0, .03), (.138, .138, .112))
+        dome = np.maximum(dome, -q[:, 2] - .005)
+        brim = np.hypot(np.maximum(r - .222, 0), q[:, 2] - .012 + .5 * np.maximum(r - .13, 0) ** 1.6 - .012 * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 3) * step(.13, .22, r)) - .0105
+        return join(np.minimum(dome, 9), brim, .014)
+    r = lambda q: np.hypot(q[:, 0], q[:, 1])
+    band = lambda q: step(.02, .025, q[:, 2]) * step(.066, .061, q[:, 2]) * step(.165, .155, r(q))
+    weave = lambda q: rgb('#f3d48c') * (.93 + .07 * np.sin((r(q) + np.maximum(q[:, 2], 0) * .8) * 330))[:, None]
+    out = [t.hat(far, 2300, lambda q: mix(weave(q), rgb(WHITE), band(q)), band, wide=.26, high=.17)]
+    for p in flower_((.085, -.118, .05), (.55, -.8, .25), .045, '#fffdf6', 0., head=1):
+        out.append(t.pinned(p))
+    return out
+
+
+def acorn(t):
+    def far(q):
+        cap = egg(q, (0, 0, .015), (.178, .175, .098))
+        cap = np.maximum(cap, -q[:, 2] - .012) - .004
+        return join(cap, limb(q, (0, 0, .09), (.022, 0, .165), .02, .015), .02)
+
+    def paint(q):
+        a, h = np.arctan2(q[:, 1], q[:, 0]), np.hypot(q[:, 0], q[:, 1])
+        net = np.minimum(np.abs(((a / TAU * 16 + h * 11) % 1) - .5), np.abs(((a / TAU * 16 - h * 11) % 1) - .5)) * 2
+        return mix(flat('#b98156')(q), rgb('#8f5f41'), step(.3, .1, net) * step(.03, .06, h) * .75)
+    out = [t.hat(far, 2100, paint, wide=.2, high=.2)]
+    for side, c in ((1, '#f2a65a'), (-1, '#e87e64')):  # two small oak leaves
+        d = unit(A(side * .8, -.45, .28)[None])[0]
+        up = unit(np.cross(A(0, -1, .2), d)[None])[0]
+        for k, r in ((.028, .03), (.062, .036), (.095, .028)):
+            out.append(t.pinned(lump(A(.012, -.04, .118) + d * k, (r * .95, r, .0085), c, 0, np.stack([d, np.cross(up, d), up]), 9, 6, head=1)))
+    return out
+
+
+def pumpkin(t):
+    def far(q):
+        a, r = np.arctan2(q[:, 1], q[:, 0]), np.hypot(q[:, 0], q[:, 1])
+        body = egg(q, (0, 0, .075), (.172, .17, .115)) + .017 * (1 - np.abs(np.sin(a * 4.5)) ** .6) * step(0, .1, r)
+        body = body + .03 * np.exp(-(r / .05) ** 2) * step(.1, .16, q[:, 2])
+        return np.maximum(body, -q[:, 2] - .022)
+    out = [t.hat(far, 2300, lambda q: rgb('#f6a55a') * (.84 + .18 * np.abs(np.sin(np.arctan2(q[:, 1], q[:, 0]) * 4.5)) ** .6)[:, None], wide=.2, high=.22)]
+    out.append(t.pinned(cord(np.array([(0, 0, .14), (.004, 0, .2), (.03, 0, .235)]), .021, '#8fb768', 0, 9, 2, head=1)))
+    s = np.linspace(0, 1, 26)
+    out.append(t.pinned(cord(np.stack([-.03 - .11 * s + np.cos(s * 17) * .018 * s, -.02 + np.sin(s * 17) * .018 * s, .185 + .045 * np.sin(s * 3)], 1), .006, '#8fb768', 0, 5, 1, head=1)))
+    for r, x in ((.034, .045), (.04, .085), (.028, .125)):
+        out.append(t.pinned(lump((x, -.045, .196 - x * .12), (r, r * 1.05, .009), '#9fca78', 0, None, 9, 6, head=1)))
+    # A small smile, so nobody is afraid of it.
+    for g in (1, -1):
+        out.append(t.pinned(lump((g * .052, -.158, .09), (.0125, .008, .018), '#6b4a3c', 0, None, 9, 7, .4, head=1)))
+    k = np.linspace(-1, 1, 9)
+    return out + [t.pinned(cord(np.stack([.03 * k, -.166 + .003 * k * k, .055 + .012 * k * k], 1), .0052, '#6b4a3c', 0, 5, 1, head=1))]
+
+
+def lotus(t):
+    x = .1 if t.bunny else .15
+    at = t.reach(t.skull, (x, -.05, .8), (.42, -.55, .72)) + A(0, -.004, .004)
+    n = unit(A(.42, -.7, .58)[None])[0]
+    u = unit(np.cross(A(0, 0, 1), n)[None])[0]
+    w = np.cross(n, u)
+    out = []
+    for ring, (m, open_, long_, c, own) in enumerate(((8, 1.12, .092, WHITE, 1.), (8, .68, .088, '#fff1f4', 0.), (5, .28, .07, WHITE, 1.))):
+        for i in range(m):
+            a = TAU * (i + .5 * (ring % 2)) / m
+            e = u * math.cos(a) + w * math.sin(a)
+            d = e * math.sin(open_) + n * math.cos(open_)
+            side = np.cross(n, e)
+            out.append(lump(at + n * .012 + d * long_ * .5, (long_ * .56, .0245, .009), c, own, np.stack([d, side, np.cross(d, side)]), 10, 6, .1, head=1))
+    out.append(lump(at + n * .034, (.022, .022, .022), '#f8d06a', 0, None, 10, 7, head=1))
+    for g in (-.9, 2.6):
+        e = u * math.cos(g) + w * math.sin(g)
+        out.append(lump(at + e * .085 - n * .004, (.05, .034, .008), '#93cc80', 0, np.stack([e, np.cross(n, e), n]), 10, 6, head=1))
+    return out
+
+
+def cake(t):
+    drip = lambda q: .088 - .021 * (.5 + .5 * np.sin(np.arctan2(q[:, 1], q[:, 0]) * 8)) ** 1.5
+
+    def far(q):
+        r = np.hypot(q[:, 0], q[:, 1])
+        body = np.hypot(np.maximum(r - .118, 0), np.maximum(np.abs(q[:, 2] - .045) - .05, 0)) - .013
+        icing = np.hypot(np.maximum(r - .121, 0), np.maximum(np.maximum(q[:, 2] - .1, drip(q) - q[:, 2]), 0)) - .017
+        plate = np.hypot(np.maximum(r - .158, 0), q[:, 2] + .014) - .009
+        return np.minimum(np.minimum(body, icing), plate)
+    top = lambda q: step(-.012, -.006, q[:, 2] - drip(q))
+    plate = lambda q: step(.0, -.006, q[:, 2])
+    out = [t.hat(far, 2400, lambda q: mix(mix(flat('#f6dca6')(q), rgb('#fff9ee'), plate(q)), rgb(WHITE), top(q)), top, wide=.19, high=.14)]
+    for i in range(8):
+        a = i * TAU / 8 + .2
+        out.append(t.pinned(lump((math.cos(a) * .1, math.sin(a) * .1, .127), (.02, .02, .018), '#fffaf0', 0, None, 9, 7, head=1)))
+        out.append(t.pinned(lump((math.cos(a) * .1, math.sin(a) * .1, .148), (.0125, .0125, .0125), '#ee7480', 0, None, 8, 6, .4, head=1)))
+    s = np.linspace(0, 1, 9)
+    out.append(t.pinned(cord(np.stack([0 * s, 0 * s, .11 + .1 * s], 1), .0125, '#a9dcff', 0, 9, 1, head=1)))
+    return out + [t.pinned(lump((0, 0, .234), (.012, .012, .021), '#ffd27a', 0, None, 9, 7, 0, 1., head=1))]
+
+
+FESTIVAL = (santa, cone, cupid, posy, straw, acorn, pumpkin, lotus, cake)
 SLOTS = {
     'head': (ribbon, headphones, crown, chef, wizard, sprout, sailor, berry, frog),
     'neck': (bowtie, bell, lei, collar),
     'body': (sweater, overalls, raincoat, apron, dress),
     'back': (wings, cape, backpack, turtle),
     'face': (hearts, monocle),
+    'party': FESTIVAL,
 }
 CLOTHES = {f.__name__: f for fs in SLOTS.values() for f in fs}
 

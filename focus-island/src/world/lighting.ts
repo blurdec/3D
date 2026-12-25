@@ -26,7 +26,10 @@ export function buildLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   const lantern = new THREE.PointLight('#ffbe78', 0, 9, 1.5);
   lantern.position.set(CAT.x + 0.62, height(0, CAT.x, CAT.z) + 1.05, CAT.z + 1.25); scene.add(lantern);
 
-  let points: readonly THREE.Vector3[] = [], baked = -9;
+  let points: readonly THREE.Vector3[] = [], baked = -9, bakedOver = 0, bakedSnow = 0;
+  const grey = new THREE.Color();
+  /** Under clouds a colour goes most of the way to a soft blue grey of the same brightness. */
+  const dull = (c: THREE.Color, much: number, bright = 1): void => { const l = (c.r * 0.3 + c.g * 0.55 + c.b * 0.15) * bright; c.lerp(grey.setRGB(l * 0.95, l * 0.99, l * 1.1), much * shared.over.value); };
   const turn = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3();
   /** The shadow picture is just large enough for the land, seen from the sun. */
   function fit(): void {
@@ -47,14 +50,21 @@ export function buildLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
       const l = lightAt(hour), put = (to: THREE.Color, [r, g, b]: readonly [number, number, number]): THREE.Color => to.setRGB(r, g, b, THREE.SRGBColorSpace);
       shared.sunDir.value.set(...lightFrom(hour));
       put(shared.sunColor.value, l.sun); put(shared.top.value, l.top); put(shared.low.value, l.low); put(shared.cloud.value, l.cloud);
-      put(ocean.colors.shallow, l.shallow); put(ocean.colors.deep, l.deep); put(fog.color, l.low);
-      shared.sunPower.value = l.sunPower; shared.glow.value = l.glow; shared.awake.value = l.awake;
-      sun.color.copy(shared.sunColor.value); sun.intensity = l.sunPower; lantern.intensity = l.glow * 5.5;
-      scene.environmentIntensity = l.fillPower;
-      sky.stars.opacity = Math.max(0, l.glow * 1.3 - 0.35); 
+      put(ocean.colors.shallow, l.shallow); put(ocean.colors.deep, l.deep);
+      const over = shared.over.value, day = 1 - l.glow;
+      if (over) {
+        // The deep blue overhead goes, and what is left is an even sky a little darker than its horizon.
+        shared.top.value.lerp(grey.copy(shared.low.value).lerp(shared.top.value, 0.45), over * 0.85); dull(shared.top.value, 0.75, 0.9); dull(shared.low.value, 0.8, 0.9 - 0.06 * day); dull(shared.cloud.value, 0.7, 0.93); dull(shared.sunColor.value, 0.7);
+        dull(ocean.colors.shallow, 0.45, 0.95); dull(ocean.colors.deep, 0.5, 0.95);
+      }
+      fog.color.copy(shared.low.value);
+      shared.sunPower.value = l.sunPower * (1 - 0.66 * over); shared.glow.value = l.glow; shared.awake.value = l.awake;
+      sun.color.copy(shared.sunColor.value); sun.intensity = shared.sunPower.value; lantern.intensity = l.glow * 5.5;
+      scene.environmentIntensity = l.fillPower * (1 + 0.3 * over);
+      sky.stars.opacity = Math.max(0, l.glow * 1.3 - 0.35) * (1 - over * 0.95);
       fit();
       // Baking the sky into light takes a few milliseconds, so only when it looks different.
-      if (Math.abs(hour - baked) > 0.12) { baked = hour; scene.environment = sky.light(renderer); }
+      if (Math.abs(hour - baked) > 0.12 || Math.abs(over - bakedOver) > 0.08 || Math.abs(shared.snow.value - bakedSnow) > 0.2) { baked = hour; bakedOver = over; bakedSnow = shared.snow.value; scene.environment = sky.light(renderer); }
     },
   };
 }

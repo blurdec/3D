@@ -15,6 +15,8 @@ export const shared = {
   /** 0 by day, 1 at night: lamps. And the share of windows with someone at home. */
   glow: { value: 0 },
   awake: { value: 0 },
+  /** The weather, each from 0 to 1: how grey the sky is, how much snow lies, how wet the ground is, and a rainbow. */
+  over: { value: 0 }, snow: { value: 0 }, wet: { value: 0 }, bow: { value: 0 },
   /** Soft darkness and bare earth around things on the ground, painted from above. */
   stains: { value: null as THREE.Texture | null },
   stainBox: { value: new THREE.Vector4() },

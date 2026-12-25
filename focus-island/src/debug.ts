@@ -1,3 +1,14 @@
+/** ?debug=1&date=2026-10-28 opens on that day, at this hour. Every clock of the page follows. */
+export function travel(): void {
+  const to = /^(\d{4})-(\d\d)-(\d\d)$/.exec(new URLSearchParams(location.search).get('date') ?? '');
+  if (!to) return;
+  const Real = Date, now = new Real(), shift = new Real(Number(to[1]), Number(to[2]) - 1, Number(to[3]), now.getHours(), now.getMinutes(), now.getSeconds()).getTime() - now.getTime();
+  if (!Number.isFinite(shift)) return;
+  globalThis.Date = class extends Real {
+    constructor(...a: unknown[]) { super(...((a.length ? a : [Real.now() + shift]) as [number])); }
+    static override now(): number { return Real.now() + shift; }
+  } as DateConstructor;
+}
 /** Buttons for test mode, ?debug=1. */
 export function setupDebug(actions: Record<string, () => void>, time: (hour: number | undefined) => void): void {
   const box = document.createElement('div');

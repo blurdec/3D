@@ -24,9 +24,9 @@ describe('clothes', () => {
       expect(Object.keys(SLOTS)).toContain(c.slot); expect(c.name && c.say).toBeTruthy();
       expect([isGood(g), good$(g).shelf, stands(g)]).toEqual([true, 'wear', false]);
       expect(fair({ g, p: priceOf(g) })).toEqual({ g, p: priceOf(g) });
-      for (const who of Object.keys(SPECIES)) expect(files).toContain(`${who}_${c.slot}.glb`);
+      for (const who of Object.keys(SPECIES)) expect(files).toContain(`${who}_${c.feast ? 'party' : c.slot}.glb`);
     }
-    expect(files.size).toBe(Object.keys(SPECIES).length * Object.keys(SLOTS).length);
+    expect(files.size).toBe(Object.keys(SPECIES).length * (Object.keys(SLOTS).length + 1));
   });
   test('there is something for every place', () => {
     for (const slot of Object.keys(SLOTS) as Slot[]) expect(CLOTH_IDS.filter((id) => slotOf(id) === slot).length).toBeGreaterThan(0);

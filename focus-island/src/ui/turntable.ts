@@ -12,7 +12,7 @@ export function buildTurntable(canvas: HTMLCanvasElement, failed: (e: unknown) =
   const sun = new THREE.DirectionalLight('#fff1dc', 2.6); sun.position.set(-3, 6, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 14 });
   scene.add(new THREE.HemisphereLight('#ffffff', '#f3dcd2', 2.1), sun);
-  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), toyMaterial(), 1), turning = new THREE.Group(), table = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.04, 0.1, 64), new THREE.MeshStandardMaterial({ color: '#fff4e6', roughness: 0.9 }));
+  const mesh = new THREE.InstancedMesh(new THREE.BufferGeometry(), toyMaterial(0, false, false), 1), turning = new THREE.Group(), table = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.04, 0.1, 64), new THREE.MeshStandardMaterial({ color: '#fff4e6', roughness: 0.9 }));
   mesh.setMatrixAt(0, new THREE.Matrix4()); mesh.setColorAt(0, new THREE.Color('#fff')); mesh.castShadow = mesh.receiveShadow = table.receiveShadow = true; mesh.frustumCulled = false; table.position.y = -0.05;
   turning.add(mesh, table); scene.add(turning);
   let want: GoodId | undefined, on = true, speed = 0.45, from: number | undefined, then = performance.now(), W = 0, H = 0;

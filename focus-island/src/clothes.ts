@@ -4,8 +4,8 @@ import type { Dye } from './goods';
 /** Where something is worn. One thing in each place. */
 export const SLOTS = { head: 'หัว', face: 'หน้า', neck: 'คอ', body: 'ตัว', back: 'หลัง' } as const;
 export type Slot = keyof typeof SLOTS;
-export interface Cloth { slot: Slot; name: string; /** One line about it. */ say: string; /** The colour it comes in, when it can have another. */ dye?: Dye }
-const cloth = (slot: Slot, name: string, say: string, dye?: Dye): Cloth => ({ slot, name, say, ...(dye && { dye }) });
+export interface Cloth { slot: Slot; /** From a festival: these are sewn apart from the rest. */ feast?: true; name: string; /** One line about it. */ say: string; /** The colour it comes in, when it can have another. */ dye?: Dye }
+const cloth = (slot: Slot, name: string, say: string, dye?: Dye, feast?: true): Cloth => ({ slot, name, say, ...(dye && { dye }), ...(feast && { feast }) });
 /** In the order of `CLOTHES` in art/blender/clothes.py. */
 export const CLOTHES = {
   ribbon: cloth('head', 'โบว์ใหญ่', 'ผูกไว้ข้างหู', 'pink'),
@@ -32,6 +32,15 @@ export const CLOTHES = {
   turtle: cloth('back', 'กระดองเต่า', 'ช้าๆ แต่ถึงแน่', 'mint'),
   hearts: cloth('face', 'แว่นหัวใจ', 'มองอะไรก็น่ารัก', 'pink'),
   monocle: cloth('face', 'แว่นตาข้างเดียว', 'ดูเป็นนักปราชญ์'),
+  santa: cloth('head', 'หมวกซานตา', 'พู่ขาวตกลงข้างหู', 'berry', true),
+  cone: cloth('head', 'หมวกปาร์ตี้', 'นับถอยหลังไปด้วยกัน', 'blue', true),
+  cupid: cloth('head', 'คาดผมหัวใจ', 'หัวใจสองดวงโยกไปมา', 'pink', true),
+  posy: cloth('head', 'มงกุฎดอกไม้', 'ซากุระกับเดซี่ร้อยสลับกัน', 'pink', true),
+  straw: cloth('head', 'หมวกสาน', 'บังแดดได้พอดีตา', 'blue', true),
+  acorn: cloth('head', 'หมวกลูกโอ๊ก', 'มีใบไม้ติดมาหนึ่งใบ', undefined, true),
+  pumpkin: cloth('head', 'หมวกฟักทอง', 'ฟักทองที่ยิ้มอยู่ตลอด', undefined, true),
+  lotus: cloth('head', 'ดอกบัวทัดหู', 'ดอกเดียวก็สวยแล้ว', 'pink', true),
+  cake: cloth('head', 'หมวกเค้ก', 'จุดเทียนแล้ว อธิษฐานเลย', 'pink', true),
 } as const satisfies Record<string, Cloth>;
 export type ClothId = keyof typeof CLOTHES;
 export const CLOTH_IDS = Object.keys(CLOTHES) as ClothId[];

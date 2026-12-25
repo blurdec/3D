@@ -38,12 +38,12 @@ export function buildTerrain(): Terrain {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('coast', new THREE.BufferAttribute(coast, 1));
 
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  patch(material, { noise: shared.noise, stains: shared.stains, stainBox: shared.stainBox, time: shared.time, glow: shared.glow, grassy: shared.grass, grid: shared.grid }, {
+  patch(material, { noise: shared.noise, stains: shared.stains, stainBox: shared.stainBox, time: shared.time, glow: shared.glow, grassy: shared.grass, grid: shared.grid, snowy: shared.snow, wet: shared.wet }, {
     common: 'attribute float coast; varying float vCoast; varying vec3 vAt, vUp;',
     begin_vertex: 'vCoast = coast; vAt = position; vUp = normal;',
   }, {
     common: `float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-      uniform sampler2D noise, stains; uniform vec4 stainBox; uniform vec3 grassy[5], grid; uniform float time, glow; varying float vCoast; varying vec3 vAt, vUp;
+      uniform sampler2D noise, stains; uniform vec4 stainBox; uniform vec3 grassy[5], grid; uniform float time, glow, snowy, wet; varying float vCoast; varying vec3 vAt, vUp;
       float wetness, stone; vec4 stain;`,
     color_fragment: `
       vec4 n1 = texture2D(noise, vAt.xz * .021), n2 = texture2D(noise, vAt.xz * .13 + .3), n4 = texture2D(noise, vAt.xz * .37 + vAt.y * .2);
@@ -76,10 +76,16 @@ export function buildTerrain(): Terrain {
         vec2 g = abs(fract(vAt.xz * 2. + .5) - .5); float far = distance(vAt.xz, grid.xy), e = fwidth(vAt.x) * 2.;
         ground = mix(ground, vec3(1.), (1. - smoothstep(.07, .1 + e, length(g))) * grid.z * (1. - smoothstep(2., 5.5, far)) * step(.7, vCoast) * .85);
       }
+      // Snow comes in patches that grow together. Lanes are swept, and the sea keeps the beach clear.
+      if (snowy > 0.) {
+        float deepth = n2.r * .62 + n1.r * .2 + n4.r * .18, line = mix(1.05, .25, snowy), lie = smoothstep(line, line + .1, deepth) * smoothstep(.12, .5, vAt.y + (n4.r - .5) * .3) * (1. - stone * .75) * (1. - laid * .8);
+        ground = mix(ground, mix(vec3(.90, .92, .975), vec3(.975, .985, 1.), smoothstep(.35, .7, n4.r)), lie * .96);
+      }
+      ground *= 1. - wet * .13;
       diffuseColor.rgb = pow(ground, vec3(2.2)) * (1. - stain.r * .42);`,
     // Pools of lamplight.
     emissivemap_fragment: 'totalEmissiveRadiance += (diffuseColor.rgb * 1.2 + .02) * vec3(1., .62, .28) * stain.b * glow * 1.1;',
-    roughnessmap_fragment: 'roughnessFactor = mix(.95, .5, wetness * (1. - stone * .4));',
+    roughnessmap_fragment: 'roughnessFactor = mix(.95, .5, max(wetness * (1. - stone * .4), wet * .75));',
     normal_fragment_maps: `
       vec2 lean = (n2.ba - .5) * (.28 + stone * .8) + (n4.ba - .5) * stone * .7;
       normal = normalize((viewMatrix * vec4(normalize(vUp) - vec3(lean.x, 0., lean.y) * (1. - wetness * .75), 0.)).xyz);`,

@@ -11,9 +11,13 @@ import { THEMES, toneOf } from '../theme';
 import type { Outfit } from '../wardrobe';
 import type { Temper } from '../temper';
 import type { Clip } from './pals';
+import type { Air } from '../weather';
+import { FESTIVALS } from '../seasons';
+import { buildAir } from './air';
 import { buildBeds, type Growing } from './beds';
 import { buildBuddy, type Buddy, type Mood, type Nest } from './buddy';
 import { buildBurst } from './burst';
+import { buildFeast } from './feast';
 import { buildFolk } from './folk';
 import { buildGhost, buildGoods, dyeOf } from './goods';
 import { buildInside, type Inside, type Visit } from './inside';
@@ -83,6 +87,8 @@ export interface Ways {
   growth(): number;
   /** The time of day, 0 to 24. */
   hour(): number;
+  /** The weather now. */
+  air(): Air;
   mood(): Mood;
   /** What an animal says when someone taps it. */
   talk(who: Species): string;
@@ -122,16 +128,16 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, air, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
-  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group);
+  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
@@ -179,6 +185,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       }
     }
     village.dress(decor.placed, theme);
+    if (!was || was.feast !== decor.feast) { life.season(decor.feast && FESTIVALS[decor.feast]); feast.show(decor.feast); }
   }
   /** The same, while nothing new was earned. */
   function redress(): void {
@@ -363,7 +370,19 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   sync(); meet(first, opening.rounds);
   // Open on the whole island, then come down to the companion.
   if (near) { if (!stage.still) gsap.delayedCall(0.9, () => { if (!stage.held) stage.settle(true, true); }); else stage.settle(true, false); }
+  /** The weather as it looks now. It follows the real one, which may change at once when someone picks another. */
+  const seen: Air = { cloud: 0, rain: 0, snow: 0, bow: 0 }; let looked = 0, early = true;
+  function clouds(dt: number): void {
+    if ((looked -= dt) > 0) return;
+    const to = air(), far = Math.max(...(Object.keys(seen) as (keyof Air)[]).map((k) => Math.abs(to[k] - seen[k])));
+    if (!early && far < 0.004) { looked = 1; return; }
+    // Fast enough to watch, slow enough not to flash.
+    const step = early || stage.still ? 1 : 0.045; looked = 0.08; early = false;
+    for (const k of Object.keys(seen) as (keyof Air)[]) seen[k] += Math.max(-step, Math.min(step, to[k] - seen[k]));
+    weather.set(seen); lit = -1; stage.touch();
+  }
   stage.each(({ time, dt }) => {
+    clouds(dt);
     if (inside) {
       // The island waits. Whatever is earned meanwhile springs up when someone comes back out.
       shared.time.value = time; stage.easy = calm();
@@ -382,6 +401,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     buddy.move(dt, feel); folk.move(dt, feel === 'focus'); follow();
     if ((tended -= dt) <= 0) { tended = 0.25; tendAll(); }
     if (garden.move(time, dt, stage.still)) shadows();
+    if (weather.move(dt, camera, stage.still)) shadows();
+    feast.move(time, dt, feel === 'focus', stage.still);
     village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); goods.watch(eye, scale);
     if (ears) { const { x, z } = held ?? spot(); shared.grid.value.set(x, z, 1); if (ghost.move(dt, stage.still)) shadows(); }
     closer();

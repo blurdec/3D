@@ -11,7 +11,7 @@ export type Dye = keyof typeof DYES;
 /** The same colours as paint on a wall, over its own cream. In the order of `DYES`. */
 export const PAINT: Readonly<Record<Dye, string>> = { pink: '#ffd3dc', blue: '#cfe3fb', butter: '#ffeab0', mint: '#cdf0dd', lilac: '#e2d6fb', peach: '#ffd9c0', berry: '#ffc6c6', cream: '#ffffff' };
 
-export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', theme: 'ธีมเกาะ' } as const;
+export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', feast: 'เทศกาล', theme: 'ธีมเกาะ' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -103,6 +103,31 @@ const SOLD = {
   mochi: good('sweet', 'ซากุระโมจิ', 'ห่อใบไม้มาอย่างดี', 0.6, 0.6, 'cream'),
   macaron: good('sweet', 'มาการองกุหลาบ', 'กรอบนอกนุ่มใน', 0.6, 0.6, 'peach'),
   parfait: good('sweet', 'พาร์เฟต์ผลไม้', 'สามรสในแก้วเดียว', 0.6, 0.6, 'mint'),
+  xmastree: good('feast', 'ต้นสนคริสต์มาส', 'ดาวบนยอดสว่างตอนกลางคืน', 1.4, 1.4, 'berry'),
+  presents: good('feast', 'กองของขวัญ', 'แกะกล่องไหนก่อนดี', 1.2, 1.0, 'pink'),
+  candycane: good('feast', 'ไม้เท้าลูกกวาด', 'ผูกโบว์ไว้กลางไม้', 0.8, 0.6, 'berry'),
+  snowman: good('feast', 'ตุ๊กตาหิมะ', 'ไม่มีวันละลาย', 1.2, 0.9, 'blue'),
+  lanternrow: good('feast', 'โคมแดงราว', 'ต่อกันได้ทั้งถนน', 2, 0.35, 'berry'),
+  popper: good('feast', 'พลุกระดาษ', 'ปังเดียวสีเต็มเกาะ', 1, 0.9, 'pink'),
+  heartarch: good('feast', 'ซุ้มกุหลาบหัวใจ', 'ยืนถ่ายรูปข้างใต้ได้', 2.05, 0.45, 'pink'),
+  chocobox: good('feast', 'กล่องช็อกโกแลต', 'แบ่งกันคนละชิ้น', 1.1, 1.25, 'pink'),
+  bouquet: good('feast', 'ช่อดอกไม้ยักษ์', 'หอมไปถึงประภาคาร', 0.9, 0.9, 'cream'),
+  hanami: good('feast', 'เสื่อปิกนิกซากุระ', 'มีดังโงะสามไม้กับชาหนึ่งกา', 1.75, 1.2, 'blue'),
+  paperlamp: good('feast', 'โคมซากุระ', 'แสงชมพูริมทางเดิน', 0.55, 0.5, 'pink'),
+  parasol: good('feast', 'ร่มชายหาด', 'ลูกบอลกับผ้าปูเตรียมไว้แล้ว', 1.7, 1.75, 'blue'),
+  melon: good('feast', 'แตงโม', 'หั่นไว้แล้ว หยิบได้เลย', 1.1, 1),
+  waterbowl: good('feast', 'ขันน้ำดอกไม้', 'น้ำลอยดอกมะลิกับกุหลาบ', 0.9, 0.8, 'blue'),
+  duckring: good('feast', 'ห่วงยางเป็ด', 'ลอยน้ำได้ นอนเล่นก็ได้', 1.2, 1.35, 'butter'),
+  basket: good('feast', 'ตะกร้าปิกนิก', 'แซนด์วิชกับแอปเปิลหนึ่งลูก', 1.5, 1.15, 'berry'),
+  leafpile: good('feast', 'กองใบไม้', 'กระโดดใส่ได้หนึ่งที', 1.65, 1.2, 'mint'),
+  scarecrow: good('feast', 'หุ่นไล่กา', 'นกมาเกาะเป็นเพื่อนทุกเย็น', 1.2, 0.6, 'blue'),
+  jackos: good('feast', 'ฟักทองยิ้ม', 'ข้างในมีเทียนสามเล่ม', 1.3, 0.95, 'lilac'),
+  ghost: good('feast', 'ผีน้อย', 'มาขอขนม แล้วก็อยู่ยาว', 0.85, 0.85, 'cream'),
+  cauldron: good('feast', 'หม้อปรุงยา', 'กลิ่นเหมือนน้ำแอปเปิล', 0.95, 0.8, 'butter'),
+  krathong: good('feast', 'กระทงใบตอง', 'ธูปสามดอกกับเทียนหนึ่งเล่ม', 0.85, 0.85, 'pink'),
+  skylantern: good('feast', 'โคมลอย', 'ผูกเชือกไว้ ไม่ให้ลอยไปไกล', 0.65, 0.6, 'pink'),
+  bunting: good('feast', 'ธงราววันเกิด', 'ขึงแล้วกลายเป็นงานเลี้ยงทันที', 2.1, 0.25, 'pink'),
+  pinata: good('feast', 'ปิญาตาดาว', 'ลูกกวาดหล่นมาแล้วสี่เม็ด', 1.3, 0.65, 'pink'),
   theme_sakura: good('theme', 'ซากุระ', 'ต้นไม้ทั้งเกาะกลายเป็นสีชมพู', 0, 0),
   theme_autumn: good('theme', 'ใบไม้ร่วง', 'สีทองกับสีส้มทั้งเกาะ', 0, 0),
   theme_sea: good('theme', 'เมืองริมทะเล', 'หลังคาฟ้าขาวกับหญ้าอมเขียวน้ำทะเล', 0, 0),

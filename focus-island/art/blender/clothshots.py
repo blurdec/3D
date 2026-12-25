@@ -15,7 +15,7 @@ import rig as rigs
 import toy
 
 DYES = {'pink': '#f7a9b8', 'blue': '#a9c9ee', 'butter': '#f8d383', 'mint': '#a5dcc0', 'lilac': '#c8b6f0', 'peach': '#f9bb94', 'berry': '#f3a0a0', 'cream': '#fff3e2'}
-FIRST = dict(ribbon='pink', headphones='lilac', crown='berry', chef='pink', wizard='lilac', sailor='blue', bowtie='berry', bell='berry', lei='pink', collar='blue', sweater='pink', overalls='blue', raincoat='butter', apron='mint', dress='lilac', wings='blue', cape='berry', backpack='mint', turtle='mint', hearts='pink')
+FIRST = dict(ribbon='pink', headphones='lilac', crown='berry', chef='pink', wizard='lilac', sailor='blue', bowtie='berry', bell='berry', lei='pink', collar='blue', sweater='pink', overalls='blue', raincoat='butter', apron='mint', dress='lilac', wings='blue', cape='berry', backpack='mint', turtle='mint', hearts='pink', santa='berry', cone='blue', cupid='pink', posy='pink', straw='blue', lotus='pink', cake='pink')
 
 
 def dye(me, tone):

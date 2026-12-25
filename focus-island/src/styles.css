@@ -694,7 +694,8 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { #plot.ripe .shot, .beds .ripe .shot { animation: none; } }
 
 /* ---- the wardrobe */
-.shot.worn { background: var(--worn) calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 4) / 800% 500%; }
+.shot.worn { background: var(--worn) calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 5) / 800% 600%; }
+.shot.feast { background: var(--feasts) calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 3) / 800% 400%; }
 #closet { height: min(740px, calc(100dvh - 70px)); }
 #closet .body { flex: 1; padding-top: 8px; }
 .mirror { flex: none; position: relative; height: min(270px, 36dvh); background: radial-gradient(ellipse 62% 70% at 50% 62%, #fffdf8, #e3eef8 100%); }
@@ -950,3 +951,16 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 @media (max-width: 760px) and (orientation: portrait) { .visas { width: auto; } .visas:popover-open { height: min(740px, calc(100dvh - 70px)); } }
 @media (max-height: 480px) { .visas:popover-open { height: calc(100dvh - 24px - var(--top)); } .visas { top: calc(var(--top) + 8px); max-height: none; } .visas .bar { min-height: 44px; } .tale { --page: min(100vw - 24px, (100dvh - 34px) * 9 / 16); } .tale:popover-open { grid-template: 1fr / 1fr auto 1fr; gap: 14px; align-items: center; } .tale-page { grid-column: 2; grid-row: 1; } .tale-top { width: 100%; grid-column: 3; grid-row: 1; align-self: start; } .tale-foot { grid-column: 3; grid-row: 1; align-self: end; } }
 @media (prefers-reduced-motion: reduce) { .visa .fresh .stamp { animation: none; } .visa .stamp, .tale { transition-duration: 0s; } }
+
+/* ---- a festival */
+.hill { position: relative; display: flex; justify-content: center; align-items: flex-end; height: 148px; margin: -2px -4px 12px; padding-bottom: 18px; border-radius: 22px; overflow: hidden; background: var(--a); isolation: isolate; }
+.hill::before { content: ''; position: absolute; z-index: -1; left: -12%; right: -12%; top: 58%; height: 160%; border-radius: 50%; background: #cfe8b6; box-shadow: 0 -5px 0 #dff0c9; }
+.hill .shot { width: 118px; margin: 0 -9px; filter: drop-shadow(0 5px 4px rgb(60 84 40 / .2)); } .hill .shot:nth-child(2) { order: -1; width: 98px; margin-bottom: -8px; } .hill .shot:nth-child(3) { width: 92px; margin-bottom: -10px; }
+.motto { text-align: center; font-size: 17px; font-weight: 500; text-wrap: balance; } .motto + .soft { margin-top: 3px; font-size: 15px; text-align: center; text-wrap: balance; }
+.string { position: relative; height: 146px; margin: 8px -6px 4px; } .string svg { position: absolute; inset: 0 0 auto; width: 100%; height: 44px; fill: none; stroke: #c9b49a; stroke-width: 2; }
+.string li { position: absolute; left: var(--x); top: var(--y); display: grid; justify-items: center; gap: 3px; width: 64px; margin-left: -32px; font-size: 14px; color: var(--soft); }
+.string li::before { content: ''; width: 2px; height: 12px; background: #c9b49a; }
+.string button { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: #f4ece2; transition: transform 160ms var(--out), box-shadow 160ms; } .string button:active { transform: scale(.95); }
+.string .shot { width: 48px; } .string button:not(.got) .shot { opacity: .62; } .string .got { background: var(--bar); } .string [aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--deep); } .string small { font-size: 14px; line-height: 1.2; white-space: nowrap; } .string small svg { width: 18px; height: 18px; color: var(--deep); }
+.treat { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 2px 12px; padding: 12px 14px; border-radius: 18px; background: #fff; box-shadow: 0 2px 8px rgb(110 80 60 / .12); } .treat .shot { width: 76px; } .treat h3 { font-size: 17px; font-weight: 500; } .treat p { font-size: 15px; line-height: 1.45; } .treat .btn { grid-column: 1 / -1; margin-top: 8px; }
+.nexts { display: grid; gap: 8px; } .nexts li { display: flex; align-items: center; gap: 12px; font-size: 16px; } .nexts time { flex: none; display: grid; justify-items: center; width: 48px; padding: 5px 0 6px; border-radius: 12px; background: #fff; box-shadow: 0 1.5px 5px rgb(110 80 60 / .13); font-size: 13px; line-height: 1.15; color: var(--soft); } .nexts time b { font-size: 18px; font-weight: 500; color: var(--ink); }
