@@ -41,8 +41,8 @@ ${twig}<g transform="scale(-1 1)">${twig}</g></g>`;
 const gem = (x: number, y: number, fill: string): string => `<g transform="translate(${x} ${y})" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"><path d="M-11-4L-6-10H6L11-4 0 10z" fill="${fill}"/><path d="M-11-4H11M-4-4L0 10 4-4 0-10z" fill="#fff" fill-opacity=".28"/></g>`;
 
 /** Letters that take up room. Thai vowels and tone marks sit above or below others. */
-const wide = (text: string): number => [...text.replace(/\p{M}/gu, '')].reduce((n, c) => n + (/[\u0e00-\u0e7f]/.test(c) ? 0.62 : /[A-Z@W]/.test(c) ? 0.72 : /\p{Extended_Pictographic}/u.test(c) ? 1.3 : c === ' ' ? 0.28 : 0.56), 0);
-const fit = (text: string, room: number, most: number): number => Math.min(most, Math.floor((room / Math.max(1, wide(text))) * 10) / 10);
+export const wide = (text: string): number => [...text.replace(/\p{M}/gu, '')].reduce((n, c) => n + (/[\u0e00-\u0e7f]/.test(c) ? 0.62 : /[A-Z@W]/.test(c) ? 0.72 : /\p{Extended_Pictographic}/u.test(c) ? 1.3 : c === ' ' ? 0.28 : 0.56), 0);
+export const fit = (text: string, room: number, most: number): number => Math.min(most, Math.floor((room / Math.max(1, wide(text))) * 10) / 10);
 
 export const WIDE = 640, HIGH = 400;
 /** What is inside the card's <svg>, 640 × 400. A picture made from it cannot fetch the photo, so it brings its own. */

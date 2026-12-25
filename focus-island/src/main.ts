@@ -23,7 +23,9 @@ import { bookOf, workOf } from './books';
 import { wrapIn, write } from './desk';
 import type { CoverId, InkId, SheetId } from './paper';
 import { setupDesk } from './ui/desk';
+import { press, stamp$, unseen } from './stamps';
 import { setupDiary } from './ui/diary';
+import { setupPassport } from './ui/passport';
 import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
@@ -49,6 +51,7 @@ import hangerIcon from './ui/icons/hanger.webp';
 import mailIcon from './ui/icons/mail.webp';
 import bookIcon from './ui/icons/notebook.webp';
 import diaryIcon from './ui/icons/diary.webp';
+import passportIcon from './ui/icons/passport.webp';
 import radioIcon from './ui/icons/radio.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
@@ -133,7 +136,8 @@ function paint(): void {
   paintLook();
   paintNext(save.rounds);
   paintStats();
-  paintSubjects(); desk.paint(); plan.paint(); diary.paint();
+  paintSubjects(); desk.paint(); plan.paint(); diary.paint(); passport.paint();
+  stampSoon();
   paintPal();
   paintMe();
   paintBag(); post.paint(); paintPrefs();
@@ -146,6 +150,18 @@ function paint(): void {
   beat(timer.status === 'running');
   stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
 }
+
+/** Stamps are looked for a moment after something changed, so nothing waits for it. */
+let inked: Pick<Save, 'log' | 'things'> | undefined, inking = 0;
+function stamp(): string[] {
+  clearTimeout(inking); inking = 0;
+  const p = inked?.log === save.log && inked.things === save.things ? undefined : press(save, Date.now());
+  inked = save;
+  if (!p) return [];
+  commit({ things: p.things }); inked = save;
+  return p.got.map((id) => stamp$(id).name);
+}
+function stampSoon(): void { if (!inking && (inked?.log !== save.log || inked.things !== save.things)) inking = window.setTimeout(stamp, 600); }
 
 function tick(): void {
   const now = Date.now();
@@ -191,8 +207,8 @@ function complete(ended: Timer, now: number): void {
   const job = focus ? jobOf(save.things, save.job) : undefined, today = dayKey(now), over = !!job && doneOn(job, today), full = !!job && !over && job.want > 0 && spentOf(save.log).get(job.id)?.rounds === job.want;
   const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
-  const paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  const stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
   toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
@@ -255,7 +271,10 @@ function playSounds(): void {
 }
 $('sounds').addEventListener('toggle', playSounds);
 
-const paintStats = setupStats(() => save);
+const paintStats = setupStats(() => save, (span, ago) => {
+  import('./ui/recap').then(({ openRecap }) => openRecap(save, span, ago, townName(save.things) || 'Focus Island'), (e: unknown) => { console.error(e); toast('เปิดสรุปไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+});
+const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Focus Island' }));
 const closet = setupCloset(() => save, commit);
 const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
 const post = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
@@ -294,6 +313,7 @@ const full = (): void => { (document.fullscreenElement ? document.exitFullscreen
 const paintBag = setupBag([
   { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
   { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
+  { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
   { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },

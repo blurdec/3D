@@ -5,7 +5,8 @@ import type { Species } from '../card';
 import { esc } from './dom';
 import { PHOTOS, SHADES } from './portraits';
 
-const W = 1080, H = 1350, TALL = 1920;
+const W = 1080, H = 1350;
+export const TALL = 1920;
 const star = (x: number, y: number, r: number, fill = '#fff'): string => `<path transform="translate(${x} ${y})" d="M0 ${-r}C${r * 0.12} ${-r * 0.3} ${r * 0.3} ${-r * 0.12} ${r} 0 ${r * 0.3} ${r * 0.12} ${r * 0.12} ${r * 0.3} 0 ${r} ${-r * 0.12} ${r * 0.3} ${-r * 0.3} ${r * 0.12} ${-r} 0 ${-r * 0.3} ${-r * 0.12} ${-r * 0.12} ${-r * 0.3} 0 ${-r}z" fill="${fill}"/>`;
 
 function scene(h: Holder, css: string, photo: string): string {
@@ -20,14 +21,14 @@ ${star(250, 200, 26)}${star(170, 262, 18)}${star(868, 196, 20)}${star(946, 262, 
 <g transform="rotate(-4 540 1160)" fill="#fff" style="font:700 62px 'Pixelify Sans',monospace"><text x="120" y="1150">READ A LITTLE,</text><text x="372" y="1222">GROW AN ISLAND</text></g></svg>`;
 }
 
-const open = (css: string, h: number): string => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><style>${css}text{font-family:Digits,Mitr,sans-serif;font-weight:500}</style>`;
+export const open = (css: string, h: number): string => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><style>${css}text{font-family:Digits,Mitr,sans-serif;font-weight:500}</style>`;
 const cloud = (x: number, y: number, s: number): string => `<path transform="translate(${x} ${y}) scale(${s})" d="M-150 40a46 46 0 0 1 6-92 74 74 0 0 1 134-34 60 60 0 0 1 96 34 48 48 0 0 1 60 92z" fill="#fff" opacity=".82"/>`;
 /** Sky in the animal's colours, a few clouds and a hill to stand on. */
-const place = (who: Species): string => `<defs><linearGradient id="p-air" x2="0" y2="1"><stop stop-color="${SHADES[who][1]}"/><stop offset=".72" stop-color="${SHADES[who][0]}"/></linearGradient></defs><rect width="${W}" height="${TALL}" fill="url(#p-air)"/>
+export const place = (who: Species): string => `<defs><linearGradient id="p-air" x2="0" y2="1"><stop stop-color="${SHADES[who][1]}"/><stop offset=".72" stop-color="${SHADES[who][0]}"/></linearGradient></defs><rect width="${W}" height="${TALL}" fill="url(#p-air)"/>
 ${cloud(150, 180, 0.9)}${cloud(960, 130, 0.72)}${cloud(40, 690, 0.6)}${cloud(1030, 800, 0.8)}`;
-const HILL = '<path d="M0 1700C260 1590 760 1590 1080 1690V1920H0z" fill="#bfe3a0"/>', FRONT = '<path d="M0 1765c300-70 700-50 1080 30v125H0z" fill="#aad68b"/>';
-const words = (x: number, y: number, size: number, text: string, more = ''): string => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="#4a3f3a" ${more}>${text}</text>`;
-const brand = (y: number, fill: string): string => `<text x="540" y="${y}" text-anchor="middle" fill="${fill}" style="font:700 64px 'Pixelify Sans',monospace">FOCUS ISLAND</text>`;
+export const HILL = '<path d="M0 1700C260 1590 760 1590 1080 1690V1920H0z" fill="#bfe3a0"/>', FRONT = '<path d="M0 1765c300-70 700-50 1080 30v125H0z" fill="#aad68b"/>';
+export const words = (x: number, y: number, size: number, text: string, more = ''): string => `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="#4a3f3a" ${more}>${text}</text>`;
+export const brand = (y: number, fill: string): string => `<text x="540" y="${y}" text-anchor="middle" fill="${fill}" style="font:700 64px 'Pixelify Sans',monospace">FOCUS ISLAND</text>`;
 
 function cardStory(h: Holder, css: string, photo: string): string {
   const who = h.card.species;
@@ -46,7 +47,7 @@ ${garden}
 <g transform="translate(560 1420)">${d.facts.map((f, i) => `<rect y="${i * 104}" width="450" height="84" rx="42" fill="#fffdf7"/><text x="42" y="${i * 104 + 55}" font-size="38" fill="#4a3f3a">${esc(f)}</text>`).join('')}</g></svg>`;
 }
 
-async function paint(svg: string, h: number): Promise<Blob> {
+export async function paint(svg: string, h: number): Promise<Blob> {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), img = new Image(W, h);
   try {
     img.src = url; await img.decode();

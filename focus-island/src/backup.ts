@@ -1,4 +1,6 @@
 /* Taking everything away in a file, and putting a file back without losing what is here. No page here. */
+import { workOf } from './books';
+import { noteOf } from './diary';
 import { earn, type Island } from './island';
 import { nameOfPal, type Pals } from './pal';
 import { parse, type Entry, type Save } from './save';
@@ -38,7 +40,7 @@ export function table(save: Save): string {
   const rows = save.log.map((e) => {
     while (i < save.pals.since.length && save.pals.since[i]![0] <= e.at) who = save.pals.since[i++]![1];
     const end = new Date(e.at), start = new Date(e.at - e.min * 60_000);
-    return [`${end.getFullYear()}-${two(end.getMonth() + 1)}-${two(end.getDate())}`, e.vague ? '' : clock(start), e.vague ? '' : clock(end), Math.round(e.min), names.get(e.sub) ?? '', nameOfPal(save.pals, i ? who! : 'cat')];
+    return [`${end.getFullYear()}-${two(end.getMonth() + 1)}-${two(end.getDate())}`, e.vague ? '' : clock(start), e.vague ? '' : clock(end), Math.round(e.min), names.get(e.sub) ?? '', nameOfPal(save.pals, i ? who! : 'cat'), workOf(save.things, e.job ?? '')?.name ?? '', noteOf(save.things, e.at)];
   });
-  return `\ufeff${[['วันที่', 'เริ่ม', 'จบ', 'นาที', 'วิชา', 'คู่หู'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  return `\ufeff${[['วันที่', 'เริ่ม', 'จบ', 'นาที', 'วิชา', 'คู่หู', 'งานหรือหนังสือ', 'บันทึก'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }

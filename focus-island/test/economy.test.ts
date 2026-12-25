@@ -7,7 +7,7 @@ import { put, type Things } from '../src/things';
 
 const T = Date.UTC(2026, 10, 2, 3), MIN = 60_000, now = T + 400 * 86_400_000;
 const round = (after: number, min = 25, day = '2026-11-02', vague = false): Round => ({ at: T + after * MIN, day, min, vague });
-const plain = (rounds: Round[], won: Won = [], at = now): number => sum(income(rounds, won, at).filter((l) => l.what !== 'milestone'));
+const plain = (rounds: Round[], won: Won = [], at = now): number => sum(income(rounds, won, at).filter((l) => !['milestone', 'hours', 'days'].includes(l.what)));
 
 describe('what a round pays', () => {
   test('a shell a minute, and a bonus at some numbers of rounds', () => {

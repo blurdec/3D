@@ -7,7 +7,7 @@ import config from './economy.json';
 import type { GoodId } from './goods';
 import type { Things } from './things';
 
-export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>> }
+export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>>; /** Stamps that pay: hours read in all, and days with a round, which need not be in a row. */ hours: Readonly<Record<string, number>>; days: Readonly<Record<string, number>> }
 export const RATES: Rates = config.rates;
 const PRICES: Readonly<Record<string, number>> = config.prices;
 /** Nothing when it is not for sale. */
@@ -19,7 +19,7 @@ export const FOR_SALE = Object.keys(PRICES) as GoodId[];
 export interface Round { at: number; day: string; min: number; vague?: boolean }
 /** Goals that were reached: `day:2026-12-24` or `week:2026-12-21` (a Monday), and how many minutes the goal was. */
 export type Won = readonly (readonly [name: string, goal: unknown])[];
-export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'buy'; shells: number; /** Rounds for a milestone. */ n?: number; good?: GoodId }
+export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'hours' | 'days' | 'buy'; shells: number; /** Rounds for a milestone, or how many hours or days. */ n?: number; good?: GoodId }
 
 const MINUTE = 60_000, DAY = 86_400_000;
 const from = (day: string): number => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
@@ -31,7 +31,8 @@ const plus = (day: string, n: number): string => new Date(from(day) + n * DAY).t
  */
 export function income(rounds: readonly Round[], won: Won, now: number, rates: Rates = RATES, loose = false): Line[] {
   const out: Line[] = [], days = new Map<string, { min: number; at: number }>();
-  let last = -Infinity, n = 0;
+  const marks = Object.entries(rates.hours).map(([h, pay]) => [Number(h), pay] as const).sort((a, b) => a[0] - b[0]), seen = new Set<string>();
+  let last = -Infinity, n = 0, all = 0, k = 0;
   for (const r of [...rounds].sort((a, b) => a.at - b.at)) {
     if (r.at > now + 10 * MINUTE) continue;
     // Half a minute of grace: rounds are kept in whole minutes.
@@ -40,6 +41,8 @@ export function income(rounds: readonly Round[], won: Won, now: number, rates: R
     last = Math.max(last, r.at); days.set(r.day, { min: d.min + min, at: r.at });
     if (min) out.push({ at: r.at, what: 'round', shells: min * rates.minute });
     if (min || r.vague) { const bonus = rates.milestones[String(++n)]; if (bonus) out.push({ at: r.at, what: 'milestone', shells: bonus, n }); }
+    if ((min || r.vague) && !seen.has(r.day)) { seen.add(r.day); const pay = rates.days[String(seen.size)]; if (pay) out.push({ at: r.at, what: 'days', shells: pay, n: seen.size }); }
+    for (all += min; k < marks.length && all >= marks[k]![0] * 60; k++) out.push({ at: r.at, what: 'hours', shells: marks[k]![1], n: marks[k]![0] });
   }
   for (const [name, goal] of won) {
     const m = /^(day|week):(\d{4}-\d\d-\d\d)$/.exec(name), span = m?.[1] as 'day' | 'week' | undefined, day = m?.[2];

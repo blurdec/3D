@@ -143,7 +143,7 @@
       <div><dt id="s-rank"></dt><dd id="s-rounds"></dd></div>
     </dl>
     <div id="stats-goals" class="goals"></div>
-    <div id="stats-tabs" class="pick" role="group" aria-label="ช่วงเวลา"><button type="button" value="day">วัน</button><button type="button" value="week">สัปดาห์</button><button type="button" value="month">เดือน</button></div>
+    <div id="stats-tabs" class="pick" role="group" aria-label="ช่วงเวลา"><button type="button" value="day">วัน</button><button type="button" value="week">สัปดาห์</button><button type="button" value="month">เดือน</button><button type="button" value="year">ปี</button><button type="button" value="all">ทั้งหมด</button></div>
     <div class="when"><button id="stats-prev" type="button" aria-label="ก่อนหน้า"><svg aria-hidden="true"><use href="#i-left"/></svg></button><h3 aria-live="polite"><span id="stats-title-now"></span><small id="stats-sum"></small></h3><button id="stats-next" type="button" aria-label="ถัดไป"><svg aria-hidden="true"><use href="#i-right"/></svg></button></div>
     <div class="charts"><div id="stats-page"></div><p id="tip" class="tip" hidden></p></div>
   </div>
@@ -158,6 +158,17 @@
 <section id="diary" class="win sheet journal" data-tone="lilac" popover aria-labelledby="diary-title">
   <header class="bar"><h2 id="diary-title">ไดอารี่</h2><button id="diary-dress" class="dress" type="button" aria-label="แต่งไดอารี่"><svg aria-hidden="true"><use href="#i-brush"/></svg></button><button class="close" type="button" popovertarget="diary" popovertargetaction="hide" aria-label="ปิดไดอารี่"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="diary-body" class="body"></div>
+</section>
+
+<section id="passport" class="win sheet visas" data-tone="pink" popover aria-labelledby="passport-title">
+  <header class="bar"><h2 id="passport-title">พาสปอร์ต</h2><button class="close" type="button" popovertarget="passport" popovertargetaction="hide" aria-label="ปิดพาสปอร์ต"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="passport-body" class="body"></div>
+</section>
+
+<section id="recap" class="tale" popover aria-label="สรุป">
+  <div class="tale-top"><div id="recap-bars" aria-hidden="true"></div><button class="close" type="button" popovertarget="recap" popovertargetaction="hide" aria-label="ปิดสรุป"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="tale-page"><div id="recap-page" aria-live="polite"></div><button id="recap-prev" type="button" aria-label="หน้าก่อน"></button><button id="recap-next" type="button" aria-label="หน้าถัดไป"></button></div>
+  <div class="tale-foot"><button id="recap-keep" class="btn" type="button"><svg aria-hidden="true"><use href="#i-share"/></svg>แชร์หน้านี้</button></div>
 </section>
 
 <section id="subjects" class="win sheet mid" data-tone="lemon" popover aria-labelledby="subjects-title">

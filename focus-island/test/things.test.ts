@@ -78,6 +78,6 @@ describe('a table of every round', () => {
   it('has one row for each, and nothing a spreadsheet would run', () => {
     let s = empty(); s = { ...s, subjects: [{ id: 'm', name: '=1+1', tone: 0 }, { id: 'e', name: 'ไทย, "สังคม"', tone: 1 }] };
     s = read(read(s, new Date(2026, 0, 5, 9, 30).getTime(), 25, 'm'), new Date(2026, 0, 5, 11).getTime(), 50, 'e');
-    expect(table(s)).toBe('\ufeffวันที่,เริ่ม,จบ,นาที,วิชา,คู่หู\r\n2026-01-05,09:05,09:30,25,\'=1+1,มะลิ\r\n2026-01-05,10:10,11:00,50,"ไทย, ""สังคม""",มะลิ\r\n');
+    expect(table(s)).toBe('\ufeffวันที่,เริ่ม,จบ,นาที,วิชา,คู่หู,งานหรือหนังสือ,บันทึก\r\n2026-01-05,09:05,09:30,25,\'=1+1,มะลิ,,\r\n2026-01-05,10:10,11:00,50,"ไทย, ""สังคม""",มะลิ,,\r\n');
   });
 });
