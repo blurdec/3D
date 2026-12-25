@@ -49,21 +49,21 @@ function fetchPictures(): void {
 }
 
 const answers = async (): Promise<boolean> => { try { return (await fetch(`${HOME}/icon.svg`, { cache: 'no-store', signal: AbortSignal.timeout(6000) })).ok; } catch { return false; } };
-/** At the old address: go along to the new one, by itself when there is nothing to ask. Without a connection the island stays usable here. */
-async function leave(save: () => Save): Promise<void> {
+/** At the old address: go along to the new one, by itself when there is nothing to ask. Without a connection the island stays usable here. True when this page is on its way out. */
+async function leave(save: () => Save): Promise<boolean> {
   // An installed app on an iPhone keeps its things apart from the browser, so it stays where it is.
-  if ((navigator as { standalone?: boolean }).standalone || !(await answers())) return;
+  if ((navigator as { standalone?: boolean }).standalone || !(await answers())) return false;
   const to = new URL(location.pathname + asked, HOME), app = matchMedia('(display-mode: standalone)').matches;
   if (english) to.searchParams.set('lang', 'en');
-  if (debug) { to.hash = location.hash; if (!app) location.replace(to); return; }
+  if (debug) { to.hash = location.hash; if (!app) location.replace(to); return !app; }
   const moved = read(DONE), left = moved === 'all' ? 0 : await howMany().catch(() => 0);
   // Someone who is here for the first time only needs the address.
-  if (!moved && !left && !app && untouched(save()) && !Object.keys(save().things).length) { location.replace(to); return; }
+  if (!moved && !left && !app && untouched(save()) && !Object.keys(save().things).length) { location.replace(to); return true; }
   const nick = read(NICK), lang = read(LANG), stuff = read(STUFF), link = async (): Promise<string> => to.href + await pack(save(), { ...(nick && { nick }), ...(lang && { lang }), ...(stuff && { stuff }) }, moved && !app ? 'again' : 'first');
-  if (!left && !app) { const url = await link(); note(DONE, 'save'); location.replace(url); return; }
+  if (!left && !app) { const url = await link(); note(DONE, 'save'); location.replace(url); return true; }
 
   const day = new Date().toDateString();
-  if (save().timer.status !== 'idle' || read(LATER) === day) return;
+  if (save().timer.status !== 'idle' || read(LATER) === day) return false;
   note(LATER, day);
   // A window may only open right at the tap, so the link is ready before it.
   const box = $('moving'), go = $<HTMLButtonElement>('moving-go'), url = await link();
@@ -80,11 +80,14 @@ async function leave(save: () => Save): Promise<void> {
     });
   };
   box.showPopover();
+  return false;
 }
 
-export function setupMoving(save: () => Save, join: (old: Save) => void): void {
-  if (location.origin === OLD) { void leave(save); return; }
+/** Resolves to true when the page is about to change, so nothing heavy needs to load. A slow answer is not waited for. */
+export function setupMoving(save: () => Save, join: (old: Save) => void): Promise<boolean> {
+  if (location.origin === OLD) return Promise.race([leave(save).catch((e: unknown) => { console.error(e); return false; }), new Promise<boolean>((go) => { setTimeout(go, 2500, false); })]);
   if (came) { toast('ถึงบ้านใหม่แล้ว เกาะมาครบทุกอย่าง · เซฟหน้านี้ไว้ได้เลย', undefined, 9000); fetchPictures(); }
   const old = offered; offered = undefined;
   if (old) toast('ลิงก์นี้มีเกาะมาด้วย จะรวมกับเกาะที่นี่ไหม', { label: 'รวมเลย', run: () => join(moveIn(save(), old)) }, 15_000);
+  return Promise.resolve(false);
 }

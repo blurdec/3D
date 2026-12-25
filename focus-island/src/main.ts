@@ -488,7 +488,7 @@ if (!debug) setAside(Date.now());
 if (!debug && save.rounds) holdOn();
 offline();
 void refresh(paint);
-setupMoving(() => save, set);
+const leaving = setupMoving(() => save, set);
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -531,7 +531,7 @@ function welcome(): void {
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
-import('./world/world').then(async ({ createWorld }) => {
+leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : import('./world/world'))).then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     growth, hour, air, talk, purr, visited: tell, 
