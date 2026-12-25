@@ -17,8 +17,9 @@ import { marks, stamp$ } from './stamps';
 import { back, daysOf, total, week, within, type Dated } from './stats';
 import { receipts } from './economy';
 import { FULL_TOWN } from './world/layout';
+import { GAP } from './tongue';
 
-export interface Story { title: string; body: string; /** What its picture shows: `mark:bridge`, `good:swing`, `find:fly_lemon`, `plant:daisy`, `pal:cat` or `stamp:h1`. */ art: string; at: number }
+export interface Story { title: string; body: string; /** What its picture shows: `mark:bridge`, `good:swing`, `find:fly_lemon`, `plant:daisy`, `pal:cat` or `stamp:h1`. */ art: string; at: number; /** Enough to fill the front page. */ big?: true }
 export interface Issue {
   no: number; from: Date; to: Date; minutes: number; rounds: number; days: Dated[]; /** The day with the most minutes. */ best: Dated;
   lead: Story; also: Story[]; /** What the rounds planted. */ grew: [Group, number][]; who: Species; quote: string;
@@ -39,7 +40,7 @@ const OPENED: Readonly<Record<string, readonly [title: string, body: string]>> =
   land3: ['ทุ่งหลังปราสาทเปิดให้เดินเล่น', 'ดอกไม้ป่าขึ้นเต็มทุ่ง มีคนเอาเสื่อไปปูตั้งแต่เช้า'],
   castle: ['ปราสาทสร้างเสร็จสมบูรณ์', 'ธงผืนสุดท้ายขึ้นสู่ยอดหอ ชาวเกาะฉลองกันทั้งวันและยกให้เป็นผลงานของคุณ'],
 };
-const list = (names: readonly string[]): string => (names.length > 3 ? `${names.slice(0, 2).join(' ')} กับอีก ${names.length - 2} อย่าง` : names.length > 1 ? `${names.slice(0, -1).join(' ')} กับ${names.at(-1)}` : names[0] ?? '');
+const list = (names: readonly string[]): string => (names.length > 3 ? `${names.slice(0, 2).join(GAP)} กับอีก ${names.length - 2} อย่าง` : names.length > 1 ? `${names.slice(0, -1).join(GAP)} กับ${names.at(-1)}` : names[0] ?? '');
 /** Rounds that put up a building of the village. */
 let builds: readonly number[] | undefined;
 const building = (): readonly number[] => (builds ??= Array.from({ length: FULL_TOWN }, (_, i) => i + 1).filter((r) => builtBy(r)));
@@ -82,7 +83,7 @@ function told(save: Mine, from: number, to: number, born: string | undefined, no
 
   const before = save.rounds - save.log.length, homes = building().map((r) => save.log[r - 1 - before]?.at).filter(inside);
   if (homes.length) add(30, homes[0]!, 'mark:house', `หมู่บ้านก่อสร้าง ${homes.length} หลัง`, 'ช่างไม้ทำงานกันทุกครั้งที่คุณจบรอบ บางหลังเพิ่งขึ้นใหม่ บางหลังต่อเติมให้ใหญ่กว่าเดิม');
-  return out.sort((a, b) => b.rank - a.rank || a.at - b.at).map(({ rank: _, ...s }) => s);
+  return out.sort((a, b) => b.rank - a.rank || a.at - b.at).map(({ rank, ...s }) => (rank >= 60 ? { ...s, big: true } : s));
 }
 
 export const hours = (min: number): string => { const h = Math.floor(min / 60), m = Math.round(min % 60); return [h ? `${h} ชั่วโมง` : '', m || !h ? `${m} นาที` : ''].filter(Boolean).join(' '); };
@@ -112,6 +113,6 @@ export function issue(save: Mine, no: number, now: number, born?: string): Issue
   const at = favourite(some);
   const quote = read === 7 ? 'เจอกันครบเจ็ดวันเลย แต่จะมีวันพักบ้างก็ไม่ว่านะ' : read === 1 ? 'มาวันเดียวก็ดีใจแล้ว เรารดน้ำต้นไม้รออยู่ทุกวัน' : at === 'ดึก' ? 'สัปดาห์นี้ดึกบ่อยเลย คืนไหนง่วงก็ปิดไฟก่อนได้นะ' : was > 0 && sum.minutes > was * 1.2 ? 'สัปดาห์นี้อยู่ด้วยกันนานกว่าเดิม เราดีใจมากเลย' : at === 'เช้า' ? 'เราชอบตอนเช้าที่สุด แดดอ่อนๆ กับเสียงพลิกหนังสือ' : at === 'เย็น' ? 'อ่านไปดูพระอาทิตย์ตกไป เป็นช่วงโปรดของเราเลย' : 'ได้นั่งข้างๆ ตอนคุณอ่านหนังสือ แค่นี้ก็สนุกแล้ว';
   // The biggest story leads. Without one of those, the week itself does.
-  const big = stories[0] && (/^(mark|pal):/.test(stories[0].art) || /^good:/.test(stories[0].art)) && !stories[0].title.startsWith('หมู่บ้าน') && !stories[0].title.startsWith('ของ') ? stories[0] : undefined;
+  const big = stories[0]?.big ? stories[0] : undefined;
   return { no, from, to, minutes: sum.minutes, rounds: sum.rounds, days, best, lead: record || !big ? lead : big, also: [...(record || !big ? stories : stories.slice(1)), ...(record || !big ? [] : [quiet])].slice(0, 5), grew: [...grew].sort((a, b) => b[1] - a[1]), who, quote };
 }

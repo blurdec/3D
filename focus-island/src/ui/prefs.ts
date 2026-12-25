@@ -2,6 +2,7 @@ import { backup, restore, table, unpack } from '../backup';
 import { allowNudge, canNudge } from '../nudge';
 import type { Save, Settings } from '../save';
 import { dayKey } from '../stats';
+import { english, PRIVACY, speak, THAI, type Tongue } from '../tongue';
 import { decorate, decorates } from '../seasons';
 import { isKind, keepSky, KINDS, skyOf } from '../weather';
 import { setStuffed, stuffed } from '../stuffed';
@@ -25,7 +26,8 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
 <div id="prefs-app"><h3 class="part">ใช้เป็นแอป</h3><p id="prefs-how" class="hint flat"></p><button id="prefs-install" class="btn main wide" type="button">ติดตั้ง Focus Island</button></div>
 <h3 class="part">ข้อมูลของคุณ</h3><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
 <p class="hint">กู้คืนแล้วรอบโฟกัสจากไฟล์กับที่มีอยู่จะรวมกัน ไม่มีอะไรหาย</p><input id="prefs-file" type="file" accept="application/json,.json" hidden>
-<p class="hint"><a href="/privacy">ความเป็นส่วนตัว</a></p>`;
+<h3 class="part">ภาษา</h3><div id="prefs-tongue" class="pick" role="group" aria-label="ภาษา"><button type="button" value="th" lang="th" aria-pressed="${!english}">${THAI}</button><button type="button" value="en" lang="en" aria-pressed="${english}">English</button></div>
+<p class="hint"><a href="${PRIVACY}">ความเป็นส่วนตัว</a></p>`;
   const list = body.querySelector('ul')!, file = $<HTMLInputElement>('prefs-file');
   const awake = 'wakeLock' in navigator ? flip(list, 'screen', 'จอไม่ดับตอนโฟกัส', 'เปิดหน้านี้ค้างไว้ได้ทั้งรอบ', () => change({ awake: !current().settings.awake })) : undefined;
   const nudge = canNudge ? flip(list, 'bell', 'แจ้งเตือนเมื่อครบรอบ', 'ตอนเปิดหน้าอื่นอยู่ บนมือถืออาจไม่เด้งถ้าปิดจอ', () => {
@@ -33,6 +35,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
     void allowNudge().then((ok) => { if (ok) change({ nudge: true }); else toast('เบราว์เซอร์ยังไม่อนุญาต เปิดการแจ้งเตือนของเว็บนี้ในการตั้งค่าเบราว์เซอร์ก่อน'); });
   }) : undefined;
   const party = flip(body.querySelectorAll('ul')[1]!, 'gift', 'ตกแต่งตามเทศกาล', 'ของตกแต่งชั่วคราว และหมวกของเพื่อนบ้าน', () => { const { things } = current(); commit({ things: decorate(things, !decorates(things), Date.now()) }); paint(); }), skies = $('prefs-sky');
+  $('prefs-tongue').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Tongue | undefined; if (to && (to === 'en') !== english) speak(to); };
   skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   const feel = flip(body.querySelectorAll('ul')[2]!, 'brush', 'ผิววัสดุหลายแบบ', 'ขนฟู ไม้ หิน ไหมพรม และเซรามิก ปิดได้ถ้าเครื่องช้า', () => { setStuffed(!stuffed()); commit({}); paint(); });
   if (!awake && !nudge) { list.previousElementSibling!.remove(); list.remove(); }

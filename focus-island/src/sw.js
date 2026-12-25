@@ -3,7 +3,7 @@
  * Pages come from the network whenever there is one, so nobody is stuck on an old version. Files under /assets never
  * change under the same name, so they are kept. Accounts, groups and shared cards always need the network.
  */
-const ASSETS = new Set(self.__ASSETS__), CACHE = 'focus-island', PAGES = ['/', '/privacy'];
+const ASSETS = new Set(self.__ASSETS__), CACHE = 'focus-island', PAGES = ['/', '/privacy', '/privacy-en'];
 const mine = (url) => url.origin === location.origin && ASSETS.has(url.pathname);
 const good = (res) => res.ok && res.type === 'basic';
 

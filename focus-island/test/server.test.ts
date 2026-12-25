@@ -83,6 +83,7 @@ test('a missing file is never remembered as missing', async () => {
   expect(await get('/assets/gone-abc123.js')).toEqual([404, 'no-store']);
   expect((await get('/'))[0]).toBe(200);
   expect((await get('/privacy'))[0]).toBe(200);
+  expect((await get('/privacy-en'))[0]).toBe(200);
   expect((await fetch(new URL('/privacy.html', base), { redirect: 'manual' })).headers.get('Location')).toBe('/privacy');
 });
 

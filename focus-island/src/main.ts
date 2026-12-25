@@ -5,6 +5,7 @@ import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
 import { awake } from './awake';
 import { chime, unlock } from './chime';
+import { speak, stranger } from './tongue';
 import { pulse } from './pulse';
 import { hear, playing } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
@@ -127,7 +128,7 @@ let paintMe = (): void => {};
 const deep = (): boolean => save.settings.deep && save.timer.phase === 'focus' && save.timer.status === 'running';
 /** Friends who cheered meanwhile. */
 let cheers: string[] = [], filled = false, quiet = 0;
-const waited = (): string => { const n = cheers.length, who = cheers[0]; cheers = []; return n ? ` · ${n === 1 ? who : `${who} กับเพื่อนอีก ${n - 1} คน `}ส่งกำลังใจให้คุณ` : ''; };
+const waited = (): string => { const n = cheers.length, who = cheers[0]; cheers = []; return n ? ` · ${n === 1 ? `${who} ส่งกำลังใจให้คุณ` : `${who} กับเพื่อนอีก ${n - 1} คน ส่งกำลังใจให้คุณ`}` : ''; };
 /** Fills the screen where that can be done, and gives it back once the timer rests. Someone who did it alone keeps it. */
 function fill(): void {
   if (document.body.classList.contains('deep') !== deep()) { document.body.classList.toggle('deep', deep()); stir(); }
@@ -250,7 +251,7 @@ function complete(ended: Timer, now: number): void {
   const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
   const presents = focus ? unwrap() : [], finds = focus ? find() : [], stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${finds.length ? ` · เจอ${finds.join(' กับ ')}ครั้งแรก` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  const words = focus ? `${late || !UNLOCKS.some((u) => u.at === save.rounds) ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${finds.length ? ` · เจอ${finds.join(' กับ ')}ครั้งแรก` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
   toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
@@ -410,7 +411,7 @@ const paintBag = setupBag([
     { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
   ]],
   ['ความทรงจำ', [
-    { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
+    { picture: cameraIcon, name: 'ถ่ายรูป##bag', go: photo, here: () => !!world },
     { picture: albumIcon, name: 'อัลบั้ม', go: 'album', news: () => album.news() },
     { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open(), here: () => !!world },
     { picture: jarIcon, name: 'แคปซูลเวลา', go: 'capsule', news: () => waiting(save.things, Date.now()).length },
@@ -507,6 +508,7 @@ function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = roo
 
 /** Says once that a festival has begun. Never during a round, and not to someone who has just arrived. */
 function welcome(): void {
+  if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   const f = feast();
   if (!f || !save.rounds || save.timer.status !== 'idle' || greeted(save.things, f) || document.querySelector(':popover-open')) return;
   commit({ things: greet(save.things, f, Date.now()) });

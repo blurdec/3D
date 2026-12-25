@@ -11,6 +11,7 @@ import { esc } from './dom';
 import { fit, wide } from './idcard';
 import { brand, FRONT, HILL, open, paint, place, TALL, words } from './picture';
 import { PHOTOS } from './portraits';
+import { GAP } from '../tongue';
 
 export interface Told { recap: Recap; who: Species; pals: Pals; town: string; subjects: readonly Subject[]; log: readonly Entry[]; kindOf: (e: Entry) => Kind; /** The picture of all plants. */ plants: string }
 /** Draws a page with fonts and pictures that are given to it. */
@@ -60,7 +61,7 @@ ${r.hours ? `${card(640, 330)}<g transform="translate(270 806)">${SKY[r.hours]}<
 ${small(1090, 'เพื่อนที่อยู่ด้วย')}${mates.map(([k, m], i) => { const x = 540 + (i - (mates.length - 1) / 2) * (w + 30); return `<circle cx="${x}" cy="${1290}" r="${w / 2}" fill="#fffdf7"/><svg x="${x - w / 2}" y="${1290 - w / 2}" width="${w}" height="${w}" viewBox="0 0 200 200"><defs><clipPath id="p-face${i}"><circle cx="100" cy="100" r="100"/></clipPath></defs><image href="${photo(k)}" x="5" y="8" width="190" height="215" clip-path="url(#p-face${i})"/></svg>${words(x, 1490, fit(nameOfPal(pals, k), w, 44), esc(nameOfPal(pals, k)))}${words(x, 1546, 36, long(m), 'opacity=".82" font-weight="400"')}`; }).join('')}${FRONT}`);
   });
   out.push((css, _, plants) => {
-    const some = t.log.slice(-49), facts = [r.unlocks.length ? `ได้${r.unlocks.slice(0, 2).map((u) => u.name).join(' ')}${r.unlocks.length > 2 ? ` และอีก ${r.unlocks.length - 2} อย่าง` : ''}` : '', r.jobs ? `ทำงานเสร็จ ${num(r.jobs)} งาน` : '', r.books.length ? `อ่านจบ ${num(r.books.length)} เล่ม` : r.pages ? `อ่านหนังสือ ${num(r.pages)} หน้า` : '', r.goals ? `ครบเป้าหมาย ${num(r.goals)} วัน` : ''].filter(Boolean).slice(0, 3);
+    const some = t.log.slice(-49), facts = [r.unlocks.length ? `ได้${r.unlocks.slice(0, 2).map((u) => u.name).join(GAP)}${r.unlocks.length > 2 ? ` และอีก ${r.unlocks.length - 2} อย่าง` : ''}` : '', r.jobs ? `ทำงานเสร็จ ${num(r.jobs)} งาน` : '', r.books.length ? `อ่านจบ ${num(r.books.length)} เล่ม` : r.pages ? `อ่านหนังสือ ${num(r.pages)} หน้า` : '', r.goals ? `ครบเป้าหมาย ${num(r.goals)} วัน` : ''].filter(Boolean).slice(0, 3);
     return sheet(css, `${small(300, 'ได้ของใหม่บนเกาะ')}${words(540, 450, 130, `${num(r.rounds)} ชิ้น`)}${gardenView(some, subjects, t.kindOf, plants).replace('<svg class="garden"', '<svg x="60" y="520" width="960" height="800" preserveAspectRatio="xMidYMid meet" overflow="visible"')}${facts.map((f, i) => pill(1400 + i * 108 + (3 - facts.length) * 40, f)).join('')}${FRONT}`);
   });
   out.push((css, photo) => sheet(css, `${brand(250, INK)}${words(540, 380, fit(titleOf(r), 800, 72), titleOf(r))}${words(540, 540, fit(long(r.minutes), 900, 132), long(r.minutes))}${[`${num(r.rounds)} รอบ`, `อ่าน ${num(r.read)} วัน`, top1 ? `มากสุดคือ${cut(look(top1.sub)[0], 420, 42)}` : `รอบละราว ${long(r.usual)}`].map((f, i) => pill(640 + i * 108, f)).join('')}<image href="${photo(who)}" x="210" y="1010" width="660" height="746"/>${FRONT}${words(540, 1862, 42, `อ่านกับ${esc(name)}ที่ ${esc(town)}`)}`));

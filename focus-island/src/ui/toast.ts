@@ -10,7 +10,7 @@ document.addEventListener('beforetoggle', (e) => {
 }, true);
 
 /** A short message above the buttons, and above any open window, with an optional button. */
-export function toast(text: string, action?: { label: string; run(): void }): void {
+export function toast(text: string, action?: { label: string; run(): void }, ms = action ? 7000 : 5000): void {
   clearTimeout(id);
   // Showing it again puts it over a window that opened since.
   if (box.matches(':popover-open')) box.hidePopover();
@@ -29,6 +29,6 @@ export function toast(text: string, action?: { label: string; run(): void }): vo
   }
   void box.offsetWidth; // so it fades in
   box.classList.add('on');
-  id = window.setTimeout(hide, action ? 7000 : 5000);
+  id = window.setTimeout(hide, ms);
 }
 export function hide(): void { clearTimeout(id); box.classList.remove('on'); id = window.setTimeout(() => { if (box.matches(':popover-open')) box.hidePopover(); }, 250); }

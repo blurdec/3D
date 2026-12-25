@@ -15,10 +15,11 @@ import { BACKS, PHOTOS } from './portraits';
 import { shot } from './shots';
 import { skyShot } from './sky';
 import { stampSvg } from './stamps';
+import { GAP } from '../tongue';
 
 const TH = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
 const DAY = TH({ day: 'numeric' }), MONTH = TH({ day: 'numeric', month: 'short' }), YEAR = TH({ day: 'numeric', month: 'long', year: 'numeric' }), WEEKDAY = TH({ weekday: 'short' }), LONG = TH({ weekday: 'long', day: 'numeric', month: 'long' });
-const GROUPS: Record<Group, string> = { tree: 'ต้นไม้', flower: 'ดอกไม้', rock: 'หิน' };
+const GROUPS: Record<Group, string> = { tree: 'ต้นไม้', flower: 'ดอกไม้##n', rock: 'หิน' };
 export const nameOfPaper = (town: string): string => `ข่าว${/^[a-z0-9]/i.test(town) ? ' ' : ''}${town}`;
 const SEEN = 'paper:seen';
 /** Is there an issue nobody has opened yet? */
@@ -51,7 +52,7 @@ export function setupPaper(h: { save(): Save; commit(next: Partial<Save>): void;
 <article class="gazette">
 <header><h3 tabindex="-1">${esc(nameOfPaper(h.town()))}</h3><p><span>${same ? DAY.format(i.from) : MONTH.format(i.from)}–${YEAR.format(i.to)}</span><span>ราคา 0 เปลือกหอย</span></p></header>
 <section class="lede"><h4>${esc(i.lead.title)}</h4><figure>${art(i.lead.art)}</figure><p>${esc(i.lead.body)}</p></section>
-<section class="hours"><h4>${long(i.minutes)}<small>${i.rounds.toLocaleString('th-TH')} รอบในสัปดาห์นี้</small></h4><ol>${i.days.map((d) => `<li aria-label="${LONG.format(d.date)} ${d.minutes ? long(d.minutes) : 'ไม่มีรอบ'}"${d === i.best ? ' class="most"' : ''}><b>${d === i.best ? long(d.minutes) : ''}</b><i style="height:${d.minutes ? Math.max(5, (d.minutes / days) * 58) : 2}px"></i><small>${WEEKDAY.format(d.date)}</small></li>`).join('')}</ol>${i.grew.length ? `<p>เกาะเขียวขึ้นด้วย${i.grew.map(([g, n]) => `${GROUPS[g]} ${n}`).join(' ')}</p>` : ''}</section>
+<section class="hours"><h4>${long(i.minutes)}<small>${i.rounds.toLocaleString('th-TH')} รอบในสัปดาห์นี้</small></h4><ol>${i.days.map((d) => `<li aria-label="${LONG.format(d.date)} ${d.minutes ? long(d.minutes) : 'ไม่มีรอบ'}"${d === i.best ? ' class="most"' : ''}><b>${d === i.best ? long(d.minutes) : ''}</b><i style="height:${d.minutes ? Math.max(5, (d.minutes / days) * 58) : 2}px"></i><small>${WEEKDAY.format(d.date)}</small></li>`).join('')}</ol>${i.grew.length ? `<p>เกาะเขียวขึ้นด้วย${i.grew.map(([g, n]) => `${GROUPS[g]} ${n}`).join(GAP)}</p>` : ''}</section>
 ${i.also.length ? `<section class="briefs">${i.also.map((s) => `<div>${art(s.art)}<h4>${esc(s.title)}</h4><p>${esc(s.body)}</p></div>`).join('')}</section>` : ''}
 <blockquote><img src="${PHOTOS[i.who]}" alt="" width="552" height="624" style="background:${BACKS[i.who]}"><p>“${i.quote}”<cite>${name} คู่หูประจำสัปดาห์</cite></p></blockquote>
 ${ahead(save, back(i.to.getTime(), -1).getTime(), now, newest ? 'อากาศสัปดาห์นี้' : 'อากาศสัปดาห์ถัดมา')}

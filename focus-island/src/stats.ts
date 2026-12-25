@@ -88,5 +88,5 @@ export const scale = (most: number): number => [60, 120, 180, 240, 360, 480, 600
 /** 135 → "2 ชม. 15 นาที". */
 export function long(minutes: number): string {
   const m = Math.round(minutes), h = Math.floor(m / 60);
-  return [h ? `${h.toLocaleString('th-TH')} ชม.` : '', m % 60 || !h ? `${m % 60} นาที` : ''].filter(Boolean).join(' ');
+  return [h ? `${h.toLocaleString('th-TH')} ชม.` : '', m % 60 || !h ? `${m % 60} นาที##short` : ''].filter(Boolean).join(' ');
 }

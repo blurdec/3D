@@ -25,7 +25,7 @@ export const PLANTS = {
   sakura: { name: 'ซากุระ', say: 'กลีบร่วงลงพื้นเป็นสีชมพู', many: 1, size: 1.45, season: [3, 5] },
   sunflower: { name: 'ทานตะวัน', say: 'ต้นสูงที่สุดในสวน', many: 3, size: 1.05, season: [6, 8] },
   pumpkin: { name: 'ฟักทอง', say: 'ลูกเดียวก็เต็มแปลง', fruit: true, many: 1, size: 1.35, season: [9, 11] },
-  poinsettia: { name: 'คริสต์มาส', say: 'ใบแดงของปลายปี', many: 1, size: 1.5, season: [12, 2] },
+  poinsettia: { name: 'คริสต์มาส##plant', say: 'ใบแดงของปลายปี', many: 1, size: 1.5, season: [12, 2] },
   skydaisy: { name: 'เดซี่สายรุ้ง', say: 'กลีบละสีในดอกเดียว', many: 3, size: 0.95, from: ['daisy', 'hydrangea'] },
   hearttulip: { name: 'ทิวลิปหัวใจ', say: 'มองจากทางไหนก็เป็นรูปหัวใจ', many: 3, size: 0.95, from: ['tulip', 'rose'] },
   duskrose: { name: 'กุหลาบยามเย็น', say: 'สีเดียวกับฟ้าตอนพระอาทิตย์ตก', many: 3, size: 0.95, from: ['rose', 'lavender'] },

@@ -7,7 +7,7 @@ export async function allowNudge(): Promise<boolean> {
 }
 export async function nudge(title: string, body: string): Promise<void> {
   if (!canNudge || !document.hidden || Notification.permission !== 'granted') return;
-  const more = { body, icon: '/icon-192.png', tag: 'round', lang: 'th' };
+  const more = { body, icon: '/icon-192.png', tag: 'round', lang: document.documentElement.lang };
   try {
     // Phones only take them through the worker.
     const worker = await navigator.serviceWorker?.getRegistration();

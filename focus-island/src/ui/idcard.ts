@@ -68,7 +68,7 @@ ${pixel(RING, 8, 292, 3.2, t.hot, 'opacity=".5"')}${pixel(HEART, 240, 116, 2.4, 
 ${puffyHeart(44, 116, 0.82, -16)}${puffySprout(232, 306, 0.72, 10)}
 ${label(262, 124, 'ชื่อ')}${value(262, 166, esc(h.name), fit(h.name, 344, 33))}
 ${label(262, 199, 'ชนิด')}${value(262, 230, SPECIES[card.species])}${label(392, 199, 'อัญมณีเดือนเกิด')}${stone}
-${label(262, 260, 'สะสม')}${value(262, 288, `${count(h.rounds)} <tspan font-size="17">รอบ</tspan>`)}${label(392, 260, 'ต่อเนื่อง')}${value(392, 288, `${count(h.streak)} <tspan font-size="17">วัน</tspan>`)}${label(500, 260, 'โฟกัส')}${value(500, 288, h.minutes < 60 ? `${count(h.minutes)} <tspan font-size="17">นาที</tspan>` : `${count(Math.floor(h.minutes / 60))} <tspan font-size="17">ชม.</tspan>`)}
+${label(262, 260, 'สะสม')}${value(262, 288, `${count(h.rounds)} <tspan font-size="17">${h.rounds === 1 ? 'รอบ##1' : 'รอบ##n'}</tspan>`)}${label(392, 260, 'ต่อเนื่อง')}${value(392, 288, `${count(h.streak)} <tspan font-size="17">${h.streak === 1 ? 'วัน##1' : 'วัน##n'}</tspan>`)}${label(500, 260, 'โฟกัส')}${value(500, 288, h.minutes < 60 ? `${count(h.minutes)} <tspan font-size="17">นาที</tspan>` : `${count(Math.floor(h.minutes / 60))} <tspan font-size="17">ชม.</tspan>`)}
 ${label(262, 332, 'ลายเซ็น')}<path d="M326 338H608" stroke="${t.hot}" stroke-width="1.6"/><text x="467" y="332" class="c-sign" font-size="${fit(sign, 260, 26)}">${esc(sign)}</text>
 <rect y="354" width="640" height="30" fill="#fff" opacity=".78"/><text x="320" y="375" class="c-strip">${rankAt(h.rounds)} · อ่านทีละนิด เกาะโตทีละหน่อย</text>
 ${[[34, HEART], [68, LEAF], [102, TWINKLE], [524, TWINKLE], [558, LEAF], [592, HEART]].map(([x, p]) => pixel(p as string, x as number, 363, 2, t.hot)).join('')}

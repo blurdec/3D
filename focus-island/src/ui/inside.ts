@@ -33,6 +33,7 @@ import { shells } from './shop';
 import { roomShot, shot } from './shots';
 import { skyShot } from './sky';
 import { toast } from './toast';
+import { GAP } from '../tongue';
 
 interface Hands {
   world(): World | undefined; save(): Save; company(): Company; commit(next: Partial<Save>): void;
@@ -177,7 +178,7 @@ export function setupInside(h: Hands): Rooms {
   }
   function stationer(): string {
     const have = owned(save().things), rest = FOR_SALE.filter((g) => good$(g).shelf === 'paper' && !have.has(g));
-    return `${hint(`${minded()}${rest.length ? 'ปก หมึก และสติกเกอร์ ใช้ได้ตลอดไม่มีวันหมด' : 'คุณมีครบทุกอย่างในร้านแล้ว'}`)}${rest.length ? tray(rest.map((g) => tile(`data-good="${g}"`, shot(g), good$(g).name.replace('สติกเกอร์', ''), { small: shells(priceOf(g)!) }))) : ''}${row(btn('dress-plan', 'แต่งสมุดงาน'), btn('dress-diary', 'แต่งไดอารี่'))}${row(here())}`;
+    return `${hint(`${minded()}${rest.length ? 'ปก หมึก และสติกเกอร์ ใช้ได้ตลอดไม่มีวันหมด' : 'คุณมีครบทุกอย่างในร้านแล้ว'}`)}${rest.length ? tray(rest.map((g) => tile(`data-good="${g}"`, shot(g), good$(g).name.replace('สติกเกอร์', '').replace(/^: /, ''), { small: shells(priceOf(g)!) }))) : ''}${row(btn('dress-plan', 'แต่งสมุดงาน'), btn('dress-diary', 'แต่งไดอารี่'))}${row(here())}`;
   }
   function bookshop(): string {
     const all = booksOf(save().things), now_ = all.filter((b) => standOf(b) === 'now'), wish = all.filter((b) => standOf(b) === 'wish'), show_ = [...now_, ...wish].slice(0, 12);
@@ -215,7 +216,7 @@ export function setupInside(h: Hands): Rooms {
   }
   function museum(): string {
     const s = save(), all = collection(s, now(), h.born()), best = onShow(all), { flies, sea } = caught(s, h.born()), last = leaf(all.filter((p) => p.have && p.at !== undefined && p.chapter !== 'nature' && p.chapter !== 'stamps' && p.chapter !== 'pals'), { order: 'new' }).slice(0, 12);
-    const say_ = best.length ? `บนแท่นมี${best.map((p) => esc(p.name)).join(' ')}` : 'แท่นยังว่าง ชิ้นแรกที่คุณได้จะมาตั้งที่นี่';
+    const say_ = best.length ? `บนแท่นมี${best.map((p) => esc(p.name)).join(GAP)}` : 'แท่นยังว่าง ชิ้นแรกที่คุณได้จะมาตั้งที่นี่';
     return `${hint(`${minded()}ผีเสื้อ ${flies.length} จาก 10 · ของจากทะเล ${sea.length} จาก 10<br>${say_}`)}${last.length ? tray(last.map((p) => tile(`data-relic="${keyOf(p)}"`, shot(p.chapter === 'places' && !p.good ? `mark_${p.id}` : p.good ?? p.shape ?? (p.id === 'hat' ? `gift_hat_${companion(s.pals)}` : `gift_${p.id}`)), esc(p.name), { small: DATE.format(p.at) }))) : ''}${row(btn('book', 'เปิดสมุดสะสม'), here())}`;
   }
   function secret(): string {

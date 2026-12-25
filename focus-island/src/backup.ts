@@ -42,5 +42,5 @@ export function table(save: Save): string {
     const end = new Date(e.at), start = new Date(e.at - e.min * 60_000);
     return [`${end.getFullYear()}-${two(end.getMonth() + 1)}-${two(end.getDate())}`, e.vague ? '' : clock(start), e.vague ? '' : clock(end), Math.round(e.min), names.get(e.sub) ?? '', nameOfPal(save.pals, i ? who! : 'cat'), workOf(save.things, e.job ?? '')?.name ?? '', noteOf(save.things, e.at)];
   });
-  return `\ufeff${[['วันที่', 'เริ่ม', 'จบ', 'นาที', 'วิชา', 'คู่หู', 'งานหรือหนังสือ', 'บันทึก'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+  return `\ufeff${[['วันที่', 'เริ่ม', 'จบ', 'นาที', 'วิชา', 'คู่หู', 'งานหรือหนังสือ', 'บันทึก##note'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }

@@ -6,6 +6,7 @@ import type { Opened, Records } from '../recap';
 import { bySubject, dayKey, depth, long, scale, slots, type Dated } from '../stats';
 import { esc } from './dom';
 import { PHOTOS } from './portraits';
+import { GAP } from '../tongue';
 
 const th = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
 export const FULL = th({ weekday: 'long', day: 'numeric', month: 'short' });
@@ -93,7 +94,7 @@ const MONTH = th({ month: 'long', year: 'numeric' });
 export function allView(r: Records, pals: Pals, grown: readonly Opened[], rounds: number): string {
   const row = (name: string, value: string, more = ''): string => `<div><dt>${name}</dt><dd>${value}${more ? `<small>${more}</small>` : ''}</dd></div>`, next = nextUnlock(rounds), mates = FOLK.filter((k) => r.pals[k] > 0).sort((a, b) => r.pals[b] - r.pals[a]), most = Math.max(1, ...mates.map((k) => r.pals[k]));
   const end = new Date(r.week.from.getFullYear(), r.week.from.getMonth(), r.week.from.getDate() + 6, 12);
-  return `<dl class="bests">${row('วันที่อ่านมากสุด', long(r.day.minutes), DATE.format(r.day.date))}${row('สัปดาห์ที่อ่านมากสุด', long(r.week.minutes), `${DAY.format(r.week.from)} – ${DATE.format(end)}`)}${row('ต่อเนื่องนานสุด', `${count(r.run.days)} วัน`, `ถึง ${DATE.format(r.run.to)}`)}${row('รอบที่ยาวสุด', long(r.round.min), DATE.format(r.round.at))}${row('รอบหนึ่งโดยเฉลี่ย', long(r.usual))}${r.hours ? row('อ่านบ่อยช่วง', r.hours) : ''}${r.goals.day + r.goals.week ? row('ครบเป้าหมาย', [r.goals.day && `${count(r.goals.day)} วัน`, r.goals.week && `${count(r.goals.week)} สัปดาห์`].filter(Boolean).join(' ')) : ''}${r.jobs ? row('งานที่เสร็จ', `${count(r.jobs)} งาน`) : ''}${r.books ? row('หนังสือที่จบ', `${count(r.books)} เล่ม`) : ''}</dl>
+  return `<dl class="bests">${row('วันที่อ่านมากสุด', long(r.day.minutes), DATE.format(r.day.date))}${row('สัปดาห์ที่อ่านมากสุด', long(r.week.minutes), `${DAY.format(r.week.from)} – ${DATE.format(end)}`)}${row('ต่อเนื่องนานสุด', `${count(r.run.days)} วัน`, `ถึง ${DATE.format(r.run.to)}`)}${row('รอบที่ยาวสุด', long(r.round.min), DATE.format(r.round.at))}${row('รอบหนึ่งโดยเฉลี่ย', long(r.usual))}${r.hours ? row('อ่านบ่อยช่วง', r.hours) : ''}${r.goals.day + r.goals.week ? row('ครบเป้าหมาย', [r.goals.day && `${count(r.goals.day)} วัน`, r.goals.week && `${count(r.goals.week)} สัปดาห์`].filter(Boolean).join(GAP)) : ''}${r.jobs ? row('งานที่เสร็จ', `${count(r.jobs)} งาน`) : ''}${r.books ? row('หนังสือที่จบ', `${count(r.books)} เล่ม`) : ''}</dl>
 <h3 class="part">เวลากับเพื่อนแต่ละตัว</h3><ul class="mates">${mates.map((k) => `<li><img src="${PHOTOS[k]}" alt="" width="180" height="203"><span>${esc(nameOfPal(pals, k))}</span><b>${long(r.pals[k])}</b><i class="share"><i style="width:${Math.max(3, (r.pals[k] / most) * 100).toFixed(1)}%"></i></i></li>`).join('')}</ul>
 <h3 class="part">เกาะโตมายังไง</h3><ol class="grown">${grown.map((u) => `<li><b>${u.name}</b><span>รอบที่ ${count(u.at)}</span><small>${u.on ? DATE.format(u.on) : ''}</small></li>`).join('')}${next ? `<li class="ahead"><b>${next.name}</b><span>อีก ${count(next.togo)} รอบ</span></li>` : ''}</ol>
 <button type="button" class="btn wide" data-act="table">ดาวน์โหลดทุกรอบเป็นไฟล์ CSV</button>`;

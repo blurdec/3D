@@ -1,6 +1,7 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { tongues } from './i18n/plugin.ts';
 
 /** Writes /sw.js, with the names of the files it may keep. */
 const worker = (): Plugin => ({
@@ -12,10 +13,10 @@ const worker = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [cloudflare(), worker()],
+  plugins: [tongues(), cloudflare(), worker()],
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },
-  // The app, the public page of a shared card, which has no 3D in it, and the privacy page.
-  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html' } } } } },
+  // The app, the public page of a shared card, which has no 3D in it, and the privacy page in both languages.
+  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html' } } } } },
 });

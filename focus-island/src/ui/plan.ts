@@ -9,6 +9,7 @@ import { look } from './charts';
 import type { Desk } from './desk';
 import { $, esc, icon, say, swap } from './dom';
 import notebook from './icons/notebook.webp';
+import { GAP } from '../tongue';
 
 const th = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
 const WHOLE = th({ weekday: 'long', day: 'numeric', month: 'long' }), SHORT = th({ day: 'numeric', month: 'short' }), NARROW = th({ weekday: 'narrow' }), NAMED = th({ weekday: 'long' }), MONTH = th({ month: 'long', year: 'numeric' });
@@ -38,7 +39,7 @@ export function setupPlan(h: Hands): Plan {
   let quiet = false, dressing = false;
   const books = setupBooks({ save: h.save, paint: () => { paint(); body.scrollTop = 0; }, undo: h.undo, things(next, still = false) { if (still) was = '.'; quiet = still; things(next); quiet = false; } });
 
-  const every = (j: Job): string => (j.every.length === 7 ? 'ทุกวัน' : j.every.length === 5 && !j.every.includes(0) && !j.every.includes(6) ? 'จันทร์ถึงศุกร์' : `ทุก${WEEK.filter((n) => j.every.includes(n)).map((n) => NAMED.format(noon(plus(SUNDAY, n))).replace('วัน', '')).join(' ')}`);
+  const every = (j: Job): string => (j.every.length === 7 ? 'ทุกวัน' : j.every.length === 5 && !j.every.includes(0) && !j.every.includes(6) ? 'จันทร์ถึงศุกร์' : `ทุก${WEEK.filter((n) => j.every.includes(n)).map((n) => NAMED.format(noon(plus(SUNDAY, n))).replace('วัน', '')).join(GAP)}`);
   /** One line of the book: a box to tick, the name, and a button that starts it. */
   function line(j: Job, on: string, dated: boolean): string {
     const s = h.save(), l = look(s.subjects, j.sub), t = spentOf(s.log).get(j.id), ok = doneOn(j, on), name = esc(j.name), now = today();
@@ -108,7 +109,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
 
   function paint(showing = box.matches(':popover-open')): void {
     const s = h.save(), on = workOf(s.things, s.job);
-    chip.classList.toggle('unset', !on); say(chip, on ? on.name : 'เลือกงาน'); chip.ariaLabel = on ? `${on.book ? 'หนังสือ' : 'งาน'} ${on.name} กดเพื่อเปิดสมุดงาน` : 'เลือกงานจากสมุดงาน';
+    chip.classList.toggle('unset', !on); say(chip, on ? on.name : 'เลือกงาน'); chip.ariaLabel = on ? `${on.book ? 'หนังสือ##1' : 'งาน##1'} ${on.name} กดเพื่อเปิดสมุดงาน` : 'เลือกงานจากสมุดงาน';
     if (!showing || quiet) return;
     day ||= today();
     const j = open ? jobOf(s.things, open) : undefined; if (!j || j.gone) open = undefined;

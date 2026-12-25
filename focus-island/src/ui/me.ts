@@ -9,6 +9,7 @@ import { $, esc, icon } from './dom';
 import { keep } from './keep';
 import { cardSvg, MONTHS, TINTS, type Holder } from './idcard';
 import { BACKS, PHOTOS } from './portraits';
+import { PRIVACY } from '../tongue';
 import { toast } from './toast';
 
 interface Google { accounts: { id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
@@ -45,7 +46,7 @@ export function setupMe(current: () => Save, account: Members | undefined): () =
     if (!account) return '<p class="hint">โหมดทดสอบไม่เชื่อมกับบัญชี</p>';
     return `<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'เก็บเกาะไว้กับบัญชี'}</h3><p class="note">เปิดเครื่องไหนก็เจอเกาะเดิม แต่งบัตรของตัวเอง และแชร์ให้เพื่อนดูได้</p>
 <div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${inside ? `<p class="hint">Google ไม่ให้เข้าสู่ระบบในแอป${inside.startsWith('Line') ? ' LINE' : 'นี้'} เปิดหน้านี้ใน Safari หรือ Chrome ก่อน</p>` : ''}
-<p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="/privacy" target="_blank">ความเป็นส่วนตัว</a></p>`;
+<p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>`;
   }
   const mine = (user: Me): string => `<div class="row"><button class="btn" type="button" data-do="edit">${icon('pencil')}แต่งบัตร</button></div><div class="row"><button class="btn" type="button" data-do="picture">${icon('save')}บันทึกรูป</button><button class="btn" type="button" data-do="story">${icon('save')}รูป Story</button></div>
 <button class="switch" type="button" role="switch" data-do="share" aria-checked="${!!user.slug}"><i class="dot">${icon('link')}</i><span>แชร์ด้วยลิงก์<small>คนที่มีลิงก์เห็นบัตรกับเวลาโฟกัสแต่ละวัน ไม่เห็นวิชาหรืองาน</small></span><i class="flip"></i></button>
@@ -73,7 +74,7 @@ ${user.slug ? `<div class="row"><button class="btn main" type="button" data-do="
       if (!at.isConnected) return;
       g.accounts.id.initialize({ client_id: id, callback: ({ credential }) => void account!.login(credential).then(() => toast(`สวัสดี ${account!.user!.name} เกาะของคุณเก็บในบัญชีแล้ว`), (e: unknown) => { console.error(e); toast('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง'); }) });
       at.replaceChildren(made);
-      g.accounts.id.renderButton(made, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'th', width: Math.min(320, at.clientWidth) });
+      g.accounts.id.renderButton(made, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: document.documentElement.lang, width: Math.min(320, at.clientWidth) });
       button = made;
     } catch { say('ต่อกับ Google ไม่ได้ ลองเปิดหน้าต่างนี้อีกครั้ง'); }
   }

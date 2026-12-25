@@ -10,6 +10,7 @@ import { isCloth, type ClothId } from './clothes';
 import { good$, isGood, type GoodId } from './goods';
 import type { Save } from './save';
 import { get, put, under, type Things } from './things';
+import { inTongue } from './tongue';
 import type { Odds } from './weather';
 
 export interface Festival {
@@ -23,7 +24,7 @@ export interface Festival {
   weather?: Odds;
 }
 export type FestId = keyof typeof config.festivals;
-export const FESTIVALS = config.festivals as unknown as Readonly<Record<FestId, Festival>>;
+export const FESTIVALS = inTongue(config.festivals) as unknown as Readonly<Record<FestId, Festival>>;
 export const FEST_IDS = Object.keys(FESTIVALS) as FestId[];
 /** One festival in one year. `to` is the midnight after its last day. */
 export interface Fest { id: FestId; year: number; from: number; to: number }

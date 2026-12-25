@@ -1,15 +1,17 @@
 /* The board in the town hall: what is on now, what comes soon, and what was announced. All of it is real. No page here. */
 import { jars, ripe } from './capsule';
 import { examsOf, until } from './jobs';
-import file from './notices.json';
+import notes from './notices.json';
 import type { Save } from './save';
 import { coming, current, daysLeft, FESTIVALS, oddsFor } from './seasons';
 import { back, dayKey } from './stats';
+import { inTongue } from './tongue';
 import { dayKind, KINDS, skyOf, type Kind } from './weather';
 
 export type Opens = 'paper' | 'feast' | 'plan' | 'capsule';
 export interface Pin { title: string; body: string; opens?: Opens; sky?: Kind }
 interface Notice { from: string; to: string; title: string; body: string }
+const file = inTongue(notes);
 const DAY = 86_400_000, MONTH = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' });
 const ADVICE: Record<Kind, string> = { sunny: 'ผ้าแห้งไวแน่นอน', cloudy: 'เดินเล่นกำลังสบาย', rainy: 'พกร่มไว้หน่อยก็ดี', snowy: 'ใส่ผ้าพันคอด้วยนะ' };
 

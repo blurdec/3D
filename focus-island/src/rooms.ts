@@ -68,7 +68,7 @@ export function cozyOf(s: Mine): Door | undefined {
 export const settleIn = (all: Things, door: Door | undefined, now: number): Things => put(all, 'cozy', door ? { r: door.room, ...(door.who && { w: door.who }) } : null, now);
 
 /* ---- a home ---- */
-export const SPOTS = { bed: 'เตียง', table: 'โต๊ะ', rug: 'พรม', lamp: 'โคมไฟ', shelf: 'ชั้นวาง', wall: 'ผนัง', corner: 'มุมห้อง' } as const;
+export const SPOTS = { bed: 'เตียง', table: 'โต๊ะ', rug: 'พรม', lamp: 'โคมไฟ##1', shelf: 'ชั้นวาง', wall: 'ผนัง', corner: 'มุมห้อง' } as const;
 export type Spot = keyof typeof SPOTS;
 export const SPOT_IDS = Object.keys(SPOTS) as Spot[];
 /** Everything that fits a spot starts with its name. The first of each comes with the house. */
