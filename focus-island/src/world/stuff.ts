@@ -110,7 +110,8 @@ export const stuffFragment = (size = 1): Record<'common' | 'color' | 'rough' | '
     } else if (kind == ${KNIT}) {
       const float F = 21.; float keep = 1. - smoothstep(.35, .9, fine * F * 1.4); vec2 w = p * vec2(F, F * 1.25), c = vec2(fract(w.x) - .5, 0.); float side = abs(c.x) * 2.; c.y = fract(w.y - side * .62);
       float yarn = smoothstep(0., .55, 1. - abs(c.y - .5) * 2.) * smoothstep(0., .4, 1. - abs(side - .5) * 2.); vec4 a = textureGrad(noise, p * 6. + shift, px * 6., py * 6.);
-      yarn = mix(.62, yarn, keep); diffuseColor.rgb *= mix(.86, 1.05, yarn) * mix(.96, 1.04, a.g); bumpy = yarn * .0032 * keep; gloss = 1.; sheen = 1.;
+      yarn = mix(.62, yarn, keep); diffuseColor.rgb *= mix(.86, 1.05, yarn) * mix(.96, 1.04, a.g); // Stitches a few pixels wide are colour only: raised, a low sun or the moon turns them into dark bars.
+      bumpy = yarn * .0024 * (1. - smoothstep(.10, .34, fine * F)); gloss = 1.; sheen = 1.;
     } else if (kind == ${METAL}) {
       vec2 s = vec2(.5, 5.); vec4 a = textureGrad(noise, p * s + shift, px * s, py * s); diffuseColor.rgb *= vec3(1.04, .84, .52); metal = .78; gloss = .22 + .2 * a.g;
     } else if (kind == ${PLASTER}) {
