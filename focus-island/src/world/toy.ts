@@ -51,7 +51,8 @@ export function toyMaterial(sway = 0, inside = false, out = !inside, size = 1): 
     common: `${HEAD} ${out ? 'uniform float snowy;' : ''} ${S.common}`,
     color_fragment: S.color, metalnessmap_fragment: S.metal,
     // Snow lies on whatever faces up, with an edge like icing. Lamps and windows stay clear.
-    normal_fragment_maps: S.normal + (out ? `if (snowy > 0. && vKind.y < .02) { float lie = dot(viewMatrix[1].xyz, normal), edge = mix(1.05, .42, snowy) + .07 * sin(vOwn.x * 9. + vOwn.z * 7. + vViewPosition.x * 5.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .94, 1.), smoothstep(edge, edge + .16, lie) * .94); }` : ''),
+    // The edge of the snow follows the shape itself and not the little bumps of its surface.
+    normal_fragment_maps: `vec3 smoothed = normal; ${S.normal}` + (out ? `if (snowy > 0. && vKind.y < .02) { float lie = dot(viewMatrix[1].xyz, smoothed), edge = mix(1.05, .42, snowy) + .07 * sin(vOwn.x * 9. + vOwn.z * 7. + vViewPosition.x * 5.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.90, .94, 1.), smoothstep(edge, edge + .16, lie) * .94); }` : ''),
     // From inside, a pane shows the sky and nothing of its own colour. Panes share one gloss (kit.window), which tells them from lampshades.
     ...(inside && { map_fragment: `if (${PANE}) diffuseColor.rgb *= .12;` }),
     roughnessmap_fragment: 'roughnessFactor = mix(.9, .18, clamp((vKind.x - step(.501, vKind.x) * .502) * 2., 0., 1.)); ' + S.rough,

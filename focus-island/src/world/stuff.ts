@@ -49,9 +49,9 @@ function kindOf(name: string, p: Part, worn: boolean, high: number): number {
 
 /** Which points hang together, also across the seams where a sharp edge has two of them in one place. */
 function parts(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index: ArrayLike<number>, seams = true): (i: number) => number {
-  const up = Uint32Array.from({ length: pos.count }, (_, i) => i), at = new Map<string, number>();
+  const up = Uint32Array.from({ length: pos.count }, (_, i) => i), at = new Map<number, number>(), near = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * 1500) + 32768));
   const root = (i: number): number => { while (up[i] !== i) i = up[i] = up[up[i]!]!; return i; };
-  if (seams) for (let i = 0; i < pos.count; i++) { const k = `${Math.round(pos.getX(i) * 2000)},${Math.round(pos.getY(i) * 2000)},${Math.round(pos.getZ(i) * 2000)}`, first = at.get(k); if (first === undefined) at.set(k, i); else up[root(i)] = root(first); }
+  if (seams) for (let i = 0; i < pos.count; i++) { const k = (near(pos.getX(i)) * 65536 + near(pos.getY(i))) * 65536 + near(pos.getZ(i)), first = at.get(k); if (first === undefined) at.set(k, i); else up[root(i)] = root(first); }
   for (let i = 0; i < index.length; i += 3) { const a = root(index[i]!); up[root(index[i + 1]!)] = a; up[root(index[i + 2]!)] = a; }
   return root;
 }
