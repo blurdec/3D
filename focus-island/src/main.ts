@@ -19,7 +19,10 @@ import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress,
 import { bornOf, lines, PURRS, temperOf } from './temper';
 import { capOf, collect, current, decorates, FESTIVALS, greet, greeted, oddsFor, path, type Fest } from './seasons';
 import { airAt, isKind, skyOf, type Air } from './weather';
-import { good$ } from './goods';
+import { good$, type GoodId } from './goods';
+import { find$, findsOf, FLY_IDS, freshFinds, note as noteFinds } from './finds';
+import { setupCollect } from './ui/collect';
+import { slotOf } from './wardrobe';
 import { setupFeast } from './ui/feast';
 import { $ } from './ui/dom';
 import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
@@ -42,7 +45,8 @@ import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
 import { setupGarden } from './ui/garden';
 import { setupInside, type Rooms } from './ui/inside';
-import { room$, spotOf } from './rooms';
+import { room$, shut, spotOf } from './rooms';
+import type { ClothId } from './clothes';
 import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
@@ -58,6 +62,7 @@ import bookIcon from './ui/icons/notebook.webp';
 import diaryIcon from './ui/icons/diary.webp';
 import passportIcon from './ui/icons/passport.webp';
 import radioIcon from './ui/icons/radio.webp';
+import scrapIcon from './ui/icons/scrapbook.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
 import stallIcon from './ui/icons/stall.webp';
@@ -79,7 +84,7 @@ import { setupGroup } from './ui/group';
 import { together as circles } from './together';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
-import type { Place } from './world/places';
+import { PLACES, type Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
@@ -146,7 +151,7 @@ function paint(): void {
   stampSoon();
   paintPal();
   paintMe();
-  paintBag(); post.paint(); paintPrefs(); paintFeast();
+  paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint();
   groups.report();
   world?.update(save, company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
@@ -167,7 +172,13 @@ function stamp(): string[] {
   commit({ things: p.things }); inked = save;
   return p.got.map((id) => stamp$(id).name);
 }
-function stampSoon(): void { if (!inking && (inked?.log !== save.log || inked.things !== save.things)) inking = window.setTimeout(() => { unwrap(); stamp(); }, 600); }
+/** Butterflies and what the sea brought, written down the first time. */
+function find(): string[] {
+  const f = noteFinds(save, Date.now(), born());
+  if (f) commit({ things: f.things });
+  return f?.got.map((id) => find$(id).name) ?? [];
+}
+function stampSoon(): void { if (!inking && (inked?.log !== save.log || inked.things !== save.things)) inking = window.setTimeout(() => { unwrap(); find(); stamp(); }, 600); }
 
 /* Festivals and the weather. A birthday counts too: the companion's own. */
 const born = (): string | undefined => bornOf(save.things, companion(save.pals));
@@ -227,8 +238,8 @@ function complete(ended: Timer, now: number): void {
   const job = focus ? jobOf(save.things, save.job) : undefined, today = dayKey(now), over = !!job && doneOn(job, today), full = !!job && !over && job.want > 0 && spentOf(save.log).get(job.id)?.rounds === job.want;
   const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
-  const presents = focus ? unwrap() : [], stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  const presents = focus ? unwrap() : [], finds = focus ? find() : [], stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${finds.length ? ` · เจอ${finds.join(' กับ ')}ครั้งแรก` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
   toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
@@ -239,7 +250,7 @@ function company(): Company {
   const who = companion(save.pals), b = bond(save), f = feast(), cap = f && decorates(save.things) ? capOf(f) : undefined;
   // Neighbours put on the hat of the festival, unless someone chose what they wear. The companion does only on its birthday.
   const dressed = (k: Species): Outfit => { const on = outfit(save, k); return cap && !on.head && !save.things[`wear:${k}:head`] && (k !== who || f!.id === 'birthday') ? { ...on, head: { id: cap } } : on; };
-  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals) };
+  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals), flies: FLY_IDS.filter((id) => findsOf(save, born()).has(id)) };
 }
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
@@ -332,15 +343,33 @@ rooms = setupInside({
   world: () => world, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
   shop: (at) => shop!.open(at), closet: () => closet.open(), garden: (p) => garden!.open(undefined, p), letter: (id) => post.open(id), photo,
   arrange: () => { rooms!.out(); builder!.open(); }, place: (g) => { rooms!.out(); builder!.open(g); }, over: () => { rooms!.out(); see(false); },
-  shelf: (id) => plan.open('books', id), dress: (book) => { if (book === 'plan') plan.dress(); else diary.open({ dress: true }); },
+  shelf: (id) => plan.open('books', id), dress: (book) => { if (book === 'plan') plan.dress(); else diary.open({ dress: true }); }, book: (at) => scrap.open(at), born,
 });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
+const scrap = setupCollect({
+  save: () => save, commit, born, museum: () => !shut(save, { room: 'museum' }),
+  go(to, p) {
+    const g = p.good;
+    if (to === 'shop') shop!.open(p.chapter === 'garden' ? `seed_${p.id}` as GoodId : g);
+    else if (to === 'place') { rooms!.out(); builder!.open(g); }
+    else if (to === 'closet') closet.open(undefined, g ? slotOf(g.slice('wear_'.length) as ClothId) : undefined);
+    else if (to === 'garden') garden!.open();
+    else if (to === 'home') void rooms!.go({ room: 'home' }, { spot: spotOf(g!)! });
+    else if (to === 'bakery' || to === 'museum') void rooms!.go({ room: to });
+    else if (to === 'passport') $('passport').showPopover();
+    else if (to === 'pal') $('pal').showPopover();
+    else { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
+  },
+});
+/** New land is seen from its best known corner. */
+const VIEW: Readonly<Record<string, string>> = { land1: 'square', land2: 'pond', land3: 'watermill' };
 const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
 const paintBag = setupBag([
   { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
   { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
   { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
   { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
+  { picture: scrapIcon, name: 'สมุดสะสม', go: 'collect', news: () => freshFinds(save.things).length },
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
   { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },

@@ -31,7 +31,7 @@ def cafe():
         k.sign(.62, -.02, 1.3, cup, r=.12)
     table(k, -1.0, -.98, PINK).rod([(-1.0, -.98, .3), (-1.0, -.98, .95)], .015, WOOD, 5, 1)
     with k.at(-1.0, -.98, .82):
-        k.skin(lambda u, t: np.stack([np.cos(u * TAU) * t * .42, np.sin(u * TAU) * t * .42, .2 * (1 - t ** 1.4)], 1), 3, 9, TINT, .3, .012)
+        k.skin(lambda u, t: np.stack([np.cos(u * TAU) * t * .42, np.sin(u * TAU) * t * .42, .2 * (1 - np.maximum(t, 0) ** 1.4)], 1), 3, 9, TINT, .3, .012)
     k.pot(.95, -.95, bloom=PINK).pot(1.15, -.72, bloom='#ffffff')
     return k
 

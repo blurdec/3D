@@ -1035,5 +1035,112 @@ def home_floor():
     return k
 
 
-ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, stationer, bookshop, home)}
+def museum():
+    """Empty on purpose: the shelves, the cage and the three stands fill up with what someone has really found (src/world/inside.ts).
+
+    Shelves: two rows of five on the left wall. Cage: at (-1.12, 1.0). Stands: at x = .1, .86 and 1.62, y = 1.18."""
+    k = Kit(413)
+    floor(k, '#fff3e6', 'tile', '#dcc6e6', '#e6dcf7')
+    walls(k, '#f3ecfb', '#c9b8ec', WHITE, '#f8f3fd')
+    # A cabinet with ten round niches.
+    with left(k, -.02, .98):
+        w, h = 2.62, 1.12
+        k.box(0, -.03, -.04, w, .06, h + .08, '#fff6ea', .025, split=6)
+        for z in (-.04, h / 2 - .02, h + .02):
+            k.box(0, -.15, z - .02, w + .06, .32, .05, '#d79f70' if z < h else '#c98f63', .018, split=6)
+        for g in (1, -1):
+            k.box(g * (w / 2 + .01), -.15, -.04, .05, .32, h + .08, '#c98f63', .018, split=3)
+        for i in range(5):
+            for j in range(2):
+                x, z = (i - 2) * .515, .03 + j * h / 2
+                with k.at(x, -.062, z + .235):
+                    a = np.linspace(0, TAU, 25)
+                    k.rod(np.stack([np.cos(a) * .215, 0 * a, np.sin(a) * .215], 1), .016, ('#f7b9c6', '#a9d8ee', '#f8d995', '#b9e3c8', '#cdbdf2')[(i + j) % 5], 7, 0)
+                k.box(x, -.29, z - .045, .17, .012, .035, WHITE, .004)
+        k.plate([(-.5, h + .06), (.5, h + .06), (.34, h + .24), (0, h + .3), (-.34, h + .24)], .05, '#c98f63', .014)
+        with k.at(0, -.035, h + .16):
+            for i in range(5):
+                a = -.9 + 1.8 * i / 4
+                k.rod([(0, 0, -.05), (math.sin(a) * .11, -.01, -.05 + math.cos(a) * .12)], [.012, .026], '#ffc9b8', 8, 2)
+    # The butterfly house: a cage of white wire over a bed of flowers.
+    with k.at(-1.12, 1.0, 0):
+        k.turned(0, 0, 0, [(.6, 0), (.6, .06), (.54, .09), (.54, .36), (.6, .39), (.6, .45), (0, .45)], WHITE, 40).turned(0, 0, .16, [(.548, 0), (.556, .02), (.556, .12), (.548, .14)], '#c9b8ec', 40).turned(0, 0, .44, [(.54, 0), (.5, .035), (0, .06)], '#a8d98e', 34)
+        for i in range(14):
+            a = i * TAU / 14
+            c, n = math.cos(a), math.sin(a)
+            k.rod([(c * .55, n * .55, .45), (c * .56, n * .56, .95), *[(c * .56 * math.cos(e), n * .56 * math.cos(e), 1.2 + math.sin(e) * .52) for e in np.linspace(0, 1.45, 8)]], .0105, '#fffdf8', 6, 0)
+        for z, r in ((.82, .562), (1.2, .562), (1.52, .44)):
+            a = np.linspace(0, TAU, 41)
+            k.rod(np.stack([np.cos(a) * r, np.sin(a) * r, 0 * a + z], 1), .012, '#fffdf8', 6, 0)
+        k.turned(0, 0, 1.7, [(.08, 0), (.05, .05), (.03, .06), (.05, .1), (.03, .14), (0, .16)], BUTTER, 14, gloss=.5)
+        roll = np.random.default_rng(12)
+        for i in range(17):
+            a, r = i * 2.4, .11 + .36 * math.sqrt(i / 17)
+            x, y, z = math.cos(a) * r, math.sin(a) * r, .48
+            up = .1 + .13 * roll.random()
+            k.rod([(x, y, z), (x * 1.03, y * 1.03, z + up)], .008, '#7fbf77', 5, 0)
+            k.blooms([(x * 1.03, y * 1.03, z + up)], .043, ((PINK, BUTTER, LAV, WHITE, '#ffb08f')[i % 5],))
+    # Three stands for favourites, the middle one higher, before a curtain.
+    with back(k, .86, .1):
+        for i in range(15):
+            x = -1.16 + 2.32 * i / 14
+            k.rod([(x, -.045, 2.1), (x + .01 * (i % 2), -.055, 1.0), (x, -.045, .0)], [.075, .088, .098], mix(rgb('#fbc6d0'), rgb('#f3acbc'), .6 * (i % 2)), 9, 1)
+        k.box(0, -.08, 2.04, 2.5, .13, .16, '#f3a6b8', .05, split=5).rod([(-1.28, -.09, 2.24), (1.28, -.09, 2.24)], .03, BUTTER, 9, 2, gloss=.5)
+        for g in (1, -1):
+            k.ball(g * 1.3, -.09, 2.24, .055, BUTTER, 11, gloss=.5)
+        for i in range(5):  # a scalloped edge with tassels
+            x = -1.0 + .5 * i
+            q = np.linspace(0, PI, 9)
+            k.rod([(x - .25 * math.cos(e), -.15, 2.06 - .11 * math.sin(e)) for e in q], .018, BUTTER, 7, 0, gloss=.4).ball(x + .25, -.15, 2.02, .03, BUTTER, 8, gloss=.4)
+    for x, h, c in ((.1, .5, '#a9d8ee'), (.86, .68, '#f8d995'), (1.62, .5, '#b9e3c8')):
+        k.turned(x, 1.18, 0, [(.29, 0), (.29, .05), (.24, .08), (.22, .12), (.21, h - .1), (.25, h - .06), (.31, h - .03), (.31, h), (0, h)], WHITE, 30)
+        k.turned(x, 1.18, h - .004, [(.29, 0), (.275, .035), (.15, .045), (0, .045)], c, 28)
+        k.box(x, .955, h * .46, .22, .02, .1, BUTTER, .01, gloss=.4)
+    # A rope before the stands.
+    posts = [(-.36, .62), (.46, .5), (1.28, .5), (1.98, .66)]
+    for x, y in posts:
+        k.turned(x, y, 0, [(.085, 0), (.08, .02), (.02, .035), (.017, .47), (.034, .48), (.034, .52), (0, .55)], BUTTER, 14, gloss=.5)
+    for (x0, y0), (x1, y1) in zip(posts, posts[1:]):
+        k.rod([(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, .47 - .13 * math.sin(u * PI)) for u in np.linspace(0, 1, 11)], .02, '#e07f98', 8, 0)
+    # A small friendly dinosaur, all bones.
+    with k.at(1.18, -.78, 0, .5, 1.22):
+        bone = '#fff6e0'
+        k.box(0, 0, 0, 1.3, .62, .09, '#c98f63', .03, split=4).box(0, 0, .09, 1.2, .52, .03, '#a9b98a', .012, split=4)
+        spine = [(.52, 0, .34), (.34, 0, .42), (.12, 0, .56), (-.1, 0, .6), (-.28, 0, .72), (-.36, 0, .9)]
+        k.rod(spine, [.014, .026, .036, .036, .03, .028], bone, 9, 2)
+        for i in range(8):
+            u = i / 7 * 4.6
+            q, e = int(u), u - int(u)
+            p, r = np.array(spine[q]), np.array(spine[min(q + 1, 5)])
+            k.ball(*(p + (r - p) * e), (.03 + .014 * min(i, 4) / 4,) * 3, bone, 9)
+        for i in range(4):
+            x, r = .12 - .085 * i, .13 - .016 * abs(i - 1.5)
+            for g in (1, -1):
+                k.rod([(x, g * .02, .57), (x - .01, g * r, .5), (x - .02, g * r * .95, .38), (x - .02, g * .03, .31)], .0125, bone, 6, 1)
+        for x, far in ((.14, .11), (-.12, .1)):
+            for g in (1, -1):
+                k.rod([(x, g * .06, .48), (x + (.05 if x > 0 else -.03), g * far, .3), (x - .01, g * far, .15)], [.026, .021, .024], bone, 8, 2).ball(x - .035, g * far, .142, (.055, .034, .024), bone, 9)
+        with k.at(-.43, 0, .98, 0, tip=0, lean=.12):
+            k.ball(0, 0, 0, (.17, .125, .115), bone, 18).ball(-.12, 0, -.045, (.09, .085, .062), bone, 14).ball(.09, 0, .06, (.09, .1, .08), bone, 12)
+            for g in (1, -1):
+                k.ball(-.035, g * .108, .022, (.036, .02, .04), '#6b5a70', 11).ball(-.05, g * .122, .038, .009, '#ffffff', 6).ball(-.19, g * .034, -.025, (.012, .012, .012), '#6b5a70', 7).ball(-.09, g * .1, -.045, (.026, .012, .017), '#ffb9c0', 8)
+            k.rod([(-.14, -.09, -.068), (-.2, 0, -.076), (-.14, .09, -.068)], .008, '#6b5a70', 6, 1)
+        k.box(.36, -.3, .0, .26, .03, .14, WHITE, .012)
+    # Pictures, a window and light from above.
+    with left(k, -1.52, 1.25):
+        k.window(0, 0, .42, .9, WHITE)
+    with back(k, -1.12, 1.9):
+        frame(k, 0, 0, .72, .42, BUTTER, sea)
+    rug(k, -.55, -.75, .62, '#c9b8ec', WHITE, '#efe6fb')
+    # Tickets.
+    with k.at(-1.62, -1.3, 0, .45):
+        k.box(0, 0, 0, .5, .36, .52, '#f7b9c6', .05).box(0, 0, .52, .58, .44, .05, WHITE, .02).box(0, -.19, .14, .34, .02, .22, WHITE, .02)
+        for i, c in enumerate((BUTTER, MINT, PINK)):
+            k.box(-.12 + .12 * i, -.04 + .03 * (i % 2), .57 + .001 * i, .13, .08, .012, c, .004)
+    for x, y in ((-.6, -.2), (1.0, .2)):
+        hanging(k, x, y, 1.95, '#c9b8ec' if x < 0 else '#f8d995', .17)
+    return k
+
+
+ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, stationer, bookshop, museum, home)}
 HOME = {f.__name__: f for f in (home_wall, home_floor)}

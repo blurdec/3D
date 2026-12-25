@@ -1,11 +1,14 @@
 import { CLOTH_IDS } from '../clothes';
+import { FLY_IDS, SEA_IDS } from '../finds';
 import { good$, GOODS, type GoodId } from '../goods';
 import { COVER_IDS, INK_IDS, SHEET_IDS, STICKERS, type StickerId } from '../paper';
 import { PLANT_IDS } from '../plants';
 import worn from './clothes.webp';
 import feasts from './festive.webp';
+import found from './finds.webp';
 import sheet from './goods.webp';
 import homes from './homes.webp';
+import landmarks from './marks.webp';
 import stationery from './paper.webp';
 import grown from './plants.webp';
 import rooms from './rooms.webp';
@@ -19,7 +22,11 @@ const GROWN = ['seeded', 'sprout', ...PLANT_IDS.flatMap((p) => [0, 1, 2].map((n)
 /* Clothes, and what friendship brings, eight to a row (art/blender/clothshots.py). Every animal has a hat of its own. */
 const WEAR = [...CLOTH_IDS.map((id) => `wear_${id}`), 'gift_scarf', 'gift_bag', 'gift_glasses', ...['cat', 'dog', 'rabbit', 'bear', 'fox', 'panda'].map((who) => `gift_hat_${who}`)];
 /* Houses, furniture and sweets, eight to a row (art/blender/shopshots.py, mode homes). */
-const HOMES = 'townhall dresser joiner mailhouse camerahouse bed_wood bed_cloud bed_tent table_round table_warm table_desk rug_round rug_paw rug_flower lamp_floor lamp_moon lamp_mushroom shelf_low shelf_mirror shelf_house wall_picture wall_clock wall_lights corner_plant corner_tank corner_climb shortcake tart carrotcake jelly pumpkinpie cookies mochi macaron parfait'.split(' ');
+const HOMES = 'townhall dresser joiner mailhouse camerahouse bed_wood bed_cloud bed_tent table_round table_warm table_desk rug_round rug_paw rug_flower lamp_floor lamp_moon lamp_mushroom shelf_low shelf_mirror shelf_house wall_picture wall_clock wall_lights corner_plant corner_tank corner_climb shortcake tart carrotcake jelly pumpkinpie cookies mochi macaron parfait museumhouse'.split(' ');
+/* Butterflies and what the sea brings, five to a row (art/blender/shopshots.py, mode finds). */
+const FOUND: readonly string[] = [...FLY_IDS.map((id) => `fly_${id}`), ...SEA_IDS.map((id) => `sea_${id}`)];
+/* What the island gets at set numbers of rounds, and the shops of the village, five to a row (art/blender/shopshots.py, mode marks). */
+const MARKS = 'house bridge lighthouse land1 pier clock library land2 windmill watermill land3 castle cafe bakery florist stationer bookshop parlour greenhouse'.split(' ').map((n) => `mark_${n}`);
 /* From the festivals, eight to a row (art/blender/shopshots.py, mode festive). */
 const FEASTS = Object.keys(GOODS).filter((g) => good$(g as GoodId).shelf === 'feast');
 /* Covers, inks and sheets of stickers, six to a row (art/stickers.py). */
@@ -30,6 +37,8 @@ document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
 document.documentElement.style.setProperty('--grown', `url("${grown}")`);
 document.documentElement.style.setProperty('--homes', `url("${homes}")`);
 document.documentElement.style.setProperty('--feasts', `url("${feasts}")`);
+document.documentElement.style.setProperty('--found', `url("${found}")`);
+document.documentElement.style.setProperty('--marks', `url("${landmarks}")`);
 document.documentElement.style.setProperty('--rooms', `url("${rooms}")`);
 /** The picture of a room, four to a row (art/blender/roomshots.py). */
 export const roomShot = (id: RoomId): string => { const i = ROOM_PICTURES.indexOf(id); return `<i class="shot room" style="--x:${i % 4};--y:${Math.floor(i / 4)}"></i>`; };
@@ -49,6 +58,7 @@ export function shot(name: string): string {
   if (feast >= 0) return `<i class="shot feast" style="--x:${feast % 8};--y:${Math.floor(feast / 8)}"></i>`;
   const home = HOMES.indexOf(name);
   if (home >= 0) return `<i class="shot homely" style="--x:${home % 8};--y:${Math.floor(home / 8)}"></i>`;
+  for (const [list, look] of [[FOUND, 'found'], [MARKS, 'mark']] as const) { const at = list.indexOf(name); if (at >= 0) return `<i class="shot ${look}" style="--x:${at % 5};--y:${Math.floor(at / 5)}"></i>`; }
   const plant = GROWN.indexOf(name), i = plant < 0 ? SHEET.indexOf(name) : plant, row = plant < 0 ? 8 : 9;
   return `<i class="shot${plant < 0 ? '' : ' grown'}" style="--x:${i % row};--y:${Math.floor(i / row)}"></i>`;
 }

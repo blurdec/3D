@@ -1,11 +1,12 @@
+import type { FindShape } from '../finds';
 import type { Dye, GoodId } from '../goods';
 import { shot } from './shots';
 import type { Turntable } from './turntable';
 
 /** A window's page, written as HTML. When it has a canvas, a model turns on it, and it is kept while only the words around it change. */
-export interface Tabletop { fill(html: string, g?: GoodId, c?: Dye): void; clear(): void }
+export interface Tabletop { fill(html: string, g?: GoodId | FindShape, c?: Dye): void; clear(): void }
 export function tabletop(body: HTMLElement): Tabletop {
-  let table: Turntable | undefined, wanted = 0, was = '', good: GoodId | undefined, dye: Dye | undefined;
+  let table: Turntable | undefined, wanted = 0, was = '', good: GoodId | FindShape | undefined, dye: Dye | undefined;
   const stop = (): void => { table?.stop(); table = undefined; wanted++; };
   async function turn(canvas: HTMLCanvasElement): Promise<void> {
     stop();

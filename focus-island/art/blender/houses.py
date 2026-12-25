@@ -196,4 +196,62 @@ def camerahouse():
     return k
 
 
-HOUSES = {f.__name__: f for f in (townhall, dresser, joiner, mailhouse, camerahouse)}
+def museumhouse():
+    """A museum: steps, four columns, a round hall with a dome, and a butterfly over the door."""
+    k = Kit(506)
+    k.box(0, .05, -.3, 2.62, 1.95, .345, STONE, .05, split=3)
+    for i in range(3):
+        k.box(0, -1.0 - .13 * i, -.2, 1.25 + .16 * i, .2, .235 - .07 * i, WHITE, .025, split=2)
+    # Two wings and the hall between them.
+    for g in (1, -1):
+        k.box(g * .92, .12, .05, .74, 1.36, .98, '#fff6ea', .05, split=3).box(g * .92, .12, 1.02, .84, 1.46, .09, WHITE, .025, split=3)
+        k.box(g * .92, .12, 1.1, .7, 1.32, .09, TINT, .03, split=3, tint=True)
+        with k.at(0, -.56, 0):
+            k.window(g * .92, .34, .36, .5, WHITE, box=True)
+        with k.at(g * 1.29, .12, 0, g * PI / 2):
+            k.window(-.32, .34, .32, .5, WHITE), k.window(.32, .34, .32, .5, WHITE)
+        # A vase on each roof.
+        k.turned(g * .92, -.3, 1.19, [(.06, 0), (.045, .03), (.1, .1), (.11, .17), (.08, .19)], WHITE, 14)
+        k.blooms([(g * .92 + math.cos(a) * .055, -.3 + math.sin(a) * .055, 1.42 + .02 * (i % 2)) for i, a in enumerate(np.linspace(0, TAU, 6)[:-1])], .042, (PINK, BUTTER, LAV))
+    k.box(0, .16, .05, 1.16, 1.5, 1.2, '#fff6ea', .05, split=3).box(0, .16, 1.24, 1.26, 1.6, .09, WHITE, .025, split=3)
+    # The drum with little windows that glow, and the dome.
+    k.turned(0, .2, 1.32, [(.62, 0), (.62, .03), (.57, .05), (.57, .3), (.62, .32), (.62, .37), (0, .37)], WHITE, 36)
+    for i in range(12):
+        a = i * TAU / 12
+        with k.at(math.cos(a) * .572, .2 + math.sin(a) * .572, 1.39, a + PI / 2):
+            k.box(0, 0, 0, .13, .02, .2, '#ffe9a8', .01, glow=.8)
+    q = np.linspace(0, PI / 2, 13)
+    k.turned(0, .2, 1.68, [(math.cos(a) * .59, math.sin(a) * .6) for a in q], '#ffffff', 40, tint=True)
+    for i in range(12):
+        a = i * TAU / 12
+        k.rod([(math.cos(a) * math.cos(e) * .595, .2 + math.sin(a) * math.cos(e) * .595, 1.68 + math.sin(e) * .605) for e in np.linspace(0, 1.42, 9)], .016, '#fffaf0', 6, 1)
+    k.turned(0, .2, 2.24, [(.13, 0), (.13, .03), (.09, .05), (.09, .17), (.13, .19), (.1, .24), (0, .33)], BUTTER, 18, gloss=.4).ball(0, .2, 2.62, .05, BUTTER, 10, gloss=.5)
+    # The porch.
+    for x in (-.5, -.19, .19, .5):
+        k.turned(x, -.86, .04, [(.085, 0), (.085, .04), (.06, .07), (.054, .9), (.085, .96), (.085, 1.0)], WHITE, 16)
+    k.box(0, -.72, 1.03, 1.3, .52, .1, WHITE, .025, split=2)
+    with k.at(0, -.965, 1.13):
+        k.plate([(-.64, 0), (.64, 0), (0, .4)], .06, '#fff6ea', .014).rod([(-.67, -.03, .01), (0, -.03, .43), (.67, -.03, .01)], .036, '#ffffff', 8, 1, tint=True).rod([(-.67, -.03, .01), (.67, -.03, .01)], .03, '#ffffff', 8, 1, tint=True)
+        with k.at(0, -.06, .15):  # the butterfly
+            for g in (1, -1):
+                with k.at(g * .015, 0, 0, lean=-g * .1):
+                    k.ball(g * .1, 0, .045, (.1, .014, .075), PINK, 12).ball(g * .075, 0, -.05, (.07, .013, .052), LAV, 12).ball(g * .11, -.012, .055, (.042, .008, .03), '#fffaf0', 9)
+            k.ball(0, -.012, 0, (.018, .016, .085), '#7a5a66', 8)
+    k.skin(lambda u, t: np.stack([(u - .5) * 1.36, np.where(t < 9, -1.02 + t * .56, 0), 1.555 - np.abs(u - .5) * .82 + 0 * t], 1), 2, 8, TINT, .3, .012)
+    with k.at(0, -.6, 0):
+        k.door(0, .56, .9, '#ffffff', WHITE, lamp=False)
+    # Banners between the columns say what is inside.
+    for g, c, d in ((1, BLUE, 'shell'), (-1, MINT, 'leaf')):
+        with k.at(g * .92, -.585, 0):
+            k.rod([(-.17, -.02, .99), (.17, -.02, .99)], .013, OAK, 6, 1)
+    for g in (1, -1):
+        k.bush(g * 1.16, -.86, .16, LEAF, flowers=PINK if g > 0 else LAV).turned(g * .72, -1.12, .0, [(.05, 0), (.04, .02), (.02, .04), (.018, .5)], '#8d7aa8', 10).ball(g * .72, -1.12, .56, .055, '#fff0b8', 10, glow=1.)
+    with k.at(0, 1.0, 0, PI):
+        k.window(0, .4, .44, .6, WHITE)
+        for g in (1, -1):
+            with k.at(0, -.18, 0):
+                k.window(g * .92, .34, .36, .5, WHITE)
+    return k
+
+
+HOUSES = {f.__name__: f for f in (townhall, dresser, joiner, mailhouse, camerahouse, museumhouse)}

@@ -10,7 +10,7 @@
     "days": { "7": 60, "30": 150, "100": 400, "200": 600, "365": 1000 }
   },
   "prices": {
-    "townhall": 480, "dresser": 320, "joiner": 320, "mailhouse": 240, "camerahouse": 300,
+    "townhall": 480, "dresser": 320, "joiner": 320, "mailhouse": 240, "camerahouse": 300, "museumhouse": 420,
     "bed_cloud": 260, "bed_tent": 220, "table_warm": 180, "table_desk": 210, "rug_paw": 90, "rug_flower": 100, "lamp_moon": 150, "lamp_mushroom": 130,
     "shelf_mirror": 190, "shelf_house": 200, "wall_clock": 110, "wall_lights": 80, "corner_tank": 230, "corner_climb": 170,
     "heartseat": 110, "swing": 220, "hammock": 180, "teaset": 160, "lounger": 170, "campfire": 140, "piano": 380,

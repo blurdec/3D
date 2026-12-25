@@ -6,6 +6,7 @@ import type { Temper } from '../temper';
 import type { Outfit } from '../wardrobe';
 import { buildBuddy, type Buddy, type Mood, type Nest } from './buddy';
 import { dyeOf } from './goods';
+import { buildExhibits, type Show } from './museum';
 import { buildPal, type Clip, type Pal } from './pals';
 import { roomShapes, shapesOf } from './shapes';
 import { phone, shared } from './shared';
@@ -20,6 +21,7 @@ const PLACES: Readonly<Record<RoomId, readonly [pal: At, other: At]>> = {
   library: [[-0.45, 0.72, 0.55], [1.18, 1.28, 0.2]], bakery: [[-0.72, 0.98, 0.5], [0.45, -0.38, 0.45]], florist: [[-0.62, 0.82, 0.5], [1.5, 0.02, 0.35]],
   boutique: [[-0.2, 0.72, 0.5], [1.45, 0.42, 0.35]], furniture: [[-0.5, 0.98, 0.5], [0.92, 0.2, 0.4]], post: [[-0.2, 1.05, 0.5], [0.25, -1.22, 0.45]],
   stationer: [[-0.5, 0.85, 0.5], [1.62, 0.5, 0.3]], bookshop: [[-0.45, 0.95, 0.5], [0.42, -0.05, 0.4]],
+  museum: [[-0.35, 0.72, 0.5], [-1.12, 1.42, 0.5]],
   studio: [[-0.28, 0.2, 0.5], [1.05, 1.22, -0.5]], lighthouse: [[-0.35, 1.02, 0.5], [1.52, -0.42, 0.35]],
 };
 /** Where furniture stands, as art/blender/roomshots.py has it. */
@@ -29,7 +31,7 @@ const BEDS: Partial<Record<GoodId, readonly [y: number, z: number]>> = { bed_woo
 const BOX = new THREE.Box3(new THREE.Vector3(-2.12, -0.12, -1.82), new THREE.Vector3(2.12, 2.56, 1.82));
 const SIZE = 0.86;
 
-export interface Visit { room: RoomId; /** Whose room it looks like, when it is a home. */ home?: Home; main: Species; other?: Species; outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper }
+export interface Visit { room: RoomId; /** Whose room it looks like, when it is a home. */ home?: Home; main: Species; other?: Species; outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper; /** What the museum has to show. */ show?: Show }
 export interface Inside extends Scene {
   readonly buddy: Buddy;
   /** Get a room ready. It can be shown once this is done. */
@@ -67,6 +69,8 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
   const solid = (g: THREE.BufferGeometry, c = '#ffffff'): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(g, paint, 1); m.setMatrixAt(0, one); m.setColorAt(0, tone.set(c)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; return m; };
   const dye = (m: THREE.InstancedMesh, c: string): void => { m.setColorAt(0, tone.set(c)); m.instanceColor!.needsUpdate = true; };
 
+  const exhibits = buildExhibits(solid, still); scene.add(exhibits.group);
+
   /** Put the furniture where the home has it. */
   async function furnish(home: Home, mine: number, lively: boolean): Promise<void> {
     await Promise.all(SPOT_IDS.map(async (spot) => {
@@ -85,6 +89,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
     changed();
   }
   function clearOut(): void {
+    exhibits.clear();
     if (shell) { scene.remove(shell); shell.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); shell = undefined; }
     for (const g of walls?.values() ?? []) g.dispose(); walls = undefined;
     for (const { mesh } of parts.values()) { scene.remove(mesh); mesh.dispose(); } parts.clear();
@@ -151,7 +156,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       buddy.group.position.set(x, 0, z); buddy.group.rotation.y = turn; buddy.invite(v.main, v.outfits[v.main], v.size, v.temper);
       visitor = v.other;
       const come = v.other && buildPal(v.other).then((p) => { if (mine !== turnNo) return; guest = p; p.group.position.set(ox, 0.012, oz); p.group.rotation.y = oturn; p.group.scale.setScalar(SIZE); p.dress(v.outfits[v.other!], changed); p.play(still() ? 'Idle' : 'Waving', 0); p.move(0.3); scene.add(p.group); bored = 5; });
-      await Promise.all([come, v.home && furnish(v.home, mine, false), (async () => { for (let i = 0; i < 200 && !buddy.here && mine === turnNo; i++) await new Promise((r) => setTimeout(r, 50)); })()]);
+      await Promise.all([come, v.show && exhibits.set(v.show, () => mine === turnNo), v.home && furnish(v.home, mine, false), (async () => { for (let i = 0; i < 200 && !buddy.here && mine === turnNo; i++) await new Promise((r) => setTimeout(r, 50)); })()]);
       if (mine !== turnNo) return;
       Object.assign(want, REST); Object.assign(now, REST); close = false; watched = undefined; moving = true;
       me.light(); buddy.move(0.01, 'idle'); stand();
@@ -162,6 +167,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       open = v;
       if (was.outfits !== v.outfits || was.size !== v.size || was.main !== v.main) { buddy.invite(v.main, v.outfits[v.main], v.size, v.temper); if (v.other && v.other === visitor) guest?.dress(v.outfits[v.other], changed); }
       if (v.home) furnish(v.home, turnNo, true).catch((e: unknown) => console.error(e));
+      if (v.show && JSON.stringify(v.show) !== JSON.stringify(was.show)) { const mine = turnNo; exhibits.set(v.show, () => mine === turnNo).then(changed, (e: unknown) => console.error(e)); }
     },
     fit(freeW, freeH, all) { W = Math.max(freeW, 60); H = Math.max(freeH, 60); high = all; moving = true; },
     turn(dx, dy) { want.yaw = THREE.MathUtils.clamp(want.yaw - dx * 0.006, 0.12, 1.42); want.pitch = THREE.MathUtils.clamp(want.pitch + dy * 0.004, 0.16, 1.05); moving = true; },
@@ -180,7 +186,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       return best;
     },
     move(dt, mood) {
-      buddy.move(dt, mood); mind(dt); tuck(dt);
+      buddy.move(dt, mood); mind(dt); tuck(dt); if (exhibits.move(dt)) changed();
       for (const p of parts.values()) if (p.pop < 1) { p.pop = Math.min(1, p.pop + dt * 2.6); const t = p.pop, s = 1 + Math.sin(t * Math.PI * 1.5) * 0.12 * (1 - t); p.mesh.scale.set(s * (0.8 + 0.2 * t), s * (0.55 + 0.45 * t), s * (0.8 + 0.2 * t)); changed(); }
       glide(dt);
     },

@@ -201,6 +201,20 @@ def notebook(k):
             k.plate(soft(.22, .04, .018, x=.09, z=z), .03, '#cbbfb2', soft=.006)
 
 
+def scrapbook(k):
+    """The collection book: a butterfly and a shell taped to its cover."""
+    book(k, '#cbb8f0', '#a88fdc')
+    with k.at(.03, -.1):
+        k.plate(soft(.54, .7, .05, z=.53), .02, '#fffaf0', soft=.008)
+        for g in (1, -1):
+            k.plate([(g * x, z) for x, z in ((.015, .6), (.1, .73), (.19, .76), (.215, .69), (.16, .6), (.05, .57))], .045, PINK, soft=.012)
+            k.plate([(g * x, z) for x, z in ((.015, .575), (.1, .57), (.15, .52), (.12, .45), (.06, .45), (.015, .52))], .04, BUTTER, soft=.012)
+        k.ball(0, -.03, .6, (.018, .018, .1), '#6b5a70')
+        k.plate([(math.sin(a) * (.12 if i % 2 else .135), .235 + math.cos(a) * (.12 if i % 2 else .135)) for i, a in enumerate([-1.25 + 2.5 * j / 12 for j in range(13)])] + [(.035, .22), (-.035, .22)], .045, PEACH, soft=.012)
+        k.plate(soft(.17, .05, .01, x=-.2, z=.84), .035, '#a8dcc4', soft=.004)
+        k.plate(soft(.17, .05, .01, x=.2, z=.22), .035, '#f7b9c6', soft=.004)
+
+
 def diary(k):
     book(k, LAV, '#b5a2e3')
     with k.at(.03, -.1):
@@ -306,7 +320,7 @@ def present(k):
     bow(k, 0, 0, .8, .62, BUTTER)
 
 
-ICONS = (present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+ICONS = (scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

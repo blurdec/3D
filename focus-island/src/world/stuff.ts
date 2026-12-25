@@ -15,7 +15,7 @@ const ROCKS = /^(boulder|pebble|slab|stack|tilestone|tilebrick|toro|birdbath|fro
 const SOFT = /^(mat$|rug_)/, SAND = /^sandcastle/, SNOW = /snowman|globe/, SWEETS = /^(carrotcake|cookies|jelly|macaron|mochi|parfait|pumpkinpie|shortcake|tart|cake|donut|fe_cake)/;
 const GLAZED = /^(teaset|tub|piano|jars|starlamp|moonlamp|toadstool|glowcaps|lamp_|pot|planter|corner_tank)/, TIMBER = /^(picket|rowboat|longtail|sailboat|mailbox|signpost|bookcase|easel|studydesk|table_|shelf_|dresser|bridge|pier|rail|seat|home_floor|scaffold|bed_wood|tilewood|swing)/;
 const CARRIED = /:prop_(book|desk|pencil)/;
-const TOWN = /^(cot_|castle_|home$|home_|nook_|bakery|bookshop|cafe|florist|greenhouse|parlour|stationer|camerahouse|joiner|mailhouse|townhall|library|clock|watermill|windmill|lighthouse|fountain|pond|sails)/;
+const TOWN = /^(cot_|castle_|home$|home_|nook_|bakery|bookshop|cafe|florist|greenhouse|parlour|stationer|camerahouse|joiner|mailhouse|museumhouse|townhall|library|clock|watermill|windmill|lighthouse|fountain|pond|sails)/;
 const WOVEN = /^straw|basket/, WOOLLY = /^(sweater|santa|turtle|sprout|frog|berry|pumpkin|lotus|acorn)/, SHINY = /^(crown|bell|monocle)/;
 
 interface Part { r: number; g: number; b: number; best: number; dyed: boolean; gloss: number; shine: number }

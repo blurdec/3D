@@ -6,7 +6,7 @@ import { airShapes } from './shapes';
 import { toyMaterial, type Shapes } from './toy';
 
 /* Butterflies, birds, petals on the wind, clouds and a balloon: what moves when nobody does anything. */
-export interface Life { group: THREE.Group; /** What falls from the sky while a festival is on. */ season(f: Pick<Festival, 'falls' | 'tones'> | undefined): void; move(time: number, rounds: number, eye: THREE.Vector3): void }
+export interface Life { group: THREE.Group; /** What falls from the sky while a festival is on. */ season(f: Pick<Festival, 'falls' | 'tones'> | undefined): void; /** The colours of the butterflies that have been here. */ flutter(tones: readonly string[]): void; move(time: number, rounds: number, eye: THREE.Vector3): void }
 
 export function buildLife(shapes: Shapes): Life {
   const group = new THREE.Group(), roll = dice(77), material = toyMaterial(0, false, false), m = new THREE.Matrix4(), o = new THREE.Object3D(), side = new THREE.Object3D(), c = new THREE.Color();
@@ -23,7 +23,7 @@ export function buildLife(shapes: Shapes): Life {
     for (const g of [1, -1]) { side.position.set(g * out, 0, 0); side.rotation.set(0, 0, g * angle); side.scale.set(g, 1, 1); side.updateMatrix(); mesh.setMatrixAt(i * 2 + (g > 0 ? 0 : 1), m.multiplyMatrices(o.matrix, side.matrix)); }
   };
 
-  const FLY = 9, wings = many('wing', FLY, ['#ffc4d2', '#bfe0ff', '#ffe08f', '#d9c8fb', '#ffffff'], 2);
+  const FLY = 9, WILD = ['#ffc4d2', '#bfe0ff', '#ffe08f', '#d9c8fb', '#ffffff'], wings = many('wing', FLY, WILD, 2);
   (wings.material as THREE.Material).side = THREE.DoubleSide;
   const flies = Array.from({ length: FLY }, (_, i) => ({ x: i < 3 ? 1.2 + roll() * 2 : (roll() - 0.5) * 15, z: i < 3 ? 1 + roll() * 1.4 : (roll() - 0.5) * 14, a: roll() * 9, r: 0.7 + roll() * 1.1, v: 0.35 + roll() * 0.3, h: 0.7 + roll() * 0.6 }));
   const BIRDS = phone ? 5 : 8, birds = many('bird', BIRDS, ['#ffffff', '#bfe0ff', '#ffd9c4']), arms = many('feather', BIRDS, ['#ffffff', '#bfe0ff', '#ffd9c4'], 2);
@@ -39,8 +39,16 @@ export function buildLife(shapes: Shapes): Life {
   const balloon = new THREE.Mesh(shapes.get('balloon'), material);
   group.add(balloon);
 
+  let known = '';
   return {
     group,
+    flutter(tones) {
+      const all = tones.length < 3 ? [...tones, ...WILD.slice(0, 4)] : tones, k = all.join();
+      if (k === known) return;
+      known = k;
+      for (let i = 0; i < FLY * 2; i++) wings.setColorAt(i, c.set(all[Math.floor(i / 2) % all.length]!));
+      wings.instanceColor!.needsUpdate = true;
+    },
     season(f) {
       if (f?.falls === falls) return;
       falls = f?.falls;

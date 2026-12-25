@@ -28,11 +28,12 @@ export const ROOMS = {
   stationer: { name: 'ร้านเครื่องเขียน', say: 'สมุด ปากกา กับสติกเกอร์', focus: true, by: { shop: 'stationer' }, keepers: ['fox', 'rabbit'] },
   bookshop: { name: 'ร้านหนังสือ', say: 'ชั้นหนังสือของคุณอยู่ที่นี่', focus: true, by: { shop: 'bookshop' }, keepers: ['panda', 'bear'] },
   studio: { name: 'สตูดิโอถ่ายรูป', say: 'ฉากพระจันทร์พร้อมถ่าย', by: { good: 'camerahouse' }, keepers: ['fox', 'cat'] },
+  museum: { name: 'พิพิธภัณฑ์', say: 'ทุกอย่างที่คุณเคยเจอ', focus: true, by: { good: 'museumhouse' }, keepers: ['dog', 'panda'] },
 } as const satisfies Record<string, About>;
 export type RoomId = keyof typeof ROOMS;
 export const ROOM_IDS = Object.keys(ROOMS) as RoomId[];
 /** In the order of the picture sheet. */
-export const ROOM_PICTURES: readonly RoomId[] = ['home', 'hall', 'cafe', 'library', 'bakery', 'florist', 'boutique', 'furniture', 'post', 'studio', 'lighthouse', 'bookshop', 'stationer'];
+export const ROOM_PICTURES: readonly RoomId[] = ['home', 'hall', 'cafe', 'library', 'bakery', 'florist', 'boutique', 'furniture', 'post', 'studio', 'lighthouse', 'bookshop', 'stationer', 'museum'];
 export const room$ = (id: RoomId): About => ROOMS[id];
 export const isRoom = (v: unknown): v is RoomId => typeof v === 'string' && Object.hasOwn(ROOMS, v);
 /** A door: a room, and whose home it is. Without anyone it is the companion's. */

@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import bpy
 import cottages
 import festive
+import finds
 import goods
 import homes
 import kit
@@ -18,7 +19,7 @@ import shops
 import toy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILES = {'goods': ({n: f for n, f in goods.GOODS.items() if n != 'planter'}, True), 'plants': ({'planter': goods.GOODS['planter'], **plants.grown()}, True), **{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'festive': ({**festive.FESTIVE, **festive.AIR}, True), 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
+FILES = {'goods': ({n: f for n, f in goods.GOODS.items() if n != 'planter'}, True), 'plants': ({'planter': goods.GOODS['planter'], **plants.grown()}, True), **{n: ({n: f}, True) for n, f in homes.HOMES.items()}, 'festive': ({**festive.FESTIVE, **festive.AIR}, True), 'finds': (finds.FINDS, False), 'nature': (nature.NATURE, True), 'shore': (marks.SHORE, False),
          'village': ({**cottages.COTTAGES, **shops.SHOPS, **cottages.NOOKS, 'fountain': marks.MARKS['fountain'], }, True), 'marks': ({k: v for k, v in marks.MARKS.items() if k != 'fountain'}, False), 'castle': ({**marks.CASTLE, 'scaffold': marks.scaffold}, True)}
 names = sys.argv[1].split(',') if len(sys.argv) > 1 else list(FILES)
 out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..', 'build')

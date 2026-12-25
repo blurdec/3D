@@ -2,7 +2,9 @@ import type * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import goodsFile from '../assets/3d/goods.glb?url';
 import housesFile from '../assets/3d/houses.glb?url';
+import findsFile from '../assets/3d/finds.glb?url';
 import sweetsFile from '../assets/3d/sweets.glb?url';
+import { isShape, type FindShape } from '../finds';
 import { good$, plantIn, type GoodId, type Shelf } from '../goods';
 import type { PlantId } from '../plants';
 import { fetchShapes, type Shapes } from './toy';
@@ -43,8 +45,11 @@ export const roomShapes = (id: string): Promise<Shapes> => fetchShapes(SHELL[`..
 const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!), feast: (g) => pack(FEAST[`../assets/3d/festive/fe_${g}.glb`]!) };
 /** Umbrellas, bats, sky lanterns and what falls from the sky. */
 export const airShapes = (): Promise<Shapes> => pack(FEAST['../assets/3d/festive/air.glb']!);
+/** Butterflies, whole and in parts, and what the sea brings. */
+export const findShapes = (): Promise<Shapes> => pack(findsFile);
 /** The shape of one thing under its own name, and under `<name>_far`. Others from the same file come along. */
-export async function shapesOf(g: GoodId): Promise<Shapes> {
+export async function shapesOf(g: GoodId | FindShape): Promise<Shapes> {
+  if (isShape(g)) return findShapes();
   const plant = plantIn(g);
   if (plant) return new Map([...(await potted(plant))].map(([far, s]) => [g + far, s]));
   return g === 'planter' ? new Map([...(await bedShapes())].filter(([k]) => k.startsWith('planter'))) : FILES[good$(g).shelf]?.(g) ?? pack(goodsFile);
