@@ -20,7 +20,7 @@ export const FOR_SALE = Object.keys(PRICES) as GoodId[];
 export interface Round { at: number; day: string; min: number; vague?: boolean }
 /** Goals that were reached: `day:2026-12-24` or `week:2026-12-21` (a Monday), and how many minutes the goal was. */
 export type Won = readonly (readonly [name: string, goal: unknown])[];
-export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'hours' | 'days' | 'buy'; shells: number; /** Rounds for a milestone, or how many hours or days. */ n?: number; good?: GoodId }
+export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'hours' | 'days' | 'buy' | 'gift'; shells: number; /** Rounds for a milestone, or how many hours or days. */ n?: number; good?: GoodId }
 
 const MINUTE = 60_000, DAY = 86_400_000;
 const from = (day: string): number => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));

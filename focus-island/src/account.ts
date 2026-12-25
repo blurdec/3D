@@ -24,6 +24,8 @@ export interface Members {
   soon(wait?: number): void;
   edit(name: string, card: Card): Promise<void>;
   share(on: boolean): Promise<Me>;
+  /** Do it now, and wait for it. False when it did not work. */
+  sync(): Promise<boolean>;
   /** False when something is not saved yet and cannot be now. */
   logout(): Promise<boolean>;
   remove(): Promise<void>;
@@ -97,6 +99,8 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
     },
     async login(credential) { const { user } = await call<{ user: Me }>('POST', '/login', { credential }); open(user); state = 'waiting'; await sync(); },
     soon,
+    // One that is on its way already may have left before the last change.
+    async sync() { clearTimeout(id); await busy; return mine && state !== 'closed' ? sync() : false; },
     async edit(name, card) { const { user } = await call<{ user: Me }>('PUT', '/me', { name, card }); if (mine) keep({ ...mine, user }); changed(); },
     async share(on) { const { user } = await call<{ user: Me }>('POST', '/share', { on }); if (mine) keep({ ...mine, user }); changed(); return user; },
     async logout() {

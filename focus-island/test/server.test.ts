@@ -2,6 +2,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { bindings } from 'cf/config';
 import { createTestServer } from '@cloudflare/test-server';
+import { placed } from '../src/build';
+import { guest } from '../src/guest';
 import economy from '../src/economy.json';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
@@ -517,6 +519,8 @@ describe('friends', () => {
     expect(isle).toMatchObject({ who: { id: a.id, name: 'ฟ้า', species: 'dog' }, town: 'เกาะถุงเงิน', island, names: { dog: 'ถุงเงิน' }, bonds: { dog: 240 }, bought: { tub: 1 }, got: {}, beds: [[1, 'daisy', 1]], friend: true, likes: 0, liked: false });
     expect(isle.looks.map((l: unknown[]) => l[0]).sort()).toEqual(['put:tubaaa', 'town:theme']);
     for (const word of ['ลับ', 'born', 'seed_carrot', '02-14', '"p"', 'rose']) expect([word, text.includes(word)]).toEqual([word, false]);
+    // The page can draw it from that alone.
+    expect(placed(guest(isle).save.things)).toMatchObject([{ g: 'tub', x: 3, z: 3 }]);
   });
   test('hearts, and a book that friends write in', async () => {
     const [a, b] = await pair();

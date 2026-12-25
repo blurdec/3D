@@ -4,15 +4,18 @@ import type { Save } from '../save';
 import { CLOSING, temperOf } from '../temper';
 import { put } from '../things';
 import { $, esc, icon } from './dom';
+import type { Befriend } from '../social';
 import mail from './icons/mail.webp';
+import type { Cards } from './mail';
 import { BACKS, PHOTOS } from './portraits';
 
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 
-/** The letter box: a pile of envelopes, and one letter opened out. */
-export function setupLetters(current: () => Save, commit: (next: Partial<Save>) => void): { paint(): void; open(id?: string): void } {
+/** The letter box: a pile of envelopes, and one letter opened out. With friends there is a second pile, of their cards. */
+export function setupLetters(current: () => Save, commit: (next: Partial<Save>) => void, us: Befriend, cards: () => Cards): { paint(): void; open(id?: string): void; cards(id?: string): void } {
   const box = $('letters'), body = $('letters-body');
-  let open: string | undefined, was = '', first: string | undefined;
+  let open: string | undefined, was = '', first: string | undefined, side: 'pals' | 'friends' = 'pals';
+  const tabs = (): string => { const s = us.social, n = unread(current(), Date.now()); return s?.code ? `<div class="pick" role="group" aria-label="จดหมายจากใคร">${([['pals', 'จากคู่หู', n], ['friends', 'จากเพื่อน', s.mail]] as const).map(([k, name, many]) => `<button type="button" data-side="${k}" aria-pressed="${side === k}">${name}${many ? ` <i class="count">${many}</i>` : ''}</button>`).join('')}</div>` : ''; };
   const face = (l: Letter): string => `<img src="${PHOTOS[l.who]}" alt="" width="552" height="624" style="background:${BACKS[l.who]}">`;
 
   function pile(all: readonly Letter[], save: Save): string {
@@ -24,21 +27,36 @@ export function setupLetters(current: () => Save, commit: (next: Partial<Save>) 
 
   function paint(): void {
     if (!box.matches(':popover-open')) return;
-    const save = current(), all = letters(save, Date.now()), one = all.find((l) => l.id === open), html = one ? sheet(one, save) : pile(all, save);
+    if (!us.social?.code) side = 'pals';
+    const save = current(), all = letters(save, Date.now()), one = side === 'pals' ? all.find((l) => l.id === open) : undefined, card = side === 'friends' && open ? cards().one(open) : undefined;
+    const html = one ? sheet(one, save) : card ?? `${tabs()}${side === 'friends' ? cards().pile() : pile(all, save)}`;
     if (html !== was) { was = html; body.innerHTML = html; }
   }
   function show(id: string | undefined): void {
     open = id;
-    if (id && !current().things[`read:${id}`]) commit({ things: put(current().things, `read:${id}`, 1, Date.now()) });
+    if (side === 'friends') { cards().reset(); const m = us.mail?.find((x) => x.id === id); if (m && !m.opened) void us.ask('open', { ref: m.id }); }
+    else if (id && !current().things[`read:${id}`]) commit({ things: put(current().things, `read:${id}`, 1, Date.now()) });
     paint(); body.scrollTop = 0;
   }
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), id = b?.dataset.letter;
     if (!b) return;
-    const last = open; show(id);
-    (id ? body.querySelector<HTMLElement>('h3') : body.querySelector<HTMLElement>(`[data-letter="${last}"]`))?.focus();
+    const last = open, d = b.dataset;
+    if (d.side) { pick(d.side as typeof side); return; }
+    if (d.cardDo) { void cards().act(d.cardDo, open).then((gone) => { if (gone) show(undefined); }); return; }
+    show(id ?? d.card);
+    (open ? body.querySelector<HTMLElement>('h3') : body.querySelector<HTMLElement>(`[data-letter="${last}"], [data-card="${last}"]`))?.focus();
   };
-  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; show(first); first = undefined; } });
-  return { paint, open(id) { first = id; box.showPopover(); } };
+  function pick(to: typeof side, id?: string): void { side = to; open = undefined; was = ''; if (to === 'friends') void us.ask('mail').then(() => { if (id && side === 'friends') show(id); else paint(); }); show(undefined); body.querySelector<HTMLElement>(`[data-side="${to}"]`)?.focus({ preventScroll: true }); }
+  box.addEventListener('toggle', (e) => {
+    const on = (e as ToggleEvent).newState === 'open';
+    us.watch('letters', on);
+    if (!on) return;
+    was = '';
+    // Whoever has only cards waiting sees those first.
+    if (!first && us.social?.mail && !unread(current(), Date.now())) side = 'friends'; else if (first) side = 'pals';
+    if (side === 'friends' && us.social?.code) pick('friends'); else { show(first); first = undefined; }
+  });
+  return { paint, open(id) { first = id; box.showPopover(); }, cards(id) { first = undefined; side = 'friends'; if (box.matches(':popover-open')) pick('friends', id); else { box.showPopover(); if (id) pick('friends', id); } } };
 }
 export const newMail = (save: Save): number => unread(save, Date.now());

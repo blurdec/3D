@@ -11,13 +11,15 @@ import { good$, SHELVES, type GoodId, type Shelf } from './goods';
 import file from './seasons.json';
 import { BLANK, changes, costs, GIFTS, HATS, MOST, readSite, SWITCHES, type Change, type Made, type Moved, type Notice, type Site, type Switch } from './site';
 import { dayKey, long } from './stats';
+import { WHYS, type Kind, type Why } from './friends';
 import { $, esc, icon, say, swap } from './ui/dom';
 import { shot } from './ui/shots';
 
 interface Fault { id: string; text: string; place: string; browser: string; first: number; last: number; count: number }
 interface Note { id: number; at: number; what: string; name: string | null; detail: unknown }
-interface Desk { me: { name: string; role: 'editor' | 'owner' }; site: Site; rev: number; numbers: { people: { every: number; fresh: number; active: number }; days: { day: string; n: number; min: number; who: number }[]; groups: { every: number; active: number } }; faults: Fault[]; book: Note[] }
-interface Person { id: string; name: string; created: number; role: string; shared: number; open: number; rounds: number; min: number; last: number | null }
+interface Case { id: number; at: number; kind: Kind; why: Why; text: string; about: string; name: string; muted: number; times: number }
+interface Desk { reports: Case[]; me: { name: string; role: 'editor' | 'owner' }; site: Site; rev: number; numbers: { people: { every: number; fresh: number; active: number }; days: { day: string; n: number; min: number; who: number }[]; groups: { every: number; active: number } }; faults: Fault[]; book: Note[] }
+interface Person { id: string; name: string; created: number; role: string; shared: number; open: number; rounds: number; min: number; last: number | null; muted?: number }
 class Failed extends Error { constructor(readonly status: number, readonly why: string) { super(why); } }
 
 async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<T> {
@@ -27,7 +29,7 @@ async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unkn
   return said;
 }
 
-const TABS = { notices: 'ประกาศ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
+const TABS = { notices: 'ประกาศ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', reports: 'รับแจ้ง', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
 type Tab = keyof typeof TABS;
 const PARTS: Record<Switch, [string, string]> = { login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
 const ROLES: Record<string, string> = { '': 'ผู้ใช้', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
@@ -112,10 +114,17 @@ function care(): string {
 <h2 class="part">ปัญหาที่เจอบนเครื่องผู้ใช้</h2>${data.faults.length ? `<ul class="faults">${data.faults.map((f) => `<li><code>${esc(f.text)}</code><small>${esc(f.browser)} · ${f.count.toLocaleString('th-TH')} ครั้ง · ล่าสุด ${TIME.format(f.last)}</small>${f.place ? `<small class="at">${esc(f.place)}</small>` : ''}<button class="text" type="button" data-fixed="${esc(f.id)}">แก้แล้ว</button></li>`).join('')}</ul>` : '<p class="empty">30 วันที่ผ่านมายังไม่มี</p>'}`;
 }
 
+/* What people asked us to read. Taking the words away or stopping someone closes the report, and is written in the book. */
+const ABOUT: Record<Kind, string> = { name: 'ชื่อ', isle: 'ชื่อเกาะ', note: 'สมุดเยี่ยม', post: 'โปสการ์ด' }, DROP: Record<Kind, string> = { name: 'เปลี่ยนเป็น “ชาวเกาะ”', isle: 'ลบชื่อเกาะ', note: 'ลบข้อความ', post: 'ลบข้อความ' };
+function reports(): string {
+  const act = (c: Case, what: string, text: string, plain = false): string => `<button class="btn" type="button" data-k="c-${c.id}-${what}" data-case="${c.id}" data-do="${what}">${!plain && sure === `${c.id} ${what}` ? 'แน่ใจ ทำเลย' : text}</button>`;
+  return data.reports.length ? `<ul class="cases">${data.reports.map((c) => `<li><p class="hint flat">${ABOUT[c.kind]}ของ ${esc(c.name)} · ${WHYS[c.why] ?? esc(c.why)} · ${TIME.format(c.at)}</p><blockquote>${c.text ? esc(c.text) : 'ไม่มีข้อความ'}</blockquote>${c.times > 1 || c.muted ? `<p class="hint flat">${[c.times > 1 ? `คนนี้ถูกแจ้ง ${c.times} เรื่อง` : '', c.muted ? 'ปิดการเขียนไว้แล้ว' : ''].filter(Boolean).join(' · ')}</p>` : ''}<div class="acts">${act(c, 'fine', 'ไม่มีปัญหา', true)}${act(c, 'drop', DROP[c.kind])}${c.muted ? '' : act(c, 'mute', `${DROP[c.kind]}และปิดการเขียน`)}</div></li>`).join('')}</ul>` : '<p class="empty">ไม่มีเรื่องค้าง</p>';
+}
+
 /* People. Names and how much, never what about. */
 function folk(): string {
   const row = (p: Person): string => { const me = p.id === mine; return `<li><details${sure.startsWith(p.id) ? ' open' : ''}><summary data-k="u-${p.id}"><span class="name"><b>${esc(p.name)}</b>${p.role ? ` <em class="on">${ROLES[p.role]}</em>` : ''}<small>${p.rounds.toLocaleString('th-TH')} รอบ · ${long(p.min)}${p.last ? ` · ล่าสุด ${SHORT.format(p.last)}` : ''}</small></span></summary>
-<p class="hint flat">เริ่มเมื่อ ${DAY.format(p.created)} · เปิดค้างอยู่ ${p.open} เครื่อง</p><div class="acts">${p.shared ? act(p, 'unshare', 'ปิดลิงก์บัตร') : ''}${p.open ? act(p, 'signout', 'ให้ออกจากทุกเครื่อง') : ''}${me ? '<span class="soft">บทบาทของตัวเอง ให้เจ้าของอีกคนเปลี่ยนให้</span>' : `<label class="field">บทบาท<select data-role="${p.id}">${Object.entries(ROLES).map(([v, n]) => `<option value="${v}"${v === p.role ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}</div></details></li>`; };
+<p class="hint flat">เริ่มเมื่อ ${DAY.format(p.created)} · เปิดค้างอยู่ ${p.open} เครื่อง</p><div class="acts">${p.shared ? act(p, 'unshare', 'ปิดลิงก์บัตร') : ''}${p.open ? act(p, 'signout', 'ให้ออกจากทุกเครื่อง') : ''}${p.muted ? act(p, 'unmute', 'ให้กลับมาเขียนได้') : ''}${me ? '<span class="soft">บทบาทของตัวเอง ให้เจ้าของอีกคนเปลี่ยนให้</span>' : `<label class="field">บทบาท<select data-role="${p.id}">${Object.entries(ROLES).map(([v, n]) => `<option value="${v}"${v === p.role ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}</div></details></li>`; };
   const act = (p: Person, what: string, text: string): string => `<button class="btn" type="button" data-k="a-${p.id}-${what}" data-person="${p.id}" data-do="${what}">${sure === `${p.id} ${what}` ? 'แน่ใจ ทำเลย' : text}</button>`;
   return `<label class="field find">หาชื่อ<input type="text" data-k="seek" data-find="person" value="${esc(seek)}" autocomplete="off"></label>${!people ? '<p class="empty">กำลังโหลด</p>' : people.list.length ? `<ul class="roster">${people.list.map(row).join('')}</ul>${people.more ? '<button class="btn wide" type="button" data-act="more">ดูต่อ</button>' : ''}` : '<p class="empty">ไม่มีชื่อนี้</p>'}<p class="hint">ที่นี่เห็นแค่ชื่อกับเวลารวม งาน ไดอารี่ และหนังสือของแต่ละคนดูไม่ได้</p>`;
 }
@@ -126,15 +135,15 @@ function told_(n: Note): string {
   const d = n.detail;
   if (n.what === 'site' && Array.isArray(d)) return (d as Change[]).map(([what, name, was, now]) => (what === 'price' ? `ราคา${esc(name in PRICES ? good$(name as GoodId).name : name)} ${esc(was)} เป็น ${esc(now)}` : what === 'switch' ? `${now === 'off' ? 'ปิด' : 'เปิด'}${PARTS[name as Switch]?.[0] ?? esc(name)}` : `${!was ? (what === 'fest' && name in FESTS ? 'แก้' : 'เพิ่ม') : !now ? (what === 'fest' && name in FESTS ? 'คืนค่าเดิม' : 'ลบ') : 'แก้'}${what === 'notice' ? 'ประกาศ' : 'เทศกาล'} “${esc(FESTS[name]?.name ?? name)}”`)).join('<br>');
   const who = Array.isArray(d) ? String(d[0]) : String(d), name = people?.list.find((p) => p.id === who)?.name, whom = name ? ` “${esc(name)}”` : '';
-  return n.what === 'role' && Array.isArray(d) ? `เปลี่ยนบทบาท${whom} เป็น${ROLES[String(d[2])] ?? ''}` : n.what === 'unshare' ? `ปิดลิงก์บัตร${whom}` : n.what === 'signout' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}ออกจากทุกเครื่อง` : n.what === 'fixed' ? `แก้ปัญหาแล้ว <code>${esc(String(d))}</code>` : esc(n.what);
+  return n.what === 'role' && Array.isArray(d) ? `เปลี่ยนบทบาท${whom} เป็น${ROLES[String(d[2])] ?? ''}` : n.what === 'unshare' ? `ปิดลิงก์บัตร${whom}` : n.what === 'signout' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}ออกจากทุกเครื่อง` : n.what === 'unmute' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}กลับมาเขียนได้` : n.what === 'report' && Array.isArray(d) ? (d[2] === 'fine' ? `อ่าน${ABOUT[d[1] as Kind] ?? 'เรื่อง'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''} แล้วไม่มีปัญหา` : `ลบ${ABOUT[d[1] as Kind] ?? 'ข้อความ'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''}${d[2] === 'mute' ? ' และปิดการเขียน' : ''}`) : n.what === 'fixed' ? `แก้ปัญหาแล้ว <code>${esc(String(d))}</code>` : esc(n.what);
 }
 const book = (): string => (data.book.length ? `<ol class="logbook">${data.book.map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join('')}</ol>` : '<p class="empty">ยังไม่มีใครแก้อะไร</p>');
 
-const PAGES: Record<Tab, () => string> = { notices, fests, prices, care, people: folk, book };
+const PAGES: Record<Tab, () => string> = { notices, fests, prices, care, reports, people: folk, book };
 function paint(): void {
   const mayPeople = data.me.role === 'owner', n = edited().length;
   if (tab === 'people' && !mayPeople) tab = 'notices';
-  swap(tabs, (Object.keys(TABS) as Tab[]).filter((t) => t !== 'people' || mayPeople).map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${t === 'care' && data.faults.length ? `<small>${data.faults.length}</small>` : ''}</button>`).join(''));
+  swap(tabs, (Object.keys(TABS) as Tab[]).filter((t) => t !== 'people' || mayPeople).map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${t === 'care' && data.faults.length ? `<small>${data.faults.length}</small>` : t === 'reports' && data.reports.length ? `<small>${data.reports.length}</small>` : ''}</button>`).join(''));
   swap(desk, PAGES[tab]());
   // A form has its own buttons, and the bar would lie over them.
   bar.hidden = !n || !!editing; say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
@@ -212,7 +221,12 @@ desk.addEventListener('click', (e) => {
   else if (fixed) void call('POST', '/office/fixed', { id: fixed }).then(() => { data = { ...data, faults: data.faults.filter((f) => f.id !== fixed) }; paint(); }, (x: unknown) => tell(trouble(x)));
   else if (person && what) {
     if (sure !== `${person} ${what}`) { sure = `${person} ${what}`; paint(); return; }
-    void call('POST', '/office/person', { id: person, do: what }).then(() => { tell(what === 'unshare' ? 'ปิดลิงก์แล้ว' : 'ออกจากทุกเครื่องแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
+    void call('POST', '/office/person', { id: person, do: what }).then(() => { tell(what === 'unshare' ? 'ปิดลิงก์แล้ว' : what === 'unmute' ? 'กลับมาเขียนได้แล้ว' : 'ออกจากทุกเครื่องแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
+  }
+  else if (b.dataset.case && what) {
+    const key = b.dataset.case;
+    if (what !== 'fine' && sure !== `${key} ${what}`) { sure = `${key} ${what}`; paint(); return; }
+    void call('POST', '/office/report', { id: Number(key), do: what }).then(() => { tell(what === 'fine' ? 'ปิดเรื่องแล้ว' : what === 'mute' ? 'ลบและปิดการเขียนแล้ว' : 'ลบแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
   }
   else if (act === 'more') void load(true);
   else if (act === 'back') { close(); paint(); }
@@ -222,7 +236,7 @@ desk.addEventListener('click', (e) => {
     const { what: kind, id: gone } = editing!; close(); change(kind === 'notice' ? { notices: draft.notices.filter((n) => n.id !== gone) } : { made: draft.made.filter((m) => m.id !== gone) });
   }
 });
-const again = async (): Promise<void> => { sure = ''; const [d] = await Promise.all([call<Desk>('GET', '/office').catch(() => undefined), load()]); if (d) { data = { ...d, site: data.site, rev: data.rev }; paint(); } };
+const again = async (): Promise<void> => { sure = ''; const [d] = await Promise.all([call<Desk>('GET', '/office').catch(() => undefined), data.me.role === 'owner' ? load() : undefined]); if (d) { data = { ...d, site: data.site, rev: data.rev }; paint(); } };
 let wait = 0;
 desk.addEventListener('input', (e) => {
   const x = e.target as HTMLInputElement, kind = x.dataset.find;

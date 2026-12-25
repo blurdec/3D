@@ -9,7 +9,7 @@ import { stageAt, townAt } from './world/layout';
 import { FESTIVALS, type FestId } from './seasons';
 
 export interface Decor { items: readonly Item[]; /** The festival that is on. */ feast?: FestId; /** What someone put there, and then what a festival did. */ placed: readonly Placed[]; town: readonly Standing[]; theme: ThemeId }
-const PARTS = /^(dream:)?(put|move|site|look|buy|crop|bake|town):/;
+const PARTS = /^(dream:)?(put|move|site|look|buy|crop|bake|got|gift|town):/;
 export function themesOf(all: Things, dream = false): ThemeId[] { const have = owned(all); return (Object.keys(THEMES) as ThemeId[]).filter((t) => t === 'spring' || dream || have.has(`theme_${t}` as GoodId)); }
 export function themeOf(all: Things, dream = false): ThemeId { const t = get(all, `${dream ? 'dream:' : ''}town:theme`); return isTheme(t) && themesOf(all, dream).includes(t) ? t : 'spring'; }
 export const TOWN_NAME = 24;
