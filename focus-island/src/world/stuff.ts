@@ -81,12 +81,13 @@ export const STUFF_VERTEX = { common: 'attribute vec4 stuff; varying vec3 vStuff
 /** `size` is how many units of the model make one of the island: clothes are measured against a body, not in metres. */
 export const stuffFragment = (size = 1): Record<'common' | 'color' | 'rough' | 'metal' | 'normal' | 'light', string> => ({
   common: `uniform sampler2D noise; uniform float stuffed; varying vec3 vStuff, vAt, vFace;
-  float sheen = 0., bumpy = 0., gloss = -1., metal = 0., through = 0.;
-  vec3 tilt(vec3 n, vec3 p, float h) { vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx); float det = dot(dx, a); return normalize(abs(det) * n - sign(det) * (dFdx(h) * a + dFdy(h) * b)); }`,
+  float sheen = 0., bumpy = 0., gloss = -1., metal = 0., through = 0., plane = 0.;
+  // Two neighbouring pixels that look at the pattern from different sides have no slope between them.
+  vec3 tilt(vec3 n, vec3 p, float h) { vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx); float det = dot(dx, a); vec2 steep = vec2(length(dx), length(dy)) * 1.2, slope = clamp(vec2(dFdx(h), dFdy(h)), -steep, steep) * vec2(lessThan(abs(vec2(dFdx(plane), dFdy(plane))), vec2(.5))); return normalize(abs(det) * n - sign(det) * (slope.x * a + slope.y * b)); }`,
   color: `{ int kind = stuffed > 0. ? int(vStuff.x + .5) : 0; int along = int(vStuff.y + .5); float own = floor(vStuff.z + .5) / 251.;
     vec3 at = vAt * ${size.toFixed(3)}, f = abs(normalize(vFace)), ax = dFdx(at), ay = dFdy(at); float fine = length(ax) + length(ay), calm = 1. - smoothstep(.006, .03, fine);
     // Look at the pattern from the side the surface faces.
-    vec2 p, px, py; if (f.y > f.x && f.y > f.z) { p = at.xz; px = ax.xz; py = ay.xz; } else if (f.x > f.z) { p = at.zy; px = ax.zy; py = ay.zy; } else { p = at.xy; px = ax.xy; py = ay.xy; }
+    vec2 p, px, py; if (f.y > f.x && f.y > f.z) { p = at.xz; px = ax.xz; py = ay.xz; plane = 1.; } else if (f.x > f.z) { p = at.zy; px = ax.zy; py = ay.zy; plane = 2.; } else { p = at.xy; px = ax.xy; py = ay.xy; }
     // A wall is one coat of plaster, however many pieces it was built from.
     vec2 shift = kind == ${PLASTER} ? vec2(0.) : vec2(own * 7.3, own * 3.1);
     if (kind == ${WOOD}) {
@@ -101,7 +102,8 @@ export const stuffFragment = (size = 1): Record<'common' | 'color' | 'rough' | '
       vec4 a = textureGrad(noise, p * .8 + shift, px * .8, py * .8); diffuseColor.rgb *= (.90 + .20 * own) * mix(.90, 1.08, a.r); diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.12)); bumpy = a.r * .010; gloss = .17 + .12 * a.g;
     } else if (kind == ${LEAF}) {
       vec4 a = textureGrad(noise, p * .7 + shift, px * .7, py * .7), b = textureGrad(noise, p * 3.1 + shift, px * 3.1, py * 3.1); float tuft = b.r * .6 + b.g * .4;
-      diffuseColor.rgb *= mix(vec3(.66, .78, .70), vec3(1.26, 1.20, 1.02), smoothstep(.22, .78, tuft)) * mix(.92, 1.08, a.r); bumpy = (a.r * .05 + b.r * .016) * calm; gloss = 1.; sheen = .55; through = .10;
+      // The shade between the leaves is a deeper note of their own colour, so pink trees stay pink.
+      vec3 deep = .60 + .40 * diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .01)); diffuseColor.rgb *= mix(deep * .88, vec3(1.24, 1.21, 1.10), smoothstep(.18, .82, tuft)) * mix(.94, 1.07, a.r); bumpy = (a.r * .05 + b.r * .012) * calm; gloss = 1.; sheen = .55; through = .10;
     } else if (kind == ${CLOTH}) {
       const float F = 150.; float keep = 1. - smoothstep(.5, 1.5, fine * F); vec2 w = p * F; float over = sin(w.x) * sin(w.y), rib = abs(sin(w.x * .5 + 1.57 * step(0., over)));
       vec4 a = textureGrad(noise, p * 1.4 + shift, px * 1.4, py * 1.4); diffuseColor.rgb *= (1. + over * .13 * keep) * mix(.93, 1.06, a.r); bumpy = (over * .5 + rib * .3) * .0026 * keep + a.r * .006; gloss = 1.; sheen = .8;
