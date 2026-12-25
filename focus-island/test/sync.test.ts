@@ -144,6 +144,37 @@ describe('small things', () => {
   });
 });
 
+describe('a guest who joins an island that is in use', () => {
+  test('keeps its name, goals and rounds, and adds their own', () => {
+    const server = store(), a = new Device().read(1).read(2);
+    a.save = { ...a.save, things: put(put(a.save.things, 'town:name', 'Peachy Island', 10), 'tour', 'done', 10) }; a.sync(server);
+    const b = new Device().read(9);
+    b.save = { ...b.save, things: put(put(put(b.save.things, 'town:name', 'เกาะลอง', 99), 'goal:day', 60, 99), 'plant:x', 1, 99) }; b.sync(server); a.sync(server);
+    for (const d of [a, b]) {
+      expect(d.save.things['town:name']!.v).toBe('Peachy Island');
+      expect(d.save.things['goal:day']!.v).toBe(60); expect(d.save.things['plant:x']!.v).toBe(1);
+      expect(d.save.rounds).toBe(3); expect(d.save.log.length).toBe(3);
+    }
+    // And it can be named anew afterwards.
+    b.save = { ...b.save, things: put(b.save.things, 'town:name', 'Mochi Isle', 120) }; b.sync(server); a.sync(server);
+    expect(a.save.things['town:name']!.v).toBe('Mochi Isle');
+  });
+  test('finds the companion of the account, and keeps who was there before', () => {
+    const server = store(), a = new Device().read(1);
+    a.save = { ...a.save, pals: { since: [[1.7e12 + 90_000, 'fox']], names: { fox: 'ส้ม' }, wears: {} } }; a.sync(server);
+    const b = new Device(); b.sync(server); a.sync(server);
+    for (const d of [a, b]) { expect(d.save.pals.since).toEqual([[1.7e12 + 90_000, 'fox']]); expect(d.save.pals.names.fox).toBe('ส้ม'); }
+    // A guest with a companion of their own keeps the time spent with both.
+    const c = new Device(); c.save = { ...c.save, pals: { since: [[1.8e12, 'panda']], names: {}, wears: {} } }; c.sync(server); a.sync(server);
+    expect(a.save.pals.since.map(([, who]) => who)).toEqual(['fox', 'panda']);
+  });
+  test('brings the name along when the account has none', () => {
+    const server = store(), a = new Device().read(1); a.sync(server);
+    const b = new Device(); b.save = { ...b.save, things: put(b.save.things, 'town:name', 'เกาะลอง', 99) }; b.sync(server); a.sync(server);
+    expect(a.save.things['town:name']!.v).toBe('เกาะลอง');
+  });
+});
+
 describe('an island that moves in from the old address', () => {
   /** What the old address sends along. */
   const link = async (save: Save): Promise<Save> => (await unpackLink(await pack(save, {}, 'first')))!.save;

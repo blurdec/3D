@@ -6,6 +6,7 @@ import { daysOf, streak, total } from '../stats';
 import type { Me } from '../sync';
 import { cardFonts } from './cardfonts';
 import { $, esc, icon } from './dom';
+import { googleButton, INSIDE } from './google';
 import { keep } from './keep';
 import { cardSvg, MONTHS, TINTS, type Holder } from './idcard';
 import { BACKS, PHOTOS } from './portraits';
@@ -13,24 +14,12 @@ import { ago } from '../group';
 import { PRIVACY, TERMS } from '../tongue';
 import { toast } from './toast';
 
-interface Google { accounts: { id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
-let script: Promise<Google> | undefined;
-/** Google's own button. Its script is only fetched once someone opens this window without being signed in. */
-const gis = (): Promise<Google> => (script ??= new Promise<Google>((done, fail) => {
-  const s = document.createElement('script');
-  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  s.onload = () => done((window as unknown as { google: Google }).google); s.onerror = () => { script = undefined; s.remove(); fail(new Error('gsi')); };
-  document.head.append(s);
-}));
-/** Google refuses to open inside the browsers of these apps. */
-const inside = /\bLine\/|FBAN|FBAV|Instagram/.exec(navigator.userAgent)?.[0];
-
 const SAYS: Record<State, string> = { guest: '', saved: 'เก็บในบัญชีแล้ว', waiting: 'กำลังเก็บ', offline: 'ยังเก็บไม่ได้ จะลองใหม่เองเมื่อต่อเน็ต', closed: 'หมดเวลาเข้าสู่ระบบ เข้าอีกครั้งเพื่อเก็บต่อ' };
 
 /** The window of the card: signing in, the card itself, changing and sharing it. */
 export function setupMe(current: () => Save, account: Members | undefined): () => void {
   const box = $('me'), face = $('me-card'), body = $('me-body');
-  let view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: { name: string; card: Card } | undefined, was = '', button: HTMLElement | undefined;
+  let view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: { name: string; card: Card } | undefined, was = '';
 
   const holder = (user: Me | undefined): Holder => {
     const { log, rounds } = current(), days = daysOf(log), now = Date.now();
@@ -46,7 +35,7 @@ export function setupMe(current: () => Save, account: Members | undefined): () =
   function guest(): string {
     if (!account) return '<p class="hint">โหมดทดสอบไม่เชื่อมกับบัญชี</p>';
     return `<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'เก็บเกาะไว้กับบัญชี'}</h3><p class="note">เปิดเครื่องไหนก็เจอเกาะเดิม แต่งบัตรของตัวเอง และแชร์ให้เพื่อนดูได้</p>
-<div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${inside ? `<p class="hint">Google ไม่ให้เข้าสู่ระบบในแอป${inside.startsWith('Line') ? ' LINE' : 'นี้'} เปิดหน้านี้ใน Safari หรือ Chrome ก่อน</p>` : ''}
+<div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${INSIDE}
 <p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>
 <p class="hint">ล็อกอินแล้วถือว่ารับ<a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p>`;
   }
@@ -79,22 +68,6 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
 <div class="row"><button class="btn" type="button" data-do="back">ยกเลิก</button><button class="btn main" type="submit">บันทึก</button></div></form>`;
   }
 
-  async function google(): Promise<void> {
-    const at = $('me-google');
-    if (button) { at.replaceChildren(button); return; }
-    const say = (text: string): void => { if (at.isConnected) at.innerHTML = `<p class="hint">${text}</p>`; };
-    try {
-      const id = await account!.google();
-      if (!id) { say('ระบบล็อกอินกำลังจะเปิด ตอนนี้เกาะเก็บในเครื่องนี้ตามปกติ'); return; }
-      const g = await gis(), made = document.createElement('div');
-      if (!at.isConnected) return;
-      g.accounts.id.initialize({ client_id: id, callback: ({ credential }) => void account!.login(credential).then(() => toast(`สวัสดี ${account!.user!.name} เกาะของคุณเก็บในบัญชีแล้ว`), (e: unknown) => { console.error(e); toast('เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง'); }) });
-      at.replaceChildren(made);
-      g.accounts.id.renderButton(made, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: document.documentElement.lang, width: Math.min(320, at.clientWidth) });
-      button = made;
-    } catch { say('ต่อกับ Google ไม่ได้ ลองเปิดหน้าต่างนี้อีกครั้ง'); }
-  }
-
   function paint(): void {
     if (!box.matches(':popover-open')) return;
     const user = account?.state === 'closed' ? undefined : account?.user;
@@ -106,7 +79,7 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
     if (html === was) return;
     was = html;
     body.innerHTML = view === 'edit' && user ? edit(draft ?? user) : html;
-    if (!user && account) void google();
+    if (!user && account) void googleButton(account, $('me-google'));
   }
   const read = (form: HTMLFormElement): { name: string; card: Card } => {
     const f = new FormData(form), text = (k: string): string => line(f.get(k), NAME_LONG);
@@ -125,8 +98,8 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
       share: () => void attempt(b, async () => { await account!.share(!user.slug); }),
       send: () => void attempt(b, () => send(user)),
       picture: () => void attempt(b, () => save(false)), story: () => void attempt(b, () => save(true)),
-      logout: () => void attempt(b, async () => { if (await account!.logout()) { button = undefined; toast('ออกจากระบบแล้ว'); } else toast('รอบล่าสุดยังไม่ได้เก็บในบัญชี ต่อเน็ตแล้วออกอีกครั้ง'); }),
-      remove: () => void attempt(b, async () => { await account!.remove(); button = undefined; toast('ลบบัญชีแล้ว เกาะยังอยู่ในเครื่องนี้'); }),
+      logout: () => void attempt(b, async () => { if (await account!.logout()) toast('ออกจากระบบแล้ว'); else toast('รอบล่าสุดยังไม่ได้เก็บในบัญชี ต่อเน็ตแล้วออกอีกครั้ง'); }),
+      remove: () => void attempt(b, async () => { await account!.remove(); toast('ลบบัญชีแล้ว เกาะยังอยู่ในเครื่องนี้'); }),
     };
     act[b.dataset.do!]?.();
   });

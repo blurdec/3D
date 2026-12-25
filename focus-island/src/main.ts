@@ -121,8 +121,9 @@ import bellIcon from './ui/icons/doorbell.webp';
 import { SNAGS } from './ui/snags';
 import { setupTell } from './ui/tell';
 import { setupTour } from './ui/tour';
+import { setupDoor } from './ui/door';
 import { setupHelp } from './ui/help';
-import { stepOf, wantsTour } from './tour';
+import { stepOf, wantsDoor, wantsTour } from './tour';
 import type { Door } from './help';
 import { stuffed } from './stuffed';
 import { level, setLevel } from './gear';
@@ -507,8 +508,10 @@ const tour = setupTour({
   save: () => save, commit, look: (near) => see(near), within: (box) => world?.within(box),
   beat() { beat(save.timer.status === 'running' || !!tour.timer); tick(); },
   rang() { if (!save.settings.muted) chime('focus'); world?.cheer(); },
-  begin: () => $('go').click(), tell: toast, ...(account && { login: () => $('me').showPopover() }),
+  begin: () => $('go').click(), tell: toast, guest: () => !account?.user, ...(account && { login: () => $('me').showPopover() }),
 });
+/** Before all that, for whoever is not signed in and has not begun. An account that is in use needs no walk. */
+const door = account && setupDoor({ account, within: (box) => world?.within(box), enter: () => { if (wantsTour(save)) tour.start(); else { see(save.near); greeting(); } } });
 /** What people tell us, and what we answered. */
 const told = lettersToUs(signedIn, () => { tellUs.paint(); paintBag(); });
 const tellUs = setupTell(told, {
@@ -656,7 +659,7 @@ offline();
 void refresh(paint);
 const leaving = setupMoving(() => save, set);
 // Not before it is known that the island did not just move here with everything on it.
-void leaving.then((gone) => { if (!gone && newcomer && !document.querySelector(':popover-open')) tour.start(stepOf(save.things) ?? 0); });
+void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':popover-open')) return; if (door && wantsDoor(save, !!account?.user)) door.open(); else tour.start(stepOf(save.things) ?? 0); });
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -689,7 +692,7 @@ function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = roo
 const greeting = (): void => { void updates.load().then(() => { const t = firstTime(save, ringing(), Date.now()); if (t) commit({ things: t }); paintBag(); welcome(); }); };
 /** Says once what the office announced, what is new on the site, or that a festival has begun. Never during a round. */
 function welcome(): void {
-  if (tour.on) return;
+  if (tour.on || door?.on) return;
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
@@ -730,7 +733,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor());
-  paintLook(); tour.fit();
+  paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
   setTimeout(greeting, 3200);

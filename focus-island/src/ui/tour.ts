@@ -5,9 +5,10 @@ import { choose, companion, FOLK, NAMES, PAL_NAME } from '../pal';
 import type { Save } from '../save';
 import { get, put } from '../things';
 import type { Timer } from '../timer';
-import { STEPS, type Step } from '../tour';
+import { AIMS, isAim, STEPS, type Aim, type Step } from '../tour';
+import { goalOf } from '../goals';
 import { english, speak, THAI } from '../tongue';
-import { $, esc, icon } from './dom';
+import { $, beside, esc, icon } from './dom';
 import bagIcon from './icons/shovel.webp';
 import cardIcon from './icons/idcard.webp';
 import plantIcon from './icons/can.webp';
@@ -18,6 +19,10 @@ import { shot } from './shots';
 
 /** How long the round to try is, in seconds. It gives nothing and is written down nowhere. */
 const TRY = 20;
+const AIM: Record<Aim, readonly [name: string, words: string]> = {
+  exam: ['เตรียมสอบ', 'อ่านยาวหน่อย วันละ\u00a02\u00a0ชม.'], class: ['เรียนกับการบ้าน', 'รอบกำลังดี วันละ\u00a01\u00a0ชม.'],
+  work: ['ทำงาน', 'ตั้งใจเป็นช่วงยาว วันละ\u00a01\u00a0ชม.\u00a0ครึ่ง'], habit: ['ค่อยๆ สร้างนิสัย', 'เริ่มจากน้อยๆ วันละ\u00a030\u00a0นาที'],
+};
 interface Hands {
   save(): Save; commit(next: Partial<Save>): void;
   /** Look at the companion, or the whole island, in this part of the screen. */
@@ -25,8 +30,8 @@ interface Hands {
   /** Start or stop drawing the clock every second. */
   beat(): void; rang(): void;
   begin(): void; tell(text: string): void;
-  /** For whoever has an island already. Left out where there are no accounts. */
-  login?(): void;
+  /** For a guest who has an island already. */
+  login?(): void; guest(): boolean;
 }
 export interface Tour {
   readonly on: boolean;
@@ -44,9 +49,13 @@ export function setupTour(h: Hands): Tour {
   const row = (picture: string, name: string, text: string): string => `<li>${picture}<span><b>${name}</b>${text}</span></li>`, img = (src: string): string => `<img src="${src}" alt="" width="192" height="192">`;
 
   const PAGES: Record<Step, () => readonly [title: string, text: string, more?: string]> = {
-    hello: () => ['ยินดีต้อนรับสู่เกาะเล็กๆ ของคุณ', 'ทุกครั้งที่คุณตั้งใจทำอะไรสักอย่าง เกาะนี้จะโตขึ้นอีกนิด เดี๋ยวเราพาเดินดูรอบๆ นะ', `<div class="turnoff">${h.login ? '<button type="button" class="text" data-k="login" data-login>มีเกาะอยู่แล้ว ล็อกอิน</button>' : ''}<button type="button" class="text" data-k="tongue" data-tongue lang="${english ? 'th' : 'en'}">${english ? THAI : 'English'}</button></div>`],
+    hello: () => ['ยินดีต้อนรับสู่เกาะเล็กๆ ของคุณ', 'ทุกครั้งที่คุณตั้งใจทำอะไรสักอย่าง เกาะนี้จะโตขึ้นอีกนิด เดี๋ยวเราพาเดินดูรอบๆ นะ', `<div class="turnoff">${h.login && h.guest() ? '<button type="button" class="text" data-k="login" data-login>มีเกาะอยู่แล้ว ล็อกอิน</button>' : ''}<button type="button" class="text" data-k="tongue" data-tongue lang="${english ? 'th' : 'en'}">${english ? THAI : 'English'}</button></div>`],
     animal: () => ['ใครจะอยู่เป็นเพื่อนคุณ', 'เพื่อนคนนี้จะอ่านหนังสือไปพร้อมกับคุณ เปลี่ยนได้ทุกเมื่อ', `<div class="folk">${FOLK.map((k) => `<button type="button" data-k="w-${k}" data-who="${k}" aria-pressed="${k === who()}"><img src="${PHOTOS[k]}" alt="" width="552" height="624" style="background:${BACKS[k]}"><b>${SPECIES[k]}</b></button>`).join('')}</div>`],
     names: () => ['ตั้งชื่อให้หน่อยสิ', 'เว้นไว้ก่อนก็ได้ ตั้งทีหลังได้', `<label class="field">ชื่อของเรา<input name="pal" type="text" data-k="pal" maxlength="${PAL_NAME}" autocomplete="off" placeholder="${NAMES[who()]}" value="${esc(h.save().pals.names[who()] ?? '')}"></label><label class="field">ชื่อเกาะ<input name="town" type="text" data-k="town" maxlength="${TOWN_NAME}" autocomplete="off" placeholder="Focus Island" value="${esc(townName(h.save().things))}"></label>`],
+    aim: () => {
+      const { settings, things } = h.save(), day = goalOf(things, 'day');
+      return ['ช่วงนี้อยากใช้เกาะทำอะไร', 'เราจะตั้งเวลาต่อรอบกับเป้าหมายต่อวันให้ เปลี่ยนทีหลังได้ทุกอย่าง', `<div class="aims">${(Object.keys(AIMS) as Aim[]).map((k) => { const a = AIMS[k]; return `<button type="button" data-k="a-${k}" data-aim="${k}" aria-pressed="${day === a.day && settings.focus === a.focus && settings.short === a.short}"><b>${AIM[k][0]}</b><span>${AIM[k][1]}</span><small>${a.focus}/${a.short} นาที</small></button>`; }).join('')}</div>`];
+    },
     timer: () => {
       if (timer) return ['ชู่ว กำลังตั้งใจอยู่', 'เราอ่านหนังสือไปด้วยนะ ระหว่างนี้ต้นอ่อนบนเกาะก็โตขึ้นเรื่อยๆ', '<button type="button" class="btn wide" data-try="stop">พอแค่นี้</button>'];
       if (tried) return ['เก่งมาก', 'ถ้าเป็นรอบจริง ตอนนี้จะมีของใหม่มาวางบนเกาะแล้ว รอบเมื่อกี้แค่ลอง เลยยังไม่นับนะ'];
@@ -73,8 +82,7 @@ export function setupTour(h: Hands): Tour {
   function light(): void { for (const x of document.querySelectorAll('.lit')) x.classList.remove('lit'); const q = on && LIT[step()]; if (q) document.querySelector(q)?.classList.add('lit'); }
   function fit(): void {
     if (!on) return;
-    const p = page.getBoundingClientRect(), aside = p.left > innerWidth * 0.45;
-    h.within(aside ? { x: 0, y: 0, width: p.left, height: innerHeight } : { x: 0, y: 0, width: innerWidth, height: p.top + 40 });
+    h.within(beside(page));
   }
   /** Keeps what was typed, whether or not the field was left first. */
   function named(): void {
@@ -99,6 +107,7 @@ export function setupTour(h: Hands): Tour {
     const d = b.dataset;
     if (d.to) go(at + Number(d.to));
     else if (d.who) { const { pals, log } = h.save(); h.commit({ pals: choose(pals, d.who as Species, Date.now(), log.at(-1)?.at ?? 0) }); }
+    else if (isAim(d.aim)) { const { day, ...times } = AIMS[d.aim], { settings, things } = h.save(); h.commit({ settings: { ...settings, ...times }, things: put(things, 'goal:day', day, Date.now()) }); }
     else if (d.try === 'go') { const now = Date.now(); timer = { ...h.save().timer, phase: 'focus', status: 'running', minutes: 0, length: TRY * 1000, endsAt: now + TRY * 1000, held: 0 }; h.beat(); paint(); }
     else if (d.try === 'stop') { halt(); paint(); }
     else if ('tongue' in d) { keep(at); speak(english ? 'th' : 'en'); }

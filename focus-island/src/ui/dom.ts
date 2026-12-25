@@ -19,3 +19,8 @@ export function swap(el: HTMLElement, html: string): void {
   next?.focus({ preventScroll: true });
   if (typed && field(next)) { next.value = typed[0]; next.setSelectionRange(typed[1], typed[2]); }
 }
+/** Where the island can be seen while this card is open: beside it, or between the clock and the card. */
+export function beside(card: Element): { x: number; y: number; width: number; height: number } {
+  const p = card.getBoundingClientRect(), y = Math.min(document.getElementById('clock')!.getBoundingClientRect().bottom - 12, p.top - 120);
+  return p.left > innerWidth * 0.45 ? { x: 0, y: 0, width: p.left, height: innerHeight } : { x: 0, y: Math.max(0, y), width: innerWidth, height: p.top + 14 - Math.max(0, y) };
+}

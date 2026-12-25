@@ -63,7 +63,8 @@ export const clear = (s: Spot): boolean => KEEP_OFF.every((k) => Math.hypot(s.x 
 /** On the grass, clear of the beach. */
 export const onGrass = (stage: number, s: Spot): boolean => inland(stage, s.x, s.z) >= 3.4 + KINDS[s.kind].room * 0.6;
 
-const round = (v: number): number => Math.round(v * 100) / 100;
+/** Never -0, which a stored save would turn into 0. */
+const round = (v: number): number => Math.round(v * 100) / 100 + 0;
 function findSpot(kind: Kind, items: readonly Item[], stage: number, roll: () => number, more: readonly Taken[]): Spot | undefined {
   const { room } = KINDS[kind], taken = [...KEEP_OFF, ...more, ...items.map((i) => ({ x: i.x, z: i.z, r: KINDS[i.kind].room }))];
   const fits = (x: number, z: number): boolean => {

@@ -65,7 +65,8 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
     subject = twin.get(subject) ?? subject;
     mine = { ...theirs, subjects: mine.subjects.filter((s) => !twin.has(s.id)), pals: { ...theirs.pals, since: mine.pals.since } };
   }
-  const prefs = join(first ? theirs : a.prefs!, mine, theirs);
+  // Nobody was sent away on a browser that never heard of the account's companions.
+  const prefs = join(first ? { ...theirs, pals: { ...theirs.pals, since: [] } } : a.prefs!, mine, theirs);
 
   const done = new Set(sent.rounds?.map(([at]) => at)), all = new Map(log.map((e) => [e.at, done.has(e.at) && !e.up ? { ...e, up: true as const } : e]));
   for (const [at, min, sub, vague, job] of r.rounds) all.set(at, { at, min, sub, ...(job && { job }), ...(vague && { vague: true as const }), up: true });
@@ -78,6 +79,8 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
 
   /* What was sent has arrived, unless it changed again meanwhile. What came back is right, unless something newer waits here. */
   const things: Record<string, Thing> = { ...save.things }, told = new Map(sent.things?.map(([k, , t]) => [k, t]));
+  // Whoever joins an island that is in use keeps its name and its goals: what was typed here as a guest only fills a gap.
+  if (first) for (const k of Object.keys(things)) if (/^(town:name|tour|goal:)/.test(k) && !things[k]!.up) things[k] = { v: things[k]!.v, t: 1 };
   for (const [k, t] of told) if (things[k]?.t === t) things[k] = { v: things[k].v, t, up: true };
   for (const k of r.refused ?? []) if (told.has(k)) delete things[k];
   for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || x.up || t >= x.t)) things[k] = { v, t, up: true }; }
