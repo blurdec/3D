@@ -5,7 +5,7 @@ import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
-import { chime, unlock } from './chime';
+import { chime, ctx, unlock } from './chime';
 import { broke, watchFaults } from './faults';
 import { refresh } from './live';
 import { live as shown, posted } from './site';
@@ -329,8 +329,11 @@ const paintSounds = setupSounds(() => save.settings, (next) => {
   commit({ settings: { ...save.settings, ...next } });
   if (next.muted === false) chime('rest');
 });
+/** Is the island there? Until then the song is only made ready where the browser already lets it play. */
+let arrived = false;
 function playSounds(): void {
   const { timer, settings } = save;
+  if (!arrived && ctx?.state !== 'running') return;
   hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, part: partOf(hour()), rain: rooms?.at ? 0 : air().rain }));
 }
 $('sounds').addEventListener('toggle', playSounds);
@@ -434,7 +437,9 @@ paintGroup = setupGroup(groups, me, name, toast);
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 // A finger counts as a tap only once it lifts.
-for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(); playSounds(); }, { capture: true });
+for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(playSounds); playSounds(); }, { capture: true });
+// The song begins with the page wherever the browser allows it: in an installed app, on a page someone comes back to, or when they allowed it themselves.
+if (save.settings.sound.song.on) unlock(playSounds);
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
 
 /** Test mode can pick an hour. Everyone else gets the real one. */
@@ -554,9 +559,8 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   console.error(e); broke(e);
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
-  // The song gets ready once the island is there, and starts with the first tap, or at once where the browser lets it.
-  if (save.settings.sound.song.on) unlock();
-  playSounds();
+  // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
+  arrived = true; playSounds();
 });
 
 if (debug) {
