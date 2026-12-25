@@ -1,6 +1,7 @@
 /* The office behind the site. Every call asks the database again whether this person may do that. */
 import { line } from '../src/card';
 import { after, BLANK, changes, readSite, type Site } from '../src/site';
+import { cases, judge, type Case } from './friends';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
 type Role = 'editor' | 'owner';
@@ -22,19 +23,20 @@ export async function office(request: Request, env: Env, call: string, user: Use
 
   if (call === 'GET /office') {
     const since = new Date(now - 13 * DAY).toISOString().slice(0, 10), week = now - 7 * DAY;
-    const [people, days, circles, faults, book] = await db.batch([
+    const [people, days, circles, faults, book, reports] = await db.batch([
       db.prepare('SELECT COUNT(*) AS every, COALESCE(SUM(created > ?1), 0) AS fresh, (SELECT COUNT(DISTINCT user) FROM rounds WHERE day >= ?2 AND at > ?1) AS active FROM users').bind(week, new Date(week - DAY).toISOString().slice(0, 10)),
       db.prepare('SELECT day, COUNT(*) AS n, SUM(min) AS min, COUNT(DISTINCT user) AS who FROM rounds WHERE day >= ? GROUP BY day ORDER BY day').bind(since),
       db.prepare('SELECT (SELECT COUNT(*) FROM circles) AS every, (SELECT COUNT(*) FROM mates WHERE seen > ?) AS active').bind(week),
       db.prepare('SELECT * FROM faults ORDER BY last DESC LIMIT 40'),
       db.prepare('SELECT a.id, a.at, a.what, a.detail, u.name FROM audit a LEFT JOIN users u ON u.id = a.user ORDER BY a.id DESC LIMIT ?').bind(BOOK),
+      cases(db),
     ]);
-    return { me: { name: user.name, role }, ...(await siteOf(env)), numbers: { people: people!.results[0], days: days!.results, groups: circles!.results[0] }, faults: faults!.results, book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) };
+    return { me: { name: user.name, role }, ...(await siteOf(env)), numbers: { people: people!.results[0], days: days!.results, groups: circles!.results[0] }, faults: faults!.results, reports: reports!.results as unknown as Case[], book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) };
   }
   if (call === 'GET /office/people') {
     only('owner');
     const q = line(url.searchParams.get('q'), 40), from = Number(url.searchParams.get('from') ?? 0);
-    const { results } = await db.prepare(`SELECT u.id, u.name, u.created, u.role, u.slug IS NOT NULL AS shared, (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS open,
+    const { results } = await db.prepare(`SELECT u.id, u.name, u.created, u.role, u.slug IS NOT NULL AS shared, COALESCE((SELECT muted FROM hosts h WHERE h.user = u.id), 0) AS muted, (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS open,
       (SELECT COUNT(*) FROM rounds r WHERE r.user = u.id) AS rounds, (SELECT COALESCE(SUM(min), 0) FROM rounds r WHERE r.user = u.id) AS min, (SELECT MAX(at) FROM rounds r WHERE r.user = u.id) AS last
       FROM users u WHERE u.name LIKE ?2 ESCAPE '\\' ORDER BY (u.role = '') , u.created DESC, u.id LIMIT ?3 OFFSET ?4`).bind(now, `%${q.replace(/[\\%_]/g, '\\$&')}%`, PEOPLE + 1, whole(from, 0, 1e6) ? from : 0).all();
     return { people: results.slice(0, PEOPLE), more: results.length > PEOPLE };
@@ -61,12 +63,20 @@ export async function office(request: Request, env: Env, call: string, user: Use
     if (gone) await note(db, user, 'fixed', gone.text).run();
     return {};
   }
+  if (call === 'POST /office/report') {
+    const verdict = (['fine', 'drop', 'mute'] as const).find((v) => v === b.do);
+    if (!verdict || !whole(b.id, 1, Number.MAX_SAFE_INTEGER)) throw new Refused(400, 'do');
+    const done = await judge(db, b.id, verdict, now);
+    if (done) await note(db, user, 'report', [done.about, done.kind, verdict]).run();
+    return {};
+  }
   if (call === 'POST /office/person') {
     only('owner');
     const who = typeof b.id === 'string' ? await db.prepare('SELECT * FROM users WHERE id = ?').bind(b.id).first<User>() : null;
     if (!who) throw new Refused(404, 'person');
     if (b.do === 'unshare') await db.batch([db.prepare('UPDATE users SET slug = NULL WHERE id = ?').bind(who.id), note(db, user, 'unshare', who.id)]);
     else if (b.do === 'signout') await db.batch([db.prepare('DELETE FROM sessions WHERE user = ?').bind(who.id), note(db, user, 'signout', who.id)]);
+    else if (b.do === 'unmute') await db.batch([db.prepare('UPDATE hosts SET muted = 0 WHERE user = ?').bind(who.id), note(db, user, 'unmute', who.id)]);
     else if (b.do === 'role' && (b.role === '' || b.role === 'editor' || b.role === 'owner')) {
       // So the office always has an owner.
       if (who.id === user.id) throw new Refused(409, 'self');

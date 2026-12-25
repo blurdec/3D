@@ -2025,5 +2025,9 @@
  "รวมเลย": "Add it",
  "รูปในอัลบั้มมาครบ {0} รูปแล้ว": "All {0} album {0|picture|pictures} arrived",
  "รูปมาได้ {0} จาก {1} รูป เพราะอัลบั้มเต็ม": "{0} of {1} pictures arrived, because the album is full",
- "ย้ายรูปมาไม่ได้ รูปยังอยู่ที่ที่อยู่เดิม": "The pictures could not be moved. They are still at the old address"
+ "ย้ายรูปมาไม่ได้ รูปยังอยู่ที่ที่อยู่เดิม": "The pictures could not be moved. They are still at the old address",
+ "หยาบคายหรือรังแกกัน": "Rude or bullying",
+ "ไม่ปลอดภัยหรือขอข้อมูลส่วนตัว": "Unsafe or asks for private details",
+ "ก่อกวนหรือโฆษณา": "Spam or advertising",
+ "อย่างอื่น": "Something else"
 }

@@ -10,7 +10,8 @@ import { BEDS, spare } from './build';
 import config from './economy.json';
 import { cropsOf, owned, readCrop } from './purse';
 import { isPlant, plant$, PLANT_IDS, type PlantId } from './plants';
-import type { Entry, Save } from './save';
+import type { Save } from './save';
+import { since } from './since';
 import { get, put, type Things } from './things';
 import { OWN, townAt } from './world/layout';
 
@@ -18,12 +19,6 @@ const GROW: Readonly<Record<PlantId, number>> = config.grow;
 /** Focus minutes from seed to picking. */
 export const minutesOf = (p: PlantId): number => GROW[p];
 
-/** Focus minutes since then. Only the part of a round after the sowing counts; `loose` counts all of it, for five-second test rounds. */
-export function since(log: readonly Entry[], at: number, loose = false): number {
-  let sum = 0;
-  for (const e of log) if (e.at > at && !e.vague) sum += loose ? e.min : Math.min(e.min, (e.at - at) / 60_000);
-  return sum;
-}
 /** The round that is running: how many minutes it has been, and now. */
 export interface Live { minutes: number; now: number }
 export interface Bed {

@@ -9,6 +9,10 @@
     "hours": { "10": 60, "50": 150, "100": 300, "250": 600, "500": 1000, "1000": 2000 },
     "days": { "7": 60, "30": 150, "100": 400, "200": 600, "365": 1000 }
   },
+  "gifts": {
+    "goods": ["heartseat", "swing", "hammock", "teaset", "lounger", "campfire", "piano", "starlamp", "moonlamp", "garland", "jars", "toro", "glowcaps", "bloomarch", "bloomcart", "topcat", "birdbath", "tub", "hedge", "picket", "sunflowers", "studydesk", "bookcase", "globe", "easel", "telescope", "mailbox", "signpost", "pinwheels", "balloons", "sandcastle", "rowboat", "tent", "frogpool", "cake", "donut", "xmastree", "presents", "candycane", "snowman", "lanternrow", "popper", "heartarch", "chocobox", "bouquet", "hanami", "paperlamp", "parasol", "melon", "waterbowl", "duckring", "basket", "leafpile", "scarecrow", "jackos", "ghost", "cauldron", "krathong", "skylantern", "bunting", "pinata"],
+    "sweets": ["shortcake", "tart", "carrotcake", "jelly", "pumpkinpie", "cookies", "macaron", "mochi", "parfait"]
+  },
   "prices": {
     "townhall": 480, "dresser": 320, "joiner": 320, "mailhouse": 240, "camerahouse": 300, "museumhouse": 420,
     "bed_cloud": 260, "bed_tent": 220, "table_warm": 180, "table_desk": 210, "rug_paw": 90, "rug_flower": 100, "lamp_moon": 150, "lamp_mushroom": 130,
