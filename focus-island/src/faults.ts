@@ -2,7 +2,8 @@
  * the island. The server adds only the kind of browser. At most three from one opened page. */
 import { debug } from './save';
 
-const said = new Set<string>();
+/** What broke on this page since it was opened. */
+export const said = new Set<string>();
 /** Not our mistakes: no connection, someone else's script, or a call that was stopped on purpose. */
 const NOISE = /^script error|failed to fetch|load failed|networkerror|importing a module script failed|dynamically imported module|aborterror|resizeobserver loop/i;
 

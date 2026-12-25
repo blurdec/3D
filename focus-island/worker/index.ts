@@ -3,6 +3,7 @@ import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { BUY } from '../src/economy';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
+import { feedback } from './feedback';
 import { friendly } from './friends';
 import { verify } from './google';
 import { groups } from './groups';
@@ -131,9 +132,15 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return json(await friendly(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
+  if (path.startsWith('/feedback/')) {
+    // What was sent already stays readable while nothing new is taken.
+    if (path === '/feedback/send' || path === '/feedback/say') await open(env, 'feedback');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined, answer = await feedback(request, env, call, found?.user);
+    return answer instanceof Response ? answer : json(answer);
+  }
   if (path === '/office' || path.startsWith('/office/')) {
-    const { user, renew } = await userOf(request, env);
-    return json(await office(request, env, call, user), renew ? { headers: { 'Set-Cookie': renew } } : {});
+    const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
+    return answer instanceof Response ? answer : json(answer, renew ? { headers: { 'Set-Cookie': renew } } : {});
   }
   if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout'].includes(call)) throw new Refused(404, 'path');
   const { user, hash: session, renew } = await userOf(request, env), db = env.DB;

@@ -12,13 +12,16 @@ import file from './seasons.json';
 import { BLANK, changes, costs, GIFTS, HATS, MOST, readSite, SWITCHES, type Change, type Made, type Moved, type Notice, type Site, type Switch } from './site';
 import { dayKey, long } from './stats';
 import { WHYS, type Kind, type Why } from './friends';
+import { ENDS, FITS, PAGES as PLACES, STEPS, TOPICS, type Filed, type Step } from './feedback';
+import { may, type Right, type Role } from './roles';
 import { $, esc, icon, say, swap } from './ui/dom';
 import { shot } from './ui/shots';
 
 interface Fault { id: string; text: string; place: string; browser: string; first: number; last: number; count: number }
 interface Note { id: number; at: number; what: string; name: string | null; detail: unknown }
 interface Case { id: number; at: number; kind: Kind; why: Why; text: string; about: string; name: string; muted: number; times: number }
-interface Desk { reports: Case[]; me: { name: string; role: 'editor' | 'owner' }; site: Site; rev: number; numbers: { people: { every: number; fresh: number; active: number }; days: { day: string; n: number; min: number; who: number }[]; groups: { every: number; active: number } }; faults: Fault[]; book: Note[] }
+/** What the server leaves out is not for this role. */
+interface Desk { reports?: Case[]; staff?: { id: string; name: string }[]; letters?: number; me: { id: string; name: string; role: Role }; site: Site; rev: number; numbers?: { people: { every: number; fresh: number; active: number }; days: { day: string; n: number; min: number; who: number }[]; groups: { every: number; active: number } }; faults?: Fault[]; book?: Note[] }
 interface Person { id: string; name: string; created: number; role: string; shared: number; open: number; rounds: number; min: number; last: number | null; muted?: number }
 class Failed extends Error { constructor(readonly status: number, readonly why: string) { super(why); } }
 
@@ -29,10 +32,12 @@ async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unkn
   return said;
 }
 
-const TABS = { notices: 'ประกาศ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', reports: 'รับแจ้ง', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
+const TABS = { letters: 'ความเห็น', reports: 'รับแจ้ง', notices: 'ประกาศ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
 type Tab = keyof typeof TABS;
-const PARTS: Record<Switch, [string, string]> = { login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
-const ROLES: Record<string, string> = { '': 'ผู้ใช้', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
+const FOR: Record<Tab, Right> = { letters: 'voice', reports: 'voice', notices: 'site', fests: 'site', prices: 'site', care: 'care', people: 'people', book: 'book' };
+const mine_ = (): Tab[] => (Object.keys(TABS) as Tab[]).filter((t) => may(data.me.role, FOR[t]));
+const PARTS: Record<Switch, [string, string]> = { feedback: ['ตู้รับความเห็น', 'ปิดแล้วส่งเรื่องใหม่ไม่ได้ เรื่องที่ส่งไว้ยังเปิดอ่านได้'], login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
+const ROLES: Record<string, string> = { '': 'ผู้ใช้', mod: 'ผู้ดูแลชุมชน', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
 const FALLS: Record<string, string> = { heart: 'หัวใจ', petal: 'กลีบดอกไม้', leaf: 'ใบไม้', paper: 'กระดาษสี' };
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }), SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), TIME = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const dateOf = (day: string): Date => new Date(`${day}T12:00:00`), days = (from: string, to: string): string => (from === to ? DAY.format(dateOf(from)) : `${DAY.format(dateOf(from))} – ${DAY.format(dateOf(to))}`);
@@ -40,7 +45,7 @@ const FESTS = file.festivals as Record<string, { on: boolean; name: string; say:
 const PRICES: Record<string, number> = economy.prices;
 
 const desk = $('desk'), tabs = $('tabs'), bar = $('bar'), told = $('said');
-let data: Desk, draft: Site = BLANK, tab: Tab = 'notices', busy = false, sure = '', find = '', wrong = '', quiet = 0;
+let data: Desk, draft: Site = BLANK, tab: Tab = 'letters', busy = false, sure = '', find = '', wrong = '', quiet = 0;
 let editing: { what: 'notice' | 'made' | 'moved'; id: string } | undefined;
 let people: { list: Person[]; more: boolean } | undefined, seek = '';
 
@@ -107,18 +112,44 @@ ${[...by].map(([s, all]) => `<h2 class="part">${SHELVES[s]}</h2><ul class="goods
 
 /* How the site is doing, what is closed, and what broke. */
 function care(): string {
-  const { people: p, days: list, groups } = data.numbers, by = new Map(list.map((d) => [d.day, d])), last = Array.from({ length: 14 }, (_, i) => dayKey(new Date().setDate(new Date().getDate() - 13 + i))), most = Math.max(60, ...last.map((d) => by.get(d)?.min ?? 0));
+  const { people: p, days: list, groups } = data.numbers!, by = new Map(list.map((d) => [d.day, d])), last = Array.from({ length: 14 }, (_, i) => dayKey(new Date().setDate(new Date().getDate() - 13 + i))), most = Math.max(60, ...last.map((d) => by.get(d)?.min ?? 0));
   return `<dl class="totals"><div><dt>บัญชีทั้งหมด</dt><dd>${p.every.toLocaleString('th-TH')}</dd><dd>ใหม่ใน 7 วัน ${p.fresh}</dd></div><div><dt>โฟกัสใน 7 วัน</dt><dd>${p.active.toLocaleString('th-TH')}</dd><dd>บัญชี</dd></div><div><dt>กลุ่ม</dt><dd>${groups.every.toLocaleString('th-TH')}</dd><dd>${groups.active} คนเปิดดูใน 7 วัน</dd></div></dl>
 <h2 class="part">เวลาโฟกัสรวม 14 วัน</h2><ol class="bars">${last.map((d, i) => { const x = by.get(d), text = `${SHORT.format(dateOf(d))} ${long(x?.min ?? 0)} จาก ${x?.who ?? 0} บัญชี`; return `<li title="${text}"><span class="sr">${text}</span><i style="height:${Math.round((100 * (x?.min ?? 0)) / most)}%"></i>${i % 7 === 0 || i === 13 ? `<small aria-hidden="true">${SHORT.format(dateOf(d))}</small>` : ''}</li>`; }).join('')}</ol><p class="hint flat">วันที่สูงสุด ${long(Math.max(0, ...last.map((d) => by.get(d)?.min ?? 0)))} นับเฉพาะคนที่ล็อกอิน คนที่ไม่ล็อกอินเราไม่เห็น</p>
 <h2 class="part">เปิดปิดระบบ</h2>${SWITCHES.map((s) => `<button class="switch" type="button" role="switch" aria-checked="${!draft.off.includes(s)}" data-k="w-${s}" data-switch="${s}"><span>${PARTS[s][0]}<small>${PARTS[s][1]}</small></span><i class="flip"></i></button>`).join('')}
-<h2 class="part">ปัญหาที่เจอบนเครื่องผู้ใช้</h2>${data.faults.length ? `<ul class="faults">${data.faults.map((f) => `<li><code>${esc(f.text)}</code><small>${esc(f.browser)} · ${f.count.toLocaleString('th-TH')} ครั้ง · ล่าสุด ${TIME.format(f.last)}</small>${f.place ? `<small class="at">${esc(f.place)}</small>` : ''}<button class="text" type="button" data-fixed="${esc(f.id)}">แก้แล้ว</button></li>`).join('')}</ul>` : '<p class="empty">30 วันที่ผ่านมายังไม่มี</p>'}`;
+<h2 class="part">ปัญหาที่เจอบนเครื่องผู้ใช้</h2>${data.faults!.length ? `<ul class="faults">${data.faults!.map((f) => `<li><code>${esc(f.text)}</code><small>${esc(f.browser)} · ${f.count.toLocaleString('th-TH')} ครั้ง · ล่าสุด ${TIME.format(f.last)}</small>${f.place ? `<small class="at">${esc(f.place)}</small>` : ''}<button class="text" type="button" data-fixed="${esc(f.id)}">แก้แล้ว</button></li>`).join('')}</ul>` : '<p class="empty">30 วันที่ผ่านมายังไม่มี</p>'}`;
 }
 
 /* What people asked us to read. Taking the words away or stopping someone closes the report, and is written in the book. */
 const ABOUT: Record<Kind, string> = { name: 'ชื่อ', isle: 'ชื่อเกาะ', note: 'สมุดเยี่ยม', post: 'โปสการ์ด' }, DROP: Record<Kind, string> = { name: 'เปลี่ยนเป็น “ชาวเกาะ”', isle: 'ลบชื่อเกาะ', note: 'ลบข้อความ', post: 'ลบข้อความ' };
 function reports(): string {
   const act = (c: Case, what: string, text: string, plain = false): string => `<button class="btn" type="button" data-k="c-${c.id}-${what}" data-case="${c.id}" data-do="${what}">${!plain && sure === `${c.id} ${what}` ? 'แน่ใจ ทำเลย' : text}</button>`;
-  return data.reports.length ? `<ul class="cases">${data.reports.map((c) => `<li><p class="hint flat">${ABOUT[c.kind]}ของ ${esc(c.name)} · ${WHYS[c.why] ?? esc(c.why)} · ${TIME.format(c.at)}</p><blockquote>${c.text ? esc(c.text) : 'ไม่มีข้อความ'}</blockquote>${c.times > 1 || c.muted ? `<p class="hint flat">${[c.times > 1 ? `คนนี้ถูกแจ้ง ${c.times} เรื่อง` : '', c.muted ? 'ปิดการเขียนไว้แล้ว' : ''].filter(Boolean).join(' · ')}</p>` : ''}<div class="acts">${act(c, 'fine', 'ไม่มีปัญหา', true)}${act(c, 'drop', DROP[c.kind])}${c.muted ? '' : act(c, 'mute', `${DROP[c.kind]}และปิดการเขียน`)}</div></li>`).join('')}</ul>` : '<p class="empty">ไม่มีเรื่องค้าง</p>';
+  return data.reports!.length ? `<ul class="cases">${data.reports!.map((c) => `<li><p class="hint flat">${ABOUT[c.kind]}ของ ${esc(c.name)} · ${WHYS[c.why] ?? esc(c.why)} · ${TIME.format(c.at)}</p><blockquote>${c.text ? esc(c.text) : 'ไม่มีข้อความ'}</blockquote>${c.times > 1 || c.muted ? `<p class="hint flat">${[c.times > 1 ? `คนนี้ถูกแจ้ง ${c.times} เรื่อง` : '', c.muted ? 'ปิดการเขียนไว้แล้ว' : ''].filter(Boolean).join(' · ')}</p>` : ''}<div class="acts">${act(c, 'fine', 'ไม่มีปัญหา', true)}${act(c, 'drop', DROP[c.kind])}${c.muted ? '' : act(c, 'mute', `${DROP[c.kind]}และปิดการเขียน`)}</div></li>`).join('')}</ul>` : '<p class="empty">ไม่มีเรื่องค้าง</p>';
+}
+
+/* What people sent us. The newest first, and what is over only when asked for. */
+let mail: { letters: Filed[]; more: boolean; steps: Partial<Record<Step, number>> } | undefined, sort = { step: 'open', kind: '', keeper: '', q: '' }, opened = '';
+function letters(): string {
+  const n = mail?.steps ?? {}, open = (Object.keys(STEPS) as Step[]).reduce((sum, s) => sum + (ENDS.has(s) ? 0 : n[s] ?? 0), 0);
+  const option = (v: string, name: string, on: string): string => `<option value="${v}"${v === on ? ' selected' : ''}>${name}</option>`;
+  const say_ = (w: Filed['talk'][number]): string => `<li class="${w.side}"><p>${esc(w.text)}</p><small>${w.side === 'them' ? 'คนส่ง' : `${esc(w.name ?? 'ทีมงาน')}${w.side === 'desk' ? ' · โน้ตในทีม' : ''}`} · ${TIME.format(w.at)}</small></li>`;
+  const one = (l: Filed): string => `<li><details data-letter="${l.id}"${opened === l.id ? ' open' : ''}><summary data-k="l-${l.id}"><span class="name"><b>${esc(l.title)}</b><small>${TOPICS[l.kind]} · ${esc(l.name ?? 'ไม่บอกชื่อ')} · ${TIME.format(l.at)}</small></span><em class="step-${l.step}">${STEPS[l.step]}</em></summary>
+<blockquote>${esc(l.text)}</blockquote>${l.pictures ? `<div class="pics">${Array.from({ length: l.pictures }, (_, i) => `<a href="/api/office/picture?id=${l.id}&n=${i}" target="_blank" rel="noopener"><img loading="lazy" src="/api/office/picture?id=${l.id}&n=${i}" alt="รูปที่ ${i + 1}"></a>`).join('')}</div>` : ''}
+<p class="hint flat">${[l.page ? `หน้า${PLACES[l.page]}` : '', l.score ? `ความรู้สึก ${6 - l.score} จาก 5` : '', l.email ? `<a href="mailto:${esc(encodeURI(l.email))}">${esc(l.email)}</a>` : ''].filter(Boolean).join(' · ')}</p>${l.about ? `<pre>${esc(l.about)}</pre>` : ''}
+${l.talk.length ? `<ol class="talk">${l.talk.map(say_).join('')}</ol>` : ''}<form data-say="${l.id}"><label class="field">เขียนถึงคนส่ง<textarea name="text" data-k="w-${l.id}" rows="2" maxlength="${FITS.say}"></textarea></label><div class="acts"><button class="btn" type="submit" value="note" data-k="sn-${l.id}">เก็บเป็นโน้ตในทีม</button><button class="btn main" type="submit" value="say" data-k="ss-${l.id}">ส่งคำตอบ</button></div></form>
+<div class="acts"><label class="field">สถานะ<select data-k="st-${l.id}" data-step="${l.id}">${Object.entries(STEPS).map(([v, name]) => option(v, name, l.step)).join('')}</select></label><label class="field">คนดูแล<select data-k="kp-${l.id}" data-keeper="${l.id}">${option('', 'ยังไม่มี', l.keeper)}${data.staff!.map((p) => option(p.id, esc(p.name), l.keeper)).join('')}</select></label><button class="btn" type="button" data-k="ld-${l.id}" data-bin="${l.id}">${sure === `bin ${l.id}` ? 'แน่ใจ ลบเลย' : 'ลบ'}</button></div></details></li>`;
+  return `<div class="sift"><label class="field">สถานะ<select data-k="f-step" data-sift="step">${option('open', `ยังไม่จบ ${open}`, sort.step)}${Object.entries(STEPS).map(([v, name]) => option(v, `${name} ${n[v as Step] ?? 0}`, sort.step)).join('')}${option('', 'ทั้งหมด', sort.step)}</select></label><label class="field">เรื่อง<select data-k="f-kind" data-sift="kind">${option('', 'ทุกเรื่อง', sort.kind)}${Object.entries(TOPICS).map(([v, name]) => option(v, name, sort.kind)).join('')}</select></label><label class="field">คนดูแล<select data-k="f-keeper" data-sift="keeper">${option('', 'ทุกคน', sort.keeper)}${data.staff!.map((p) => option(p.id, esc(p.name), sort.keeper)).join('')}</select></label></div><label class="field find">หาคำ<input type="text" data-k="f-q" data-find="letter" value="${esc(sort.q)}" autocomplete="off"></label>
+${!mail ? '<p class="empty">กำลังโหลด</p>' : mail.letters.length ? `<ul class="roster mailroom">${mail.letters.map(one).join('')}</ul>${mail.more ? '<button class="btn wide" type="button" data-act="older">ดูต่อ</button>' : ''}` : '<p class="empty">ไม่มีเรื่องในช่องนี้</p>'}`;
+}
+async function sift(more = false): Promise<void> {
+  const asked = JSON.stringify(sort), from = more ? mail?.letters.length ?? 0 : 0;
+  try {
+    const r = await call<NonNullable<typeof mail>>('GET', `/office/letters?${new URLSearchParams({ ...sort, from: String(from) })}`);
+    if (asked !== JSON.stringify(sort)) return;
+    mail = { ...r, letters: [...(more ? mail?.letters ?? [] : []), ...r.letters] }; data.letters = r.steps.got ?? 0; paint();
+  } catch (e) { tell(trouble(e)); }
+}
+async function onLetter(id: string, what: Record<string, string>, done: string): Promise<boolean> {
+  try { await call('POST', '/office/letter', { id, ...what }); sure = ''; opened = what.do === 'drop' ? '' : id; tell(done); await Promise.all([sift(), again()]); return true; } catch (e) { tell(trouble(e)); return false; }
 }
 
 /* People. Names and how much, never what about. */
@@ -135,15 +166,17 @@ function told_(n: Note): string {
   const d = n.detail;
   if (n.what === 'site' && Array.isArray(d)) return (d as Change[]).map(([what, name, was, now]) => (what === 'price' ? `ราคา${esc(name in PRICES ? good$(name as GoodId).name : name)} ${esc(was)} เป็น ${esc(now)}` : what === 'switch' ? `${now === 'off' ? 'ปิด' : 'เปิด'}${PARTS[name as Switch]?.[0] ?? esc(name)}` : `${!was ? (what === 'fest' && name in FESTS ? 'แก้' : 'เพิ่ม') : !now ? (what === 'fest' && name in FESTS ? 'คืนค่าเดิม' : 'ลบ') : 'แก้'}${what === 'notice' ? 'ประกาศ' : 'เทศกาล'} “${esc(FESTS[name]?.name ?? name)}”`)).join('<br>');
   const who = Array.isArray(d) ? String(d[0]) : String(d), name = people?.list.find((p) => p.id === who)?.name, whom = name ? ` “${esc(name)}”` : '';
+  if (n.what === 'letter' && Array.isArray(d)) { const [, kind, act, more] = d.map(String); return `เรื่อง${TOPICS[kind as keyof typeof TOPICS] ?? ''} ${act === 'step' ? `เปลี่ยนเป็น “${STEPS[more as Step] ?? ''}”` : act === 'say' ? 'ตอบคนส่ง' : act === 'keep' ? 'เปลี่ยนคนดูแล' : 'ลบ'}`; }
   return n.what === 'role' && Array.isArray(d) ? `เปลี่ยนบทบาท${whom} เป็น${ROLES[String(d[2])] ?? ''}` : n.what === 'unshare' ? `ปิดลิงก์บัตร${whom}` : n.what === 'signout' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}ออกจากทุกเครื่อง` : n.what === 'unmute' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}กลับมาเขียนได้` : n.what === 'report' && Array.isArray(d) ? (d[2] === 'fine' ? `อ่าน${ABOUT[d[1] as Kind] ?? 'เรื่อง'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''} แล้วไม่มีปัญหา` : `ลบ${ABOUT[d[1] as Kind] ?? 'ข้อความ'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''}${d[2] === 'mute' ? ' และปิดการเขียน' : ''}`) : n.what === 'fixed' ? `แก้ปัญหาแล้ว <code>${esc(String(d))}</code>` : esc(n.what);
 }
-const book = (): string => (data.book.length ? `<ol class="logbook">${data.book.map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join('')}</ol>` : '<p class="empty">ยังไม่มีใครแก้อะไร</p>');
+const book = (): string => (data.book!.length ? `<ol class="logbook">${data.book!.map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join('')}</ol>` : '<p class="empty">ยังไม่มีใครแก้อะไร</p>');
 
-const PAGES: Record<Tab, () => string> = { notices, fests, prices, care, reports, people: folk, book };
+const PAGES: Record<Tab, () => string> = { letters, notices, fests, prices, care, reports, people: folk, book };
 function paint(): void {
-  const mayPeople = data.me.role === 'owner', n = edited().length;
-  if (tab === 'people' && !mayPeople) tab = 'notices';
-  swap(tabs, (Object.keys(TABS) as Tab[]).filter((t) => t !== 'people' || mayPeople).map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${t === 'care' && data.faults.length ? `<small>${data.faults.length}</small>` : t === 'reports' && data.reports.length ? `<small>${data.reports.length}</small>` : ''}</button>`).join(''));
+  const n = edited().length, all = mine_(), many: Partial<Record<Tab, number>> = { care: data.faults?.length, reports: data.reports?.length, letters: data.letters };
+  if (!all.includes(tab)) tab = all[0]!;
+  if (tab === 'letters' && !mail) void sift();
+  swap(tabs, all.map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${many[t] ? `<small>${many[t]}</small>` : ''}</button>`).join(''));
   swap(desk, PAGES[tab]());
   // A form has its own buttons, and the bar would lie over them.
   bar.hidden = !n || !!editing; say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
@@ -154,7 +187,7 @@ const close = (): void => { editing = undefined; wrong = ''; sure = ''; };
 async function open(): Promise<void> {
   try {
     data = await call<Desk>('GET', '/office'); draft = data.site;
-    mine = ((await call<{ user: { id: string } | null }>('GET', '/me')).user ?? { id: '' }).id;
+    mine = data.me.id;
     say($('who'), `${data.me.name} · ${ROLES[data.me.role]}`); tabs.hidden = false; paint();
   } catch (e) {
     const status = e instanceof Failed ? e.status : 0, shut = status === 401 && !(await call<{ google: string }>('GET', '/me').catch(() => ({ google: 'x' }))).google;
@@ -192,6 +225,8 @@ $('bar-drop').onclick = () => { draft = data.site; close(); paint(); };
 tabs.onclick = (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined; if (!t) return; tab = t; close(); if ((t === 'people' || t === 'book') && !people && data.me.role === 'owner') void load(); paint(); scrollTo({ top: 0 }); };
 desk.addEventListener('submit', (e) => {
   e.preventDefault();
+  const to = (e.target as HTMLElement).dataset.say;
+  if (to) { const field = (e.target as HTMLElement).querySelector('textarea')!, act = (e.submitter as HTMLButtonElement | null)?.value === 'note' ? 'note' : 'say', words = field.value.trim(); if (!words) { field.focus(); return; } field.value = ''; void onLetter(to, { do: act, text: words }, act === 'note' ? 'เก็บโน้ตแล้ว' : 'ส่งคำตอบแล้ว').then((ok) => { if (!ok) field.value = words; }); return; }
   const f = new FormData(e.target as HTMLFormElement), text = (k: string): string => String(f.get(k) ?? ''), id = editing!.id, en = text('en-title') || text('en-body') ? { title: text('en-title'), body: text('en-body') } : undefined;
   if (en && !(en.title.trim() && en.body.trim())) { wrong = 'ภาษาอังกฤษต้องใส่ทั้งสองช่อง หรือเว้นไว้ทั้งคู่'; paintForm(); return; }
   const base = { from: text('from'), to: text('to'), title: text('title'), body: text('body'), ...(en && { en }) };
@@ -218,7 +253,7 @@ desk.addEventListener('click', (e) => {
   else if (fest) { if (fest in FESTS) { const old = draft.moved[fest]; change({ moved: { ...draft.moved, [fest]: { ...old, on: !(old?.on ?? true) } } }); } else change({ made: draft.made.map((m) => (m.id === fest ? { ...m, on: !m.on } : m)) }); }
   else if (part) change({ off: draft.off.includes(part) ? draft.off.filter((x) => x !== part) : [...draft.off, part] });
   else if (reset) { const { [reset]: _, ...rest } = draft.prices; change({ prices: rest }); }
-  else if (fixed) void call('POST', '/office/fixed', { id: fixed }).then(() => { data = { ...data, faults: data.faults.filter((f) => f.id !== fixed) }; paint(); }, (x: unknown) => tell(trouble(x)));
+  else if (fixed) void call('POST', '/office/fixed', { id: fixed }).then(() => { data = { ...data, faults: data.faults!.filter((f) => f.id !== fixed) }; paint(); }, (x: unknown) => tell(trouble(x)));
   else if (person && what) {
     if (sure !== `${person} ${what}`) { sure = `${person} ${what}`; paint(); return; }
     void call('POST', '/office/person', { id: person, do: what }).then(() => { tell(what === 'unshare' ? 'ปิดลิงก์แล้ว' : what === 'unmute' ? 'กลับมาเขียนได้แล้ว' : 'ออกจากทุกเครื่องแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
@@ -228,6 +263,12 @@ desk.addEventListener('click', (e) => {
     if (what !== 'fine' && sure !== `${key} ${what}`) { sure = `${key} ${what}`; paint(); return; }
     void call('POST', '/office/report', { id: Number(key), do: what }).then(() => { tell(what === 'fine' ? 'ปิดเรื่องแล้ว' : what === 'mute' ? 'ลบและปิดการเขียนแล้ว' : 'ลบแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
   }
+  else if (b.dataset.bin) {
+    const id = b.dataset.bin;
+    if (sure !== `bin ${id}`) { sure = `bin ${id}`; paint(); return; }
+    void onLetter(id, { do: 'drop' }, 'ลบแล้ว');
+  }
+  else if (act === 'older') void sift(true);
   else if (act === 'more') void load(true);
   else if (act === 'back') { close(); paint(); }
   else if (act === 'undo') { const { id: key } = editing!, { [key]: was, ...rest } = draft.moved; close(); change({ moved: was?.on === false ? { ...rest, [key]: { on: false } } : rest }); }
@@ -241,6 +282,7 @@ let wait = 0;
 desk.addEventListener('input', (e) => {
   const x = e.target as HTMLInputElement, kind = x.dataset.find;
   if (kind === 'price') { find = x.value; paint(); }
+  else if (kind === 'letter') { sort = { ...sort, q: x.value }; clearTimeout(wait); wait = window.setTimeout(() => void sift(), 300); }
   else if (kind === 'person') { seek = x.value; clearTimeout(wait); wait = window.setTimeout(() => void load(), 300); }
   else if (x.name === 'gift' && x.checked && desk.querySelectorAll('[name=gift]:checked').length > MOST.gifts) { x.checked = false; tell(`เลือกได้ ${MOST.gifts} ชิ้น`); }
 });
@@ -249,7 +291,11 @@ desk.addEventListener('change', (e) => {
   if (x.dataset.price) {
     const good = x.dataset.price, n = Number(x.value);
     if (Number.isInteger(n) && n >= 1 && n <= MOST.price) change({ prices: { ...draft.prices, [good]: n } }); else { x.value = String(costs(draft, good)); tell(`ราคาเป็นเลขเต็ม 1 ถึง ${MOST.price.toLocaleString('th-TH')}`); }
-  } else if (x.dataset.role) void call('POST', '/office/person', { id: x.dataset.role, do: 'role', role: x.value }).then(() => { tell('เปลี่ยนบทบาทแล้ว'); return again(); }, (err: unknown) => { tell(trouble(err)); void load(); });
+  } else if (x.dataset.sift) { sort = { ...sort, [x.dataset.sift]: x.value }; mail = undefined; paint(); }
+  else if (x.dataset.step) void onLetter(x.dataset.step, { do: 'step', step: x.value }, 'เปลี่ยนสถานะแล้ว คนส่งจะเห็นในหน้าของเขา');
+  else if (x.dataset.keeper) void onLetter(x.dataset.keeper, { do: 'keep', who: x.value }, 'เปลี่ยนคนดูแลแล้ว');
+  else if (x.dataset.role) void call('POST', '/office/person', { id: x.dataset.role, do: 'role', role: x.value }).then(() => { tell('เปลี่ยนบทบาทแล้ว'); return again(); }, (err: unknown) => { tell(trouble(err)); void load(); });
 });
+desk.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement, id = d.dataset?.letter; if (id) opened = d.open ? id : opened === id ? '' : opened; }, { capture: true });
 addEventListener('beforeunload', (e) => { if (data && edited().length) e.preventDefault(); });
 void open();

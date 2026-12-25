@@ -1,10 +1,12 @@
 /* The office behind the site. Every call asks the database again whether this person may do that. */
 import { line } from '../src/card';
 import { after, BLANK, changes, readSite, type Site } from '../src/site';
+import { browserOf } from '../src/device';
+import { isRole, may, type Right } from '../src/roles';
+import { file, inbox, pictureOf } from './feedback';
 import { cases, judge, type Case } from './friends';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
-type Role = 'editor' | 'owner';
 const PEOPLE = 30, BOOK = 60, FAULTS = 300, KEPT = 30 * DAY;
 
 export async function siteOf(env: Env): Promise<{ site: Site; rev: number }> {
@@ -14,27 +16,38 @@ export async function siteOf(env: Env): Promise<{ site: Site; rev: number }> {
 /** The part of the site that is closed for now, if this is one. */
 export async function open(env: Env, part: Site['off'][number]): Promise<void> { if ((await siteOf(env)).site.off.includes(part)) throw new Refused(503, 'closed'); }
 
-const note = (db: D1Database, user: User, what: string, detail: unknown): D1PreparedStatement => db.prepare('INSERT INTO audit (at, user, what, detail) VALUES (?, ?, ?, ?)').bind(Date.now(), user.id, what, JSON.stringify(detail));
+export const note = (db: D1Database, user: User, what: string, detail: unknown): D1PreparedStatement => db.prepare('INSERT INTO audit (at, user, what, detail) VALUES (?, ?, ?, ?)').bind(Date.now(), user.id, what, JSON.stringify(detail));
 
 export async function office(request: Request, env: Env, call: string, user: User): Promise<unknown> {
-  const db = env.DB, now = Date.now(), url = new URL(request.url), role = user.role as Role | '';
-  const only = (...may: Role[]): void => { if (!role || !may.includes(role)) throw new Refused(403, 'role'); };
-  only('editor', 'owner');
+  const db = env.DB, now = Date.now(), url = new URL(request.url), { role } = user;
+  const only = (right: Right): void => { if (!may(role, right)) throw new Refused(403, 'role'); };
+  if (!isRole(role)) throw new Refused(403, 'role');
 
   if (call === 'GET /office') {
     const since = new Date(now - 13 * DAY).toISOString().slice(0, 10), week = now - 7 * DAY;
-    const [people, days, circles, faults, book, reports] = await db.batch([
+    const care = may(role, 'care'), voice = may(role, 'voice');
+    const [people, days, circles, faults, book, reports, staff, letters] = await db.batch([
       db.prepare('SELECT COUNT(*) AS every, COALESCE(SUM(created > ?1), 0) AS fresh, (SELECT COUNT(DISTINCT user) FROM rounds WHERE day >= ?2 AND at > ?1) AS active FROM users').bind(week, new Date(week - DAY).toISOString().slice(0, 10)),
       db.prepare('SELECT day, COUNT(*) AS n, SUM(min) AS min, COUNT(DISTINCT user) AS who FROM rounds WHERE day >= ? GROUP BY day ORDER BY day').bind(since),
       db.prepare('SELECT (SELECT COUNT(*) FROM circles) AS every, (SELECT COUNT(*) FROM mates WHERE seen > ?) AS active').bind(week),
       db.prepare('SELECT * FROM faults ORDER BY last DESC LIMIT 40'),
       db.prepare('SELECT a.id, a.at, a.what, a.detail, u.name FROM audit a LEFT JOIN users u ON u.id = a.user ORDER BY a.id DESC LIMIT ?').bind(BOOK),
       cases(db),
+      db.prepare("SELECT id, name, role FROM users WHERE role IN ('mod', 'owner') ORDER BY name LIMIT 60"),
+      db.prepare("SELECT COUNT(*) AS n FROM feedback WHERE step = 'got'"),
     ]);
-    return { me: { name: user.name, role }, ...(await siteOf(env)), numbers: { people: people!.results[0], days: days!.results, groups: circles!.results[0] }, faults: faults!.results, reports: reports!.results as unknown as Case[], book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) };
+    // Only what this role works with leaves the server.
+    return {
+      me: { id: user.id, name: user.name, role }, ...(await siteOf(env)),
+      ...(care && { numbers: { people: people!.results[0], days: days!.results, groups: circles!.results[0] }, faults: faults!.results }),
+      ...(voice && { reports: reports!.results as unknown as Case[], staff: staff!.results, letters: (letters!.results[0] as { n: number }).n }),
+      ...(may(role, 'book') && { book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) }),
+    };
   }
+  if (call === 'GET /office/letters') { only('voice'); return inbox(db, url); }
+  if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
   if (call === 'GET /office/people') {
-    only('owner');
+    only('people');
     const q = line(url.searchParams.get('q'), 40), from = Number(url.searchParams.get('from') ?? 0);
     const { results } = await db.prepare(`SELECT u.id, u.name, u.created, u.role, u.slug IS NOT NULL AS shared, COALESCE((SELECT muted FROM hosts h WHERE h.user = u.id), 0) AS muted, (SELECT COUNT(*) FROM sessions s WHERE s.user = u.id AND s.expires > ?1) AS open,
       (SELECT COUNT(*) FROM rounds r WHERE r.user = u.id) AS rounds, (SELECT COALESCE(SUM(min), 0) FROM rounds r WHERE r.user = u.id) AS min, (SELECT MAX(at) FROM rounds r WHERE r.user = u.id) AS last
@@ -43,7 +56,9 @@ export async function office(request: Request, env: Env, call: string, user: Use
   }
 
   const b = await bodyOf(request);
+  if (call === 'POST /office/letter') { only('voice'); return file(db, user, b, now); }
   if (call === 'PUT /office/site') {
+    only('site');
     const old = await siteOf(env);
     if (b.rev !== old.rev) throw new Refused(409, 'changed');
     const site = after(old.site, readSite(b.site), now), done = changes(old.site, site);
@@ -58,12 +73,14 @@ export async function office(request: Request, env: Env, call: string, user: Use
     return { site, rev: old.rev + 1 };
   }
   if (call === 'POST /office/fixed') {
+    only('care');
     if (typeof b.id !== 'string') throw new Refused(400, 'id');
     const gone = await db.prepare('DELETE FROM faults WHERE id = ? RETURNING text').bind(b.id).first<{ text: string }>();
     if (gone) await note(db, user, 'fixed', gone.text).run();
     return {};
   }
   if (call === 'POST /office/report') {
+    only('voice');
     const verdict = (['fine', 'drop', 'mute'] as const).find((v) => v === b.do);
     if (!verdict || !whole(b.id, 1, Number.MAX_SAFE_INTEGER)) throw new Refused(400, 'do');
     const done = await judge(db, b.id, verdict, now);
@@ -71,13 +88,13 @@ export async function office(request: Request, env: Env, call: string, user: Use
     return {};
   }
   if (call === 'POST /office/person') {
-    only('owner');
+    only('people');
     const who = typeof b.id === 'string' ? await db.prepare('SELECT * FROM users WHERE id = ?').bind(b.id).first<User>() : null;
     if (!who) throw new Refused(404, 'person');
     if (b.do === 'unshare') await db.batch([db.prepare('UPDATE users SET slug = NULL WHERE id = ?').bind(who.id), note(db, user, 'unshare', who.id)]);
     else if (b.do === 'signout') await db.batch([db.prepare('DELETE FROM sessions WHERE user = ?').bind(who.id), note(db, user, 'signout', who.id)]);
     else if (b.do === 'unmute') await db.batch([db.prepare('UPDATE hosts SET muted = 0 WHERE user = ?').bind(who.id), note(db, user, 'unmute', who.id)]);
-    else if (b.do === 'role' && (b.role === '' || b.role === 'editor' || b.role === 'owner')) {
+    else if (b.do === 'role' && (b.role === '' || isRole(b.role))) {
       // So the office always has an owner.
       if (who.id === user.id) throw new Refused(409, 'self');
       await db.batch([db.prepare('UPDATE users SET role = ? WHERE id = ?').bind(b.role, who.id), note(db, user, 'role', [who.id, who.role, b.role])]);
@@ -87,13 +104,6 @@ export async function office(request: Request, env: Env, call: string, user: Use
   throw new Refused(404, 'path');
 }
 
-/** Only the kind of browser and device, as far as an error depends on it. */
-export function browserOf(ua: string): string {
-  const os = /iPhone|iPad|iPod/.exec(ua)?.[0] ?? (/Android/.test(ua) ? 'Android' : /CrOS/.test(ua) ? 'ChromeOS' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : '?');
-  const v = /(?:iPhone OS|CPU OS) (\d+)_(\d+)/.exec(ua) ?? /Android (\d+)()/.exec(ua);
-  const app = ([['Line', /\bLine\/(\d+)/], ['Facebook', /\bFBAV\/(\d+)/], ['Instagram', /\bInstagram (\d+)/], ['Edge', /\bEdg(?:e|A|iOS)?\/(\d+)/], ['Samsung', /SamsungBrowser\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari/]] as const).flatMap(([n, r]) => { const m = r.exec(ua); return m ? [`${n} ${m[1]}`] : []; })[0] ?? '?';
-  return `${os}${v ? ` ${v[1]}${v[2] ? `.${v[2]}` : ''}` : ''} · ${app}`;
-}
 /** An error on somebody's page. Nothing in it says whose. */
 export async function fault(request: Request, env: Env): Promise<unknown> {
   const { success } = await env.DOOR.limit({ key: `fault ${request.headers.get('CF-Connecting-IP') ?? 'local'}` });

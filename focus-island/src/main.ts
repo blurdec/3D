@@ -105,6 +105,10 @@ import { setupGuestbook } from './ui/guestbook';
 import { setupCards, type Cards } from './ui/mail';
 import { setupPostcard } from './ui/postcard';
 import { setupReport } from './ui/report';
+import { setupTell } from './ui/tell';
+import { stuffed } from './stuffed';
+import { letters as lettersToUs } from './tell';
+import postboxIcon from './ui/icons/postbox.webp';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import { PLACES, type Place } from './world/places';
@@ -428,6 +432,13 @@ const past = setupPast({
   show(s) { then = s; world?.update(shownIsland(), company(), decor()); },
   begin() { rooms!.out(); world?.settle(false); }, done() { world?.settle(save.near); document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus({ preventScroll: true }); },
 });
+/** What people tell us, and what we answered. */
+const told = lettersToUs(signedIn, () => { tellUs.paint(); paintBag(); });
+const tellUs = setupTell(told, {
+  signedIn, closed: () => !!shown.site.off.includes('feedback'),
+  island: () => (world && !rooms?.at ? world.snap({ x: 0, y: 0, width: innerWidth, height: innerHeight }, Math.min(1400, innerWidth * 2)) : undefined),
+  about: () => [`3D ${world ? 'on' : 'off'} · ${stuffed() ? 'full' : 'plain'} · ${save.rounds} rounds · ${save.timer.status}`],
+});
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
@@ -456,6 +467,7 @@ const paintBag = setupBag([
   ['อื่นๆ', [
     { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
     { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
+    { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ]);
@@ -534,6 +546,7 @@ function wake(): void {
   paintSky();
   tick();
   void refresh(paint);
+  told.glance();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 

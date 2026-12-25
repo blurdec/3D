@@ -1,4 +1,5 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { tongues } from './i18n/plugin.ts';
@@ -12,7 +13,11 @@ const worker = (): Plugin => ({
   } },
 });
 
+/** The day and the commit this was built from, so a report can say which version it is about. */
+const built = (() => { try { return `${new Date().toISOString().slice(0, 10)} ${execSync('git rev-parse --short HEAD', { cwd: import.meta.dirname }).toString().trim()}`; } catch { return 'unknown'; } })();
+
 export default defineConfig({
+  define: { __BUILT__: JSON.stringify(built) },
   plugins: [tongues(), cloudflare(), worker()],
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
