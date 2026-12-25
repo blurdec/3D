@@ -3,7 +3,7 @@
     "about": "Chances in a hundred that three hours of a month are cloudy, rainy or snowy. The rest is sunshine.",
     "months": [[20, 3, 25], [20, 4, 15], [20, 8, 0], [20, 12, 0], [25, 25, 0], [28, 28, 0], [28, 30, 0], [28, 32, 0], [26, 34, 0], [26, 24, 0], [22, 10, 0], [20, 3, 30]]
   },
-  "steps": [25, 60, 120, 200, 300],
+  "steps": [25, 60, 120, 180, 300],
   "festivals": {
     "birthday": {
       "on": true, "days": 7,
