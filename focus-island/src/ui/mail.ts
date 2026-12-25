@@ -26,7 +26,7 @@ export function setupCards(us: Befriend, h: CardHands) {
     one(id: string): string | undefined {
       const m = us.mail?.find((x) => x.id === id);
       if (!m) return undefined;
-      const gift = m.good ? `<div class="parcel">${shot(m.good)}<div><b>${good$(m.good).name}</b><small>${m.taken ? 'รับไว้แล้ว' : 'ผูกมากับโปสการ์ดใบนี้'}</small></div>${m.taken ? '' : `<button type="button" class="btn main small" data-card-do="take"${busy ? ' disabled' : ''}>รับของขวัญ</button>`}</div>` : '';
+      const gift = m.good ? `<div class="parcel">${shot(m.good)}<div><b>${good$(m.good).name}</b><small>${m.taken ? 'รับไว้แล้ว' : 'ผูกมากับโปสการ์ด'}</small></div>${m.taken ? '' : `<button type="button" class="btn main small" data-card-do="take"${busy ? ' disabled' : ''}>รับของขวัญ</button>`}</div>` : '';
       return `<button type="button" class="text back" data-back>${icon('left')}โปสการ์ดทั้งหมด</button>
 <figure class="postcard-front"><img src="${artOf(m.art)}" alt="${ART_NAMES[m.art]}" width="720" height="480"></figure>
 <article class="postcard-back read"><h3 tabindex="-1">จาก ${esc(m.from.name)}</h3>${m.text ? `<p>${esc(m.text)}</p>` : '<p class="soft">ส่งของขวัญมาให้</p>'}<span class="gummed">${face(m.from.species)}</span><time datetime="${new Date(m.at).toISOString()}">${DAY.format(m.at)}</time></article>
