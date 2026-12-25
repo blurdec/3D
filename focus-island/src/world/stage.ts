@@ -37,6 +37,10 @@ export interface Stage {
   hero: { x: number; y: number; z: number; tilt: number; turn: number; high: number; wide: number };
   /** Has someone moved the camera since it last came to rest by itself? */
   readonly held: boolean;
+  /** Seconds since a hand last moved the camera. */
+  readonly idle: number;
+  /** Is there nothing to see where someone zoomed to? Then the camera goes back by itself after a while. */
+  lost: () => boolean;
   /** Is the camera down with the companion? */
   readonly near: boolean;
   /** Half the frames are enough while nobody is watching. */
@@ -79,16 +83,27 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const controls = new OrbitControls(camera, canvas);
   // Drag to turn, two fingers or the right button to move along the ground, zoom towards the pointer.
   controls.screenSpacePanning = false;
-  controls.zoomToCursor = true;
   controls.rotateSpeed = 0.6;
   controls.minPolarAngle = 0.25;
   controls.maxPolarAngle = FLATTEST;
   controls.dampingFactor = 0.07;
-  let dirty = true, touched = false, near = false, held = false;
+  let dirty = true, touched = false, near = false, held = false, idle = 0, holding = false, sliding = false, most = 230, snug = 3.4;
   controls.addEventListener('change', () => { dirty = true; });
   // Taking hold of the view ends any flight.
-  controls.addEventListener('start', () => { touched = held = true; glide?.kill(); });
+  controls.addEventListener('start', () => { touched = held = holding = true; idle = 0; glide?.kill(); });
+  controls.addEventListener('end', () => { holding = false; idle = 0; });
   let visiting = false, inside: Inside | undefined;
+  /**
+   * Beside the companion, or at a place, the view turns around what it came for and never slides off it. Only
+   * over the whole island it moves about, towards the pointer, and there it stays high enough to see something.
+   * A camera that is outside these limits already, or on a flight, is not pushed.
+   */
+  function bounds(): void {
+    const free = sliding || (!near && !visiting), d = camera.position.distanceTo(controls.target), flying = !!glide?.isActive();
+    controls.zoomToCursor = controls.enablePan = free;
+    controls.minDistance = flying ? 0.5 : Math.min(d, sliding ? 7 : free ? 7.5 : visiting ? 2.4 : snug * 0.7);
+    controls.maxDistance = flying ? 400 : Math.max(d, free ? most : Math.min(most, 26));
+  }
   /** The camera that is looking now. */
   const view = (): THREE.PerspectiveCamera => inside?.camera ?? camera, grip = (): void => { controls.enabled = !inside; };
   const calm = (): void => { controls.enableDamping = !quiet.matches; dirty = true; };
@@ -124,7 +139,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       d = distance(to);
     }
     const from = center.clone(), d0 = far, was = new THREE.Vector3();
-    controls.minDistance = 2.4; controls.maxDistance = Math.min(d * 1.4, 230);
+    most = Math.min(d * 1.4, 230);
     // Looking at one place, or on the way there: stay. Only remember where the view of everything is now.
     if (near || (touched && (keep || glide?.isActive() || controls.target.distanceTo(center) > 1.5))) { center.copy(to); far = d; dirty = true; return; }
     const go = (t: number): void => {
@@ -207,7 +222,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function close(long: number): void {
     const { x, y, z, tilt, turn, high, wide } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), at = new THREE.Vector3(x, y, z);
     const d = Math.max((high * unit) / freeH, (wide * unit) / freeW, 3.4), dir = new THREE.Vector3(Math.sin(turn), tilt, Math.cos(turn)).normalize();
-    fly(at, at.clone().addScaledVector(dir, d), long); held = false;
+    fly(at, at.clone().addScaledVector(dir, d), long); snug = d; held = false;
   }
 
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
@@ -251,7 +266,10 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     ms = spare; spare = 0;
     const dt = Math.min(ms / 1000, 0.1);
     if (!quiet.matches) { time += dt; dirty = true; if (!me.easy) watch(ms / 1000); }
-    if (!inside) stay();
+    if (!inside) {
+      idle = holding ? 0 : idle + ms / 1000; stay();
+      if (held && idle > 3 && !near && !visiting && !sliding && !glide?.isActive() && camera.position.distanceTo(controls.target) < 20 && me.lost()) me.visit();
+    }
     for (const fn of work) fn({ time, dt });
     const read = due(ms / 1000);
     if (!dirty && !read) return;
@@ -264,7 +282,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const c = controls.target, x = THREE.MathUtils.clamp(c.x, land.min.x, land.max.x), z = THREE.MathUtils.clamp(c.z, land.min.z, land.max.z);
     if (x !== c.x || z !== c.z) { camera.position.x += x - c.x; camera.position.z += z - c.z; c.x = x; c.z = z; }
     if (!glide?.isActive() && !visiting && !near) c.y += (0.8 - c.y) * 0.1;
-    controls.update();
+    bounds(); controls.update();
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
   }
@@ -276,9 +294,10 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('webglcontextrestored', () => { me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {},
+    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, lost: () => false,
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     get held() { return held; },
+    get idle() { return idle; },
     get view() { return view(); },
     get near() { return near && !visiting; },
     within(box) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; layout(); if (near && !visiting) close(0); },
@@ -288,7 +307,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       dirty = true; renderer.shadowMap.needsUpdate = true;
     },
     slide(on) {
-      controls.minDistance = on ? 7 : 2.4;
+      sliding = on;
       controls.touches = on ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE } : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
       controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     },

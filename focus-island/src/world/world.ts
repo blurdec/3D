@@ -370,7 +370,13 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   stage.hero = { x: CAT.x - 0.22, y: ground + 0.72, z: CAT.z, tilt: 0.24, turn: -0.12, high: 2.15, wide: 2.05 };
   sync(); meet(first, opening.rounds);
   // Open on the whole island, then come down to the companion.
-  if (near) { if (!stage.still) gsap.delayedCall(0.9, () => { if (!stage.held) stage.settle(true, true); }); else stage.settle(true, false); }
+  if (near) { if (!stage.still) gsap.delayedCall(0.9, () => stage.settle(true, true)); else stage.settle(true, false); }
+  /** Neither an animal nor anything that was built is on the open part of the picture. */
+  stage.lost = () => {
+    if (posing || ears) return false;
+    const seen = (x: number, y: number, z: number): boolean => { above.set(x, y, z).project(camera); return above.z < 1 && Math.abs(above.x) < 0.74 && above.y < 0.62 && above.y > -0.78; }, { x, y, z } = buddy.head(above);
+    return !seen(x, y - 0.4, z) && !(dressed?.placed.some((p) => !good$(p.g).flat && seen(p.x, terrain.ground(p.x, p.z) + 0.4, p.z)) || PLACES.some((p) => p.at > 0 && shown!.rounds >= p.at && seen(p.x, p.y, p.z)) || blocks.some(({ b }) => { const l = LOTS[b.at]!, [a, c] = fromTown(l.u, l.v); return seen(a, l.y + 0.7, c); }));
+  };
   /** The weather as it looks now. It follows the real one, which may change at once when someone picks another. */
   const seen: Air = { cloud: 0, rain: 0, snow: 0, bow: 0 }; let looked = 0, early = true;
   function clouds(dt: number): void {
@@ -480,7 +486,11 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       // The round is over, so a short look at what it brought does not disturb anyone.
       if (stage.still || stage.held) return;
       tour?.kill();
-      tour = gsap.delayedCall(2.7, () => { if (!news || stage.held) return; stage.visit(news); news = undefined; tour = gsap.delayedCall(5, () => { if (!stage.held) stage.visit(); }); });
+      tour = gsap.delayedCall(2.7, () => { if (!news || stage.held) return; stage.visit(news); news = undefined;
+        // Whoever turns the view meanwhile may look a little longer, but the camera always comes back.
+        const back = (): void => { if (stage.held && stage.idle < 4) tour = gsap.delayedCall(1, back); else stage.visit(); };
+        tour = gsap.delayedCall(5, back);
+      });
     },
   };
   return me;
