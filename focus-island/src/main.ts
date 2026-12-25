@@ -49,6 +49,7 @@ import { newMail, setupLetters } from './ui/letters';
 import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
 import { setupAlbum } from './ui/album';
+import { arrive, setupMoving } from './ui/moving';
 import { setupCapsule } from './ui/capsule';
 import { freshPaper, setupPaper } from './ui/paper';
 import { setupPast } from './ui/past';
@@ -104,7 +105,7 @@ import type { Company, World } from './world/world';
 
 watchFaults();
 if (debug) travel();
-const opening = adopt(load(), uid(), Date.now());
+const opening = adopt(await arrive(load()), uid(), Date.now());
 store(opening);
 let save = opening;
 let world: World | undefined;
@@ -487,6 +488,7 @@ if (!debug) setAside(Date.now());
 if (!debug && save.rounds) holdOn();
 offline();
 void refresh(paint);
+setupMoving(() => save, set);
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {

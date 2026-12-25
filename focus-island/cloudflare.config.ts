@@ -9,6 +9,8 @@ export default defineConfig({
     // Everything else is a file and never wakes the Worker.
     assets: { runWorkerFirst: ['/api/*', '/c/*'] },
     observability: { enabled: true },
+    // The old address, focus-island.blurdec.workers.dev, stays open and sends people here (src/move.ts).
+    domains: ['island.blurdec.homes'],
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ id: 'fad09877-ce8b-46ff-97a2-4faf7f980d64', name: 'focus-island' }),

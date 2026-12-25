@@ -22,7 +22,9 @@ npx cf d1 migrations apply fad09877-ce8b-46ff-97a2-4faf7f980d64 --local
 
 ## เผยแพร่
 
-เปิดใช้: https://focus-island.blurdec.workers.dev
+เปิดใช้: https://island.blurdec.homes
+
+ที่อยู่เดิม https://focus-island.blurdec.workers.dev ยังเปิดได้และเป็น Worker ตัวเดียวกัน เบราว์เซอร์เก็บข้อมูลแยกตามที่อยู่ หน้าเดิมจึงพาเกาะไปส่งที่ใหม่เองเมื่อที่ใหม่เปิดได้ (`src/move.ts`, `src/ui/moving.ts`) ข้อมูลในที่เดิมไม่ถูกลบ ห้ามปิดที่อยู่เดิมจนกว่าจะแน่ใจว่าทุกคนย้ายแล้ว
 
 อยู่บน Cloudflare Workers ชื่อโปรเจกต์ `focus-island` push แล้วเว็บจริงไม่อัปเดตเอง ต้องสั่ง:
 
