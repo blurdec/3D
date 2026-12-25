@@ -8,6 +8,7 @@ import { friendly } from './friends';
 import { verify } from './google';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
+import { pages } from './pages';
 import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
@@ -115,6 +116,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   const call = `${request.method} ${path}`;
   if (call === 'POST /login') return login(request, env);
   if (call === 'GET /site') return site(env);
+  if (path.startsWith('/pages/') && request.method === 'GET') return pages(env.DB, path.slice(7));
   if (call === 'POST /fault') return json(await fault(request, env));
   if (call === 'GET /me') {
     // A visitor who is not signed in is no error, so the page can ask this first.

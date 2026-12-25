@@ -394,7 +394,7 @@ describe('the office', () => {
 
   test('is closed to everybody else, whatever they ask', async () => {
     const guest = await signIn();
-    for (const [method, path] of [['GET', '/office'], ['GET', '/office/people'], ['PUT', '/office/site'], ['POST', '/office/person'], ['POST', '/office/fixed']] as const) {
+    for (const [method, path] of [['GET', '/office'], ['GET', '/office/people'], ['PUT', '/office/site'], ['GET', '/office/pages?kind=help'], ['PUT', '/office/page'], ['POST', '/office/person'], ['POST', '/office/fixed']] as const) {
       expect([path, (await call(method, path)).status]).toEqual([path, 401]);
       expect([path, (await call(method, path, { rev: 0, site: {}, id: guest.user.id, do: 'role', role: 'owner' }, guest.cookie)).status]).toEqual([path, 403]);
     }
@@ -601,6 +601,30 @@ describe('friends', () => {
     const a = await someone('1', 'ฟ้า'); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['friends'] } }, a.cookie);
     expect((await a.go('now')).body).toEqual({ error: 'closed' });
   });
+});
+
+describe('the help the office writes', () => {
+  const page = { id: 'slow', topic: 'fix', th: { title: 'ภาพช้า', body: 'ปิดแท็บอื่น' }, en: { title: 'Slow', body: 'Close other tabs' } };
+  async function staff(role: string, sub: string): Promise<(rev: number, p: unknown, more?: Body) => Promise<Told>> {
+    const a = await signIn({ sub, given_name: 'คนดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return (rev, p, more = {}) => call('PUT', '/office/page', { kind: 'help', id: 'slow', rev, page: p, ...more }, a.cookie);
+  }
+  const shown = async (): Promise<Body> => (await call('GET', '/pages/help')).body;
+  const book = async (): Promise<unknown[]> => (await ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { all<T>(): Promise<{ results: T[] }> } } }).DB.prepare("SELECT detail FROM audit WHERE what = 'page' ORDER BY id").all<{ detail: string }>()).results.map((r) => JSON.parse(r.detail) as unknown);
+  test('is there for everyone at once, hidden without its words, and gone when it is dropped', async () => {
+    const put = await staff('editor', '95'); expect(await shown()).toEqual({ pages: [], off: [] });
+    expect((await put(0, { ...page, extra: 'x' })).body.pages).toMatchObject([{ rev: 1, page }]); expect(await shown()).toEqual({ pages: [page], off: [] });
+    expect((await put(1, { ...page, off: true })).body.pages[0].rev).toBe(2); expect(await shown()).toEqual({ pages: [], off: ['slow'] });
+    expect((await put(2, null)).body.pages).toEqual([]); expect(await shown()).toEqual({ pages: [], off: [] });
+    expect(await book()).toEqual([['help', 'slow', 'write', 'ภาพช้า'], ['help', 'slow', 'hide', 'ภาพช้า'], ['help', 'slow', 'drop', '']]);
+  });
+  test('is never written over unseen, and only taken whole', async () => {
+    const put = await staff('owner', '96'); expect((await put(0, page)).status).toBe(200);
+    for (const [rev, p, more, status] of [[0, page, {}, 409], [7, page, {}, 409], [7, null, {}, 409], [1, { ...page, id: 'fast' }, {}, 400], [1, { ...page, th: { title: 'ก' } }, {}, 400], [1, undefined, {}, 400], [1, page, { kind: 'constructor' }, 404], [-1, page, {}, 400], ['1', page, {}, 400]] as const) expect([rev, status, (await put(rev as number, p, more)).status]).toEqual([rev, status, status]);
+    expect((await shown()).pages).toEqual([page]); expect(await book()).toHaveLength(1);
+    expect((await call('GET', '/pages/constructor')).status).toBe(404);
+  });
+  test('is not for those who only look after the community', async () => { expect((await (await staff('mod', '97'))(0, page)).status).toBe(403); });
 });
 
 describe('the letter box', () => {

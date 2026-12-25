@@ -4,6 +4,7 @@ import { after, BLANK, changes, readSite, type Site } from '../src/site';
 import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
+import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
@@ -46,6 +47,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
   }
   if (call === 'GET /office/letters') { only('voice'); return inbox(db, url); }
   if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
+  if (call === 'GET /office/pages') { only('site'); return { pages: await pagesOf(db, url.searchParams.get('kind')) }; }
   if (call === 'GET /office/people') {
     only('people');
     const q = line(url.searchParams.get('q'), 40), from = Number(url.searchParams.get('from') ?? 0);
@@ -72,6 +74,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     if (!saved!.meta.changes) throw new Refused(409, 'changed');
     return { site, rev: old.rev + 1 };
   }
+  if (call === 'PUT /office/page') { only('site'); return write(db, user, b, now); }
   if (call === 'POST /office/fixed') {
     only('care');
     if (typeof b.id !== 'string') throw new Refused(400, 'id');

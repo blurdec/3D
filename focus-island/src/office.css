@@ -16,7 +16,7 @@ body.office {
   @media (min-width: 760px) { main { min-height: 0; margin: 0 auto 110px; padding: 26px 30px 34px; border-radius: 0 0 22px 22px; box-shadow: 0 14px 34px rgb(90 66 36 / .16); } }
   .empty { padding: 34px 10px; text-align: center; text-wrap: balance; color: var(--soft); }
   .start { width: fit-content; min-height: 52px; margin: 0 auto; padding: 0 28px; display: grid; place-items: center; border-radius: 26px; background: var(--tone); color: var(--ink); font-weight: 500; text-decoration: none; }
-  h2.part { font-size: 17px; margin: 28px 0 8px; }
+  h2.part { font-size: 17px; margin: 28px 0 8px; } h2.part.first { margin-top: 0; }
   .hint { font-size: 15px; text-wrap: pretty; }
 
   .pins.cork { flex-wrap: wrap; gap: 18px 14px; margin: 0; padding: 24px 18px 22px; border-radius: 16px; box-shadow: inset 0 0 0 7px #a9713d, inset 0 3px 12px 7px rgb(84 52 20 / .28); overflow: visible; }

@@ -72,6 +72,7 @@ import presentIcon from './ui/icons/present.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
+import kioskIcon from './ui/icons/kiosk.webp';
 import flagIcon from './ui/icons/flag.webp';
 import friendsIcon from './ui/icons/friends.webp';
 import mailIcon from './ui/icons/mail.webp';
@@ -108,7 +109,9 @@ import { setupPostcard } from './ui/postcard';
 import { setupReport } from './ui/report';
 import { setupTell } from './ui/tell';
 import { setupTour } from './ui/tour';
+import { setupHelp } from './ui/help';
 import { stepOf, wantsTour } from './tour';
+import type { Door } from './help';
 import { stuffed } from './stuffed';
 import { letters as lettersToUs } from './tell';
 import postboxIcon from './ui/icons/postbox.webp';
@@ -451,6 +454,10 @@ const tellUs = setupTell(told, {
   island: () => (world && !rooms?.at ? world.snap({ x: 0, y: 0, width: innerWidth, height: innerHeight }, Math.min(1400, innerWidth * 2)) : undefined),
   about: () => [`3D ${world ? 'on' : 'off'} · ${stuffed() ? 'full' : 'plain'} · ${save.rounds} rounds · ${save.timer.status}`],
 });
+/** Shows someone round again. A round comes first. */
+const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
+const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); if (world) builder!.open(); else toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ'); }, closet: () => closet.open() };
+setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
@@ -479,7 +486,8 @@ const paintBag = setupBag([
   ['อื่นๆ', [
     { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
     { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
-    { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: () => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); } },
+    { picture: kioskIcon, name: 'ช่วยเหลือ', go: 'help' },
+    { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: walk },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
