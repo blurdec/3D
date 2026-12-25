@@ -1,5 +1,6 @@
 """Every movement of the animals. A movement is a function of time from 0 to 1 that puts a pose together."""
 import math
+import numpy as np
 import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 from rig import BOOK, FACE, FPS, PROPS
@@ -200,15 +201,16 @@ def walk(t, s):
 
 
 def sleep(t, s):
-    """Flat on the tummy, chin on both paws."""
+    """Flat on the tummy, chin on the rug between both paws."""
     p = Pose('shut')
     b = sin(TAU * 2 * t)
-    p.move('hips', 0, .16, .055).turn('hips', 78).turn('spine', 4).move('head', 0, -.075, -.03).turn('head', -80 + 1.2 * b, 7)
+    p.move('hips', 0, .16, .02).turn('hips', 88).turn('spine', 6).move('head', 0, -.122, -.035).turn('head', -92 + 1.2 * b, 7)
     p.size('belly', 1 + .015 * b, 1 + .04 * b, 1).both('leg', 14, 0, 0).both('leg', 0, -14, 0)
-    p.aim('arm.L', (.25, -.35, 1)).aim('arm.R', (-.25, -.35, 1))
+    for g, side in ((1, 'L'), (-1, 'R')):  # both paws stretched out past the cheeks
+        p.aim(f'arm.{side}', (.95 * g, -.72, 1)).size(f'arm.{side}', 1.3).aim(f'hand.{side}', (-.05 * g, -.1, 1))
     for i, k in enumerate(('tail1', 'tail2', 'tail3')):
-        p.turn(k, -38 if i == 0 else -8, 0, (10 + 5 * i) * s['tail'] + 3 * sin(TAU * t - i))
-    ears(p, t, 1, 1.5 * s['ear'], 6)
+        p.turn(k, -72 if i == 0 else -16, 0, (14 + 9 * i) * s['tail'] + 3 * sin(TAU * t - i))
+    ears(p, t, 1, 1.5 * s['ear'], -40 if s['name'] == 'rabbit' else 6)
     return p
 
 
@@ -274,10 +276,15 @@ def jump(p, t, n, high, s):
     u = (t * n) % 1
     fly = max(0, sin(math.pi * (u - .22) / .56)) if .22 < u < .78 else 0
     low = max(0, 1 - abs(u - .1) / .12) + max(0, 1 - abs(u - .86) / .1)
-    p.move('hips', 0, 0, high * fly - .03 * low)
+    # The whole body flies, so up stays up when it is upside down.
+    p.move('root', 0, 0, high * fly).move('hips', 0, 0, -.03 * low)
     p.size('belly', 1 + .06 * low - .03 * fly, 1 + .06 * low - .03 * fly, 1 - .07 * low + .04 * fly).move('head', 0, 0, -.018 * low + .008 * fly)
     p.both('leg', -10 * low + 24 * fly, -10 * fly)
     return fly, low
+
+
+# How far a sitting panda has to rise or sink every 20 degrees, so that it rolls on the floor and not through it.
+ROLL = (-.001, .026, -.005, -.087, -.170, -.120, -.016, .038, .034, -.027, .034, .038, -.016, -.120, -.170, -.087, -.005, .026, -.001)
 
 
 def cheer(t, s):
@@ -304,7 +311,7 @@ def cheer(t, s):
         seated(p, 22)
         a = math.radians(roll)
         # Over the side and up again, like a ball.
-        p.turn('root', 0, roll).move('root', -.5 * sin(a), 0, .5 * (1 - cos(a)) - .13 * abs(sin(a)))
+        p.turn('root', 0, roll).move('root', -.5 * sin(a), 0, .5 * (1 - cos(a)) + float(np.interp(roll, range(0, 361, 20), ROLL)))
         up = keys(t, (.66, 0), (.76, 1), (.92, 1), (1, 0))
         p.reach('L', .2 + .17 * up, -.12, .26 + .2 * up).reach('R', .2 + .17 * up, -.12, .26 + .2 * up)
         tail(p, t, 3, 8)

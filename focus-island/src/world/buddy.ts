@@ -82,7 +82,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   }
   return {
     group,
-    head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.62 : 1.02) * group.scale.y); },
+    head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.5 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
       outfit = w; size = s; temper = t; pal?.dress(w, changed);
       if (want !== who) { want = who; void fetch(); }
