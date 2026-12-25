@@ -16,14 +16,27 @@ export interface Mannequin {
 /** Which way it turns, what the camera looks at and from how far. */
 const VIEWS: Readonly<Record<Slot, readonly [turn: number, high: number, far: number]>> = { head: [0.3, 0.76, 3.3], face: [0.12, 0.7, 2.75], neck: [0.18, 0.56, 2.75], body: [0.34, 0.5, 3.3], back: [2.7, 0.52, 3.5] };
 
+/** Room for the row of faces at the left edge. */
+const ASIDE = 40;
+/** The light behind it, as .mirror in styles.css has it. It is part of the picture: a coat only looks right on a canvas one cannot see through. */
+function backdrop(): THREE.Texture {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!, n = (c.width = c.height = 256);
+  g.fillStyle = '#e3eef8'; g.fillRect(0, 0, n, n); g.setTransform(n * 0.62, 0, 0, n * 0.7, n / 2, n * 0.62);
+  const light = g.createRadialGradient(0, 0, 0, 0, 0, 1); light.addColorStop(0, '#fffdf8'); light.addColorStop(1, '#e3eef8'); g.fillStyle = light; g.fillRect(-1, -1, 2, 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
 export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) => void): Mannequin {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30), still = matchMedia('(prefers-reduced-motion: reduce)');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30), still = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true;
   const sun = new THREE.DirectionalLight('#fff1dc', 2.5); sun.position.set(-2, 4, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.8, bottom: -1, near: 1, far: 9 });
   const rug = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.75, 0.05, 64), new THREE.MeshStandardMaterial({ color: '#fff7ec', roughness: 0.95 })), turning = new THREE.Group();
   rug.position.y = -0.025; rug.receiveShadow = true; turning.add(rug);
   scene.add(new THREE.HemisphereLight('#ffffff', '#f3dcd2', 2.2), sun, turning);
+  const back = (scene.background = backdrop());
+  // Black until something is drawn on it.
+  canvas.style.visibility = 'hidden';
   let pal: Pal | undefined, want: Species | undefined, wearing: Outfit = {}, on = true, then = performance.now(), W = 0, H = 0, from: number | undefined, own: number | undefined, next = 6;
   let [turn, high, far] = VIEWS.head, to = VIEWS.head;
   canvas.onpointerdown = (e) => { from = e.clientX; canvas.setPointerCapture(e.pointerId); };
@@ -33,7 +46,7 @@ export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) =
     if (!on) return;
     requestAnimationFrame(draw);
     const dt = Math.min((now - then) / 1000, 0.1), ease = still.matches ? 1 : 1 - Math.exp(-dt * 7); then = now;
-    if (canvas.clientWidth !== W || canvas.clientHeight !== H) { W = canvas.clientWidth; H = canvas.clientHeight; if (W && H) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); } }
+    if (canvas.clientWidth !== W || canvas.clientHeight !== H) { W = canvas.clientWidth; H = canvas.clientHeight; if (W && H) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.setViewOffset(W, H, -ASIDE / 2, 0, W, H); } }
     if (!W || !H) return;
     turn += ((own ?? to[0]) - turn) * ease; high += (to[1] - high) * ease; far += (to[2] - far) * ease;
     // Tall hats and long ears stay in the picture.
@@ -43,7 +56,7 @@ export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) =
       if (pal.done || (pal.doing === 'Idle' && next < 0)) { pal.play(pal.doing === 'Idle' && Math.random() < 0.4 ? 'Waving' : 'Idle'); next = 7 + Math.random() * 5; }
       pal.move(dt);
     }
-    renderer.render(scene, camera);
+    renderer.render(scene, camera); canvas.style.visibility = '';
   }
   requestAnimationFrame(draw);
   return {
@@ -60,6 +73,6 @@ export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) =
     },
     look(slot) { to = VIEWS[slot]; own = undefined; },
     glad() { if (!still.matches) { pal?.bliss(1.4); pal?.play('Celebrating', 0.2); } },
-    stop() { on = false; rug.geometry.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+    stop() { on = false; back.dispose(); rug.geometry.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }

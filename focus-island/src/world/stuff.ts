@@ -144,48 +144,79 @@ const PILES: Record<Species, { long: number; thick: number; curl: number; hang: 
   panda: { long: 0.060, thick: 40, curl: 0.35, hang: 0.18, rough: 0.55 }, // cotton plush
 };
 export const LAYERS = phone ? 10 : 16;
-export const PILE_VERTEX = { common: 'attribute vec2 pile; varying float vPile; varying vec3 vAt;', begin: 'vPile = pile.x; vAt = position;' };
+export const PILE_VERTEX = { common: 'attribute float pile; varying float vPile; varying vec3 vAt;', begin: 'vPile = pile; vAt = position;' };
 export const PILE_BASE = 'if (stuffed > 0.) diffuseColor.rgb *= mix(1., .70, vPile);';
 
 const grown = new WeakMap<THREE.BufferGeometry, THREE.InstancedBufferGeometry>();
+/** Something worn, the bones it hangs on, and the matrix that takes its points to the first of them. */
+export interface Worn { shape: THREE.BufferGeometry; root: THREE.Matrix4; bones: readonly string[] }
+/** An arm beside a skirt or a tail behind it is not under it: which of them a point belongs to, or 0 for the rest of the body. */
+function limbOf(g: THREE.BufferGeometry, bones: readonly string[]): (i: number) => number {
+  const at = g.getAttribute('skinIndex'), much = g.getAttribute('skinWeight'), side = bones.map((b) => (/^(arm|hand)L/.test(b) ? 1 : /^(arm|hand)R/.test(b) ? 2 : b.startsWith('tail') ? 3 : 0));
+  return (i) => { let best = 0; for (let k = 1; k < 4; k++) if (much.getComponent(i, k) > much.getComponent(i, best)) best = k; return side[at.getComponent(i, best)]!; };
+}
+const pressed = new WeakMap<object, WeakMap<object, Float32Array>>();
+/** Where cloth lies on the pile, and how firmly: hairs under a hat or a sleeve lie flat, and next to it they stand up again. */
+export function pressOf(g: THREE.BufferGeometry, { root, bones }: Omit<Worn, 'shape'>, long: number, w: Worn): Float32Array {
+  // The same piece in another colour has the same points.
+  const pos = g.getAttribute('position'), over = w.shape.getAttribute('position'); let known = pressed.get(over);
+  if (!known) pressed.set(over, (known = new WeakMap()));
+  let out = known.get(pos);
+  if (out) return out;
+  known.set(pos, (out = new Float32Array(pos.count)));
+  const WIDE = 0.055, cells = new Map<number, number[]>(), key = (x: number, y: number, z: number): number => ((x + 512) * 1024 + y + 512) * 1024 + z + 512, v = new THREE.Vector3(), n = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(root), pile = g.getAttribute('pile'), normal = g.getAttribute('normal');
+  const mine = limbOf(g, bones), its = limbOf(w.shape, w.bones), index = w.shape.index!;
+  const add = (limb: number): void => { const k = key(Math.floor(v.x / WIDE), Math.floor(v.y / WIDE), Math.floor(v.z / WIDE)), c = cells.get(k); if (c) c.push(v.x, v.y, v.z, limb); else cells.set(k, [v.x, v.y, v.z, limb]); };
+  for (let i = 0; i < over.count; i++) { v.fromBufferAttribute(over, i).applyMatrix4(w.root); add(its(i)); }
+  // The middle of every triangle too: flat cloth has few points of its own.
+  for (let i = 0; i < index.count; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.add(n.fromBufferAttribute(over, index.getX(i + k))); v.divideScalar(3).applyMatrix4(w.root); add(its(index.getX(i))); }
+  const high = long * new THREE.Vector3().setFromMatrixScale(root).x * 1.3 + 0.012, far = Math.ceil(high / WIDE);
+  for (let i = 0; i < pos.count; i++) {
+    if (!pile.getX(i)) continue;
+    v.fromBufferAttribute(pos, i).applyMatrix4(root); n.fromBufferAttribute(normal, i).applyMatrix3(turn).normalize();
+    const X = Math.floor(v.x / WIDE), Y = Math.floor(v.y / WIDE), Z = Math.floor(v.z / WIDE); const limb = mine(i); let near = WIDE * WIDE;
+    for (let x = X - far; x <= X + far; x++) for (let y = Y - far; y <= Y + far; y++) for (let z = Z - far; z <= Z + far; z++) {
+      const c = cells.get(key(x, y, z)); if (!c) continue;
+      for (let k = 0; k < c.length; k += 4) { if (c[k + 3] !== limb) continue; const a = c[k]! - v.x, b = c[k + 1]! - v.y, d = c[k + 2]! - v.z, up = a * n.x + b * n.y + d * n.z; if (up > -0.02 && up < high) near = Math.min(near, a * a + b * b + d * d - up * up); }
+    }
+    const t = Math.max(0, Math.min(1, (WIDE - Math.sqrt(Math.max(0, near))) / 0.03)); out[i] = t * t * (3 - 2 * t);
+  }
+  return out;
+}
 /** How long the pile is on each point: none on the eyes, the nose and the mouth, and short around them. */
 export function grow(g: THREE.BufferGeometry): THREE.InstancedBufferGeometry {
   let out = grown.get(g);
   if (out) return out;
-  const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), n = pos.count, index = g.index!.array, root = parts(pos, index, false), size = new Map<number, number>(), face: number[] = [], pile = new Float32Array(n * 2), skin = (i: number): boolean => uv.getX(i) < 0.04 && 1 - uv.getY(i) < 0.02;
+  const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), n = pos.count, index = g.index!.array, root = parts(pos, index, false), size = new Map<number, number>(), face: number[] = [], pile = new Float32Array(n), skin = (i: number): boolean => uv.getX(i) < 0.04 && 1 - uv.getY(i) < 0.02;
   for (let i = 0; i < n; i++) { size.set(root(i), (size.get(root(i)) ?? 0) + 1); if (!skin(i)) face.push(pos.getX(i), pos.getY(i), pos.getZ(i)); }
-  const [head, trunk] = [...size].sort((a, b) => b[1] - a[1]).map(([k]) => k), mid = [0, 0, 0], reach = new Map<number, [number, number]>(), away = (i: number): number => Math.hypot(pos.getX(i) - mid[0]!, pos.getY(i) - mid[1]!, pos.getZ(i) - mid[2]!);
-  for (let i = 0; i < n; i++) if (root(i) === trunk) for (let a = 0; a < 3; a++) mid[a]! += pos.getComponent(i, a) / size.get(trunk!)!;
-  for (let i = 0; i < n; i++) { const k = root(i), d = away(i), r = reach.get(k); if (!r) reach.set(k, [d, d]); else { r[0] = Math.min(r[0], d); r[1] = Math.max(r[1], d); } }
+  const head = [...size].sort((a, b) => b[1] - a[1])[0]![0];
   for (let i = 0; i < n; i++) {
     if (!skin(i) || size.get(root(i))! < 130) continue;
     let near = 1; const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), top = root(i) === head;
     if (top) for (let k = 0; k < face.length; k += 3) { const d = (face[k]! - x) ** 2 + (face[k + 1]! - y) ** 2 + (face[k + 2]! - z) ** 2; if (d < near) near = d; }
-    const t = Math.max(0, Math.min(1, (Math.sqrt(near) - 0.012) / 0.13)); pile[i * 2] = t * t * (3 - 2 * t) * (top ? 1 : 0.72); 
-    // How much of it a shirt would cover: all of the trunk, and arms and legs only where they begin.
-    if (!top) { const [a, b] = reach.get(root(i))!, u = Math.max(0, Math.min(1, ((away(i) - a) / (b - a) - 0.16) / 0.24)); pile[i * 2 + 1] = root(i) === trunk ? 1 : 1 - u * u * (3 - 2 * u); }
+    const t = Math.max(0, Math.min(1, (Math.sqrt(near) - 0.012) / 0.13)); pile[i] = t * t * (3 - 2 * t) * (top ? 1 : 0.72);
   }
-  g.setAttribute('pile', new THREE.BufferAttribute(pile, 2));
+  g.setAttribute('pile', new THREE.BufferAttribute(pile, 1));
   out = new THREE.InstancedBufferGeometry();
   for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
-  const keep: number[] = []; for (let i = 0; i < index.length; i += 3) if (pile[index[i]! * 2]! + pile[index[i + 1]! * 2]! + pile[index[i + 2]! * 2]! > 0.02) keep.push(index[i]!, index[i + 1]!, index[i + 2]!);
+  const keep: number[] = []; for (let i = 0; i < index.length; i += 3) if (pile[index[i]!]! + pile[index[i + 1]!]! + pile[index[i + 2]!]! > 0.02) keep.push(index[i]!, index[i + 1]!, index[i + 2]!);
   out.setIndex(keep); out.boundingSphere = g.boundingSphere; out.boundingBox = g.boundingBox;
   grown.set(g, out);
   return out;
 }
-export interface Coat { mesh: THREE.SkinnedMesh; /** Clothes lie flat on the body: no pile under them. */ clad(on: boolean): void; /** Not drawn at all while the plain look is on. */ keep(): void }
+export interface Coat { mesh: THREE.SkinnedMesh; /** What lies on the pile from now on. */ press(worn: readonly Worn[]): void; /** Not drawn at all while the plain look is on. */ keep(): void }
 /** The pile of one animal: the same body again and again, each a little further out and with less left of every hair. */
 export function coat(on: THREE.SkinnedMesh, who: Species, far: boolean, make: (own: Record<string, THREE.IUniform>) => THREE.MeshStandardMaterial): Coat {
-  const g = grow(on.geometry as THREE.BufferGeometry), { long, thick, curl, hang, rough } = PILES[who], n = far ? Math.round(LAYERS / 2) : LAYERS, clad = { value: 0 };
-  const shape = new THREE.InstancedBufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) shape.setAttribute(name, a); shape.setIndex(g.index); shape.boundingSphere = g.boundingSphere; shape.boundingBox = g.boundingBox; shape.instanceCount = n;
-  const layers = { value: n }, mesh = new THREE.SkinnedMesh(shape, make({ coat: { value: new THREE.Vector4(long, thick, curl, hang) }, uneven: { value: rough }, layers, clad }));
+  const g = grow(on.geometry as THREE.BufferGeometry), { long, thick, curl, hang, rough } = PILES[who], n = far ? Math.round(LAYERS / 2) : LAYERS, flat = new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1);
+  const shape = new THREE.InstancedBufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) shape.setAttribute(name, a); shape.setAttribute('press', flat); shape.setIndex(g.index); shape.boundingSphere = g.boundingSphere; shape.boundingBox = g.boundingBox; shape.instanceCount = n;
+  const layers = { value: n }, mesh = new THREE.SkinnedMesh(shape, make({ coat: { value: new THREE.Vector4(long, thick, curl, hang) }, uneven: { value: rough }, layers }));
   mesh.bind(on.skeleton, on.bindMatrix); mesh.name = 'coat'; mesh.receiveShadow = true; mesh.castShadow = false; mesh.frustumCulled = false; mesh.raycast = () => { /* the body is what one touches */ };
   mesh.position.copy(on.position); mesh.quaternion.copy(on.quaternion); mesh.scale.copy(on.scale);
-  return { mesh, clad(v) { clad.value = v ? 1 : 0; }, keep() { mesh.visible = shared.stuffed.value > 0; shape.instanceCount = layers.value = shared.light.value ? Math.ceil(n * 0.6) : n; } };
+  return { mesh, press(worn) { const all = worn.map((w) => pressOf(g, { root: on.skeleton.boneInverses[0]!, bones: on.skeleton.bones.map((b) => b.name) }, long, w)); (flat.array as Float32Array).forEach((_, i, to) => { to[i] = Math.max(0, ...all.map((p) => p[i]!)); }); flat.needsUpdate = true; }, keep() { mesh.visible = shared.stuffed.value > 0; shape.instanceCount = layers.value = shared.light.value ? Math.ceil(n * 0.6) : n; } };
 }
 export const COAT_VERTEX = {
-  common: 'attribute vec2 pile; varying float vPile, vLayer; varying vec3 vAt; uniform vec4 coat; uniform float layers, clad;',
-  begin: `vLayer = float(gl_InstanceID + 1) / layers; vPile = pile.x * (1. - clad * pile.y); vAt = position;
+  common: 'attribute float pile, press; varying float vPile, vLayer; varying vec3 vAt; uniform vec4 coat; uniform float layers;',
+  begin: `vLayer = float(gl_InstanceID + 1) / layers; vPile = pile * (1. - press); vAt = position;
     transformed += (normal + vec3(0., -coat.w * vLayer, 0.)) * coat.x * vLayer * vPile;`,
 };
 export const COAT_FRAGMENT = {

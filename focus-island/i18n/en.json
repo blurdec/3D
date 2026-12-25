@@ -1178,6 +1178,7 @@
  "จ่าย {0}": "Pay {0}",
  "กำลังลอง{0}": "Trying on {0}",
  "โฟกัสอีก {0} นาทีก็พอแล้ว": "{0} more {0|minute|minutes} of focus will do it",
+ "โฟกัสกับ{0}อีก {1} จะได้เป็นของขวัญ": "{1} more of focus with {0} and it’s a gift",
  "ขาดอีก {0}": "{0} short",
  "ซื้อ {0}": "Buy for {0}",
  "ใส่ตรงไหน": "Where to wear it",

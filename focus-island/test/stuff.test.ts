@@ -56,10 +56,20 @@ describe('the coat', () => {
     grow(g.setIndex(index));
     const pile = g.getAttribute('pile'), at = all.map((s) => s.attributes.position!.count), foot = at[0]! + at[1]!, eye = foot + at[2]!;
     // The poles of a ball have points that no triangle uses.
-    const used = new Set(index), of = (from: number, n: number, k: 'getX' | 'getY') => Array.from({ length: n }, (_, i) => from + i).filter((i) => used.has(i)).map((i) => pile[k](i)), least = (from: number, n: number, k: 'getX' | 'getY') => Math.min(...of(from, n, k)), most = (from: number, n: number, k: 'getX' | 'getY') => Math.max(...of(from, n, k));
-    expect(least(at[0]!, at[1]!, 'getY')).toBe(1); // the trunk is covered by a shirt
-    expect(least(foot, at[2]!, 'getY')).toBe(0); // the far end of the foot is not
-    expect(least(foot, at[2]!, 'getX')).toBeGreaterThan(0.5);
-    expect(most(eye, at[3]!, 'getX')).toBe(0);
+    const used = new Set(index), of = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i).filter((i) => used.has(i)).map((i) => pile.getX(i)), least = (from: number, n: number) => Math.min(...of(from, n)), most = (from: number, n: number) => Math.max(...of(from, n));
+    expect(least(foot, at[2]!)).toBeGreaterThan(0.5);
+    expect(most(eye, at[3]!)).toBe(0);
+  });
+  test('lies flat under a cap, stands up beside it, and a skirt does not flatten the arm next to it', async () => {
+    const { pressOf } = await import('../src/world/stuff');
+    const skin = (g: THREE.BufferGeometry, bone: number): THREE.BufferGeometry => { const n = g.attributes.position!.count; g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : bone)), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4)); g.setAttribute('pile', new THREE.Float32BufferAttribute(new Array(n).fill(1), 1)); return g; };
+    const bones = ['belly', 'armL'], root = new THREE.Matrix4(), head = skin(new THREE.SphereGeometry(0.4, 40, 40), 0), cap = skin(new THREE.SphereGeometry(0.43, 40, 12, 0, Math.PI * 2, 0, 1), 0);
+    const flat = pressOf(head, { root, bones }, 0.05, { shape: cap, root, bones }), y = (i: number): number => head.attributes.position!.getY(i), all = [...flat.keys()];
+    expect(Math.min(...all.filter((i) => y(i) > 0.26).map((i) => flat[i]!))).toBeGreaterThan(0.95);
+    expect(Math.max(...all.filter((i) => y(i) < 0.1).map((i) => flat[i]!))).toBe(0);
+    // The same points hung on an arm bone: the cap is not on the arm.
+    expect(Math.max(...pressOf(skin(new THREE.SphereGeometry(0.4, 40, 40), 1), { root, bones }, 0.05, { shape: cap, root, bones }))).toBe(0);
+    // Asked again, it is not worked out again.
+    expect(pressOf(head, { root, bones }, 0.05, { shape: cap, root, bones })).toBe(flat);
   });
 });
