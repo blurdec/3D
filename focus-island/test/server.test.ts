@@ -742,6 +742,98 @@ describe('the letter box', () => {
   });
 });
 
+describe('the idea board', () => {
+  const key = (n: number): string => `idea${String(n).padStart(8, '0')}`;
+  const idea = (n: number, more: Body = {}): Body => ({ id: key(n), kind: 'idea', title: 'อยากได้โหมดมืด', text: 'ตอนกลางคืนจอสว่างไป', named: false, ...more });
+  const send = (cookie: string, n = 1, more: Body = {}): Promise<Told> => call('POST', '/ideas/send', idea(n, more), cookie);
+  const list = async (q = '', cookie?: string): Promise<Body[]> => (await call('GET', `/ideas?${q}`, undefined, cookie)).body.ideas;
+  const one = async (n = 1, cookie?: string): Promise<Body> => (await call('GET', `/ideas/one?id=${key(n)}`, undefined, cookie)).body;
+  const want = (cookie: string, on = true, n = 1): Promise<Told> => call('POST', '/ideas/want', { id: key(n), on }, cookie);
+  async function desk(role = 'mod', sub = '90'): Promise<{ cookie: string; id: string; act(body: Body): Promise<Told>; list(q?: string): Promise<Body> }> {
+    const a = await signIn({ sub, given_name: 'พี่ดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return { cookie: a.cookie, id: a.user.id, act: (body) => call('POST', '/office/idea', body, a.cookie), list: async (q = '') => (await call('GET', `/office/ideas?${q}`, undefined, a.cookie)).body };
+  }
+  test('everyone reads it, and only someone signed in writes on it', async () => {
+    const a = await signIn(); expect(await list()).toEqual([]);
+    for (const what of ['send', 'want', 'say', 'follow', 'report', 'seen', 'erase']) expect([what, (await call('POST', `/ideas/${what}`, idea(1))).status]).toEqual([what, 401]);
+    const r = await send(a.cookie); expect(r.status).toBe(200); expect(r.body).toMatchObject({ idea: { id: key(1), votes: 1, words: 0, step: 'open', own: true, want: true, follow: true }, talk: [] });
+    // Whose it is shows to nobody, unless they want that.
+    const [seen] = await list(); expect(Object.keys(seen!).sort()).toEqual(['at', 'id', 'kind', 'moved', 'step', 'text', 'title', 'votes', 'words']);
+    await send(a.cookie, 2, { named: true, title: 'อยากได้นกฮูก', kind: 'animal' }); expect((await one(2)).idea.name).toBe('มะลิ'); expect(JSON.stringify(await list())).not.toContain(a.user.id);
+    // Sent again because the answer got lost: still one, with one vote.
+    expect((await send(a.cookie)).body.idea.votes).toBe(1); expect(await list()).toHaveLength(2);
+    const other = await signIn({ sub: '2' }); expect((await send(other.cookie)).status).toBe(409);
+  });
+  test('each person counts once, and can take it back', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }); await send(a.cookie);
+    await Promise.all([want(b.cookie), want(b.cookie), want(b.cookie)]); expect((await one(1, b.cookie)).idea).toMatchObject({ votes: 2, want: true, follow: true }); expect((await one()).idea).not.toHaveProperty('want');
+    expect((await want(b.cookie, false)).body.idea).toMatchObject({ votes: 1, follow: true }); await want(b.cookie, false); expect((await one()).idea.votes).toBe(1);
+    await want(b.cookie); await call('DELETE', '/me', {}, b.cookie); expect((await one()).idea.votes).toBe(1);
+    expect((await want(a.cookie, true, 9)).status).toBe(404);
+  });
+  test('refuses what does not fit, and what is private', async () => {
+    const a = await signIn();
+    for (const [more, error] of [[{ kind: 'bug' }, 'kind'], [{ kind: 'team' }, 'kind'], [{ title: 'ab' }, 'title'], [{ text: '' }, 'text'], [{ text: 'เขียนมาที่ me@example.com นะ' }, 'private'], [{ text: 'โทร 081-234-5678' }, 'private']] as const) expect([error, (await send(a.cookie, 1, more)).body.error]).toEqual([error, error]);
+    expect((await send(a.cookie, 1, { id: 'x' })).status).toBe(404); expect(await list()).toEqual([]);
+    for (let n = 1; n <= 5; n++) expect((await send(a.cookie, n)).status).toBe(200); expect((await send(a.cookie, 6)).body.error).toBe('enough');
+    expect((await call('POST', '/ideas/send', idea(7), a.cookie, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('it can be searched, sorted, and the same idea is found before it is written twice', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' });
+    await send(a.cookie, 1); await send(a.cookie, 2, { title: 'เพิ่มนกฮูกบนเกาะ', kind: 'animal' }); await send(a.cookie, 3, { title: '100% มืด', kind: 'look' }); await want(b.cookie, true, 2);
+    const ids = async (q: string): Promise<string[]> => (await list(q)).map((i) => i.id); expect((await ids(''))[0]).toBe(key(2)); expect((await ids('sort=new')).sort()).toEqual([key(1), key(2), key(3)]);
+    expect(await ids('kind=animal')).toEqual([key(2)]); expect(await ids(`q=${encodeURIComponent('นกฮูก')}`)).toEqual([key(2)]); expect(await ids('q=%25')).toEqual([key(3)]); expect(await ids('step=done')).toEqual([]); expect(await ids('step=on')).toHaveLength(3); expect(await ids("sort=x'&kind=x&from=x")).toHaveLength(3);
+    const near = async (q: string): Promise<string[]> => (await call('GET', `/ideas/near?q=${encodeURIComponent(q)}`)).body.ideas.map((i: Body) => i.id); expect(await near('นกฮูก')).toEqual([key(2)]); expect(await near('โหมดมืด กลางคืน')).toEqual([key(1)]); expect(await near('')).toEqual([]); expect(await near('% _')).toEqual([]);
+    await run(`INSERT INTO ideas (id, at, user, kind, title, text, moved) SELECT 'many' || value || '00000000', value, '${a.user.id}', 'other', 'x', 'x', value FROM json_each('[${Array.from({ length: 25 }, (_, i) => i + 10).join()}]')`);
+    const first = (await call('GET', '/ideas')).body, next = (await call('GET', '/ideas?from=20')).body; expect([first.ideas.length, first.more, next.ideas.length, next.more]).toEqual([20, true, 8, false]);
+  });
+  test('people talk under it, and hear when it moves', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2', given_name: 'ส้ม' }), d = await desk(); await send(a.cookie);
+    const say = (cookie: string, text: string, named = false): Promise<Told> => call('POST', '/ideas/say', { id: key(1), text, named }, cookie);
+    expect((await say(b.cookie, 'เอาด้วย', true)).body).toMatchObject({ idea: { words: 1, votes: 1, follow: true }, talk: [{ text: 'เอาด้วย', name: 'ส้ม', own: true }] }); await say(a.cookie, 'ขอบคุณ');
+    expect((await one()).talk.map((w: Body) => w.name)).toEqual(['ส้ม', undefined]); expect((await say(b.cookie, 'ทักมา me@example.com')).body.error).toBe('private');
+    const mine = async (c: string): Promise<Body[]> => (await call('GET', '/ideas/mine', undefined, c)).body.ideas; expect((await mine(b.cookie)).map((i) => !!i.fresh)).toEqual([false]);
+    await new Promise((r) => setTimeout(r, 5)); await d.act({ id: key(1), do: 'step', step: 'plan' }); await d.act({ id: key(1), do: 'say', text: 'จะทำในรอบหน้า' });
+    expect(await mine(b.cookie)).toMatchObject([{ step: 'plan', fresh: true }]); expect((await one()).talk.at(-1)).toMatchObject({ team: true, text: 'จะทำในรอบหน้า' }); expect(JSON.stringify(await one())).not.toContain('พี่ดูแล');
+    await call('POST', '/ideas/seen', { id: key(1) }, b.cookie); expect((await mine(b.cookie))[0]).not.toHaveProperty('fresh'); expect((await mine(a.cookie))[0]!.fresh).toBe(true);
+    await call('POST', '/ideas/follow', { id: key(1), on: false }, b.cookie); expect(await mine(b.cookie)).toEqual([]);
+    // One's own words can go, someone else's and the team's cannot.
+    const { talk } = await one(), wipe = (c: string, word: number): Promise<Told> => call('POST', '/ideas/erase', { word }, c); expect((await wipe(a.cookie, talk[0].id)).status).toBe(404); expect((await wipe(d.cookie, talk[2].id)).status).toBe(404); expect((await wipe(b.cookie, talk[0].id)).status).toBe(200);
+    expect((await call('POST', '/ideas/erase', { id: key(1) }, b.cookie)).status).toBe(404); expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200); expect(await list()).toEqual([]);
+    expect((await call('GET', `/ideas/one?id=${key(1)}`)).status).toBe(404);
+  });
+  test('two that ask for the same become one, and nobody counts twice', async () => {
+    const [a, b, c] = [await signIn(), await signIn({ sub: '2' }), await signIn({ sub: '3' })], d = await desk();
+    await send(a.cookie, 1); await send(b.cookie, 2, { title: 'ธีมกลางคืน' }); await want(c.cookie, true, 1); await want(c.cookie, true, 2); await call('POST', '/ideas/say', { id: key(2), text: 'ช่วยหน่อย' }, c.cookie);
+    expect((await d.act({ id: key(2), do: 'join', to: key(2) })).status).toBe(409); expect((await d.act({ id: key(2), do: 'join', to: key(1) })).status).toBe(200);
+    expect(await list()).toMatchObject([{ id: key(1), votes: 3, words: 1 }]); expect((await one(2)).idea.id).toBe(key(1)); expect((await call('GET', '/ideas/mine', undefined, b.cookie)).body.ideas).toMatchObject([{ id: key(1), fresh: true }]);
+    expect((await d.act({ id: key(1), do: 'join', to: key(2) })).status).toBe(409); expect((await want(b.cookie, true, 2)).status).toBe(200); expect((await list())[0]!.votes).toBe(3);
+    // When the one it went to is gone, it is there on its own again.
+    await d.act({ id: key(1), do: 'drop' }); expect(await list()).toMatchObject([{ id: key(2), votes: 0 }]);
+  });
+  test('what is done takes no more votes, and a note from the team none at all', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }), d = await desk(); await send(a.cookie); await d.act({ id: key(1), do: 'step', step: 'done' });
+    expect((await want(b.cookie)).body.idea.votes).toBe(1);
+    const { id } = (await d.act({ do: 'post', title: 'เขียนกันได้เลย', text: 'ทุกคนอ่านได้นะ' })).body; expect(await list()).toMatchObject([{ id, kind: 'team', pinned: true }, { id: key(1) }]); expect((await list())[0]).not.toHaveProperty('name');
+    expect((await call('POST', '/ideas/want', { id }, b.cookie)).body.idea.votes).toBe(0); expect((await call('POST', '/ideas/say', { id, text: 'เย้เย้' }, b.cookie)).status).toBe(404);
+    for (const bad of [{ do: 'step', step: 'x' }, { do: 'say', text: '' }, { do: 'x' }, { do: 'wipe' }]) expect((await d.act({ id: key(1), ...bad })).status).toBe(400);
+  });
+  test('a report reaches the office, which can take it down and stop who wrote it', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }), d = await desk(); await send(a.cookie); await call('POST', '/ideas/say', { id: key(1), text: 'คำหยาบ' }, a.cookie);
+    const word = (await one()).talk[0].id; expect((await call('POST', '/ideas/report', { id: key(1), why: 'x' }, b.cookie)).status).toBe(400); expect((await call('POST', '/ideas/report', { word, why: 'rude' }, a.cookie)).status).toBe(404);
+    for (let n = 0; n < 2; n++) expect((await call('POST', '/ideas/report', { word, why: 'rude' }, b.cookie)).status).toBe(200); await call('POST', '/ideas/report', { id: key(1), why: 'spam' }, b.cookie);
+    const { reports } = (await call('GET', '/office', undefined, d.cookie)).body; expect(reports.map((r: Body) => [r.kind, r.text]).sort()).toEqual([['idea', 'อยากได้โหมดมืด\nตอนกลางคืนจอสว่างไป'], ['word', 'คำหยาบ']]);
+    const w = reports.find((r: Body) => r.kind === 'word'); expect((await call('POST', '/office/report', { id: w.id, do: 'mute' }, d.cookie)).status).toBe(200);
+    expect((await one()).talk).toEqual([]); expect((await send(a.cookie, 2)).body.error).toBe('muted'); expect((await d.list()).ideas[0]).toMatchObject({ who: 'มะลิ', muted: true });
+  });
+  test('only those who look after people tend it, and it can be closed', async () => {
+    const a = await signIn(), ed = await desk('editor', '92'), boss = await desk('owner', '91'); await send(a.cookie);
+    for (const c of [a, ed]) { expect((await call('GET', '/office/ideas', undefined, c.cookie)).status).toBe(403); expect((await call('POST', '/office/idea', { id: key(1), do: 'drop' }, c.cookie)).status).toBe(403); }
+    await call('PUT', '/office/site', { rev: 0, site: { off: ['ideas'] } }, boss.cookie); expect((await send(a.cookie, 2)).body.error).toBe('closed'); expect((await want(boss.cookie)).body.error).toBe('closed'); expect(await list()).toHaveLength(1);
+    expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200);
+  });
+});
+
 describe('errors from pages', () => {
   const tell = (body: unknown, ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.2 Mobile/15E148 Safari/604.1') => call('POST', '/fault', body, undefined, { 'User-Agent': ua });
   test('the same one counts up, and only the kind of browser is kept', async () => {

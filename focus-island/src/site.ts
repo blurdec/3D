@@ -5,7 +5,7 @@ import { line } from './card';
 import economy from './economy.json';
 import seasons from './seasons.json';
 
-export const SWITCHES = ['login', 'groups', 'friends', 'cards', 'feedback'] as const;
+export const SWITCHES = ['login', 'groups', 'friends', 'cards', 'feedback', 'ideas'] as const;
 export type Switch = (typeof SWITCHES)[number];
 export interface Words { title: string; body: string }
 /** `loud` ones are also said once to everyone, the others only hang in the town hall. */

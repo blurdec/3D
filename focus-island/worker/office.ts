@@ -4,6 +4,7 @@ import { after, BLANK, changes, readSite, type Site } from '../src/site';
 import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
+import { tend, tended } from './ideas';
 import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
@@ -47,6 +48,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
   }
   if (call === 'GET /office/letters') { only('voice'); return inbox(db, url); }
   if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
+  if (call === 'GET /office/ideas') { only('voice'); return tended(db, user, url); }
   if (call === 'GET /office/pages') { only('site'); return { pages: await pagesOf(db, url.searchParams.get('kind')) }; }
   if (call === 'GET /office/people') {
     only('people');
@@ -59,6 +61,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
 
   const b = await bodyOf(request);
   if (call === 'POST /office/letter') { only('voice'); return file(db, user, b, now); }
+  if (call === 'POST /office/idea') { only('voice'); return tend(db, user, b, now); }
   if (call === 'PUT /office/site') {
     only('site');
     const old = await siteOf(env);

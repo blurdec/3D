@@ -38,7 +38,7 @@ const TABS = { letters: 'ความเห็น', reports: 'รับแจ้
 type Tab = keyof typeof TABS;
 const FOR: Record<Tab, Right> = { letters: 'voice', reports: 'voice', notices: 'site', help: 'site', fests: 'site', prices: 'site', care: 'care', people: 'people', book: 'book' };
 const mine_ = (): Tab[] => (Object.keys(TABS) as Tab[]).filter((t) => may(data.me.role, FOR[t]));
-const PARTS: Record<Switch, [string, string]> = { feedback: ['ตู้รับความเห็น', 'ปิดแล้วส่งเรื่องใหม่ไม่ได้ เรื่องที่ส่งไว้ยังเปิดอ่านได้'], login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
+const PARTS: Record<Switch, [string, string]> = { ideas: ['กระดานไอเดีย', 'ปิดแล้วเขียนและโหวตไม่ได้ ของที่อยู่บนกระดานยังอ่านได้'], feedback: ['ตู้รับความเห็น', 'ปิดแล้วส่งเรื่องใหม่ไม่ได้ เรื่องที่ส่งไว้ยังเปิดอ่านได้'], login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
 const ROLES: Record<string, string> = { '': 'ผู้ใช้', mod: 'ผู้ดูแลชุมชน', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
 const FALLS: Record<string, string> = { heart: 'หัวใจ', petal: 'กลีบดอกไม้', leaf: 'ใบไม้', paper: 'กระดาษสี' };
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }), SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), TIME = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -151,7 +151,7 @@ function care(): string {
 }
 
 /* What people asked us to read. Taking the words away or stopping someone closes the report, and is written in the book. */
-const ABOUT: Record<Kind, string> = { name: 'ชื่อ', isle: 'ชื่อเกาะ', note: 'สมุดเยี่ยม', post: 'โปสการ์ด' }, DROP: Record<Kind, string> = { name: 'เปลี่ยนเป็น “ชาวเกาะ”', isle: 'ลบชื่อเกาะ', note: 'ลบข้อความ', post: 'ลบข้อความ' };
+const ABOUT: Record<Kind, string> = { name: 'ชื่อ', isle: 'ชื่อเกาะ', note: 'สมุดเยี่ยม', post: 'โปสการ์ด', idea: 'ไอเดีย', word: 'ความเห็นใต้ไอเดีย' }, DROP: Record<Kind, string> = { name: 'เปลี่ยนเป็น “ชาวเกาะ”', isle: 'ลบชื่อเกาะ', note: 'ลบข้อความ', post: 'ลบข้อความ', idea: 'ลบไอเดีย', word: 'ลบข้อความ' };
 function reports(): string {
   const act = (c: Case, what: string, text: string, plain = false): string => `<button class="btn" type="button" data-k="c-${c.id}-${what}" data-case="${c.id}" data-do="${what}">${!plain && sure === `${c.id} ${what}` ? 'แน่ใจ ทำเลย' : text}</button>`;
   return data.reports!.length ? `<ul class="cases">${data.reports!.map((c) => `<li><p class="hint flat">${ABOUT[c.kind]}ของ ${esc(c.name)} · ${WHYS[c.why] ?? esc(c.why)} · ${TIME.format(c.at)}</p><blockquote>${c.text ? esc(c.text) : 'ไม่มีข้อความ'}</blockquote>${c.times > 1 || c.muted ? `<p class="hint flat">${[c.times > 1 ? `คนนี้ถูกแจ้ง ${c.times} เรื่อง` : '', c.muted ? 'ปิดการเขียนไว้แล้ว' : ''].filter(Boolean).join(' · ')}</p>` : ''}<div class="acts">${act(c, 'fine', 'ไม่มีปัญหา', true)}${act(c, 'drop', DROP[c.kind])}${c.muted ? '' : act(c, 'mute', `${DROP[c.kind]}และปิดการเขียน`)}</div></li>`).join('')}</ul>` : '<p class="empty">ไม่มีเรื่องค้าง</p>';

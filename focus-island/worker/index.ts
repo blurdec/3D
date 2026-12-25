@@ -7,6 +7,7 @@ import { fits, LIMIT } from '../src/things';
 import { feedback } from './feedback';
 import { friendly } from './friends';
 import { verify } from './google';
+import { ideas } from './ideas';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
 import { pages } from './pages';
@@ -142,6 +143,12 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     if (path === '/feedback/send' || path === '/feedback/say') await open(env, 'feedback');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined, answer = await feedback(request, env, call, found?.user);
     return answer instanceof Response ? answer : json(answer);
+  }
+  if (path.startsWith('/ideas/') || path === '/ideas') {
+    // Everyone may read the board, also while nothing new goes up.
+    if (request.method !== 'GET' && path !== '/ideas/erase' && path !== '/ideas/seen') await open(env, 'ideas');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return json(await ideas(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
   if (path === '/office' || path.startsWith('/office/')) {
     const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);

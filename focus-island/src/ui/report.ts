@@ -3,7 +3,7 @@ import type { Befriend } from '../social';
 import { $, esc } from './dom';
 import { SNAGS } from './snags';
 
-const WHAT: Record<Kind, string> = { name: 'ชื่อของคนนี้', isle: 'ชื่อเกาะ', note: 'ข้อความในสมุดเยี่ยม', post: 'ข้อความในโปสการ์ด' };
+const WHAT: Record<Kind, string> = { name: 'ชื่อของคนนี้', isle: 'ชื่อเกาะ', note: 'ข้อความในสมุดเยี่ยม', post: 'ข้อความในโปสการ์ด', idea: 'ไอเดียบนกระดาน', word: 'ความเห็นใต้ไอเดีย' };
 /** Ask the people who look after the island to read something. */
 export function setupReport(us: Befriend, tell: (text: string) => void): (kind: Kind, ref: string, words: string) => void {
   const box = $('report'), body = $('report-body');
