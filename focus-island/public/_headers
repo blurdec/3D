@@ -4,6 +4,17 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+# Without no-transform, Cloudflare puts a visitor counter into the pages, and the privacy page says there is none.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/card
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/office
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/privacy
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/privacy-en
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
 # The old address asks for this one to see that the new address answers.
 /icon.svg
   Access-Control-Allow-Origin: *

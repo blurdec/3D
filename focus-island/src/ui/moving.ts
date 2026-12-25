@@ -18,6 +18,8 @@ let came = false, offered: Save | undefined;
 /** At the new address: put what the link brought with what is here. Anywhere else this is only what is here. */
 export async function arrive(here: Save): Promise<Save> {
   const { hash, pathname, search, origin } = location, trip = tripOf(hash);
+  // The plain address would keep an island of its own.
+  if (origin === HOME.replace('https:', 'http:')) { location.replace(HOME + pathname + search + hash); return new Promise(() => { /* this page is on its way out */ }); }
   if (origin !== HOME || debug || !trip) return here;
   history.replaceState(null, '', pathname + search);
   if (trip === 'again' && read(DONE)) return here;
