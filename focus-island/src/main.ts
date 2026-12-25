@@ -72,6 +72,7 @@ import presentIcon from './ui/icons/present.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
+import flagIcon from './ui/icons/flag.webp';
 import friendsIcon from './ui/icons/friends.webp';
 import mailIcon from './ui/icons/mail.webp';
 import bookIcon from './ui/icons/notebook.webp';
@@ -106,6 +107,8 @@ import { setupCards, type Cards } from './ui/mail';
 import { setupPostcard } from './ui/postcard';
 import { setupReport } from './ui/report';
 import { setupTell } from './ui/tell';
+import { setupTour } from './ui/tour';
+import { stepOf, wantsTour } from './tour';
 import { stuffed } from './stuffed';
 import { letters as lettersToUs } from './tell';
 import postboxIcon from './ui/icons/postbox.webp';
@@ -186,10 +189,11 @@ function paint(): void {
   groups.report(); social.report();
   world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
-  paintClock(timer, Date.now(), lengthOf(timer.phase));
+  tour.paint();
+  paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase));
   paintSounds();
   playSounds();
-  beat(timer.status === 'running');
+  beat(timer.status === 'running' || !!tour.timer);
   stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
 }
 
@@ -231,7 +235,8 @@ function tick(): void {
     save = load();
     if (due(save.timer, now)) complete(save.timer, now); else paint();
   }
-  paintClock(save.timer, now, lengthOf(save.timer.phase));
+  tour.tick(now);
+  paintClock(tour.timer ?? save.timer, now, lengthOf(save.timer.phase));
   garden?.paint();
   const time = save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!;
   if (builder?.on) builder.clock(time);
@@ -432,6 +437,13 @@ const past = setupPast({
   show(s) { then = s; world?.update(shownIsland(), company(), decor()); },
   begin() { rooms!.out(); world?.settle(false); }, done() { world?.settle(save.near); document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus({ preventScroll: true }); },
 });
+/** The first walk round the island. It never touches the timer: the round someone tries is only drawn. */
+const tour = setupTour({
+  save: () => save, commit, look: (near) => see(near), within: (box) => world?.within(box),
+  beat() { beat(save.timer.status === 'running' || !!tour.timer); tick(); },
+  rang() { if (!save.settings.muted) chime('focus'); world?.cheer(); },
+  begin: () => $('go').click(), tell: toast, ...(account && { login: () => $('me').showPopover() }),
+});
 /** What people tell us, and what we answered. */
 const told = lettersToUs(signedIn, () => { tellUs.paint(); paintBag(); });
 const tellUs = setupTell(told, {
@@ -467,6 +479,7 @@ const paintBag = setupBag([
   ['อื่นๆ', [
     { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
     { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
+    { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: () => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); } },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
@@ -550,6 +563,7 @@ function wake(): void {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
+const newcomer = debug ? new URLSearchParams(location.search).has('tour') : wantsTour(save) && !/[?&](join|friend)=/.test(location.search);
 paint();
 wake();
 if (!debug) setAside(Date.now());
@@ -557,6 +571,8 @@ if (!debug && save.rounds) holdOn();
 offline();
 void refresh(paint);
 const leaving = setupMoving(() => save, set);
+// Not before it is known that the island did not just move here with everything on it.
+void leaving.then((gone) => { if (!gone && newcomer && !document.querySelector(':popover-open')) tour.start(stepOf(save.things) ?? 0); });
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -587,6 +603,7 @@ function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = roo
 
 /** Says once what the office announced, or that a festival has begun. Never during a round. */
 function welcome(): void {
+  if (tour.on) return;
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
@@ -599,7 +616,7 @@ function welcome(): void {
 }
 
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
-const growth = (): number => (away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
+const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : import('./world/world'))).then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
@@ -608,15 +625,15 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
-    mood: () => { const f = away?.guest && away.friend(); return away?.guest ? (f && readingNow(f, Date.now()) ? 'focus' : 'rest') : save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'; },
+    mood: () => { const f = away?.guest && away.friend(); return away?.guest ? (f && readingNow(f, Date.now()) ? 'focus' : 'rest') : tour.timer ? 'focus' : save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'; },
     // The camera is on its way to the building. Whoever does something else meanwhile stays outside.
-    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone, .away')) void rooms!.go(door); }, 620); },
+    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone, .away, .touring')) void rooms!.go(door); }, 620); },
     spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor());
-  paintLook();
+  paintLook(); tour.fit();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
   setTimeout(welcome, 3200);
