@@ -42,7 +42,7 @@ import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
-import { setupSounds } from './ui/sounds';
+import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
@@ -555,7 +555,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // The song gets ready once the island is there, and starts with the first tap, or at once where the browser lets it.
-  if (save.settings.sound.song.on) unlock();
+  if (save.settings.sound.song.on) { unlock(); hintSong(() => save.settings.sound.song.on); }
   playSounds();
 });
 

@@ -1,4 +1,4 @@
-import { began } from '../chime';
+import { began, ctx } from '../chime';
 import type { Settings } from '../save';
 import { BEATS, LAYERS, type Beat, type Layer, type Sound } from '../sound';
 import { $, icon } from './dom';
@@ -65,4 +65,11 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
     }
     bell.ariaChecked = String(!muted);
   };
+}
+
+/** Where the browser holds the song back until the first tap, the page says so until it plays. Where it may play at once, nobody sees this. */
+export function hintSong(on: () => boolean): void {
+  const hint = $('song-hint'), see = (): void => { hint.hidden = !ctx || ctx.state === 'running' || !on(); };
+  // Starting takes a moment, also where it is allowed.
+  setTimeout(see, 1000); ctx?.addEventListener('statechange', see);
 }
