@@ -9,7 +9,7 @@ import homePanda from '../assets/3d/home_panda.glb?url';
 import homeRabbit from '../assets/3d/home_rabbit.glb?url';
 import marksFile from '../assets/3d/marks.glb?url';
 import shoreFile from '../assets/3d/shore.glb?url';
-import { BRIDGE, fromTown, height, HOUSE, ISLET, KEEP_Y, meadow, PIER, SPECIAL, TOWN, type Special } from './layout';
+import { BRIDGE, fromTown, height, HOUSE, ISLET, KEEP_Y, meadow, PIER, SPECIAL, TOWN } from './layout';
 import { shared } from './shared';
 import { fetchShapes, toyMaterial, type Shapes } from './toy';
 
@@ -46,7 +46,7 @@ function levels(shapes: Shapes, name: string, tint?: string): THREE.LOD {
 export const homeOf = async (who: Species): Promise<THREE.Object3D> => levels(await homeShapes(who), `home_${who}`);
 
 const at = (x: number, y: number, z: number, turn = 0): THREE.Group => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = turn; return g; };
-const inTown = (name: Special, up = 0): THREE.Group => { const { u, v, turn } = SPECIAL[name], [x, z] = fromTown(u, v); return at(x, meadow(u, v) + up, z, turn + TOWN.turn); };
+const inTown = (name: keyof typeof SPECIAL, up = 0): THREE.Group => { const { u, v, turn } = SPECIAL[name], [x, z] = fromTown(u, v); return at(x, meadow(u, v) + up, z, turn + TOWN.turn); };
 
 export interface Earned { at: number; /** Changes when it must be made again. */ kind(who: Species): string; make(who: Species): Promise<Mark> }
 const mark = (at: number, make: (who: Species) => Promise<Mark>, kind: (who: Species) => string = () => ''): Earned => ({ at, make, kind });

@@ -42,7 +42,7 @@ export interface Door { room: RoomId; who?: Species }
 
 /** Rounds until the village has this shop. */
 const opens = new Map<Shop, number>();
-for (let r: number = STAGES[0].at; r <= FULL_TOWN; r++) for (const b of townAt(r)) { const own = OWN.get(b.lot); if (typeof own === 'string' && !opens.has(own)) opens.set(own, r); }
+for (let r: number = STAGES[0]!.at; r <= FULL_TOWN; r++) for (const b of townAt(r)) { const own = OWN.get(b.lot); if (typeof own === 'string' && !opens.has(own)) opens.set(own, r); }
 type Mine = Pick<Save, 'rounds' | 'things' | 'pals' | 'log'>;
 export const hoursOf = (log: Save['log']): number => log.reduce((n, e) => n + e.min, 0) / 60;
 /** What is still missing before someone can walk in. Nothing when the door is open. */
