@@ -26,7 +26,9 @@ import type { Visit } from '../world/inside';
 import type { Clip } from '../world/pals';
 import type { Company, World } from '../world/world';
 import { front } from './books';
+import type { Mail } from '../friends';
 import { $, esc, icon, say } from './dom';
+import { artOf } from './postcard';
 import { freshPaper } from './paper';
 import { BACKS, PHOTOS } from './portraits';
 import { shells } from './shop';
@@ -39,7 +41,7 @@ interface Hands {
   world(): World | undefined; save(): Save; company(): Company; commit(next: Partial<Save>): void;
   settings(next: Partial<Settings>): void;
   /** Play or stop the sounds again after the room has changed. */ hear(): void;
-  shop(at: GoodId | Shelf): void; closet(): void; garden(p?: PlantId): void; letter(id?: string): void; photo(): void; arrange(): void; place(g: GoodId): void;
+  shop(at: GoodId | Shelf): void; closet(): void; garden(p?: PlantId): void; letter(id?: string): void; /** Postcards from friends. Nothing for whoever has no friends' page. */ cards(): readonly Mail[] | undefined; card(id: string): void; write(): void; photo(): void; arrange(): void; place(g: GoodId): void;
   /** The whole island, from outside. */ over(): void;
   /** The collection book, at one piece of it. */ book(at?: string): void; /** The companion's birthday. */ born(): string | undefined;
   /** The bookshelf in the notebook, or one book on it. */ shelf(id?: string): void; /** Where covers and ink are chosen. */ dress(book: Which): void;
@@ -202,9 +204,10 @@ export function setupInside(h: Hands): Rooms {
     return `${hint(`${minded()}ของแต่งบ้านทุกชิ้น วางได้ในบ้านของทุกตัว`)}${tray(FOR_SALE.filter((g) => good$(g).shelf === 'indoor').map((g) => tile(`data-good="${g}"`, shot(g), good$(g).name, { small: have.has(g) ? 'มีแล้ว' : shells(priceOf(g)!) })))}${row(btn('goods', 'ของวางบนเกาะ'), btn('home', 'แต่งบ้าน', true))}`;
   }
   function post(): string {
-    const s = save(), all = letters(s, now());
-    if (!all.length) return `${hint(`ยังไม่มีจดหมาย โฟกัสครบรอบแรกแล้ว${name()}จะเขียนมา`)}`;
-    return `${hint(`${minded()}มีจดหมาย ${all.length} ฉบับ`)}<ul class="tray mails">${all.slice(0, 12).map((l) => `<li><button type="button" data-letter="${l.id}"><i class="envelope" style="--stamp:${BACKS[l.who]}"><img src="${PHOTOS[l.who]}" alt="" width="552" height="624"></i><span>${l.title}</span><small>${wasRead(s, l) ? DATE.format(l.at) : '<b class="fresh">ใหม่</b>'}</small></button></li>`).join('')}</ul>${row(btn('letters', 'จดหมายทั้งหมด', true))}`;
+    const s = save(), all = letters(s, now()), cards = h.cards(), send = cards ? btn('write', 'เขียนโปสการ์ด') : '';
+    if (!all.length && !cards?.length) return `${hint(`ยังไม่มีจดหมาย โฟกัสครบรอบแรกแล้ว${name()}จะเขียนมา`)}${send ? row(send) : ''}`;
+    const from = (cards ?? []).slice(0, 12).map((m) => `<li><button type="button" data-card="${m.id}"><i class="envelope card"><img src="${artOf(m.art)}" alt="" width="840" height="560"></i><span>${esc(m.from.name)}</span><small>${m.opened ? DATE.format(m.at) : '<b class="fresh">ใหม่</b>'}</small></button></li>`).join('');
+    return `${hint(cards?.length ? `${minded()}มีโปสการ์ด ${cards.length} ใบ และจดหมาย ${all.length} ฉบับ` : `${minded()}มีจดหมาย ${all.length} ฉบับ`)}<ul class="tray mails">${from}${all.slice(0, 12).map((l) => `<li><button type="button" data-letter="${l.id}"><i class="envelope" style="--stamp:${BACKS[l.who]}"><img src="${PHOTOS[l.who]}" alt="" width="552" height="624"></i><span>${l.title}</span><small>${wasRead(s, l) ? DATE.format(l.at) : '<b class="fresh">ใหม่</b>'}</small></button></li>`).join('')}</ul>${row(send, btn('letters', 'จดหมายทั้งหมด', true))}`;
   }
   function studio(): string {
     const s = save(), pal = companion(s.pals), who = star ?? pal, all = [pal, ...settlers(s)];
@@ -263,7 +266,7 @@ export function setupInside(h: Hands): Rooms {
     tea: () => { h.world()?.treat(['อุ่นจัง ขอบคุณนะ', 'หอมชาเลย', 'พักกันสักครู่ดีกว่า'][Math.floor(Math.random() * 3)]!); h.world()?.act('Drinking'); },
     group: () => $('group').showPopover(), subjects: () => $('subjects').showPopover(), stats: () => $('stats').showPopover(),
     bake: oven, taste: () => give(sweet!), put: () => h.place(sweet!), garden: () => h.garden(), name: () => { naming = true; was = ''; paint(); const f = $<HTMLInputElement>('hall-name'); f.focus(); f.select(); },
-    arrange: h.arrange, closet: h.closet, goods: () => h.shop('seat'), home: () => void go({ room: 'home' }, { spot: 'bed' }), letters: () => h.letter(), over: h.over, shelf: () => h.shelf(), book: () => h.book(), 'dress-plan': () => h.dress('plan'), 'dress-diary': () => h.dress('diary'),
+    arrange: h.arrange, closet: h.closet, goods: () => h.shop('seat'), home: () => void go({ room: 'home' }, { spot: 'bed' }), letters: () => h.letter(), write: () => h.write(), over: h.over, shelf: () => h.shelf(), book: () => h.book(), 'dress-plan': () => h.dress('plan'), 'dress-diary': () => h.dress('diary'),
   };
   panel.addEventListener('click', (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset, s = save();
@@ -285,6 +288,7 @@ export function setupInside(h: Hands): Rooms {
     else if (d.cloth) h.closet();
     else if (d.good) h.shop(d.good as GoodId);
     else if (d.letter) h.letter(d.letter);
+    else if (d.card) h.card(d.card);
     else if (d.volume) h.shelf(d.volume);
     else if (d.relic) h.book(d.relic);
     else if (d.idle) { const [, clip, words] = IDLE[d.idle as keyof typeof IDLE]; h.world()?.treat(words[Math.floor(Math.random() * words.length)]!); h.world()?.act(clip); }

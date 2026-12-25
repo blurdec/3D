@@ -338,7 +338,29 @@ def years(k):
         k.plate(soft(.085, .13, .04, z=.46), .02, '#b98a5e', soft=.008)
 
 
-ICONS = (years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+def friends(k):
+    """A cat and a bear, cheek to cheek, and a heart above them."""
+    def head(x, y, tone, snout, ear):
+        with k.at(x, y, 0):
+            k.ball(0, 0, .33, (.31, .27, .28), tone, seg=22)
+            for s in (-1, 1):
+                if ear == 'cat':
+                    with k.at(s * .17, .02, .5, lean=s * .28):
+                        k.turned(0, 0, 0, [(.115, 0), (.1, .08), (.06, .16), (.02, .205), (0, .21)], tone, seg=16)
+                else:
+                    k.ball(s * .22, .02, .55, (.1, .07, .1), tone, seg=14)
+                    k.ball(s * .22, -.045, .55, (.055, .03, .055), snout, seg=12)
+                k.ball(s * .115, -.25, .355, (.033, .02, .04), INK, seg=12, gloss=.6)
+                k.ball(s * .2, -.215, .27, (.05, .02, .032), PINK, seg=12)
+            k.ball(0, -.235, .265, (.1, .055, .07), snout, seg=16)
+            k.ball(0, -.29, .3, (.03, .018, .021), INK if ear == 'bear' else BERRY, seg=10)
+    head(-.25, 0, '#f6c48d', '#fff4e4', 'cat')
+    head(.27, .06, '#b98a68', '#f1dcc4', 'bear')
+    with k.at(.02, -.05):
+        k.plate(heart(.15, 0, .86), .09, BERRY, soft=.03)
+
+
+ICONS = (years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

@@ -12,7 +12,7 @@ import { good$, GOODS, packOf, stands, type GoodId, type Shelf } from './goods';
 import { KINDS, UNLOCKS, type Kind } from './island';
 import { companion, FOLK, LEVELS, nameOfPal, neighbours, WEARS } from './pal';
 import { plant$, PLANT_IDS } from './plants';
-import { bakedOf, cropsOf, owned } from './purse';
+import { bakedOf, cropsOf, owned, presents } from './purse';
 import { settlers } from './rooms';
 import type { Save } from './save';
 import { FEST_IDS, FESTIVALS, gotten } from './seasons';
@@ -57,6 +57,7 @@ export function collection(save: Mine, now: number, born?: string): Piece[] {
   const early = (g: GoodId, at: number): void => { const was = first.get(g); if (was === undefined || at < was) first.set(g, at); };
   for (const { g, at } of receipts(things)) early(g, at);
   for (const { good, at } of gotten(things)) early(good, at);
+  for (const { g, at } of presents(things)) early(g, at);
   /** Rounds from before they were written down one by one have no date. */
   const day = (round: number): number | undefined => log[round - 1 - (rounds - log.length)]?.at;
   const add = (chapter: Chapter, id: string, name: string, say: string, how: string, has: boolean, more: Omit<Partial<Piece>, 'at' | 'n'> & { at?: number | undefined; n?: number | undefined } = {}): void => {
@@ -85,7 +86,7 @@ export function collection(save: Mine, now: number, born?: string): Piece[] {
   for (const { s, at } of STALLS) add('places', s, SHOPS[s], 'เปิดในหมู่บ้าน', `ครบ ${at} รอบ${rounds < at ? ` อีก ${at - rounds} รอบ` : ''}`, rounds >= at, { at: day(at) });
   for (const g of IDS) if (good$(g).shelf === 'house') ware('places', g, 'ซื้อแล้ววางบนเกาะ', 'place');
   const oven = bakedOf(things);
-  for (const s of SWEETS) { const c = oven.get(s); add('sweets', s, good$(s).name, good$(s).say, 'อบจากของในสวน', !!c, { at: c?.at, n: c?.n, good: s, go: 'bakery', get: 'bakery' }); }
+  for (const s of SWEETS) { const c = oven.get(s), sent = first.get(s); add('sweets', s, good$(s).name, good$(s).say, 'อบจากของในสวน', !!c || !!sent, { at: c && sent ? Math.min(c.at, sent) : c?.at ?? sent, n: c?.n, good: s, go: 'bakery', get: 'bakery' }); }
   for (const g of IDS) { const { shelf } = good$(g); if (DECOR.includes(shelf)) ware('decor', g, g === 'planter' ? 'มีให้หนึ่งแปลงตั้งแต่วันแรก' : 'มีขายในร้านค้า', shelf === 'theme' || g === 'planter' ? (g === 'planter' ? 'garden' : 'shop') : 'place'); }
   for (const g of IDS) if (good$(g).shelf === 'indoor') ware('indoor', g, 'มีขายในร้านเฟอร์นิเจอร์', 'home');
   const worn = CLOTH_IDS.filter((c) => !(cloth$(c).feast));

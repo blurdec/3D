@@ -101,7 +101,7 @@
 
 <nav class="tools" aria-label="เครื่องมือ">
   <button id="song" class="tool" type="button" aria-label="เพลงประจำเกาะ" aria-pressed="true"><svg aria-hidden="true"><use href="#i-music"/></svg></button>
-  <button class="tool" type="button" popovertarget="group" aria-label="กลุ่ม"><svg aria-hidden="true"><use href="#i-people"/></svg><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
+  <button class="tool" type="button" popovertarget="group" aria-label="กลุ่มอ่าน"><svg aria-hidden="true"><use href="#i-people"/></svg><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
   <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg></button>
   <button class="tool" type="button" popovertarget="stats" aria-label="สถิติ"><svg aria-hidden="true"><use href="#i-stats"/></svg></button>
   <button class="tool" type="button" popovertarget="bag" aria-label="กระเป๋า"><svg aria-hidden="true"><use href="#i-bag"/></svg><i id="bag-count" class="count" aria-hidden="true" hidden></i></button>
@@ -138,8 +138,30 @@
 </section>
 
 <section id="group" class="win sheet" data-tone="sky" popover aria-labelledby="group-title">
-  <header class="bar"><h2 id="group-title">อ่านด้วยกัน</h2><button class="close" type="button" popovertarget="group" popovertargetaction="hide" aria-label="ปิดหน้าต่างกลุ่ม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <header class="bar"><h2 id="group-title">กลุ่มอ่าน</h2><button class="close" type="button" popovertarget="group" popovertargetaction="hide" aria-label="ปิดหน้าต่างกลุ่ม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-swap="friends" aria-pressed="false">เพื่อน</button><button type="button" data-swap="group" aria-pressed="true">กลุ่มอ่าน</button></div>
   <div id="group-body" class="body"></div>
+</section>
+
+<section id="friends" class="win sheet" data-tone="sky" popover aria-labelledby="friends-title">
+  <header class="bar"><h2 id="friends-title">เพื่อน</h2><button class="close" type="button" popovertarget="friends" popovertargetaction="hide" aria-label="ปิดหน้าต่างเพื่อน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-swap="friends" aria-pressed="true">เพื่อน</button><button type="button" data-swap="group" aria-pressed="false">กลุ่มอ่าน</button></div>
+  <div id="friends-body" class="body"></div>
+</section>
+
+<section id="guestbook" class="win sheet" data-tone="lemon" popover aria-labelledby="guestbook-title">
+  <header class="bar"><h2 id="guestbook-title">สมุดเยี่ยม</h2><button class="close" type="button" popovertarget="guestbook" popovertargetaction="hide" aria-label="ปิดสมุดเยี่ยม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="guestbook-body" class="body"></div>
+</section>
+
+<section id="postcard" class="win sheet" data-tone="pink" popover aria-labelledby="postcard-title">
+  <header class="bar"><h2 id="postcard-title">เขียนโปสการ์ด</h2><button class="close" type="button" popovertarget="postcard" popovertargetaction="hide" aria-label="ปิดโปสการ์ด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="postcard-body" class="body"></div>
+</section>
+
+<section id="report" class="win sheet" data-tone="pink" popover aria-labelledby="report-title">
+  <header class="bar"><h2 id="report-title">แจ้งปัญหา</h2><button class="close" type="button" popovertarget="report" popovertargetaction="hide" aria-label="ปิดหน้าต่างแจ้งปัญหา"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="report-body" class="body"></div>
 </section>
 
 <section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">
@@ -290,6 +312,15 @@
     <div class="photo-two"><div id="photo-trims" class="wears" role="group" aria-label="กรอบ"></div><div id="photo-sizes" class="wears" role="group" aria-label="ขนาด"></div></div>
     <div class="row"><button id="photo-close" class="btn" type="button">ปิด</button><button id="photo-take" class="btn main" type="button">ถ่ายรูป</button></div>
   </div>
+</section>
+
+<section id="away" class="away-page" aria-labelledby="away-name" hidden>
+  <header id="away-top" class="build-top">
+    <button id="away-home" class="chip out" type="button"><svg aria-hidden="true"><use href="#i-house"/></svg>กลับบ้าน</button>
+    <small id="away-clock" class="chip tiny" hidden></small>
+    <div class="chip trio"><button id="away-look" type="button"></button><button id="away-flag" type="button" aria-label="แจ้งปัญหาเรื่องชื่อเกาะ"><svg aria-hidden="true"><use href="#i-flag"/></svg></button></div>
+  </header>
+  <div id="away-panel" class="away-panel" data-tone="pink"></div>
 </section>
 
 <section id="past" class="past-page" aria-label="เกาะวันวาน" hidden>

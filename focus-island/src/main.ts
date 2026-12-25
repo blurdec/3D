@@ -72,6 +72,7 @@ import presentIcon from './ui/icons/present.webp';
 import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
+import friendsIcon from './ui/icons/friends.webp';
 import mailIcon from './ui/icons/mail.webp';
 import bookIcon from './ui/icons/notebook.webp';
 import diaryIcon from './ui/icons/diary.webp';
@@ -97,6 +98,13 @@ import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
 import { together as circles } from './together';
+import { befriend } from './social';
+import { setupAway, type Away } from './ui/away';
+import { readingNow, setupFriends } from './ui/friends';
+import { setupGuestbook } from './ui/guestbook';
+import { setupCards, type Cards } from './ui/mail';
+import { setupPostcard } from './ui/postcard';
+import { setupReport } from './ui/report';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import { PLACES, type Place } from './world/places';
@@ -148,9 +156,12 @@ let nick = ''; try { nick = localStorage.getItem(NICK) ?? ''; } catch { /* asked
 const name = (text: string): void => { nick = text; try { if (text) localStorage.setItem(NICK, text); else localStorage.removeItem(NICK); } catch { /* kept until this page closes */ } };
 const me = (): { name: string; species: Species } => ({ name: nick || account?.user?.name || '', species: companion(save.pals) });
 const groups = circles(() => save, me, () => !!account?.user, () => paintGroup(), (from) => { if (deep()) cheers.push(...from.map((f) => f.name)); else toast(from.length === 1 ? `${from[0]!.name} ส่งกำลังใจให้คุณ` : `${from[0]!.name} กับเพื่อนอีก ${from.length - 1} คน ส่งกำลังใจให้คุณ`); });
-let paintGroup = (): void => {}, someone = account?.user?.id;
+let paintGroup = (): void => {}, paintFriends = (): void => {}, someone = account?.user?.id;
+/** Friends need an account, so only what is signed in here asks for them. */
+const signedIn = (): boolean => !!account?.user && account.state !== 'closed';
+const social = befriend(() => save, me, signedIn, () => !!groups.room?.circles.length, () => paintFriends());
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
-function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); }
+function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); }
 let card: Promise<void> | undefined;
 $('me').addEventListener('beforetoggle', () => {
   // This fails after a new version came out while the page was open: the old file is gone.
@@ -168,8 +179,8 @@ function paint(): void {
   paintPal();
   paintMe();
   paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
-  groups.report();
-  world?.update(then ?? save, company(), decor());
+  groups.report(); social.report();
+  world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   paintSounds();
@@ -221,17 +232,21 @@ function tick(): void {
   const time = save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!;
   if (builder?.on) builder.clock(time);
   if (rooms?.at) rooms.clock(time);
+  if (away?.guest) away.clock(time);
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
 const decorate = decorator();
 /** The island as it was, while someone looks back. */
 let then: Save | undefined;
+/** A friend's island, while I am there. */
+let away: Away | undefined, cards: Cards | undefined;
+const shownIsland = (): Save => away?.guest?.save ?? then ?? save;
 let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
-  const f = feast(), d = decorate(then ?? save, builder?.dream, !then && f && decorates(save.things) ? f.id : undefined, builder?.on);
+  const guest = away?.guest, f = feast(), d = decorate(shownIsland(), builder?.dream, !then && f && decorates(save.things) && !(guest && f.id === 'birthday') ? f.id : undefined, builder?.on);
   feasting = f && f.id + f.year;
-  if (!trying) return (tried = undefined, d);
+  if (!trying || guest) return (tried = undefined, d);
   return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
 }
 
@@ -244,7 +259,8 @@ function complete(ended: Timer, now: number): void {
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
   if (!late && !save.settings.muted) chime(focus ? 'focus' : 'rest');
-  if (focus) { world?.cheer(); keepsake(late, before.rounds); }
+  // On a friend's island nothing of mine happens. It is there when I am back.
+  if (focus && !away?.guest) { world?.cheer(); keepsake(late, before.rounds); }
   const grew = focus ? closer(before) : '';
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
   const hit = focus ? reached(save.things, daysOf(save.log), ended.minutes, ended.endsAt) : [], goals = hit.map((s) => SPANS[s]);
@@ -267,7 +283,7 @@ function keepsake(late: boolean, was: number): void {
   const u = UNLOCKS.find((x) => x.at > was && x.at <= save.rounds);
   if (!u || late) return;
   setTimeout(() => {
-    if (!world || rooms?.at || document.hidden || past.on || builder?.on || document.body.classList.contains('photo')) return;
+    if (!world || rooms?.at || document.hidden || past.on || builder?.on || away?.guest || document.body.classList.contains('photo')) return;
     const side = Math.min(innerWidth, innerHeight * 0.8), h = side * 1.25;
     album.add(world.snap({ x: (innerWidth - side) / 2, y: Math.max(0, innerHeight * 0.52 - h / 2), width: side, height: h }, 900), u.name, u.id).catch((e: unknown) => console.error(e));
   }, 7000);
@@ -275,10 +291,10 @@ function keepsake(late: boolean, was: number): void {
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
 /** Who lives on the island now, how big the companion has grown, and what it wears. */
 function company(): Company {
-  const s = then ?? save, who = companion(s.pals), b = bond(s), f = then ? undefined : feast(), cap = f && decorates(save.things) ? capOf(f) : undefined;
+  const guest = away?.guest?.save, mine = guest ?? save, s = shownIsland(), who = companion(s.pals), b = bond(s), party = then ? undefined : feast(), f = guest && party?.id === 'birthday' ? undefined : party, cap = f && decorates(save.things) ? capOf(f) : undefined;
   // Neighbours put on the hat of the festival, unless someone chose what they wear. The companion does only on its birthday.
-  const dressed = (k: Species): Outfit => { const on = outfit(save, k); return cap && !on.head && !save.things[`wear:${k}:head`] && (k !== who || f!.id === 'birthday') ? { ...on, head: { id: cap } } : on; };
-  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(s.pals), flies: FLY_IDS.filter((id) => findsOf(save, born()).has(id)) };
+  const dressed = (k: Species): Outfit => { const on = outfit(mine, k); return cap && !on.head && !mine.things[`wear:${k}:head`] && (k !== who || f!.id === 'birthday') ? { ...on, head: { id: cap } } : on; };
+  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(mine.things, who), neighbours: neighbours(s.pals), flies: FLY_IDS.filter((id) => findsOf(save, born()).has(id)) };
 }
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
@@ -322,7 +338,7 @@ const plan = setupPlan({
     commit({ job: id, ...(save.subjects.some((s) => s.id === job.sub && !s.gone) && { subject: job.sub }), timer: going ? t : t.status === 'paused' ? resume(t, now) : start(t, now) });
     if (going) toast(`รอบนี้นับให้ “${job.name}”`);
   },
-  cheer() { world?.cheer(); toast(`ครบทุกงานของวันนี้แล้ว ${nameOfPal(save.pals)}ดีใจด้วย`); },
+  cheer() { if (!away?.guest) world?.cheer(); toast(`ครบทุกงานของวันนี้แล้ว ${nameOfPal(save.pals)}ดีใจด้วย`); },
 });
 
 const paintSounds = setupSounds(() => save.settings, (next) => {
@@ -344,7 +360,7 @@ const paintStats = setupStats(() => save, (span, ago) => {
 const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Focus Island' }));
 const closet = setupCloset(() => save, commit);
 const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
-const post = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
+const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit);
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
@@ -371,9 +387,18 @@ garden = setupGarden({
   save: () => save, commit, decor, live, shop: (at) => shop!.open(at), place: (g) => { rooms!.out(); builder!.open(g); }, start: () => $('go').click(),
   feed: (p: PlantId) => { if (rooms?.at) world?.settle(true); else see(true); world?.treat(`${plant$(p).name}${YUM[Math.floor(Math.random() * YUM.length)]!}`); },
 });
+let sorting = false;
 rooms = setupInside({
   world: () => world, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
   shop: (at) => shop!.open(at), closet: () => closet.open(), garden: (p) => garden!.open(undefined, p), letter: (id) => post.open(id), photo,
+  cards() {
+    const s = social.social;
+    if (!s?.code) return undefined;
+    // The post office shows what has come since, too.
+    if (!sorting && (!social.mail || s.mail > social.mail.filter((m) => !m.opened).length)) { sorting = true; void social.ask('mail').then(() => { setTimeout(() => { sorting = false; }, 5000); }); }
+    return social.mail ?? [];
+  },
+  card: (id) => post.cards(id), write: () => writing.open(),
   arrange: () => { rooms!.out(); builder!.open(); }, place: (g) => { rooms!.out(); builder!.open(g); }, over: () => { rooms!.out(); see(false); },
   shelf: (id) => plan.open('books', id), dress: (book) => { if (book === 'plan') plan.dress(); else diary.open({ dress: true }); }, book: (at) => scrap.open(at), born,
 });
@@ -400,7 +425,7 @@ const paper = setupPaper({ save: () => save, commit, born, town: () => townName(
 const capsule = setupCapsule({ save: () => save, commit });
 const past = setupPast({
   save: () => save, still: () => matchMedia('(prefers-reduced-motion: reduce)').matches, within: (box) => world?.within(box),
-  show(s) { then = s; world?.update(then ?? save, company(), decor()); },
+  show(s) { then = s; world?.update(shownIsland(), company(), decor()); },
   begin() { rooms!.out(); world?.settle(false); }, done() { world?.settle(save.near); document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus({ preventScroll: true }); },
 });
 const paintBag = setupBag([
@@ -416,7 +441,8 @@ const paintBag = setupBag([
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
     { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
-    { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
+    { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) + (social.social?.mail ?? 0) },
+    { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0) },
     { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
   ]],
   ['ความทรงจำ', [
@@ -434,6 +460,30 @@ const paintBag = setupBag([
   ]],
 ]);
 paintGroup = setupGroup(groups, me, name, toast);
+/** Send what is here and fetch what is there. Test mode has nothing to send. */
+const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
+const report = setupReport(social, toast), book = setupGuestbook(social, { tell: toast, report: (ref, words) => report('note', ref, words), changed: (notes) => away?.notes(notes) });
+const writing = setupPostcard(social, { save: () => save, friends: () => social.social?.friends ?? [], sync: matched, tell: toast });
+cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), report: (ref, words) => report('post', ref, words), place: (g) => { away!.home(true); rooms!.out(); builder!.open(g); }, tell: toast, again: () => post.paint() });
+away = setupAway(social, {
+  ready: () => !!world, signedIn,
+  async show(guest) {
+    void guest; world?.update(shownIsland(), company(), decor());
+    // Two frames draw it, and a moment more lets its larger buildings arrive.
+    await Promise.race([new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 420)))), new Promise<void>((r) => setTimeout(r, 2500))]);
+  },
+  settle: (near) => world?.settle(near), within: (b) => world?.within(b),
+  begin() { past.close(); rooms!.out(); hide(); }, done() { world?.settle(save.near); paint(); $('go').focus({ preventScroll: true }); },
+  book: (isle) => book.open(isle), write: (to) => writing.open(to), report: (isle) => report('isle', isle.who.id, isle.town), tell: toast,
+  add(code) { away!.home(true); friends.invite(code); },
+});
+const friends = setupFriends(social, {
+  signedIn, alone: debug, species: () => companion(save.pals), login: () => $('me').showPopover(), visit: (to) => { void away!.go(to); }, write: (to) => writing.open(to), book: () => book.open(),
+  report: (kind, who) => report(kind, who.id, who.name), tell: toast,
+});
+paintFriends = () => { friends.paint(); post.paint(); writing.paint(); away!.paint(); rooms?.paint(); paintBag(); };
+// Friends and groups are two pages of the same book.
+document.addEventListener('click', (e) => { const to = (e.target as Element).closest<HTMLElement>('[data-swap]')?.dataset.swap; if (!to || $(to).matches(':popover-open')) return; const box = $(to), from = (e.target as Element).closest<HTMLElement>('.sheet')!; box.classList.add('swapped'); from.classList.add('swapped'); from.hidePopover(); box.showPopover(); box.querySelector<HTMLElement>(`[data-swap="${to}"]`)?.focus({ preventScroll: true }); setTimeout(() => { box.classList.remove('swapped'); from.classList.remove('swapped'); }, 60); });
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 // A finger counts as a tap only once it lifts.
@@ -502,6 +552,8 @@ const HELLO: Record<Species, readonly string[]> = {
 };
 /** What an animal says: the companion something about right now, the others something of their own. */
 function talk(who: Species): string {
+  const guest = away?.guest;
+  if (guest) { const { isle, save: theirs } = guest, all = who === isle.who.species ? [`ยินดีต้อนรับสู่${isle.town || `เกาะของ ${isle.who.name}`}`, `เราชื่อ${nameOfPal(theirs.pals)} ดูแลเกาะนี้อยู่`, 'เดินดูได้ตามสบายเลยนะ', isle.friend ? 'เขียนอะไรไว้ในสมุดเยี่ยมด้วยสิ' : 'แวะมาอีกนะ'] : HELLO[who]; return all[(said = said + 1) % all.length]!; }
   if (who !== companion(save.pals)) { const h = HELLO[who]; return h[(said = said + 1) % h.length]!; }
   const { timer, log, things, pals } = save, now = Date.now(), all = lines({
     timer, phase: timer.phase, minutes: timer.up ? Math.floor(passed(timer, now) / 60_000) : Math.ceil(left(timer, now) / 60_000),
@@ -511,8 +563,8 @@ function talk(who: Species): string {
 }
 let said = -1;
 /** What the companion says after being stroked. */
-const purr = (): string => { const all = PURRS[temperOf(save.things, companion(save.pals))]; return all[(said = said + 1) % all.length]!; };
-const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(save.pals) : p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
+const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; return all[(said = said + 1) % all.length]!; };
+const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
 const paintPlaces = setupPlaces(() => save, (p) => { rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
 
 /** Two views are kept: close to the companion, or the whole island. */
@@ -534,18 +586,18 @@ function welcome(): void {
 }
 
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
-const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
+const growth = (): number => (away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : import('./world/world'))).then(async ({ createWorld }) => {
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     growth, hour, air, talk, purr, visited: tell, 
     // A window opened while the finger is still going up would close again at once.
-    tend: (id) => { setTimeout(() => garden!.tend(id)); },
-    beds: () => (builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
-    mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
+    tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
+    beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
+    mood: () => { const f = away?.guest && away.friend(); return away?.guest ? (f && readingNow(f, Date.now()) ? 'focus' : 'rest') : save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'; },
     // The camera is on its way to the building. Whoever does something else meanwhile stays outside.
-    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone')) void rooms!.go(door); }, 620); },
+    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone, .away')) void rooms!.go(door); }, 620); },
     spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
