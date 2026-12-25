@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { bindings } from 'cf/config';
 import { createTestServer } from '@cloudflare/test-server';
+import economy from '../src/economy.json';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
 /* Runs the finished build (npm run build first) with its own empty database and a stand-in for Google's keys. */
@@ -375,4 +376,89 @@ describe('reading together', () => {
     const tries = await Promise.all(Array.from({ length: 70 }, () => call('POST', '/groups/look', { code: 'AAAAAAAA' })));
     expect(tries.some((r) => r.status === 429)).toBe(true);
   });
+});
+
+const run = async (sql: string): Promise<unknown> => ((await server.getWorker().getEnv()) as { DB: { exec(q: string): Promise<unknown> } }).DB.exec(sql);
+
+describe('the office', () => {
+  /** Someone who may work there. The first owner is always made by hand in the database. */
+  async function staff(sub: string, role: string): Promise<{ cookie: string; user: Body }> {
+    const a = await signIn({ sub, given_name: `คน${sub}` });
+    await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return a;
+  }
+  const notice = { id: 'aaaa', from: '2026-12-01', to: '2027-12-01', title: 'สวัสดี', body: 'จากศาลากลาง' };
+  const file = economy.prices.tub;
+
+  test('is closed to everybody else, whatever they ask', async () => {
+    const guest = await signIn();
+    for (const [method, path] of [['GET', '/office'], ['GET', '/office/people'], ['PUT', '/office/site'], ['POST', '/office/person'], ['POST', '/office/fixed']] as const) {
+      expect([path, (await call(method, path)).status]).toEqual([path, 401]);
+      expect([path, (await call(method, path, { rev: 0, site: {}, id: guest.user.id, do: 'role', role: 'owner' }, guest.cookie)).status]).toEqual([path, 403]);
+    }
+    expect((await call('GET', '/me', undefined, guest.cookie)).body.user.role).toBeUndefined();
+  });
+  test('an editor changes the site but not people', async () => {
+    const ed = await staff('7', 'editor');
+    expect((await call('GET', '/office', undefined, ed.cookie)).body).toMatchObject({ me: { role: 'editor' }, rev: 0, numbers: { people: { every: 1, fresh: 1 } }, faults: [], book: [] });
+    expect((await call('PUT', '/office/site', { rev: 0, site: { notices: [notice] } }, ed.cookie)).body).toMatchObject({ rev: 1, site: { notices: [notice] } });
+    expect((await call('GET', '/site')).body).toMatchObject({ notices: [notice], off: [] });
+    expect((await call('GET', '/office/people', undefined, ed.cookie)).status).toBe(403);
+    expect((await call('POST', '/office/person', { id: ed.user.id, do: 'role', role: 'owner' }, ed.cookie)).status).toBe(403);
+  });
+  test('nobody saves over what they have not seen, and the book has only what was saved', async () => {
+    const a = await staff('7', 'owner'), put = (rev: number, title: string) => call('PUT', '/office/site', { rev, site: { notices: [{ ...notice, title }] } }, a.cookie);
+    const both = await Promise.all([put(0, 'หนึ่ง'), put(0, 'สอง')]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await put(0, 'สาม')).status).toBe(409); expect((await put(1, 'สี่')).status).toBe(200);
+    const again = await call('GET', '/office', undefined, a.cookie);
+    expect(again.body.rev).toBe(2); expect(again.body.book.map((b: Body) => [b.what, b.name, b.detail[0][1]])).toEqual([['site', 'คน7', 'สี่'], ['site', 'คน7', both[0]!.status === 200 ? 'หนึ่ง' : 'สอง']]);
+    // The same again is no change, and nothing to write down.
+    expect((await put(2, 'สี่')).body.rev).toBe(2); expect((await call('GET', '/office', undefined, a.cookie)).body.book).toHaveLength(2);
+  });
+  test('a price holds in the shop, and the one before it for a while', async () => {
+    const a = await staff('7', 'owner'), buy = (id: string, p: number) => [`buy:${id}`, { g: 'tub', p }, Date.now()];
+    await call('PUT', '/office/site', { rev: 0, site: { prices: { tub: file + 40 } } }, a.cookie);
+    const r = await call('POST', '/sync', { rounds: Array.from({ length: 40 }, (_, i) => round(i * 2, 25)), things: [buy('one', file + 40), buy('two', file), buy('three', 1)], cursor: 0, seen: 0 }, a.cookie);
+    expect(r.body.refused).toEqual(['buy:three']);
+  });
+  test('an owner looks after people, and never locks themself out', async () => {
+    const a = await staff('7', 'owner'), b = await signIn({ sub: '8', given_name: 'ปลา%' });
+    await call('POST', '/sync', { rounds: [round(0), round(2, 50)], cursor: 0 }, b.cookie); await call('POST', '/share', { on: true }, b.cookie);
+    const find = async (q: string): Promise<Body[]> => (await call('GET', `/office/people?q=${encodeURIComponent(q)}`, undefined, a.cookie)).body.people;
+    expect(await find('ปลา')).toMatchObject([{ id: b.user.id, name: 'ปลา%', rounds: 2, min: 75, shared: 1, open: 1, role: '' }]);
+    expect(await find('%')).toHaveLength(1); expect(await find('')).toHaveLength(2);
+    const act = (id: string, what: Record<string, unknown>) => call('POST', '/office/person', { id, ...what }, a.cookie);
+    expect((await act(b.user.id, { do: 'unshare' })).status).toBe(200); expect(await find('ปลา')).toMatchObject([{ shared: 0 }]);
+    expect((await act(b.user.id, { do: 'role', role: 'editor' })).status).toBe(200); expect((await call('GET', '/me', undefined, b.cookie)).body.user.role).toBe('editor');
+    expect((await act(b.user.id, { do: 'signout' })).status).toBe(200); expect((await call('GET', '/me', undefined, b.cookie)).body.user).toBeNull();
+    expect((await act(a.user.id, { do: 'role', role: '' })).status).toBe(409); expect((await act('nobody', { do: 'signout' })).status).toBe(404); expect((await act(b.user.id, { do: 'role', role: 'king' })).status).toBe(400);
+    expect((await call('GET', '/office', undefined, a.cookie)).body.book.map((x: Body) => x.what)).toEqual(['signout', 'role', 'unshare']);
+  });
+  test('a part can be closed, and opened again', async () => {
+    const a = await staff('7', 'owner'), off = (rev: number, list: string[]) => call('PUT', '/office/site', { rev, site: { off: list } }, a.cookie);
+    const { slug } = (await call('POST', '/share', { on: true }, a.cookie)).body.user as Body, card = async () => { const r = await fetch(new URL(`/c/${slug}`, base)); return [r.status, (await r.text()).includes('>"shut"<')]; };
+    expect(await card()).toEqual([200, false]);
+    await off(0, ['login', 'groups', 'cards']);
+    expect((await call('POST', '/login', { credential: await token({ sub: '9' }) })).status).toBe(503); expect((await call('GET', '/me')).body.google).toBe('');
+    // Whoever is in stays in, so the office can open it again.
+    expect((await call('GET', '/me', undefined, a.cookie)).body.google).toBe(CLIENT);
+    expect((await call('POST', '/groups/now', {})).body).toEqual({ error: 'closed' }); expect(await card()).toEqual([503, true]);
+    await off(1, []); expect((await call('POST', '/login', { credential: await token({ sub: '9' }) })).status).toBe(200); expect(await card()).toEqual([200, false]);
+  });
+});
+
+describe('errors from pages', () => {
+  const tell = (body: unknown, ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.2 Mobile/15E148 Safari/604.1') => call('POST', '/fault', body, undefined, { 'User-Agent': ua });
+  test('the same one counts up, and only the kind of browser is kept', async () => {
+    const a = await signIn(); await run("UPDATE users SET role = 'editor'");
+    const one = { text: 'TypeError: x is not a function', place: 'index-a.js:1:2' };
+    expect([(await tell(one)).status, (await tell(one)).status, (await tell(one, 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36')).status, (await tell({ text: '' })).status]).toEqual([200, 200, 200, 400]);
+    const { faults } = (await call('GET', '/office', undefined, a.cookie)).body as { faults: Body[] };
+    expect(faults.map((f) => [f.browser, f.count]).sort()).toEqual([['Android 16 · Chrome 143', 1], ['iPhone 19.2 · Safari 19', 2]]);
+    expect(Object.keys(faults[0]!).sort()).toEqual(['browser', 'count', 'first', 'id', 'last', 'place', 'text']);
+    expect((await call('POST', '/office/fixed', { id: faults[0]!.id }, a.cookie)).status).toBe(200);
+    expect((await call('GET', '/office', undefined, a.cookie)).body).toMatchObject({ faults: [{ id: faults[1]!.id }], book: [{ what: 'fixed' }] });
+  });
+  test('only from our own pages', async () => { expect((await call('POST', '/fault', { text: 'x' }, undefined, { Origin: 'https://evil.example' })).status).toBe(403); });
 });

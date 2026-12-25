@@ -4,7 +4,11 @@ import '@fontsource/mitr/latin-400.css';
 import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
 import { awake } from './awake';
+import { wordsOf } from './bulletin';
 import { chime, unlock } from './chime';
+import { broke, watchFaults } from './faults';
+import { refresh } from './live';
+import { live as shown, posted } from './site';
 import { speak, stranger } from './tongue';
 import { pulse } from './pulse';
 import { hear, playing } from './sound';
@@ -83,7 +87,7 @@ import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
 import { THEMES, type ThemeId } from './theme';
-import { put } from './things';
+import { get, put } from './things';
 import { daysIn, goalOf, reached, SPANS } from './goals';
 import { bedsOf, type Live } from './garden';
 import { nudge } from './nudge';
@@ -98,6 +102,7 @@ import { PLACES, type Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
+watchFaults();
 if (debug) travel();
 const opening = adopt(load(), uid(), Date.now());
 store(opening);
@@ -472,6 +477,7 @@ function wake(): void {
   if (timer !== save.timer) commit({ timer });
   paintSky();
   tick();
+  void refresh(paint);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
@@ -480,6 +486,7 @@ wake();
 if (!debug) setAside(Date.now());
 if (!debug && save.rounds) holdOn();
 offline();
+void refresh(paint);
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -506,11 +513,14 @@ function see(near: boolean): void { commit({ near }); world?.settle(near); }
 $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near); };
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
-/** Says once that a festival has begun. Never during a round, and not to someone who has just arrived. */
+/** Says once what the office announced, or that a festival has begun. Never during a round. */
 function welcome(): void {
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
+  if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
+  const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
+  if (news && get(save.things, 'note:seen') !== news.id) { const { title, body } = wordsOf(news); commit({ things: put(save.things, 'note:seen', news.id, Date.now()) }); toast(`${title} · ${body}`, undefined, 10_000); return; }
   const f = feast();
-  if (!f || !save.rounds || save.timer.status !== 'idle' || greeted(save.things, f) || document.querySelector(':popover-open')) return;
+  if (!f || !save.rounds || greeted(save.things, f)) return;
   commit({ things: greet(save.things, f, Date.now()) });
   const first = path(f, save).gifts.find((g) => g.at === undefined), { name, say } = FESTIVALS[f.id];
   toast(`${name}มาถึงแล้ว · ${say}`, first && { label: 'ดูของขวัญ', run: () => $('feast').showPopover() });
@@ -539,7 +549,7 @@ import('./world/world').then(async ({ createWorld }) => {
   requestAnimationFrame(() => view.classList.add('on'));
   setTimeout(welcome, 3200);
 }).catch((e: unknown) => {
-  console.error(e);
+  console.error(e); broke(e);
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // The song gets ready once the island is there, and starts with the first tap, or at once where the browser lets it.

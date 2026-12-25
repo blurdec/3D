@@ -6,7 +6,7 @@ import { back, dayKey, daysOf } from './stats';
 import { left } from './timer';
 
 const HOME = `${KEY}:groups`, OPEN = 20_000, SHUT = 180_000;
-export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'server';
+export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'closed' | 'server';
 type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer';
 
 /** What the others may know: what I am doing, and the minutes of the last seven days. Never the subject or the task. */
@@ -43,14 +43,14 @@ export function together(current: () => Save, who: () => { name: string; species
     const r = await fetch(`/api/groups/${path}`, { method: path === 'edit' ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   }
-  const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down'] as const).find((w) => w === why) ?? 'server';
+  const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down', 'closed'] as const).find((w) => w === why) ?? 'server';
 
   async function act(what: Call, body: Record<string, unknown> = {}): Promise<Trouble> {
     const mine = ++turn, said = telling(current(), Date.now()), words = worded(said);
     asked = Date.now();
     try {
       const r = await call(what, { ...said, who: who(), ...body });
-      if (r.status !== 200) { if (what === 'now') { trouble = 'server'; changed(); } return problem(r.body.error); }
+      if (r.status !== 200) { if (what === 'now') { trouble = r.body.error === 'closed' ? 'closed' : 'server'; changed(); } return problem(r.body.error); }
       // A slower answer to an older question must not undo a newer one.
       if (mine === turn) { room = r.body.room as Room; if (what === 'now' || what === 'new' || what === 'join') told = words; }
       trouble = '';

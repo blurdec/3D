@@ -6,7 +6,7 @@ import { dataTexts, isThai, pageTexts, said } from '../i18n/thai';
 const read = (path: string): string => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const files = (dir: string): string[] => readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(`${dir}/${f.name}`) : `${dir}/${f.name}`));
 const texts = new Set([
-  ...files('src').filter((f) => f.endsWith('.ts') && f !== 'src/tongue.ts').flatMap((f) => said(read(f), f).keys),
+  ...files('src').filter((f) => f.endsWith('.ts') && f !== 'src/tongue.ts' && f !== 'src/office.ts').flatMap((f) => said(read(f), f).keys),
   ...files('src').filter((f) => f.endsWith('.json')).flatMap((f) => dataTexts(JSON.parse(read(f)))),
   ...pageTexts(read('index.html')), ...pageTexts(read('card.html')),
 ]);

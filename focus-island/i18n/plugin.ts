@@ -11,7 +11,7 @@ const list = (): string => `self.EN=${JSON.stringify(JSON.parse(readFileSync(at(
 /** Runs in the head. The list has to be there before the app, and only document.write makes the page wait for it. */
 const ask = (src: string): string => `(function(l,q){try{q=new URLSearchParams(location.search).get('lang');if(q==='en'||q==='th')localStorage.setItem('focus-island-lang',q);l=q||localStorage.getItem('focus-island-lang')}catch(e){}if(l==='en')document.write('<script src="${src}"><\\/script>')})()`;
 
-/** Has the Thai in the code said in the language of the page. `everywhere` is for tests, which have no client. */
+/** Has the Thai in the code said in the language of the page, but for the office, which is Thai only. `everywhere` is for tests, which have no client. */
 export function tongues(everywhere = false): Plugin {
   let name = '/en.js';
   return {
@@ -22,11 +22,11 @@ export function tongues(everywhere = false): Plugin {
     configureServer(s) { s.middlewares.use('/en.js', (_, res) => { res.setHeader('content-type', 'text/javascript'); res.end(list()); }); },
     transform(code, id) {
       const [file = ''] = id.split('?');
-      if (!file.endsWith('.ts') || !file.includes('/src/') || file.includes('/node_modules/') || file === TONGUE || !(isThai(code) || code.includes('th-TH'))) return;
+      if (!file.endsWith('.ts') || !file.includes('/src/') || file.includes('/node_modules/') || file === TONGUE || file.endsWith('/src/office.ts') || !(isThai(code) || code.includes('th-TH'))) return;
       const out = said(code, file); if (!out.keys.length) return;
       return { code: `import { __say } from ${JSON.stringify(TONGUE)}; ${out.code}`, map: null };
     },
-    transformIndexHtml: { order: 'post', handler: (_, { path }) => (path.includes('privacy') ? undefined : [
+    transformIndexHtml: { order: 'post', handler: (_, { path }) => (/privacy|office/.test(path) ? undefined : [
       { tag: 'script', children: ask(name), injectTo: 'head-prepend' },
       { tag: 'script', children: 'self.enPage&&enPage()', injectTo: 'body' },
     ]) },

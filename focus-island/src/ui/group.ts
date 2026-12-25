@@ -6,7 +6,7 @@ import { $, esc, icon, say } from './dom';
 import { BACKS, PHOTOS } from './portraits';
 
 type View = 'room' | 'rank' | 'days' | 'edit' | 'new';
-const SAYS: Record<Trouble, string> = { '': '', offline: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง', code: 'ไม่พบกลุ่มนี้ เช็กรหัสอีกครั้ง หรือขอรหัสใหม่จากเพื่อน', full: `กลุ่มนี้เต็มแล้ว รับได้ ${LIMITS.mates} คน`, groups: `อยู่ได้ครั้งละ ${LIMITS.groups} กลุ่ม ออกจากกลุ่มเก่าก่อนได้`, 'slow down': 'ลองบ่อยไป รอ 1 นาทีแล้วลองใหม่', server: 'ระบบกลุ่มขัดข้อง ลองใหม่อีกครั้ง' };
+const SAYS: Record<Trouble, string> = { '': '', offline: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง', code: 'ไม่พบกลุ่มนี้ เช็กรหัสอีกครั้ง หรือขอรหัสใหม่จากเพื่อน', full: `กลุ่มนี้เต็มแล้ว รับได้ ${LIMITS.mates} คน`, groups: `อยู่ได้ครั้งละ ${LIMITS.groups} กลุ่ม ออกจากกลุ่มเก่าก่อนได้`, 'slow down': 'ลองบ่อยไป รอ 1 นาทีแล้วลองใหม่', closed: 'กลุ่มปิดปรับปรุงชั่วคราว รอบที่โฟกัสยังนับให้ครบ', server: 'ระบบกลุ่มขัดข้อง ลองใหม่อีกครั้ง' };
 const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' }), hours = (g: number): string => `${g / 60} ชม.`;
 const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
 

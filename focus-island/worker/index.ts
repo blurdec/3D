@@ -4,6 +4,7 @@ import { BUY } from '../src/economy';
 import { fits, LIMIT } from '../src/things';
 import { verify } from './google';
 import { groups } from './groups';
+import { fault, office, open, site, siteOf } from './office';
 import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
@@ -28,10 +29,11 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
 }
 
 /** What the browser is told about its own account. */
-const view = (u: User) => ({ id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug });
+const view = (u: User) => ({ id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug, ...(u.role && { role: u.role }) });
 
 async function login(request: Request, env: Env): Promise<Response> {
   if (!env.GOOGLE_CLIENT_ID) throw new Refused(503, 'closed');
+  await open(env, 'login');
   const who = await verify((await bodyOf(request)).credential, env.GOOGLE_CLIENT_ID, env.GOOGLE_KEYS);
   if (!who) throw new Refused(401, 'token');
   const now = Date.now(), find = env.DB.prepare('SELECT u.* FROM identities i JOIN users u ON u.id = i.user WHERE i.provider = ? AND i.subject = ?').bind('google', who.subject);
@@ -86,7 +88,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
     ON CONFLICT (user, name) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq WHERE excluded.at > things.at`).bind(user.id, JSON.stringify(kept), LIMIT.count));
   // Rounds and goals first: they are what a purchase is paid with.
-  const refused = buys.length ? await settle(db, user.id, buys, work.splice(0)) : [];
+  const refused = buys.length ? await settle(db, user.id, buys, work.splice(0), (await siteOf(env)).site) : [];
   const cursor = whole(b.cursor, 0, Number.MAX_SAFE_INTEGER) ? b.cursor : 0;
   // A page from before there were small things does not ask for them.
   const seen = whole(b.seen, 0, Number.MAX_SAFE_INTEGER) ? b.seen : undefined;
@@ -109,14 +111,22 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
 async function api(request: Request, env: Env, path: string): Promise<Response> {
   const call = `${request.method} ${path}`;
   if (call === 'POST /login') return login(request, env);
+  if (call === 'GET /site') return site(env);
+  if (call === 'POST /fault') return json(await fault(request, env));
   if (call === 'GET /me') {
     // A visitor who is not signed in is no error, so the page can ask this first.
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
-    return json({ google: env.GOOGLE_CLIENT_ID, user: found ? view(found.user) : null }, found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
+    const google = found || !(await siteOf(env)).site.off.includes('login') ? env.GOOGLE_CLIENT_ID : '';
+    return json({ google, user: found ? view(found.user) : null }, found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
   if (path.startsWith('/groups/')) {
+    await open(env, 'groups');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return groups(request, env, call, found?.user);
+  }
+  if (path === '/office' || path.startsWith('/office/')) {
+    const { user, renew } = await userOf(request, env);
+    return json(await office(request, env, call, user), renew ? { headers: { 'Set-Cookie': renew } } : {});
   }
   if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout'].includes(call)) throw new Refused(404, 'path');
   const { user, hash: session, renew } = await userOf(request, env), db = env.DB;
@@ -146,21 +156,21 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
 
 /** A shared card. The page is a file; the person's data is put into it here. */
 async function card(request: Request, env: Env, end: string): Promise<Response> {
-  const u = /^[A-Za-z0-9]{11}$/.test(end) ? await env.DB.prepare('SELECT * FROM users WHERE slug = ?').bind(end).first<User>() : null;
+  const shut = (await siteOf(env)).site.off.includes('cards'), u = !shut && /^[A-Za-z0-9]{11}$/.test(end) ? await env.DB.prepare('SELECT * FROM users WHERE slug = ?').bind(end).first<User>() : null;
   let shown: Shown | null = null;
   if (u) {
     const { results } = await env.DB.prepare('SELECT day, SUM(min) AS min, COUNT(*) AS n FROM rounds WHERE user = ? GROUP BY day').bind(u.id).all<{ day: string; min: number; n: number }>();
     shown = { name: u.name, card: readCard(JSON.parse(u.card)), created: u.created, rounds: Math.max(u.island_rounds, results.reduce((s, r) => s + r.n, 0)), days: Object.fromEntries(results.map((r) => [r.day, [r.min, r.n] as const])) };
   }
-  const page = await env.ASSETS.fetch(new URL('/card', request.url)), title = shown ? `บัตรชาวเกาะของ ${shown.name}` : 'ไม่พบบัตรนี้';
+  const page = await env.ASSETS.fetch(new URL('/card', request.url)), title = shown ? `บัตรชาวเกาะของ ${shown.name}` : shut ? 'บัตรปิดปรับปรุงชั่วคราว' : 'ไม่พบบัตรนี้';
   if (!page.ok) throw new Error(`card page: ${page.status}`);
   const out = new HTMLRewriter()
     .on('title', { element: (e) => { e.setInnerContent(`${title} · Focus Island`); } })
     .on('meta[property="og:title"]', { element: (e) => { e.setAttribute('content', title); } })
     .on('meta[property="og:image"]', { element: (e) => { e.setAttribute('content', new URL(e.getAttribute('content')!, request.url).href); } })
     // "<" is written as an escape, so no name can end the script early.
-    .on('#shown', { element: (e) => { e.setInnerContent(JSON.stringify(shown).replace(/</g, '\\u003c'), { html: true }); } })
-    .transform(new Response(page.body, { status: shown ? 200 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+    .on('#shown', { element: (e) => { e.setInnerContent(JSON.stringify(shut ? 'shut' : shown).replace(/</g, '\\u003c'), { html: true }); } })
+    .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   for (const [k, v] of Object.entries({
     'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

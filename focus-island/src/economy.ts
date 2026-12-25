@@ -5,13 +5,14 @@
  */
 import config from './economy.json';
 import type { GoodId } from './goods';
+import { costs, live, takes, type Site } from './site';
 import type { Things } from './things';
 
 export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>>; /** Stamps that pay: hours read in all, and days with a round, which need not be in a row. */ hours: Readonly<Record<string, number>>; days: Readonly<Record<string, number>> }
 export const RATES: Rates = config.rates;
 const PRICES: Readonly<Record<string, number>> = config.prices;
 /** Nothing when it is not for sale. */
-export const priceOf = (g: GoodId): number | undefined => PRICES[g];
+export const priceOf = (g: GoodId): number | undefined => costs(live.site, g);
 /** Everything that has a price, in the order of the shelves. What has been sold once must keep its line here. */
 export const FOR_SALE = Object.keys(PRICES) as GoodId[];
 
@@ -57,7 +58,7 @@ export const sum = (lines: readonly Line[]): number => lines.reduce((s, l) => s 
 /** A receipt. `p` is what was paid, so an old purchase keeps its price. */
 export interface Bought { g: GoodId; p: number }
 export const readBought = (v: unknown): Bought | undefined => { const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return typeof b.g === 'string' && Object.hasOwn(PRICES, b.g) && typeof b.p === 'number' && Number.isInteger(b.p) && b.p >= 0 ? { g: b.g as GoodId, p: b.p } : undefined; };
-/** A receipt the server can take now: a thing that is for sale, at today's price. */
-export const fair = (v: unknown): Bought | undefined => { const b = readBought(v); return b && priceOf(b.g) === b.p && Object.keys(v as object).length === 2 ? b : undefined; };
+/** A receipt the server can take now: a thing that is for sale, at the price it has there. */
+export const fair = (v: unknown, site: Site = live.site, now = Date.now()): Bought | undefined => { const b = readBought(v); return b && takes(site, b.g, b.p, now) && Object.keys(v as object).length === 2 ? b : undefined; };
 export const BUY = 'buy:', WON = 'won:';
 export const receipts = (all: Things): (Bought & { id: string; at: number })[] => Object.entries(all).flatMap(([k, x]) => { const b = k.startsWith(BUY) ? readBought(x.v) : undefined; return b ? [{ ...b, id: k.slice(BUY.length), at: x.t }] : []; });

@@ -7,10 +7,11 @@
 import { lastTime } from './temper';
 import config from './seasons.json';
 import { isCloth, type ClothId } from './clothes';
-import { good$, isGood, type GoodId } from './goods';
+import { good$, isGood, stands, type GoodId } from './goods';
 import type { Save } from './save';
 import { get, put, under, type Things } from './things';
-import { inTongue } from './tongue';
+import type { Site } from './site';
+import { english, inTongue } from './tongue';
 import type { Odds } from './weather';
 
 export interface Festival {
@@ -24,8 +25,19 @@ export interface Festival {
   weather?: Odds;
 }
 export type FestId = keyof typeof config.festivals;
-export const FESTIVALS = inTongue(config.festivals) as unknown as Readonly<Record<FestId, Festival>>;
-export const FEST_IDS = Object.keys(FESTIVALS) as FestId[];
+const FILE = inTongue(config.festivals) as unknown as Readonly<Record<FestId, Festival>>;
+/** The ones in the file, as the office left them, and after them the ones the office made. */
+export const FESTIVALS: Record<FestId, Festival> = { ...FILE };
+export const FEST_IDS = Object.keys(FILE) as FestId[];
+/** Takes over what the office changed. One it made and took away again stays until the page is opened anew, but is off. */
+export function tune({ moved, made }: Site): void {
+  for (const id of FEST_IDS) FESTIVALS[id] = FILE[id] ? { ...FILE[id], ...moved[id], ...(FILE[id].dates && { dates: { ...FILE[id].dates, ...moved[id]?.dates } }) } : { ...FESTIVALS[id], on: false };
+  for (const m of made) {
+    const id = m.id as FestId, { title: name, body: say } = (english && m.en) || m, like = Object.values(FILE).find((f) => m.falls && f.falls === m.falls);
+    FESTIVALS[id] = { on: m.on, dates: { [m.from.slice(0, 4)]: [m.from.slice(5), m.to.slice(5)] }, name, say, gifts: m.gifts as GoodId[], hat: m.hat as ClothId, show: (m.gifts as GoodId[]).filter(stands).slice(0, 4), ...(like && { falls: like.falls!, tones: like.tones! }) };
+    if (!FEST_IDS.includes(id)) FEST_IDS.push(id);
+  }
+}
 /** One festival in one year. `to` is the midnight after its last day. */
 export interface Fest { id: FestId; year: number; from: number; to: number }
 

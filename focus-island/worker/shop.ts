@@ -1,13 +1,14 @@
 /* Purchases. The browser only asks; whether there are enough shells is worked out here from the rounds this account holds. */
 import { BUY, fair, income, sum, WON } from '../src/economy';
+import type { Site } from '../src/site';
 import { LIMIT } from '../src/things';
 
 /**
  * Take what can be paid for, after doing `before`. Gives back the names of the rest. Two devices that spend the
  * same shells at the same moment cannot both succeed: what was spent is added up inside the statement that writes.
  */
-export async function settle(db: D1Database, user: string, buys: readonly (readonly [name: string, value: string, at: number])[], before: D1PreparedStatement[]): Promise<string[]> {
-  const good = buys.flatMap(([name, value, at]) => { const b = fair(JSON.parse(value)); return b ? [[name, value, at, b.p] as const] : []; });
+export async function settle(db: D1Database, user: string, buys: readonly (readonly [name: string, value: string, at: number])[], before: D1PreparedStatement[], site: Site): Promise<string[]> {
+  const good = buys.flatMap(([name, value, at]) => { const b = fair(JSON.parse(value), site); return b ? [[name, value, at, b.p] as const] : []; });
   const [rounds, won] = (await db.batch([...before,
     db.prepare('SELECT at, day, min, vague FROM rounds WHERE user = ? ORDER BY at').bind(user),
     db.prepare('SELECT name, value FROM things WHERE user = ? AND name >= ? AND name < ?').bind(user, WON, `${WON}~`),

@@ -2008,5 +2008,8 @@
  "วันนี้ {0}##day": "Today, {0}",
  "{0} นาที##short": "{0} min",
  "บันทึก##note": "Notes",
- "ถ่ายรูป##bag": "Camera"
+ "ถ่ายรูป##bag": "Camera",
+ "กลุ่มปิดปรับปรุงชั่วคราว รอบที่โฟกัสยังนับให้ครบ": "Groups are closed for a little while. Your rounds still count.",
+ "ไปหลังบ้าน": "Go to the office",
+ "บัตรปิดปรับปรุงชั่วคราว ลิงก์นี้ใช้ได้อีกเมื่อเปิดใหม่": "Cards are closed for a little while. This link will work again later."
 }
