@@ -1,0 +1,6 @@
+{
+  "about": "What the town hall announces. `from` and `to` are days, the last one included. Newest first.",
+  "notices": [
+    { "from": "2026-12-25", "to": "2027-01-31", "title": "มีอะไรอยู่ในหมอก", "body": "ชาวประมงเห็นแสงสีเหลืองกลางทะเล ลองดูในแผนที่" }
+  ]
+}

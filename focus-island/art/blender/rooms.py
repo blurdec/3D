@@ -1142,5 +1142,136 @@ def museum():
     return k
 
 
-ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, stationer, bookshop, museum, home)}
+# ---- the island behind the mist
+def secret():
+    """An island shaped like a new moon, around a quiet bay. Level ground is z = 0, the sea lies at -.12."""
+    import finds
+    import nature
+    k = Kit(577)
+    r_, a_ = np.meshgrid(np.concatenate([np.linspace(0, 1.95, 84), [2.0, 2.05]]), np.linspace(0, TAU, 201), indexing='ij')
+    x, y = r_ * np.cos(a_), r_ * np.sin(a_)
+    over = lambda a, b, t: a + (b - a) * t
+    smooth = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+    way = np.cos(a_ - math.radians(150))
+    wide = .3 + .5 * (.5 + .5 * way) + .022 * np.sin(a_ * 7) + .015 * np.sin(a_ * 11 + 1)
+    land = 1 - np.abs(r_ - 1.2) / wide
+    # Open towards you, where the boat comes in.
+    land = land * smooth((np.abs((a_ - math.radians(-38) + PI) % TAU - PI) - .34) / .5) - .001
+    h = -.2 + .2 * smooth(land * 2.4)
+    hill = np.exp(-(((x + 1.12) / .56) ** 2 + ((y - 1.02) / .52) ** 2) * 1.25)
+    pool = np.hypot(x + .82, (y - .16) * 1.08)
+    h = np.where(land > 0, h + .92 * hill * smooth(land * 3), h)
+    h = np.where(pool < .44, np.minimum(h, -.1 + .1 * smooth((pool - .3) / .14)), h)
+    sea = h < -.118
+    deep = smooth((-.118 - h) / .08)
+    foam = np.exp(-(((h + .13) / .013) ** 2))
+    c = over(rgb('#f6dfb4'), rgb('#b9df95'), smooth((land - .52) / .2)[..., None])
+    c = over(c, rgb('#96cf8d'), smooth((h - .14) / .5)[..., None])
+    c = np.where((pool < .43)[..., None], rgb('#fbe3c0'), c)
+    water = over(rgb('#b9ecec'), rgb('#79c4e4'), deep[..., None])
+    water = over(water, rgb('#ffffff'), (.85 * foam)[..., None])
+    c = np.where(sea[..., None], water, c)
+    z = np.where(sea, -.12, h)
+    edge = smooth((r_ - 1.93) / .12)
+    z = z - .1 * edge ** 2
+    v = np.stack([x, y, z], -1)
+    n = unit(np.cross(np.gradient(v, axis=0), np.gradient(v, axis=1)) + A(0, 0, 1e-9))
+    n = np.where((r_ < 1e-6)[..., None], A(0, 0, 1), n)
+    rows, m = v.shape[:2]
+    i, j = np.meshgrid(np.arange(rows - 1), np.arange(m - 1), indexing='ij')
+    i = (i * m + j).ravel()
+    f = np.concatenate([np.stack([i, i + m, i + m + 1], 1), np.stack([i, i + m + 1, i + 1], 1)])
+    k.put(v.reshape(-1, 3), f, n.reshape(-1, 3), c.reshape(-1, 3), gloss=np.where(sea, .55, 0).ravel())
+    k.turned(0, 0, 0, [(0, -.42), (1.5, -.42), (1.86, -.38), (2.03, -.3), (2.05, -.22)], '#79c4e4', 64, gloss=.4)
+    # Tiny lights in the bay.
+    for q in range(26):
+        t, e = q * 2.4, .1 + .95 * math.sqrt(q / 26)
+        px, py = .42 + math.cos(t) * e * .7, -.36 + math.sin(t) * e * .6
+        if np.hypot(px, py) < 1.5:
+            k.ball(px, py, -.112, (.02 + .008 * (q % 3),) * 2 + (.008,), ('#d9fff4', '#fff3c4', '#e7dcff')[q % 3], 7, glow=1.)
+    # A warm spring under the hill, with a small fall running into it.
+    k.turned(-.82, .16, -.06, [(.4, 0), (.39, .012), (.2, .014), (0, .014)], '#a5e8df', 34, gloss=.7)
+    for q in range(3):
+        t = np.linspace(0, TAU, 25)
+        k.rod(np.stack([-.82 + np.cos(t) * (.1 + .09 * q), .28 + np.sin(t) * (.05 + .055 * q), 0 * t - .046], 1), .006, '#e9fffa', 5, 0)
+    for q in range(17):
+        t = q * TAU / 17
+        s = .075 + .03 * ((q * 7) % 4) / 3
+        px, py = -.82 + math.cos(t) * .46, .16 + math.sin(t) * .43
+        k.ball(px, py, .0 + .012 * (q % 2) + (.05 if py > .4 else 0), (s * 1.15, s, s * .8), ('#e9e0ee', '#d8d0e4', '#f3e9e4')[q % 3], 10)
+    w = np.linspace(0, 1, 15)
+    p = np.stack([-.98 + .1 * w, .86 - .34 * w ** .8, .68 - .72 * w ** 1.7], 1)
+    side = A(1, .32, 0) / math.hypot(1, .32)
+    for u, tone, r in ((0, '#c4f1ee', .062), (.6, '#ffffff', .03), (-.6, '#e9fffa', .034), (.2, '#a5e3e6', .034)):
+        k.rod(p + side * u * .085 + A(.0, -.012 * abs(u), .01), r, tone, 9, 2, gloss=.6)
+    for q in range(6):
+        k.ball(-.88 + .075 * (q - 2.5), .5 + .018 * (q % 2), -.03, (.05, .045, .035), '#ffffff', 8)
+    for px, py, pz, s in ((-1.13, .84, .6, .13), (-.82, .82, .56, .12), (-1.17, .62, .28, .12), (-.72, .66, .22, .1)):
+        k.ball(px, py, pz, (s * 1.1, s, s * .85), '#ded6e8', 11)
+    # The moon came down to rest on the hill.
+    with k.at(-1.2, 1.1, .83, -.5):
+        k.ball(0, 0, .06, (.28, .19, .1), WHITE, 14).ball(-.22, .02, .04, (.14, .12, .08), WHITE, 11).ball(.22, -.02, .05, (.15, .12, .09), WHITE, 11)
+        t = np.linspace(-2.35, .95, 27)
+        q = np.linspace(0, 1, 27)
+        k.rod(np.stack([.06 + np.cos(t) * .34, 0 * t, .53 + np.sin(t) * .34], 1), .012 + .098 * np.sin(q * PI) ** .8, '#ffe39a', 14, 2, glow=.85)
+        k.plate(finds.shape([(math.cos(i * PI / 5 + PI / 2) * (.1 if i % 2 == 0 else .05), .61 + math.sin(i * PI / 5 + PI / 2) * (.1 if i % 2 == 0 else .05)) for i in range(10)], 3), .04, '#fff0b8', .012, glow=.9)
+    # Somebody's house, in a shell that was once a sea snail's.
+    with k.at(.42, 1.3, -.02, -.3, 1.0):
+        n_ = 150
+        t = np.linspace(0, 1, n_)
+        a = t * 5 * TAU + 1.0
+        big = .4 * (1 - t) ** .9 + .012
+        path = np.stack([np.cos(a) * big * .62, np.sin(a) * big * .62, .27 + .98 * (1 - (1 - t) ** 1.2)], 1)
+        c1, c2 = rgb('#f9b9c4'), rgb('#fff3e8')
+        with k.at(0, 0, 0, lean=.1):
+            finds.snake(k, path, big * .72 + .008, lambda e: mix(c1, c2, .5 + .5 * math.sin(e * 5 * TAU * 2)), 16, gloss=.25)
+            k.ball(0, 0, .26, (.5, .5, .3), '#fff0e2', 24)
+            k.ball(*path[-1], .05, BUTTER, 12, glow=.7).ball(*path[0], .3, '#fbd2d6', 18)
+        with k.at(0, -.44, 0, tip=-.08):
+            k.door(0, .27, .42, '#a88ad8', WHITE)
+        for g in (1, -1):
+            with k.at(g * .37, -.4, .33, g * .74, tip=-.12):
+                t = np.linspace(0, TAU, 21)
+                k.ball(0, .0, 0, (.085, .03, .085), '#ffe7a8', 14, glow=.45).rod(np.stack([np.cos(t) * .088, 0 * t - .02, np.sin(t) * .088], 1), .017, WHITE, 7, 0).rod([(-.08, -.03, 0), (.08, -.03, 0)], .008, WHITE, 5, 0).rod([(0, -.03, -.08), (0, -.03, .08)], .008, WHITE, 5, 0)
+        for q in range(4):
+            k.ball(.02 * (q % 2), -.62 - .17 * q, .012, (.12 - .008 * q, .075, .018), ('#fbe3d8', '#e9e0f6')[q % 2], 11)
+    # Mushrooms that shine, crystals, a leaning palm with a hammock, and a chest.
+    into(k, goods.glowcaps, -1.42, .1, 0, .3, .86, '#cdb9f6')
+    into(k, goods.glowcaps, 1.28, .92, -.01, -.6, .52, '#f9b3c6')
+    for px, py, tall, t, tone in ((-.5, 1.42, .52, .16, '#cbb8f6'), (-.36, 1.52, .38, .34, '#a9dcf2'), (-.62, 1.54, .4, -.24, '#f7bfd6'), (-.44, 1.32, .24, .5, '#e3d8ff')):
+        with k.at(px, py, -.03, .4, lean=t):
+            k.turned(0, 0, 0, [(.058, 0), (.078, .1), (.074, tall * .78), (.0, tall)], tone, 6, gloss=.75, glow=.32)
+    into(k, nature.palm, -1.66, -.42, 0, -.75, .92, '#9ed38c')
+    into(k, goods.hammock, 1.2, .42, -.01, 2.0, .62, '#f7c3a8')
+    with k.at(-.1, -1.2, -.01, .5, .72):
+        k.box(0, 0, 0, .5, .34, .22, '#c98f63', .03, split=4)
+        for g in (-.19, 0, .19):
+            k.box(g, -.005, -.004, .035, .36, .235, BUTTER, .01, gloss=.45)
+        with k.at(0, .17, .22, tip=-1.05):
+
+            k.box(0, -.17, 0, .5, .34, .1, '#c98f63', .045, split=4)
+            for g in (-.19, 0, .19):
+                k.box(g, -.17, .004, .035, .35, .105, BUTTER, .01, gloss=.45)
+        for q in range(15):
+            k.ball(-.17 + .085 * (q % 5), -.09 + .09 * (q // 5), .225 + .02 * ((q * 3) % 4), .045, ('#fff6ea', '#ffe39a', '#fbd3e0')[q % 3], 10, gloss=.7, glow=.2 * (q % 3 == 1))
+    into(k, goods.rowboat, .5, -.62, -.16, 2.3, .6)
+    # Flowers, small shells and a string of stars between the palm and the shell house.
+    roll = np.random.default_rng(5)
+    for px, py in ((-1.55, .62), (-1.3, -.32), (-1.62, .42), (.02, 1.6), (.96, 1.24), (-.12, 1.02), (-1.36, .4), (.98, .5)):
+        for q in range(3):
+            fx, fy = px + (roll.random() - .5) * .3, py + (roll.random() - .5) * .3
+            k.rod([(fx, fy, -.02), (fx + .01, fy, .1)], .008, '#7fbf77', 5, 0).blooms([(fx + .01, fy, .1)], .042, ((PINK, WHITE, LAV)[q],))
+    for px, py, tone in ((-.98, -1.2, '#fbd3da'), (-.36, -1.36, '#fff3e0'), (1.36, -.34, '#dfd3fa'), (.42, -1.5, '#fde2a6')):
+        k.ball(px, py, -.005, (.05, .04, .022), tone, 9)
+    q = np.linspace(0, 1, 25)
+    a0, a1 = A(-1.32, -.62, 1.52), A(.44, 1.26, 1.29)
+    line = a0 + (a1 - a0) * q[:, None] - A(0, 0, 1) * (.34 * np.sin(q * PI))[:, None]
+    k.rod(line, .0075, WHITE, 5, 1)
+    for e in range(2, 24, 3):
+        with k.at(*(line[e] - A(0, 0, .09)), .75):
+            k.plate(finds.shape([(math.cos(i * PI / 5 + PI / 2) * (.075 if i % 2 == 0 else .036), math.sin(i * PI / 5 + PI / 2) * (.075 if i % 2 == 0 else .036)) for i in range(10)], 3), .025, ('#ffe39a', '#ffc7d5', '#cdbdf6')[(e // 3) % 3], .008, glow=.8)
+    return k
+
+
+ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, stationer, bookshop, museum, secret, home)}
 HOME = {f.__name__: f for f in (home_wall, home_floor)}

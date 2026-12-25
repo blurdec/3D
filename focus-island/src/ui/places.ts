@@ -12,7 +12,7 @@ export function setupPlaces(current: () => Save, go: (place?: Place) => void, na
   for (const b of sides) b.onclick = () => { inside = b.value === 'in'; side(); };
   /** What is missing, in a few words. */
   function doors(): void {
-    rooms.innerHTML = ROOM_PICTURES.map((room) => { const no = shut(current(), { room }); return `<li><button type="button" data-room="${room}"${no && 'togo' in no ? ' disabled' : ''}${no ? ' class="shut"' : ''}>${roomShot(room)}<b>${esc(nameOfRoom(current(), { room }))}</b><small>${!no ? room$(room).say : 'togo' in no ? `อีก ${no.togo} รอบ` : 'มีขายในร้านค้า'}</small></button></li>`; }).join('');
+    rooms.innerHTML = ROOM_PICTURES.map((room) => { const no = shut(current(), { room }); return `<li><button type="button" data-room="${room}"${no && !('good' in no) ? ' disabled' : ''}${no ? ` class="shut${'hours' in no ? ' misty' : ''}"` : ''}>${roomShot(room)}<b>${no && 'hours' in no ? 'มีอะไรอยู่ในหมอก' : esc(nameOfRoom(current(), { room }))}</b><small>${!no ? room$(room).say : 'togo' in no ? `อีก ${no.togo} รอบ` : 'hours' in no ? `โฟกัสรวมอีก ${no.hours} ชั่วโมง` : 'มีขายในร้านค้า'}</small></button></li>`; }).join('');
   }
   rooms.onclick = (e) => { const room = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset.room as Door['room'] | undefined; if (!room) return; box.hidePopover(); if (shut(current(), { room })) sold({ room }); else enter({ room }); };
   const row = (name: string, run: () => void): { button: HTMLButtonElement; end: HTMLElement } => {

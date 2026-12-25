@@ -13,7 +13,7 @@ import type { Save } from './save';
 import { get, put, type Things } from './things';
 import { FULL_TOWN, homeAt, OWN, settled, STAGES, townAt, type Shop } from './world/layout';
 
-interface About { name: string; /** One line about it. */ say: string; /** The timer can run in here. */ focus?: true; /** Rounds it takes, the shop of the village it is in, or the building that is bought. */ by: { at: number } | { shop: Shop } | { good: GoodId }; /** Who likes to work here, best first. */ keepers: readonly Species[] }
+interface About { name: string; /** One line about it. */ say: string; /** The timer can run in here. */ focus?: true; /** Rounds it takes, the shop of the village it is in, or the building that is bought. */ by: { at: number } | { shop: Shop } | { good: GoodId } | { /** Hours of focus in all. */ hours: number }; /** Who likes to work here, best first. */ keepers: readonly Species[] }
 export const ROOMS = {
   home: { name: 'บ้าน', say: 'แต่งห้องได้ตามใจ', focus: true, by: { at: 5 }, keepers: [] },
   lighthouse: { name: 'ประภาคาร', say: 'เห็นเกาะได้ทั้งเกาะ', focus: true, by: { at: 20 }, keepers: ['panda', 'fox'] },
@@ -28,12 +28,13 @@ export const ROOMS = {
   stationer: { name: 'ร้านเครื่องเขียน', say: 'สมุด ปากกา กับสติกเกอร์', focus: true, by: { shop: 'stationer' }, keepers: ['fox', 'rabbit'] },
   bookshop: { name: 'ร้านหนังสือ', say: 'ชั้นหนังสือของคุณอยู่ที่นี่', focus: true, by: { shop: 'bookshop' }, keepers: ['panda', 'bear'] },
   studio: { name: 'สตูดิโอถ่ายรูป', say: 'ฉากพระจันทร์พร้อมถ่าย', by: { good: 'camerahouse' }, keepers: ['fox', 'cat'] },
+  secret: { name: 'เกาะจันทร์เสี้ยว', say: 'มีบ่อน้ำอุ่น เปลญวน และแสงดาว', focus: true, by: { hours: 50 }, keepers: ['cat', 'panda'] },
   museum: { name: 'พิพิธภัณฑ์', say: 'ทุกอย่างที่คุณเคยเจอ', focus: true, by: { good: 'museumhouse' }, keepers: ['dog', 'panda'] },
 } as const satisfies Record<string, About>;
 export type RoomId = keyof typeof ROOMS;
 export const ROOM_IDS = Object.keys(ROOMS) as RoomId[];
 /** In the order of the picture sheet. */
-export const ROOM_PICTURES: readonly RoomId[] = ['home', 'hall', 'cafe', 'library', 'bakery', 'florist', 'boutique', 'furniture', 'post', 'studio', 'lighthouse', 'bookshop', 'stationer', 'museum'];
+export const ROOM_PICTURES: readonly RoomId[] = ['home', 'hall', 'cafe', 'library', 'bakery', 'florist', 'boutique', 'furniture', 'post', 'studio', 'lighthouse', 'bookshop', 'stationer', 'museum', 'secret'];
 export const room$ = (id: RoomId): About => ROOMS[id];
 export const isRoom = (v: unknown): v is RoomId => typeof v === 'string' && Object.hasOwn(ROOMS, v);
 /** A door: a room, and whose home it is. Without anyone it is the companion's. */
@@ -42,10 +43,12 @@ export interface Door { room: RoomId; who?: Species }
 /** Rounds until the village has this shop. */
 const opens = new Map<Shop, number>();
 for (let r: number = STAGES[0].at; r <= FULL_TOWN; r++) for (const b of townAt(r)) { const own = OWN.get(b.lot); if (typeof own === 'string' && !opens.has(own)) opens.set(own, r); }
-type Mine = Pick<Save, 'rounds' | 'things' | 'pals'>;
+type Mine = Pick<Save, 'rounds' | 'things' | 'pals' | 'log'>;
+export const hoursOf = (log: Save['log']): number => log.reduce((n, e) => n + e.min, 0) / 60;
 /** What is still missing before someone can walk in. Nothing when the door is open. */
-export function shut({ rounds, things, pals }: Mine, { room, who }: Door): { togo: number } | { good: GoodId } | undefined {
+export function shut({ rounds, things, pals, log }: Mine, { room, who }: Door): { togo: number } | { good: GoodId } | { /** Hours that are missing. */ hours: number } | undefined {
   const { by } = room$(room), n = who && who !== companion(pals) ? neighbours(pals).indexOf(who) : -1;
+  if ('hours' in by) { const left = by.hours - hoursOf(log); return left > 0 ? { hours: Math.ceil(left) } : undefined; }
   if ('good' in by) return owned(things).has(by.good) ? undefined : { good: by.good };
   const at = room === 'home' && n >= 0 ? homeAt(n) : 'at' in by ? by.at : opens.get(by.shop)!;
   return rounds >= at ? undefined : { togo: at - rounds };

@@ -27,6 +27,13 @@ export function kindAt(now: number, odds?: Odds): Kind {
   const d = new Date(now), [cloudy = 0, rainy = 0, snowy = 0] = odds ?? usual(d.getMonth()), roll = chance(spanOf(d)) * 100;
   return roll < rainy ? 'rainy' : roll < rainy + snowy ? 'snowy' : roll < rainy + snowy + cloudy ? 'cloudy' : 'sunny';
 }
+/** What the sky is most of a day, between six in the morning and nine at night. */
+export function dayKind(day: Date, odds: (at: number) => Odds | undefined = () => undefined, choice?: Kind): Kind {
+  if (choice) return choice;
+  const n = new Map<Kind, number>();
+  for (const h of [6, 9, 12, 15, 18]) { const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, 30).getTime(), k = kindAt(at, odds(at)); n.set(k, (n.get(k) ?? 0) + 1); }
+  return [...n].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
 const ease = (t: number): number => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 /** The sky at this moment. `odds` says the chances on a day, `choice` keeps one kind for good. */
 export function airAt(now: number, odds: (at: number) => Odds | undefined = () => undefined, choice?: Kind): Air {

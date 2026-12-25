@@ -103,7 +103,7 @@
 
 <section id="bag" class="win sheet" data-tone="lemon" popover aria-labelledby="bag-title">
   <header class="bar"><h2 id="bag-title">กระเป๋า</h2><button class="close" type="button" popovertarget="bag" popovertargetaction="hide" aria-label="ปิดกระเป๋า"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-  <div class="body"><ul id="bag-list" class="shelf"></ul></div>
+  <div id="bag-list" class="body"></div>
 </section>
 
 <section id="letters" class="win sheet" data-tone="pink" popover aria-labelledby="letters-title">
@@ -175,6 +175,21 @@
 <section id="collect" class="win sheet scrap" data-tone="lilac" popover aria-labelledby="collect-title">
   <header class="bar"><h2 id="collect-title">สมุดสะสม</h2><button class="close" type="button" popovertarget="collect" popovertargetaction="hide" aria-label="ปิดสมุดสะสม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="collect-body" class="body"><div id="collect-list"></div><div id="collect-one" hidden></div></div>
+</section>
+
+<section id="paper" class="win sheet press" data-tone="lemon" popover aria-labelledby="paper-title">
+  <header class="bar"><h2 id="paper-title">หนังสือพิมพ์</h2><button class="close" type="button" popovertarget="paper" popovertargetaction="hide" aria-label="ปิดหนังสือพิมพ์"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="paper-body" class="body"></div>
+</section>
+
+<section id="capsule" class="win sheet jarred" data-tone="sky" popover aria-labelledby="capsule-title">
+  <header class="bar"><h2 id="capsule-title">แคปซูลเวลา</h2><button class="close" type="button" popovertarget="capsule" popovertargetaction="hide" aria-label="ปิดแคปซูลเวลา"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="capsule-body" class="body"></div>
+</section>
+
+<section id="album" class="win sheet memories" data-tone="pink" popover aria-labelledby="album-title">
+  <header class="bar"><h2 id="album-title">อัลบั้ม</h2><button class="close" type="button" popovertarget="album" popovertargetaction="hide" aria-label="ปิดอัลบั้ม"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="album-body" class="body"></div>
 </section>
 
 <section id="recap" class="tale" popover aria-label="สรุป">
@@ -263,6 +278,15 @@
     <div id="photo-poses" class="wears" role="group" aria-label="ท่าทาง"></div>
     <div class="photo-two"><div id="photo-trims" class="wears" role="group" aria-label="กรอบ"></div><div id="photo-sizes" class="wears" role="group" aria-label="ขนาด"></div></div>
     <div class="row"><button id="photo-close" class="btn" type="button">ปิด</button><button id="photo-take" class="btn main" type="button">ถ่ายรูป</button></div>
+  </div>
+</section>
+
+<section id="past" class="past-page" aria-label="เกาะวันวาน" hidden>
+  <div id="past-panel" class="past-panel" data-tone="leaf">
+    <div class="past-says"><p id="past-day" aria-live="off"></p><small id="past-more"></small></div>
+    <button id="past-play" class="past-play" type="button"></button>
+    <div class="past-line"><div id="past-ticks" aria-hidden="true"></div><input id="past-at" type="range" min="0" step="1" aria-label="เลื่อนไปวันไหนก็ได้"></div>
+    <button id="past-close" class="btn" type="button">กลับมาวันนี้</button>
   </div>
 </section>
 

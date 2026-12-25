@@ -43,6 +43,11 @@ import { setupBag } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
 import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
+import { setupAlbum } from './ui/album';
+import { setupCapsule } from './ui/capsule';
+import { freshPaper, setupPaper } from './ui/paper';
+import { setupPast } from './ui/past';
+import { waiting } from './capsule';
 import { setupGarden } from './ui/garden';
 import { setupInside, type Rooms } from './ui/inside';
 import { room$, shut, spotOf } from './rooms';
@@ -51,6 +56,10 @@ import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
 import alarmIcon from './ui/icons/alarm.webp';
+import albumIcon from './ui/icons/album.webp';
+import jarIcon from './ui/icons/jar.webp';
+import paperIcon from './ui/icons/paper.webp';
+import yearsIcon from './ui/icons/years.webp';
 import canIcon from './ui/icons/can.webp';
 import cameraIcon from './ui/icons/camera.webp';
 import presentIcon from './ui/icons/present.webp';
@@ -151,9 +160,9 @@ function paint(): void {
   stampSoon();
   paintPal();
   paintMe();
-  paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint();
+  paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report();
-  world?.update(save, company(), decor());
+  world?.update(then ?? save, company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   paintSounds();
@@ -209,16 +218,18 @@ function tick(): void {
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
 const decorate = decorator();
+/** The island as it was, while someone looks back. */
+let then: Save | undefined;
 let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
-  const f = feast(), d = decorate(save, builder?.dream, f && decorates(save.things) ? f.id : undefined, builder?.on);
+  const f = feast(), d = decorate(then ?? save, builder?.dream, !then && f && decorates(save.things) ? f.id : undefined, builder?.on);
   feasting = f && f.id + f.year;
   if (!trying) return (tried = undefined, d);
   return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
 }
 
 function complete(ended: Timer, now: number): void {
-  stir();
+  stir(); past.close();
   const before = save, focus = ended.phase === 'focus', ready = finish(ended),
     // The next round starts by itself only for someone who is still there, and never after the long break.
     auto = save.settings.auto && !ended.solo && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
@@ -226,7 +237,7 @@ function complete(ended: Timer, now: number): void {
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
   if (!late && !save.settings.muted) chime(focus ? 'focus' : 'rest');
-  if (focus) world?.cheer();
+  if (focus) { world?.cheer(); keepsake(late, before.rounds); }
   const grew = focus ? closer(before) : '';
   const at = late ? `ตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : 'แล้ว';
   const hit = focus ? reached(save.things, daysOf(save.log), ended.minutes, ended.endsAt) : [], goals = hit.map((s) => SPANS[s]);
@@ -244,13 +255,23 @@ function complete(ended: Timer, now: number): void {
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
+/** A picture for the album when something large came to the island, taken while the camera shows it. */
+function keepsake(late: boolean, was: number): void {
+  const u = UNLOCKS.find((x) => x.at > was && x.at <= save.rounds);
+  if (!u || late) return;
+  setTimeout(() => {
+    if (!world || rooms?.at || document.hidden || past.on || builder?.on || document.body.classList.contains('photo')) return;
+    const side = Math.min(innerWidth, innerHeight * 0.8), h = side * 1.25;
+    album.add(world.snap({ x: (innerWidth - side) / 2, y: Math.max(0, innerHeight * 0.52 - h / 2), width: side, height: h }, 900), u.name, u.id).catch((e: unknown) => console.error(e));
+  }, 7000);
+}
 const bond = (s: Save) => { const who = companion(s.pals); return bondOf(together(s.pals, s.log)[who]); };
 /** Who lives on the island now, how big the companion has grown, and what it wears. */
 function company(): Company {
-  const who = companion(save.pals), b = bond(save), f = feast(), cap = f && decorates(save.things) ? capOf(f) : undefined;
+  const s = then ?? save, who = companion(s.pals), b = bond(s), f = then ? undefined : feast(), cap = f && decorates(save.things) ? capOf(f) : undefined;
   // Neighbours put on the hat of the festival, unless someone chose what they wear. The companion does only on its birthday.
   const dressed = (k: Species): Outfit => { const on = outfit(save, k); return cap && !on.head && !save.things[`wear:${k}:head`] && (k !== who || f!.id === 'birthday') ? { ...on, head: { id: cap } } : on; };
-  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(save.pals), flies: FLY_IDS.filter((id) => findsOf(save, born()).has(id)) };
+  return { who, outfits: Object.fromEntries(FOLK.map((k) => [k, dressed(k)])) as Company['outfits'], size: sizeOf(b), temper: temperOf(save.things, who), neighbours: neighbours(s.pals), flies: FLY_IDS.filter((id) => findsOf(save, born()).has(id)) };
 }
 /** Did this round bring the two of you closer? */
 function closer(before: Save): string {
@@ -314,7 +335,8 @@ const passport = setupPassport(() => save, commit, () => ({ name: me().name, tow
 const closet = setupCloset(() => save, commit);
 const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
 const post = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
-const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); });
+const album = setupAlbum(() => photo(), () => paintBag());
+const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
 const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
 shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false); }, (t) => {
@@ -364,23 +386,42 @@ const scrap = setupCollect({
 /** New land is seen from its best known corner. */
 const VIEW: Readonly<Record<string, string>> = { land1: 'square', land2: 'pond', land3: 'watermill' };
 const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
+const paper = setupPaper({ save: () => save, commit, born, town: () => townName(save.things) || 'Focus Island' });
+const capsule = setupCapsule({ save: () => save, commit });
+const past = setupPast({
+  save: () => save, still: () => matchMedia('(prefers-reduced-motion: reduce)').matches, within: (box) => world?.within(box),
+  show(s) { then = s; world?.update(then ?? save, company(), decor()); },
+  begin() { rooms!.out(); world?.settle(false); }, done() { world?.settle(save.near); document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus({ preventScroll: true }); },
+});
 const paintBag = setupBag([
-  { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
-  { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
-  { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
-  { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
-  { picture: scrapIcon, name: 'สมุดสะสม', go: 'collect', news: () => freshFinds(save.things).length },
-  { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
-  { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
-  { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
-  { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
-  { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
-  { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
-  { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
-  { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
-  { picture: radioIcon, name: 'เสียง', go: 'sounds' },
-  { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
-  { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
+  ['การเรียน', [
+    { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
+    { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
+    { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
+    { picture: radioIcon, name: 'เสียง', go: 'sounds' },
+  ]],
+  ['เกาะของเรา', [
+    { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
+    { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
+    { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
+    { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
+    { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
+    { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
+    { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
+  ]],
+  ['ความทรงจำ', [
+    { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
+    { picture: albumIcon, name: 'อัลบั้ม', go: 'album', news: () => album.news() },
+    { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open(), here: () => !!world },
+    { picture: jarIcon, name: 'แคปซูลเวลา', go: 'capsule', news: () => waiting(save.things, Date.now()).length },
+    { picture: scrapIcon, name: 'สมุดสะสม', go: 'collect', news: () => freshFinds(save.things).length },
+    { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
+  ]],
+  ['อื่นๆ', [
+    { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
+    { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
+    { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
+  ]],
 ]);
 paintGroup = setupGroup(groups, me, name, toast);
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
@@ -485,7 +526,7 @@ import('./world/world').then(async ({ createWorld }) => {
     beds: () => (builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
     // The camera is on its way to the building. Whoever does something else meanwhile stays outside.
-    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo')) void rooms!.go(door); }, 620); },
+    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone')) void rooms!.go(door); }, 620); },
     spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,

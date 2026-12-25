@@ -41,7 +41,7 @@ function frame(g: CanvasRenderingContext2D, trim: Trim, w: number, h: number, na
 }
 
 /** Taking a photo: everything else steps aside, and what is inside the frame becomes a picture. */
-export function setupPhoto(world: () => World | undefined, about: () => Subject, see: (near: boolean) => void, done: () => void): () => void {
+export function setupPhoto(world: () => World | undefined, about: () => Subject, see: (near: boolean) => void, done: () => void, album: (picture: HTMLCanvasElement, words: string) => Promise<boolean>): () => void {
   const page = $('photo'), box = $('photo-box'), trimmed = $<HTMLCanvasElement>('photo-trim'), take = $<HTMLButtonElement>('photo-take');
   let pose: Clip = 'Waving', trim: Trim = 'card', size: Size = 'post', on = false;
   const chips = <T extends string>(id: string, all: readonly (readonly [T, string])[], now: () => T, pick: (v: T) => void): (() => void) => {
@@ -86,7 +86,9 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
       frame(over.getContext('2d')!, trim, w, h, near ? name : town, who);
       const g = out.getContext('2d')!; g.drawImage(shot, at.x, at.y, at.width, at.height); g.drawImage(over, 0, 0);
       const blob = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('photo'))), 'image/png'));
-      if (await keep(blob, `focus-island-${Date.now()}.png`)) toast('ถ่ายรูปแล้ว');
+      // The album is an extra: the picture itself is handed over whatever happens to it.
+      const kept = await album(out, near ? name : town).catch((e: unknown) => { console.error(e); return false; });
+      if (await keep(blob, `focus-island-${Date.now()}.png`) || kept) toast(kept ? 'ถ่ายรูปแล้ว เก็บไว้ในอัลบั้มด้วย' : 'ถ่ายรูปแล้ว');
     } catch (e) { console.error(e); toast('ถ่ายรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { take.disabled = false; }
   };
   return () => { on = true; page.hidden = false; document.body.classList.add('photo'); if (!about().near) see(true); world()?.pose(pose); void document.fonts.ready.then(paint); paint(); take.focus(); };

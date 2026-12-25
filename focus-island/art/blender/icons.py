@@ -320,7 +320,25 @@ def present(k):
     bow(k, 0, 0, .8, .62, BUTTER)
 
 
-ICONS = (scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
+def years(k):
+    # The same little island three times: a sprout, a tree, a house.
+    for x, top, r in ((-.4, .12, .24), (-.02, .24, .25), (.39, .36, .27)):
+        k.turned(x, 0, 0, [(0, 0), (r * .8, 0), (r * .96, .05), (r, top - .05), (r * .97, top), (0, top)], '#f3dcae', seg=30)
+        k.turned(x, 0, top - .012, [(0, 0), (r * .9, 0), (r * .9, .022), (r * .8, .04), (0, .045)], '#a9d98a', seg=30)
+    k.rod([(-.4, 0, .14), (-.405, 0, .22), (-.4, 0, .29)], .017, '#7fbf5f', ends=1)
+    for s in (-1, 1):
+        k.ball(-.4 + s * .055, 0, .31, .055, '#8fd06d')
+    k.rod([(-.02, 0, .26), (-.02, 0, .46)], .036, '#b98a5e', ends=1)
+    for x, z, r in ((-.02, .6, .155), (-.12, .52, .1), (.085, .52, .105), (-.01, .7, .1)):
+        k.ball(x, 0, z, r, '#7fcf8b')
+    k.box(.39, 0, .385, .27, .24, .2, '#fff6e6', r=.03)
+    with k.at(.39, 0, .57):
+        k.turned(0, 0, 0, [(0, 0), (.215, 0), (.22, .03), (.12, .17), (.03, .27), (0, .28)], '#f58f86', seg=30)
+    with k.at(.39, -.13):
+        k.plate(soft(.085, .13, .04, z=.46), .02, '#b98a5e', soft=.008)
+
+
+ICONS = (years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, passport, calendar, postcard, paper, jar, album, screen, saver)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40
