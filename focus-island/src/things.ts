@@ -5,7 +5,7 @@
  */
 export interface Thing { /** Nothing when it was taken away. */ v: unknown; /** When it changed, ms. */ t: number; /** The account has it. */ up?: true }
 export type Things = Readonly<Record<string, Thing>>;
-export const LIMIT = { name: 64, value: 4000, count: 6000 } as const;
+export const LIMIT = { name: 64, value: 4000, count: 12_000 } as const;
 
 const NAME = /^[a-z][a-z0-9:_-]*$/i;
 export const fits = (name: unknown, v: unknown): boolean => typeof name === 'string' && name.length <= LIMIT.name && NAME.test(name) && v !== undefined && JSON.stringify(v).length <= LIMIT.value;

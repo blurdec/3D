@@ -1,5 +1,5 @@
 import { goalOf, REACH, type Span } from '../goals';
-import { minutes, RANGE, type Save, type Settings } from '../save';
+import { minutes, ONCE, RANGE, single, type Save, type Settings } from '../save';
 import { long } from '../stats';
 import { put } from '../things';
 import { LEAST, LONGEST, type Phase } from '../timer';
@@ -13,14 +13,14 @@ const GOALS: Record<Span, string> = { day: 'วันละ', week: 'สัป�
 export function setupTimes(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
   const change = (next: Partial<Settings>): void => { commit({ settings: { ...current().settings, ...next } }); paint(); };
   const ways = [...$('way').querySelectorAll('button')];
-  for (const b of ways) b.onclick = () => change({ up: b.value === 'up' });
+  for (const b of ways) b.onclick = () => change({ up: b.value === 'up', solo: b.value === 'solo' });
 
-  const rows = (Object.keys(RANGE) as Phase[]).map((phase) => {
-    const [min, max] = RANGE[phase], step = phase === 'focus' ? 5 : 1, row = document.createElement('div');
+  const rows = ([...Object.keys(RANGE), 'once'] as (Phase | 'once')[]).map((phase) => {
+    const [min, max] = phase === 'once' ? ONCE : RANGE[phase], step = phase === 'focus' || phase === 'once' ? 5 : 1, name = phase === 'once' ? 'โฟกัส' : NAME[phase], row = document.createElement('div');
     row.className = 'stepper';
-    row.innerHTML = `<label for="m-${phase}">${NAME[phase]}</label><button type="button" aria-label="ลดเวลา${NAME[phase]}">−</button><input id="m-${phase}" type="number" inputmode="numeric" min="${min}" max="${max}"><button type="button" aria-label="เพิ่มเวลา${NAME[phase]}">+</button><span>นาที</span>`;
+    row.innerHTML = `<label for="m-${phase}">${name}</label><button type="button" aria-label="ลดเวลา${name}">−</button><input id="m-${phase}" type="number" inputmode="numeric" min="${min}" max="${max}"><button type="button" aria-label="เพิ่มเวลา${name}">+</button><span>นาที</span>`;
     const input = row.querySelector('input')!, [less, more] = row.querySelectorAll('button');
-    const now = (): number => current().settings[phase], set = (v: number): void => change({ [phase]: minutes(phase, v) });
+    const now = (): number => current().settings[phase], set = (v: number): void => change({ [phase]: phase === 'once' ? single(v) : minutes(phase, v) });
     // From 1 the next step up is 5, not 6: steps land on round numbers.
     less!.onclick = () => set(Math.ceil(now() / step - 1) * step);
     more!.onclick = () => set(Math.floor(now() / step + 1) * step);
@@ -29,6 +29,7 @@ export function setupTimes(current: () => Save, commit: (next: Partial<Save>) =>
     return { phase, row, input, less: less!, more: more!, min, max };
   });
   const auto = flip($('time-switches'), 'again', 'เริ่มรอบถัดไปให้เอง', 'พักกับโฟกัสสลับกันไป หยุดหลังพักยาว', () => change({ auto: !current().settings.auto }));
+  const deep = flip($('time-switches'), 'moon', 'โฟกัสลึก', 'เหลือแค่เวลากับน้อง ข้อความรอจนครบรอบ', () => change({ deep: !current().settings.deep }));
 
   const goals = (Object.keys(GOALS) as Span[]).map((span) => {
     const row = document.createElement('div'), [most, step] = REACH[span];
@@ -44,10 +45,11 @@ export function setupTimes(current: () => Save, commit: (next: Partial<Save>) =>
 
   function paint(): void {
     const { settings, things } = current();
-    for (const b of ways) b.ariaPressed = String((b.value === 'up') === settings.up);
-    say($('way-hint'), settings.up ? `กดจบรอบเมื่อพอแล้ว ตั้งแต่ ${LEAST} นาทีขึ้นไปได้ของ 1 ชิ้น นับได้นานสุด ${LONGEST / 60} ชั่วโมง` : 'ครบเวลาแล้วได้ของ 1 ชิ้น');
-    for (const r of rows) { const v = settings[r.phase]; r.input.value = String(v); r.less.disabled = v <= r.min; r.more.disabled = v >= r.max; r.row.hidden = r.phase === 'focus' && settings.up; }
-    auto(settings.auto);
+    for (const b of ways) b.ariaPressed = String(b.value === (settings.up ? 'up' : settings.solo ? 'solo' : ''));
+    say($('way-hint'), settings.up ? `กดจบรอบเมื่อพอแล้ว ตั้งแต่ ${LEAST} นาทีขึ้นไปได้ของ 1 ชิ้น นับได้นานสุด ${LONGEST / 60} ชั่วโมง` : settings.solo ? 'จับเวลาครั้งเดียว ไม่มีช่วงพัก ครบแล้วได้ของ 1 ชิ้น' : 'โฟกัสสลับพัก ครบทุกรอบได้ของ 1 ชิ้น');
+    $('times-note').hidden = settings.solo; $('time-switches').querySelector('li')!.hidden = settings.solo;
+    for (const r of rows) { const v = settings[r.phase]; r.input.value = String(v); r.less.disabled = v <= r.min; r.more.disabled = v >= r.max; r.row.hidden = r.phase === 'once' ? !settings.solo : settings.solo || (r.phase === 'focus' && settings.up); }
+    auto(settings.auto); deep(settings.deep);
     for (const g of goals) { const v = goalOf(things, g.span); say(g.out, v ? long(v) : 'ไม่ตั้ง'); g.less.disabled = !v; g.more.disabled = v >= g.most; }
   }
   paint();

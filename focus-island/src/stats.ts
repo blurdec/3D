@@ -7,10 +7,10 @@ export function dayKey(ms: number): string {
 }
 
 /** Write down one finished focus round. The moment it ended names it, so no two share one. */
-export function note(log: readonly Entry[], ended: number, min: number, sub: string): Entry[] {
+export function note(log: readonly Entry[], ended: number, min: number, sub: string, job = ''): Entry[] {
   let at = ended;
   while (log.some((e) => e.at === at)) at++;
-  return [...log, { at, min, sub }].sort((a, b) => a.at - b.at);
+  return [...log, { at, min, sub, ...(job && { job }) }].sort((a, b) => a.at - b.at);
 }
 
 export type Days = Readonly<Record<string, Day>>;

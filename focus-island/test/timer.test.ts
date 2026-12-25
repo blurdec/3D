@@ -27,7 +27,7 @@ describe('time left comes from timestamps', () => {
 });
 
 describe('counting up', () => {
-  const up = (): Timer => begin(fresh(), LONGEST, LONGEST * MIN, T0, true);
+  const up = (): Timer => begin(fresh(), LONGEST, LONGEST * MIN, T0, 'up');
   it('counts by the clock, through a pause', () => {
     const t = hold(up(), T0 + 20 * MIN);
     expect(passed(t, T0 + 90 * MIN)).toBe(20 * MIN);
@@ -74,7 +74,7 @@ describe('rounds', () => {
 });
 
 describe('a round that counts up, ended by hand', () => {
-  const up = begin(fresh(), LONGEST, LONGEST * MIN, T0, true);
+  const up = begin(fresh(), LONGEST, LONGEST * MIN, T0, 'up');
   it('is worth the whole minutes that went by', () => {
     const done = wrap(up, T0 + 42.9 * MIN, MIN)!;
     expect(done).toMatchObject({ minutes: 42, length: 42 * MIN, endsAt: T0 + 42.9 * MIN });
@@ -89,4 +89,10 @@ describe('a round that counts up, ended by hand', () => {
     expect(wrap(up, T0 + (LEAST - 0.01) * MIN, MIN)).toBeUndefined(); expect(wrap(up, T0 + LEAST * MIN, MIN)!.minutes).toBe(LEAST);
     expect(wrap(up, T0 + 9000 * MIN, MIN)!.minutes).toBe(LONGEST);
   });
+});
+
+describe('counting down once', () => {
+  const solo = (): Timer => begin({ ...fresh(), cycle: 2 }, 45, 45 * MIN, T0, 'solo');
+  it('is followed by no break and is not one of the four', () => { expect(finish(solo())).toEqual({ ...solo(), solo: undefined, status: 'idle', phase: 'focus', cycle: 2 }); expect(finish(solo())).not.toHaveProperty('solo'); });
+  it('leaves no trace in the round after it', () => { expect(begin(drop(solo()), 25, 25 * MIN, T0).solo).toBeUndefined(); expect(begin(solo(), 25, 25 * MIN, T0, 'up')).toMatchObject({ up: true }); });
 });

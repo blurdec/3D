@@ -5,7 +5,6 @@ import { $, say } from './dom';
 export const NAME: Record<Phase, string> = { focus: 'โฟกัส', short: 'พักสั้น', long: 'พักยาว' };
 const TONE: Record<Phase, string> = { focus: 'mint', short: 'pink', long: 'lemon' };
 const clock = $('clock'), cycle = $('cycle'), go = $('go'), stop = $('drop');
-export const task = $<HTMLInputElement>('task');
 
 for (let i = 0; i < CYCLE; i++) { const li = document.createElement('li'); cycle.append(li); }
 // One box per character keeps the digits still while they change.
@@ -22,7 +21,8 @@ export function paintClock(t: Timer, now: number, idle: number): void {
   if (document.title !== title) document.title = title;
 }
 
-export function paintPanel(t: Timer): void {
+/** `alone`: the next round is a single countdown, not one of four. */
+export function paintPanel(t: Timer, alone = false): void {
   const rest = t.phase !== 'focus';
   document.body.dataset.tone = TONE[t.phase]; document.body.dataset.status = t.status;
   say($('phase'), NAME[t.phase]);
@@ -32,6 +32,7 @@ export function paintPanel(t: Timer): void {
   say($('go-text'), running ? 'หยุดชั่วคราว' : t.status === 'paused' ? 'ทำต่อ' : rest ? 'เริ่มพัก' : 'เริ่มโฟกัส');
   $('go-icon').setAttribute('href', running ? '#i-pause' : '#i-play');
   go.classList.toggle('main', !running);
+  cycle.hidden = !!t.solo || (alone && !rest && t.status === 'idle');
   stop.hidden = !rest && t.status === 'idle';
   say(stop, rest ? 'ข้ามพัก' : t.up ? 'จบรอบ' : 'ยกเลิก');
 }

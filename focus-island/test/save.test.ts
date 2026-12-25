@@ -4,7 +4,7 @@ import { playing, sources } from '../src/sound';
 import { daysOf } from '../src/stats';
 
 const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta', song: { on: true, loud: 0.45 } };
-const USUAL = { up: false, auto: false, awake: true, nudge: false };
+const USUAL = { up: false, auto: false, awake: true, nudge: false, solo: false, once: 45, deep: false };
 
 describe('reading the save', () => {
   it('starts empty when there is nothing, or nonsense', () => {

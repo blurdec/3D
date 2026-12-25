@@ -18,9 +18,9 @@ export interface Prefs { focus: number; short: number; long: number; subjects: r
 export interface Account { user: Me; cursor: number; rev: number; /** Rounds of the island it holds. */ isle: number; saved: number; /** The settings both sides agreed on. Nothing before the first call. */ prefs: Prefs | null; /** How far the small things have been read. */ seen?: number }
 export const joined = (user: Me): Account => ({ user, cursor: 0, rev: -1, isle: -1, saved: -1, prefs: null });
 
-type Row = readonly [at: number, min: number, sub: string, vague: number];
+type Row = readonly [at: number, min: number, sub: string, vague: number, job?: string];
 type Note = readonly [name: string, value: unknown, t: number];
-export interface Ask { cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number])[]; island?: Island; prefs?: Prefs; things?: Note[] }
+export interface Ask { cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number, job: string])[]; island?: Island; prefs?: Prefs; things?: Note[] }
 export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown; things?: readonly Note[]; seen?: number; /** Purchases the account cannot pay for. */ refused?: readonly string[] }
 const PAGE = 3000, NOTES = 400;
 
@@ -32,7 +32,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 export function ask(save: Save, a: Account): Ask {
   const base: Ask = { cursor: a.cursor, rev: a.rev, saved: a.saved, seen: a.seen ?? 0 };
   if (!a.prefs) return base;
-  const fresh = save.log.filter((e) => !e.up), rounds = fresh.slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0] as const), prefs = prefsOf(save);
+  const fresh = save.log.filter((e) => !e.up), rounds = fresh.slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0, e.job ?? ''] as const), prefs = prefsOf(save);
   // What was bought is paid with rounds, so it goes along once all of those do.
   const things = Object.entries(save.things).filter(([k, x]) => !x.up && !(fresh.length > PAGE && k.startsWith(BUY))).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
   return { ...base, ...(rounds.length && { rounds }), ...(save.rounds > a.isle && { island: { seed: save.seed, rounds: save.rounds, items: save.items } }), ...(!same(prefs, a.prefs) && { prefs }), ...(things.length && { things }) };
@@ -68,7 +68,7 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   const prefs = join(first ? theirs : a.prefs!, mine, theirs);
 
   const done = new Set(sent.rounds?.map(([at]) => at)), all = new Map(log.map((e) => [e.at, done.has(e.at) && !e.up ? { ...e, up: true as const } : e]));
-  for (const [at, min, sub, vague] of r.rounds) all.set(at, { at, min, sub, ...(vague && { vague: true as const }), up: true });
+  for (const [at, min, sub, vague, job] of r.rounds) all.set(at, { at, min, sub, ...(job && { job }), ...(vague && { vague: true as const }), up: true });
   const next = [...all.values()].sort((x, y) => x.at - y.at);
 
   const other = r.island ? parse(JSON.stringify(r.island)) : undefined;

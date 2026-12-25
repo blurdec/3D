@@ -18,7 +18,9 @@ import { dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
 import { lines, PURRS, temperOf } from './temper';
 import { $ } from './ui/dom';
-import { paintClock, paintNext, paintPanel, task } from './ui/panel';
+import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
+import { setupPlan } from './ui/plan';
+import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
 import { setupSounds } from './ui/sounds';
@@ -40,6 +42,7 @@ import cardIcon from './ui/icons/idcard.webp';
 import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
 import mailIcon from './ui/icons/mail.webp';
+import bookIcon from './ui/icons/notebook.webp';
 import radioIcon from './ui/icons/radio.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
@@ -49,7 +52,7 @@ import { outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
 import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
-import { purse } from './purse';
+import { purse, uid } from './purse';
 import { THEMES, type ThemeId } from './theme';
 import { put } from './things';
 import { daysIn, goalOf, reached, SPANS } from './goals';
@@ -66,15 +69,16 @@ import type { Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
-const opening = load();
+const opening = adopt(load(), uid(), Date.now());
+store(opening);
 let save = opening;
 let world: World | undefined;
 let warned = false;
 
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
-const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : save.settings[phase] * 60_000);
-const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, true) : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : (phase === 'focus' && save.settings.solo ? save.settings.once : save.settings[phase]) * 60_000);
+const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
 const stay = awake();
 const beat = pulse(tick);
 
@@ -90,12 +94,24 @@ function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?
 const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
 
+/** Deep focus: the time and the companion, and nothing else until the round is over. */
+const deep = (): boolean => save.settings.deep && save.timer.phase === 'focus' && save.timer.status === 'running';
+/** Friends who cheered meanwhile. */
+let cheers: string[] = [], filled = false, quiet = 0;
+const waited = (): string => { const n = cheers.length, who = cheers[0]; cheers = []; return n ? ` · ${n === 1 ? who : `${who} กับเพื่อนอีก ${n - 1} คน `}ส่งกำลังใจให้คุณ` : ''; };
+/** Fills the screen where that can be done, and gives it back once the timer rests. Someone who did it alone keeps it. */
+function fill(): void {
+  if (document.body.classList.contains('deep') !== deep()) { document.body.classList.toggle('deep', deep()); stir(); }
+  if (deep()) { if (!filled && document.fullscreenEnabled && !document.fullscreenElement && navigator.userActivation?.isActive !== false) document.documentElement.requestFullscreen().then(() => { filled = true; }, () => { /* it works without */ }); }
+  else if (filled && (save.timer.status === 'idle' || !save.settings.deep)) { filled = false; if (document.fullscreenElement) void document.exitFullscreen().catch(() => { /* gone already */ }); }
+}
+
 /* Groups. The name friends see is the one given there, or the account's. Test mode joins none. */
 const NICK = `${KEY}:nick`;
 let nick = ''; try { nick = localStorage.getItem(NICK) ?? ''; } catch { /* asked again next time */ }
 const name = (text: string): void => { nick = text; try { if (text) localStorage.setItem(NICK, text); else localStorage.removeItem(NICK); } catch { /* kept until this page closes */ } };
 const me = (): { name: string; species: Species } => ({ name: nick || account?.user?.name || '', species: companion(save.pals) });
-const groups = circles(() => save, me, () => !!account?.user, () => paintGroup(), (from) => toast(from.length === 1 ? `${from[0]!.name} ส่งกำลังใจให้คุณ` : `${from[0]!.name} กับเพื่อนอีก ${from.length - 1} คน ส่งกำลังใจให้คุณ`));
+const groups = circles(() => save, me, () => !!account?.user, () => paintGroup(), (from) => { if (deep()) cheers.push(...from.map((f) => f.name)); else toast(from.length === 1 ? `${from[0]!.name} ส่งกำลังใจให้คุณ` : `${from[0]!.name} กับเพื่อนอีก ${from.length - 1} คน ส่งกำลังใจให้คุณ`); });
 let paintGroup = (): void => {}, someone = account?.user?.id;
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
 function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); }
@@ -107,11 +123,11 @@ $('me').addEventListener('beforetoggle', () => {
 
 function paint(): void {
   const { timer } = save;
-  paintPanel(timer);
+  paintPanel(timer, save.settings.solo); fill();
   paintLook();
   paintNext(save.rounds);
   paintStats();
-  paintSubjects();
+  paintSubjects(); plan.paint();
   paintPal();
   paintMe();
   paintBag(); post.paint(); paintPrefs();
@@ -119,7 +135,6 @@ function paint(): void {
   world?.update(save, company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
-  if (document.activeElement !== task) task.value = save.task;
   paintSounds();
   playSounds();
   beat(timer.status === 'running');
@@ -153,7 +168,7 @@ function complete(ended: Timer, now: number): void {
   stir();
   const before = save, focus = ended.phase === 'focus', ready = finish(ended),
     // The next round starts by itself only for someone who is still there, and never after the long break.
-    auto = save.settings.auto && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
+    auto = save.settings.auto && !ended.solo && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
   if (!focus) commit({ timer });
   // A round that ended while the page was closed is announced, but not with a late chime.
   const late = now - ended.endsAt > 90_000;
@@ -166,9 +181,12 @@ function complete(ended: Timer, now: number): void {
   const won = hit.flatMap((s) => (s === 'month' ? [] : [[`${WON}${s}:${daysIn(s, ended.endsAt).at(-1)!}`, goalOf(save.things, s)] as const]));
   if (won.length) commit({ things: won.reduce((t, [k, v]) => put(t, k, v, now), save.things) });
   const grown = focus ? bedsOf(save, undefined, debug).filter((b) => b.ripe && !bedsOf(before, undefined, debug)[b.n - 1]?.ripe).map((b) => plant$(b.plant!).name) : [];
+  // The job this round was spent on. One that was ticked off meanwhile makes room for the next.
+  const job = focus ? jobOf(save.things, save.job) : undefined, today = dayKey(now), over = !!job && doneOn(job, today), full = !!job && !over && job.want > 0 && spentOf(save.log).get(job.id)?.rounds === job.want;
+  if (over) commit({ job: '' });
   const paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
-  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : undefined);
+  const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
+  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : undefined);
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
@@ -184,7 +202,7 @@ function closer(before: Save): string {
 /** Give the reward for a finished focus round, and say what it was. */
 function award(ended: number, minutes: number, timer: Timer): string {
   const r = earn(save, settledOn(save.things, save.items)), { rounds, items } = r.island, { name, unit } = KINDS[items[r.index]!.kind], unlock = UNLOCKS.find((u) => u.at === rounds);
-  commit({ timer, rounds, items, log: note(save.log, ended, minutes, save.subject) });
+  commit({ timer, rounds, items, log: note(save.log, ended, minutes, save.subject, save.job) });
   const got = r.grew ? `เกาะเต็มแล้ว ${name}จึงสูงขึ้นแทน` : `ได้${name} 1\u00a0${unit}`;
   if (unlock) return `ปลดล็อก${unlock.name} และ${got}`;
   const b = builtBy(rounds);
@@ -202,11 +220,21 @@ $('drop').onclick = () => {
   if (whole) { complete(whole, now); return; }
   commit({ timer: drop(before) });
   // The round is just an end time, so taking the cancel back puts it exactly where it would be.
-  if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ` : 'ยกเลิกรอบนี้แล้ว', { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
+  if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ${waited()}` : `ยกเลิกรอบนี้แล้ว${waited()}`, { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
 };
-task.oninput = () => commit({ task: task.value });
-task.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) task.blur(); };
 const paintTimes = setupTimes(() => save, commit);
+const plan = setupPlan({
+  save: () => save, commit, undo: (text, run) => toast(text, { label: 'เอากลับ', run }),
+  /** A break gives way, and a round that is running goes on with this job. */
+  focus(id) {
+    const now = Date.now(), job = jobOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';
+    if (!job) return;
+    hide();
+    commit({ job: id, ...(save.subjects.some((s) => s.id === job.sub && !s.gone) && { subject: job.sub }), timer: going ? t : t.status === 'paused' ? resume(t, now) : start(t, now) });
+    if (going) toast(`รอบนี้นับให้ “${job.name}”`);
+  },
+  cheer() { world?.cheer(); toast(`ครบทุกงานของวันนี้แล้ว ${nameOfPal(save.pals)}ดีใจด้วย`); },
+});
 
 const paintSounds = setupSounds(() => save.settings, (next) => {
   commit({ settings: { ...save.settings, ...next } });
@@ -249,6 +277,7 @@ rooms = setupInside({
 });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
+  { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
   { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
@@ -292,15 +321,14 @@ paintSky();
 setInterval(paintSky, 20_000);
 
 /* While a round runs, everything but the time steps aside. Any movement brings it back. */
-let quiet = 0;
 function stir(): void {
   document.body.classList.remove('calm');
   clearTimeout(quiet);
   quiet = window.setTimeout(() => {
-    if (save.timer.status === 'running' && !document.querySelector(':popover-open, .task:focus, .dock :focus-visible, .tools :focus-visible')) document.body.classList.add('calm'); else stir();
-  }, 4500);
+    if (save.timer.status === 'running' && !document.querySelector(':popover-open, .dock :focus-visible, .tools :focus-visible')) document.body.classList.add('calm'); else stir();
+  }, deep() ? 1800 : 4500);
 }
-for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) addEventListener(e, stir, { capture: true, passive: true });
+for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) addEventListener(e, () => { if (e !== 'pointermove' || !deep()) stir(); }, { capture: true, passive: true });
 stir();
 
 function wake(): void {

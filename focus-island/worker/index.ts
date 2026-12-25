@@ -65,8 +65,8 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const b = await bodyOf(request), now = Date.now(), db = env.DB, work: D1PreparedStatement[] = [];
   const rounds = Array.isArray(b.rounds) ? b.rounds : [];
   if (rounds.length > PAGE) throw new Refused(413, 'rounds');
-  const good = rounds.filter((r): r is [number, string, number, string, number] => Array.isArray(r) && whole(r[0], 1.5e12, now + DAY) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1));
-  if (good.length) work.push(db.prepare("INSERT OR IGNORE INTO rounds (user, at, day, min, sub, vague) SELECT ?1, value->>0, value->>1, value->>2, value->>3, value->>4 FROM json_each(?2)").bind(user.id, JSON.stringify(good)));
+  const good = rounds.filter((r): r is [number, string, number, string, number, unknown?] => Array.isArray(r) && whole(r[0], 1.5e12, now + DAY) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1)).map((r) => [...r.slice(0, 5), typeof r[5] === 'string' ? r[5].slice(0, 12) : '']);
+  if (good.length) work.push(db.prepare("INSERT OR IGNORE INTO rounds (user, at, day, min, sub, vague, job) SELECT ?1, value->>0, value->>1, value->>2, value->>3, value->>4, value->>5 FROM json_each(?2)").bind(user.id, JSON.stringify(good)));
   const isle = b.island as { rounds?: unknown } | undefined;
   if (isle && typeof isle === 'object' && whole(isle.rounds, 0, 1e6)) {
     const text = JSON.stringify(isle);
@@ -91,15 +91,15 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   // A page from before there were small things does not ask for them.
   const seen = whole(b.seen, 0, Number.MAX_SAFE_INTEGER) ? b.seen : undefined;
   const out = await db.batch([...work,
-    db.prepare('SELECT id, at, min, sub, vague FROM rounds WHERE user = ? AND id > ? ORDER BY id LIMIT ?').bind(user.id, cursor, PAGE),
+    db.prepare('SELECT id, at, min, sub, vague, job FROM rounds WHERE user = ? AND id > ? ORDER BY id LIMIT ?').bind(user.id, cursor, PAGE),
     db.prepare('SELECT name, value, at, seq FROM things WHERE user = ? AND seq > ? ORDER BY seq LIMIT ?').bind(user.id, seen ?? Number.MAX_SAFE_INTEGER, NOTES),
     db.prepare('SELECT * FROM users WHERE id = ?').bind(user.id),
   ]);
   const mine = out.at(-2)!.results as { name: string; value: string; at: number; seq: number }[];
-  const list = out.at(-3)!.results as { id: number; at: number; min: number; sub: string; vague: number }[], u = out.at(-1)!.results[0] as unknown as User | undefined;
+  const list = out.at(-3)!.results as { id: number; at: number; min: number; sub: string; vague: number; job: string }[], u = out.at(-1)!.results[0] as unknown as User | undefined;
   if (!u) throw new Refused(401, 'signed out');
   return {
-    user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
+    user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague, ...(r.job ? [r.job] : [])]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
     isle: u.island_rounds, rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
     saved: u.saved, ...(u.saved !== b.saved && { prefs: JSON.parse(u.prefs) as unknown }),
     ...(seen !== undefined && { things: mine.map((n) => [n.name, JSON.parse(n.value) as unknown, n.at]), seen: mine.at(-1)?.seq ?? seen }), ...(refused.length && { refused }),

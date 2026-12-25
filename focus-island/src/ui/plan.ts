@@ -1,0 +1,186 @@
+import { blank, dayList, doneOn, dropExam, examsOf, groups, GROUPS, isFor, jobOf, jobsOf, keep, keepExam, MOST, noon, plus, RANKS, remove, spentOf, tick, until, weekOf, type Exam, type Job } from '../jobs';
+import { uid } from '../purse';
+import type { Save } from '../save';
+import { dayKey, daysOf, long } from '../stats';
+import type { Things } from '../things';
+import { look } from './charts';
+import { $, esc, icon, say, swap } from './dom';
+import notebook from './icons/notebook.webp';
+
+const th = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
+const WHOLE = th({ weekday: 'long', day: 'numeric', month: 'long' }), SHORT = th({ day: 'numeric', month: 'short' }), NARROW = th({ weekday: 'narrow' }), NAMED = th({ weekday: 'long' }), MONTH = th({ month: 'long', year: 'numeric' });
+/** The first of February 2026 is a Sunday. */
+const SUNDAY = '2026-02-01', WEEK = [1, 2, 3, 4, 5, 6, 0];
+const num = (n: number): string => n.toLocaleString('th-TH');
+type Tab = 'day' | 'all' | 'month';
+
+interface Hands {
+  save(): Save; commit(next: Partial<Save>): void;
+  /** Start, or go on, with this job. */ focus(id: string): void;
+  /** Everything for today has just been finished. */ cheer(): void;
+  undo(text: string, run: () => void): void;
+}
+export interface Plan { paint(): void; open(tab?: Tab, job?: string): void }
+
+/** The notebook: a page for each day, every job there is, and a calendar with the days that matter. */
+export function setupPlan(h: Hands): Plan {
+  const box = $('plan'), body = $('plan-body'), tabs = [...$('plan-tabs').querySelectorAll('button')], chip = $('task');
+  let tab: Tab = 'day', day = '', open: string | undefined, only: string | undefined, months = 0, was = '', first: { tab: Tab; job?: string } | undefined, all = false;
+  const today = (): string => dayKey(Date.now());
+  const things = (next: Things): void => { if (next !== h.save().things) h.commit({ things: next }); };
+  const change = (id: string, next: Partial<Job>): void => { const s = h.save(), j = jobOf(s.things, id); if (j) things(keep(s.things, { ...j, ...next }, Date.now())); };
+  /** What was typed is on the page already, so it is only written down. Drawing the page again could swallow the tap that ended the typing. */
+  const typed = (id: string, next: Partial<Job>): void => { was = '.'; quiet = true; change(id, next); quiet = false; };
+  let quiet = false;
+
+  const every = (j: Job): string => (j.every.length === 7 ? 'ทุกวัน' : j.every.length === 5 && !j.every.includes(0) && !j.every.includes(6) ? 'จันทร์ถึงศุกร์' : `ทุก${WEEK.filter((n) => j.every.includes(n)).map((n) => NAMED.format(noon(plus(SUNDAY, n))).replace('วัน', '')).join(' ')}`);
+  /** One line of the book: a box to tick, the name, and a button that starts it. */
+  function line(j: Job, on: string, dated: boolean): string {
+    const s = h.save(), l = look(s.subjects, j.sub), t = spentOf(s.log).get(j.id), ok = doneOn(j, on), name = esc(j.name), now = today();
+    const facts = [
+      j.sub ? esc(l.name) : '', j.want ? `${num(t?.rounds ?? 0)}/${num(j.want)} รอบ` : t ? long(t.min) : '', j.steps.length ? `${num(j.steps.filter((x) => x.ok).length)}/${num(j.steps.length)} ข้อ` : '',
+      j.every.length ? every(j) : dated && j.day && !ok ? (j.day === now ? '' : SHORT.format(noon(j.day))) : !dated && !ok && j.day && j.day < on ? `จาก ${SHORT.format(noon(j.day))}` : '',
+    ].filter(Boolean);
+    return `<li class="${[ok && 'done', s.job === j.id && 'on'].filter(Boolean).join(' ')}" style="--c:${j.sub ? l.color : '#b8aca0'}">${j.every.length && dated ? `<i class="box again">${icon('again')}</i>` : `<button type="button" class="box" role="checkbox" aria-checked="${ok}" aria-label="${name}" data-k="t-${j.id}" data-tick="${j.id}">${icon('check')}</button>`}
+<button type="button" class="named" data-k="o-${j.id}" data-open="${j.id}"><b>${j.rank ? `<i class="rank" data-rank="${j.rank}">${icon('flag')}<span class="sr">${RANKS[j.rank]}</span></i>` : ''}<span>${name}</span></b>${facts.length ? `<small>${facts.map((f) => `<span>${f}</span>`).join('')}</small>` : ''}</button>
+${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${j.id}" aria-label="โฟกัส ${name}">${icon('play')}</button>`}</li>`;
+  }
+  const lines = (jobs: readonly Job[], on: string, dated = false): string => `<ul class="jobs">${jobs.map((j) => line(j, on, dated)).join('')}</ul>`;
+  const soonest = (exams: readonly Exam[], from: string): Exam | undefined => exams.find((e) => e.day >= from);
+
+  function dayPage(): string {
+    const s = h.save(), now = today(), jobs = dayList(s.things, day, now), done = jobs.filter((j) => doneOn(j, day)).length, min = daysOf(s.log)[day]?.minutes ?? 0, exam = soonest(examsOf(s.things), now), some = day === now && !jobs.length ? jobsOf(s.things).filter((j) => !j.day && !j.done && !j.every.length).length : 0;
+    const strip = weekOf(day).map((d) => { const n = dayList(s.things, d, now).filter((j) => !doneOn(j, d)).length; return `<button type="button" data-k="d-${d}" data-day="${d}" aria-pressed="${d === day}" aria-label="${WHOLE.format(noon(d))}${n ? ` เหลือ ${n} งาน` : ''}"${d === now ? ' class="now"' : ''}><small>${NARROW.format(noon(d))}</small>${noon(d).getDate()}<i${n ? '' : ' hidden'}></i></button>`; });
+    const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="strip"><button type="button" data-k="w-" data-week="-7" aria-label="สัปดาห์ก่อน">${icon('left')}</button>${strip.join('')}<button type="button" data-k="w+" data-week="7" aria-label="สัปดาห์ถัดไป">${icon('right')}</button></div>
+<h3 class="day">${day === now ? 'วันนี้' : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
+${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}
+${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}
+<form class="new" data-new><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="${day === now ? 'เพิ่มงานของวันนี้' : 'เพิ่มงานของวันนั้น'}"><button class="btn main" type="submit">เพิ่ม</button></form>`;
+  }
+
+  function allPage(): string {
+    const s = h.save(), now = today(), jobs = jobsOf(s.things), subs = s.subjects.filter((x) => jobs.some((j) => j.sub === x.id)), some = only === undefined ? jobs : jobs.filter((j) => j.sub === only);
+    if (!jobs.length) return `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>ยังไม่มีงานในสมุด</b>งานที่เขียนไว้ทุกวันจะมารวมกันตรงนี้</p></div><form class="new" data-new="some"><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="เพิ่มงาน"><button class="btn main" type="submit">เพิ่ม</button></form>`;
+    const filter = subs.length ? `<div class="wears slide" data-k="subs" role="group" aria-label="ดูเฉพาะวิชา"><button type="button" data-k="s-" data-only aria-pressed="${only === undefined}">ทั้งหมด</button>${subs.map((x) => `<button type="button" data-k="s-${x.id}" data-only="${x.id}" aria-pressed="${only === x.id}" style="--c:${look(s.subjects, x.id).color}"><i class="swatch"></i>${esc(x.name)}</button>`).join('')}</div>` : '';
+    const parts = groups(some, now).map(([g, list]) => (g === 'done'
+      ? `<button type="button" class="fold" data-k="fold" data-fold aria-expanded="${all}">${GROUPS[g]} ${num(list.length)}${icon('right')}</button>${all ? lines(list.slice(0, 60), now, true) : ''}`
+      : `<h3 class="part">${GROUPS[g]}</h3>${lines(list, now, true)}`));
+    return `${filter}${parts.join('') || '<p class="none">ยังไม่มีงานของวิชานี้</p>'}<form class="new" data-new="some"><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="เพิ่มงาน ยังไม่กำหนดวัน"><button class="btn main" type="submit">เพิ่ม</button></form>`;
+  }
+
+  function monthPage(): string {
+    const s = h.save(), now = today(), d = noon(now), head = new Date(d.getFullYear(), d.getMonth() + months, 1, 12), firstDay = dayKey(head.getTime()), size = new Date(head.getFullYear(), head.getMonth() + 1, 0).getDate(), jobs = jobsOf(s.things), exams = examsOf(s.things);
+    const heads = WEEK.map((n) => `<span class="head">${NARROW.format(noon(plus(SUNDAY, n)))}</span>`), gap = '<span></span>'.repeat((head.getDay() + 6) % 7);
+    const cells = Array.from({ length: size }, (_, i) => {
+      const key = plus(firstDay, i), here = jobs.filter((j) => isFor(j, key)), exam = exams.find((e) => e.day === key), left = here.filter((j) => !doneOn(j, key));
+      const dots = (left.length ? left : here).slice(0, 3).map((j) => `<i style="--c:${j.sub ? look(s.subjects, j.sub).color : '#b8aca0'}"></i>`).join('');
+      return `<button type="button" data-k="c-${key}" data-day="${key}" class="${[key === now && 'now', exam && 'exam', here.length && !left.length && 'all'].filter(Boolean).join(' ')}" aria-label="${WHOLE.format(noon(key))}${exam ? ` ${esc(exam.name)}` : ''}${here.length ? ` ${left.length ? `เหลือ ${left.length} งาน` : 'เสร็จครบ'}` : ''}">${i + 1}<span>${dots}</span></button>`;
+    });
+    const list = exams.filter((e) => e.day >= now);
+    return `<div class="when"><button type="button" data-k="m-" data-month="-1" aria-label="เดือนก่อน">${icon('left')}</button><h3>${MONTH.format(head)}</h3><button type="button" data-k="m+" data-month="1" aria-label="เดือนถัดไป">${icon('right')}</button></div>
+<div class="sheet-month">${heads.join('')}${gap}${cells.join('')}</div>
+<h3 class="part">วันสำคัญ</h3>${list.length ? `<ul class="exams">${list.map((e) => `<li><button type="button" data-k="e-${e.id}" data-day="${e.day}"><b>${esc(e.name)}</b><small>${WHOLE.format(noon(e.day))}</small></button><span>${until(e.day, now)}</span><button type="button" class="close" data-exam="${e.id}" aria-label="ลบ${esc(e.name)}">${icon('close')}</button></li>`).join('')}</ul>` : '<p class="hint flat">ใส่วันสอบหรือวันส่งงานไว้ แล้วจะเห็นว่าเหลืออีกกี่วัน</p>'}
+<form class="new exam-new" data-exam-new><input data-k="xn" name="name" type="text" maxlength="${MOST.exam}" autocomplete="off" aria-label="ชื่อวันสำคัญ" placeholder="เช่น สอบปลายภาค" required><input data-k="xd" name="day" type="date" min="${now}" aria-label="วันที่" required><button class="btn main" type="submit">เพิ่ม</button></form>`;
+  }
+
+  function jobPage(j: Job): string {
+    const s = h.save(), now = today(), t = spentOf(s.log).get(j.id), subs = s.subjects.filter((x) => !x.gone || x.id === j.sub), soon = plus(now, 1), set = (d: string, name: string): string => `<button type="button" data-k="on-${d}" data-on="${d}" aria-pressed="${j.day === d}">${name}</button>`;
+    return `<button type="button" class="text back" data-k="back" data-back>${icon('left')}กลับ</button>
+<div class="titled">${j.every.length ? '' : `<button type="button" class="box" role="checkbox" aria-checked="${j.done > 0}" aria-label="ทำเสร็จแล้ว" data-k="t-${j.id}" data-tick="${j.id}" style="--c:${look(s.subjects, j.sub).color}">${icon('check')}</button>`}<input data-k="name" data-name type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="ชื่องาน" value="${esc(j.name)}"></div>
+<ul class="steps">${j.steps.map((x, i) => `<li${x.ok ? ' class="done"' : ''}><button type="button" class="box small" role="checkbox" aria-checked="${x.ok}" aria-label="${esc(x.t)}" data-k="st-${i}" data-step="${i}">${icon('check')}</button><input data-k="sn-${i}" data-word="${i}" type="text" maxlength="${MOST.step}" autocomplete="off" enterkeyhint="done" aria-label="ข้อย่อย ${i + 1}" value="${esc(x.t)}"></li>`).join('')}</ul>
+${j.steps.length < MOST.steps ? `<form class="new slim" data-steps><input data-k="step" type="text" maxlength="${MOST.step}" autocomplete="off" enterkeyhint="done" aria-label="ข้อย่อยใหม่" placeholder="แบ่งเป็นข้อย่อย"><button class="btn" type="submit" aria-label="เพิ่มข้อย่อย">${icon('plus')}</button></form>` : ''}
+${subs.length ? `<h3 class="part">วิชา</h3><div class="wears" role="group" aria-label="วิชา">${subs.map((x) => `<button type="button" data-k="sub-${x.id}" data-sub="${x.id}" aria-pressed="${j.sub === x.id}" style="--c:${look(s.subjects, x.id).color}"><i class="swatch"></i>${esc(x.name)}</button>`).join('')}</div>` : ''}
+<h3 class="part">${j.every.length ? 'เริ่มวันไหน' : 'ทำวันไหน'}</h3><div class="wears" role="group" aria-label="วัน">${set(now, 'วันนี้')}${set(soon, 'พรุ่งนี้')}${set('', 'ยังไม่กำหนด')}<label class="date-field" data-set="${j.day !== '' && j.day !== now && j.day !== soon}"><span>${j.day && j.day !== now && j.day !== soon ? SHORT.format(noon(j.day)) : 'เลือกวัน'}</span><input data-k="date" data-date type="date" value="${j.day}" aria-label="เลือกวัน"></label></div>
+<h3 class="part">ทำซ้ำทุก</h3><div class="days" role="group" aria-label="ทำซ้ำทุกวันไหน">${WEEK.map((n) => { const d = noon(plus(SUNDAY, n)); return `<button type="button" data-k="ev-${n}" data-every="${n}" aria-pressed="${j.every.includes(n)}" aria-label="${NAMED.format(d)}">${NARROW.format(d)}</button>`; }).join('')}</div>
+<h3 class="part">ความสำคัญ</h3><div class="pick" role="group" aria-label="ความสำคัญ">${RANKS.map((r, i) => `<button type="button" data-k="r-${i}" data-rank="${i}" aria-pressed="${j.rank === i}">${r}</button>`).join('')}</div>
+<div class="stepper wide"><span>ตั้งไว้กี่รอบ</span><button type="button" data-k="w-" data-want="-1" aria-label="ลดจำนวนรอบ"${j.want ? '' : ' disabled'}>−</button><output>${j.want ? `${num(j.want)} รอบ` : 'ไม่ตั้ง'}</output><button type="button" data-k="w+" data-want="1" aria-label="เพิ่มจำนวนรอบ"${j.want < MOST.want ? '' : ' disabled'}>+</button></div>
+${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ รวม ${long(t.min)}</p>` : ''}
+<label class="field"><span class="part">โน้ต</span><textarea data-k="note" data-note rows="3" maxlength="${MOST.note}" placeholder="หน้าไหน ข้อไหน หรืออะไรที่ไม่อยากลืม">${esc(j.note)}</textarea></label>
+<div class="row"><button type="button" class="btn" data-k="pick" data-pick="${j.id}">${s.job === j.id ? 'เลิกเลือกงานนี้' : 'เลือกไว้ก่อน'}</button><button type="button" class="btn main" data-k="p-${j.id}" data-play="${j.id}">${icon('play')}เริ่มโฟกัส</button></div>
+<button type="button" class="text drop" data-k="drop" data-drop="${j.id}">ลบงานนี้</button>`;
+  }
+
+  function paint(showing = box.matches(':popover-open')): void {
+    const s = h.save(), on = jobOf(s.things, s.job);
+    chip.classList.toggle('unset', !on); say(chip, on ? on.name : 'เลือกงาน'); chip.ariaLabel = on ? `งาน ${on.name} กดเพื่อเปิดสมุดงาน` : 'เลือกงานจากสมุดงาน';
+    if (!showing || quiet) return;
+    day ||= today();
+    const j = open ? jobOf(s.things, open) : undefined; if (!j || j.gone) open = undefined;
+    for (const b of tabs) b.ariaPressed = String(b.value === tab);
+    const html = open ? jobPage(j!) : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
+    if (html !== was) { was = html; swap(body, html); }
+  }
+  /** Turn to another page. */
+  function turn(next: { tab?: Tab; day?: string; job?: string | undefined }): void {
+    const from = open;
+    if (next.tab) { tab = next.tab; if (tab === 'month') months = 0; }
+    if (next.day) { day = next.day; tab = 'day'; }
+    open = next.job; paint(); body.scrollTop = 0;
+    if (from && !open) body.querySelector<HTMLElement>(`[data-k="o-${from}"]`)?.focus({ preventScroll: true });
+    if (open) body.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
+  }
+  for (const b of tabs) b.onclick = () => { if (b.value === 'day') day = today(); turn({ tab: b.value as Tab }); };
+
+  body.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
+    if (!b || !d) return;
+    if (d.tick !== undefined) {
+      const on = tab === 'day' && !open ? day : today(), j = jobOf(s.things, d.tick)!, next = tick(j, on, now), left = (t: Things): number => dayList(t, on, today()).filter((x) => !doneOn(x, on)).length, before = left(s.things), all = keep(s.things, next, now);
+      h.commit({ things: all, ...(doneOn(next, on) && s.job === j.id && s.timer.status === 'idle' && { job: '' }) });
+      if (on === today() && before > 0 && !left(all)) h.cheer();
+    }
+    else if (d.play !== undefined) { box.hidePopover(); h.focus(d.play); }
+    else if (d.open !== undefined) turn({ job: d.open });
+    else if (d.back !== undefined) turn({ job: undefined });
+    else if (d.pick !== undefined) { const off = s.job === d.pick, j = jobOf(s.things, d.pick)!; h.commit({ job: off ? '' : j.id, ...(!off && s.subjects.some((x) => x.id === j.sub && !x.gone) && { subject: j.sub }) }); if (!off) box.hidePopover(); }
+    else if (d.drop !== undefined) {
+      const j = jobOf(s.things, d.drop)!, chosen = s.job === j.id;
+      h.commit({ things: remove(s.things, j, s.log, now), ...(chosen && { job: '' }) }); turn({ job: undefined });
+      h.undo(`ลบ “${j.name}” แล้ว`, () => h.commit({ things: keep(h.save().things, j, Date.now()), ...(chosen && !h.save().job && { job: j.id }) }));
+    }
+    else if (d.tab) turn({ tab: d.tab as Tab });
+    else if (d.day) turn({ day: d.day });
+    else if (d.week) { day = plus(day, +d.week); paint(); }
+    else if (d.month) { months += +d.month; paint(); }
+    else if (b.hasAttribute('data-only')) { only = d.only || undefined; paint(); }
+    else if (d.fold !== undefined) { all = !all; paint(); }
+    else if (d.exam) { const x = examsOf(s.things).find((v) => v.id === d.exam)!; things(dropExam(s.things, x.id, now)); h.undo(`ลบ “${x.name}” แล้ว`, () => things(keepExam(h.save().things, x, Date.now()))); }
+    else if (open) {
+      const j = jobOf(s.things, open)!;
+      if (d.step !== undefined) change(j.id, { steps: j.steps.map((x, i) => (i === +d.step! ? { ...x, ok: !x.ok } : x)) });
+      if (d.sub !== undefined) change(j.id, { sub: j.sub === d.sub ? '' : d.sub });
+      if (d.on !== undefined) change(j.id, { day: d.on, ...(d.on === '' && { every: [] }) });
+      if (d.every !== undefined) { const n = +d.every, next = j.every.includes(n) ? j.every.filter((x) => x !== n) : [...j.every, n].sort(); change(j.id, { every: next, done: 0, ...(next.length && !j.day && { day: today() }) }); }
+      if (d.rank !== undefined) change(j.id, { rank: +d.rank });
+      if (d.want) change(j.id, { want: Math.min(MOST.want, Math.max(0, j.want + +d.want)) });
+    }
+  });
+  body.addEventListener('change', (e) => {
+    const i = e.target as HTMLInputElement | HTMLTextAreaElement, d = i.dataset, j = open ? jobOf(h.save().things, open) : undefined, text = i.value.trim();
+    if (!j) return;
+    if (d.name !== undefined) { if (text) typed(j.id, { name: text }); else i.value = j.name; }
+    if (d.note !== undefined) typed(j.id, { note: text });
+    if (d.word !== undefined) { const at = +d.word; if (text) typed(j.id, { steps: j.steps.map((x, n) => (n === at ? { ...x, t: text } : x)) }); else change(j.id, { steps: j.steps.filter((_, n) => n !== at) }); }
+    // A phone's date picker stays open while a date is being picked, so its field must stay as well.
+    if (d.date !== undefined) { typed(j.id, { day: i.value, ...(!i.value && { every: [] }) }); const l = i.closest<HTMLElement>('.date-field')!; l.dataset.set = String(!!i.value); say(l.querySelector('span')!, i.value ? SHORT.format(noon(i.value)) : 'เลือกวัน'); for (const b of body.querySelectorAll<HTMLElement>('[data-on]')) b.ariaPressed = 'false'; }
+  });
+  body.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).matches('[data-date]')) setTimeout(paint, 300); });
+  body.addEventListener('click', (e) => { const i = e.target as HTMLInputElement; if (i.matches('[data-date]')) try { i.showPicker(); } catch { /* it opens in its own way */ } });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLElement).matches('[data-name], [data-word]')) (e.target as HTMLElement).blur(); });
+  body.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement, field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
+    if (!text) { field.focus(); return; }
+    field.value = '';
+    if (form.dataset.new !== undefined) { const j = { ...blank(uid(), text, now), day: form.dataset.new === 'some' ? '' : day, sub: form.dataset.new === 'some' ? (only ?? '') : '' }; things(keep(s.things, j, now)); body.querySelector(`[data-k="o-${j.id}"]`)?.scrollIntoView({ block: 'nearest' }); }
+    else if (form.dataset.examNew !== undefined) { const when = form.querySelector<HTMLInputElement>('[type=date]')!; things(keepExam(s.things, { id: uid(), name: text, day: when.value }, now)); }
+    else { const j = open ? jobOf(s.things, open) : undefined; if (j) change(j.id, { steps: [...j.steps, { t: text, ok: false }].slice(0, MOST.steps) }); }
+  });
+  box.addEventListener('beforetoggle', (e) => {
+    if ((e as ToggleEvent).newState !== 'open') { if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur(); return; }
+    day = today(); tab = first?.tab ?? 'day'; open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
+  });
+  box.addEventListener('toggle', () => { body.scrollTop = 0; });
+  return { paint: () => paint(), open(to = 'day', job) { first = { tab: to, ...(job && { job }) }; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } };
+}

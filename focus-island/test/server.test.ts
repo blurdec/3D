@@ -116,6 +116,13 @@ describe('keeping devices alike', () => {
     expect([b.body.rounds.length, b.body.more]).toEqual([1, false]);
     expect((await call('POST', '/sync', { rounds: [...many, round(2)] }, cookie)).status).toBe(413);
   });
+  test('a round keeps what it was spent on, and one from an older page has nothing', async () => {
+    const { cookie } = await signIn(), sent = [[...round(1), 'job1'], round(2), [...round(3), 7], [...round(4), 'x'.repeat(40)]];
+    const r = await call('POST', '/sync', { rounds: sent, cursor: 0 }, cookie);
+    expect(r.body.rounds).toEqual([[at(1), 25, '', 0, 'job1'], [at(2), 25, '', 0], [at(3), 25, '', 0], [at(4), 25, '', 0, 'x'.repeat(12)]]);
+    // Sending it again without the name does not take the name away.
+    expect((await call('POST', '/sync', { rounds: [round(1)], cursor: 0 }, cookie)).body.rounds[0]).toEqual([at(1), 25, '', 0, 'job1']);
+  });
   test('leaves out rounds that cannot be true', async () => {
     const { cookie } = await signIn();
     const odd = [[at(1), '2026-11-01', -5, '', 0], [at(2), 'yesterday', 25, '', 0], [Date.now() + 9 * DAY, '2026-11-01', 25, '', 0], [at(3), '2026-11-01', 25, 'x'.repeat(40), 0], 'x', null, round(4)];

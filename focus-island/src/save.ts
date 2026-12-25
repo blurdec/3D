@@ -11,19 +11,23 @@ export interface Settings {
   /** Start the next round by itself. */ auto: boolean;
   /** Keep the screen on during focus. */ awake: boolean;
   /** Tell when a round ends while the page is out of sight. */ nudge: boolean;
+  /** Count down once, without breaks. */ solo: boolean; /** Minutes of that. */ once: number;
+  /** Nothing but the time and the companion during focus. */ deep: boolean;
 }
 /** What was done on one day. */
 export interface Day { minutes: number; rounds: number }
 /** One finished focus round: when it ended, how long it was, and for which subject. */
-export interface Entry { at: number; min: number; sub: string; /** From before the hour was kept: only its day is known. */ vague?: true; /** The account has it. */ up?: true }
+export interface Entry { at: number; min: number; sub: string; /** What was worked on (jobs.ts). */ job?: string; /** From before the hour was kept: only its day is known. */ vague?: true; /** The account has it. */ up?: true }
 /** Something to study. One that was removed stays, so old rounds keep their name. */
 export interface Subject { id: string; name: string; tone: number; gone?: true }
-export interface Save extends Island { timer: Timer; settings: Settings; task: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string; pals: Pals; /** Stay close to the companion, or see the whole island. */ near: boolean; /** Everything small: goals, birthdays, letters that were read. */ things: Things }
+export interface Save extends Island { timer: Timer; settings: Settings; /** From before there were jobs. */ task: string; /** The job that is chosen, or none. */ job: string; log: readonly Entry[]; subjects: readonly Subject[]; /** The chosen one, or none. */ subject: string; pals: Pals; /** Stay close to the companion, or see the whole island. */ near: boolean; /** Everything small: goals, birthdays, letters that were read. */ things: Things }
 
 /** Shortest, longest and usual minutes for each kind of round. */
 export const RANGE: Record<Phase, readonly [min: number, max: number, usual: number]> = {
   focus: [1, 120, 25], short: [1, 60, 5], long: [1, 60, 15],
 };
+export const ONCE = [1, LONGEST, 45] as const;
+export const single = (v: unknown): number => Math.round(num(v, ...ONCE));
 
 export const debug = typeof location !== 'undefined' && (new URLSearchParams(location.search).get('debug') === '1' || location.hash === '#debug');
 /** Test mode has its own save, so five-second rounds never reach the real island. */
@@ -40,7 +44,7 @@ function readTimer(v: unknown): Timer {
   const phase: Phase = t.phase === 'short' || t.phase === 'long' ? t.phase : 'focus';
   const cycle = Math.floor(num(t.cycle, 0, CYCLE, 0)), length = num(t.length, 0, whole, 0), endsAt = num(t.endsAt, 0, whole, 0);
   const busy = (t.status === 'running' || t.status === 'paused') && length > 0 && endsAt > 0;
-  return { ...base, phase, cycle, length, endsAt, minutes: num(t.minutes, 0, LONGEST, 0), held: num(t.held, 0, length, 0), status: busy ? (t.status as Timer['status']) : 'idle', ...(t.up === true && { up: true as const }) };
+  return { ...base, phase, cycle, length, endsAt, minutes: num(t.minutes, 0, LONGEST, 0), held: num(t.held, 0, length, 0), status: busy ? (t.status as Timer['status']) : 'idle', ...(t.up === true && { up: true as const }), ...(t.solo === true && { solo: true as const }) };
 }
 
 function readItem(v: unknown): Item[] {
@@ -63,7 +67,7 @@ const MANY = 20_000;
 function readLog(v: Loose): Entry[] {
   if (Array.isArray(v.log)) {
     const seen = new Map<number, Entry>();
-    for (const e of v.log.map(obj)) if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) seen.set(e.at, { at: e.at, min: num(e.min, 0, 1440, 0), sub: typeof e.sub === 'string' ? e.sub.slice(0, 12) : '', ...(e.vague === true && { vague: true as const }), ...(e.up === true && { up: true as const }) });
+    for (const e of v.log.map(obj)) if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) seen.set(e.at, { at: e.at, min: num(e.min, 0, 1440, 0), sub: typeof e.sub === 'string' ? e.sub.slice(0, 12) : '', ...(typeof e.job === 'string' && e.job && { job: e.job.slice(0, 12) }), ...(e.vague === true && { vague: true as const }), ...(e.up === true && { up: true as const }) });
     return [...seen.values()].sort((a, b) => a.at - b.at).slice(-MANY);
   }
   // Saves from before subjects kept only a total for each day.
@@ -89,6 +93,7 @@ export function parse(raw: string | null): Save {
   try { v = obj(JSON.parse(raw ?? 'null')); } catch { /* unreadable: start again */ }
   const s = obj(v.settings);
   const subjects = readSubjects(v.subjects);
+  const things = readThings(v.things);
   const items = list(v.items).flatMap(readItem).slice(0, MOST);
   return {
     seed: Math.floor(num(v.seed, 1, 2 ** 31, 1 + Math.random() * 1e9)),
@@ -100,9 +105,10 @@ export function parse(raw: string | null): Save {
     timer: readTimer(v.timer),
     pals: v.pals ? readPals(v.pals) : nobody(),
     near: v.near !== false,
-    things: readThings(v.things),
-    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound), up: s.up === true, auto: s.auto === true, awake: s.awake !== false, nudge: s.nudge === true },
+    things,
+    settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound), up: s.up === true, auto: s.auto === true, awake: s.awake !== false, nudge: s.nudge === true, solo: s.solo === true && s.up !== true, once: single(s.once), deep: s.deep === true },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
+    job: typeof v.job === 'string' && things[`job:${v.job}`]?.v ? v.job : '',
   };
 }
 export const empty = (): Save => parse(null);

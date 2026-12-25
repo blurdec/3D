@@ -74,7 +74,7 @@
   <div id="clock" class="clock" role="timer"></div>
   <div class="work">
     <button id="subject" class="subject unset" type="button" popovertarget="subjects"><i class="swatch"></i><span>เลือกวิชา</span></button>
-    <input id="task" class="task" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" aria-label="งานที่กำลังทำ" placeholder="กำลังทำงานอะไร">
+    <button id="task" class="task unset" type="button" popovertarget="plan">เลือกงาน</button>
   </div>
 </main>
 
@@ -148,6 +148,12 @@
   </div>
 </section>
 
+<section id="plan" class="win sheet binder" data-tone="mint" popover aria-labelledby="plan-title">
+  <header class="bar"><h2 id="plan-title">สมุดงาน</h2><button class="close" type="button" popovertarget="plan" popovertargetaction="hide" aria-label="ปิดสมุดงาน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="plan-tabs" class="flaps" role="group" aria-label="หน้าในสมุด"><button type="button" value="day">วันนี้</button><button type="button" value="all">งานทั้งหมด</button><button type="button" value="month">ปฏิทิน</button></div>
+  <div id="plan-body" class="body"></div>
+</section>
+
 <section id="subjects" class="win sheet mid" data-tone="lemon" popover aria-labelledby="subjects-title">
   <header class="bar"><h2 id="subjects-title">วิชา</h2><button id="subject-edit" class="text" type="button" hidden>แก้ไข</button><button class="close" type="button" popovertarget="subjects" popovertargetaction="hide" aria-label="ปิดหน้าต่างวิชา"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body">
@@ -160,10 +166,10 @@
 <section id="times" class="win sheet" data-tone="sky" popover aria-labelledby="times-title">
   <header class="bar"><h2 id="times-title">ตั้งเวลา</h2><button class="close" type="button" popovertarget="times" popovertargetaction="hide" aria-label="ปิดตั้งเวลา"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body">
-    <div id="way" class="pick" role="group" aria-label="วิธีจับเวลา"><button type="button" value="">นับถอยหลัง</button><button type="button" value="up">นับขึ้น</button></div>
+    <div id="way" class="pick" role="group" aria-label="วิธีจับเวลา"><button type="button" value="">โพโมโดโร</button><button type="button" value="solo">นับถอยหลัง</button><button type="button" value="up">นับขึ้น</button></div>
     <p id="way-hint" class="hint flat"></p>
     <div id="steppers"></div>
-    <p class="hint">พักยาวมาทุก 4 รอบ เวลาใหม่ใช้กับรอบถัดไป</p>
+    <p id="times-note" class="hint">พักยาวมาทุก 4 รอบ เวลาใหม่ใช้กับรอบถัดไป</p>
     <ul id="time-switches" class="sounds"></ul>
     <h3 class="part">เป้าหมาย</h3>
     <div id="goals"></div>
