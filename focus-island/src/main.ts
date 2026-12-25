@@ -19,6 +19,11 @@ import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress,
 import { lines, PURRS, temperOf } from './temper';
 import { $ } from './ui/dom';
 import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
+import { bookOf, workOf } from './books';
+import { wrapIn, write } from './desk';
+import type { CoverId, InkId, SheetId } from './paper';
+import { setupDesk } from './ui/desk';
+import { setupDiary } from './ui/diary';
 import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
@@ -43,6 +48,7 @@ import gearIcon from './ui/icons/gear.webp';
 import hangerIcon from './ui/icons/hanger.webp';
 import mailIcon from './ui/icons/mail.webp';
 import bookIcon from './ui/icons/notebook.webp';
+import diaryIcon from './ui/icons/diary.webp';
 import radioIcon from './ui/icons/radio.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
@@ -127,7 +133,7 @@ function paint(): void {
   paintLook();
   paintNext(save.rounds);
   paintStats();
-  paintSubjects(); plan.paint();
+  paintSubjects(); desk.paint(); plan.paint(); diary.paint();
   paintPal();
   paintMe();
   paintBag(); post.paint(); paintPrefs();
@@ -183,10 +189,11 @@ function complete(ended: Timer, now: number): void {
   const grown = focus ? bedsOf(save, undefined, debug).filter((b) => b.ripe && !bedsOf(before, undefined, debug)[b.n - 1]?.ripe).map((b) => plant$(b.plant!).name) : [];
   // The job this round was spent on. One that was ticked off meanwhile makes room for the next.
   const job = focus ? jobOf(save.things, save.job) : undefined, today = dayKey(now), over = !!job && doneOn(job, today), full = !!job && !over && job.want > 0 && spentOf(save.log).get(job.id)?.rounds === job.want;
+  const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
   const paid = purse(save, now, debug).left - purse(before, now, debug).left;
   const words = focus ? `${late || !gift.startsWith('ปลด') ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
-  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : undefined);
+  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
@@ -223,11 +230,13 @@ $('drop').onclick = () => {
   if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ${waited()}` : `ยกเลิกรอบนี้แล้ว${waited()}`, { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
 };
 const paintTimes = setupTimes(() => save, commit);
+const desk = setupDesk(() => save, commit, (g) => shop!.open(g)), undo = (text: string, run: () => void): void => toast(text, { label: 'เอากลับ', run });
+const diary = setupDiary({ save: () => save, commit, undo, desk, shop: (g) => shop!.open(g) });
 const plan = setupPlan({
-  save: () => save, commit, undo: (text, run) => toast(text, { label: 'เอากลับ', run }),
+  save: () => save, commit, undo, desk,
   /** A break gives way, and a round that is running goes on with this job. */
   focus(id) {
-    const now = Date.now(), job = jobOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';
+    const now = Date.now(), job = workOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';
     if (!job) return;
     hide();
     commit({ job: id, ...(save.subjects.some((s) => s.id === job.sub && !s.gone) && { subject: job.sub }), timer: going ? t : t.status === 'paused' ? resume(t, now) : start(t, now) });
@@ -258,7 +267,12 @@ shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, 
   rooms!.out(); trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
   toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
-}, (p) => garden!.open(undefined, p), () => closet.open(), (g) => { void rooms!.go({ room: 'home' }, { spot: spotOf(g)! }); });
+}, (p) => garden!.open(undefined, p), () => closet.open(), (g) => { void rooms!.go({ room: 'home' }, { spot: spotOf(g)! }); }, (g, on) => {
+  const now = Date.now();
+  if (on) { commit({ things: wrapIn(save.things, on, g as CoverId, now) }); if (on === 'plan') plan.open(); else diary.open(); }
+  else if (g.startsWith('ink_')) { commit({ things: write(save.things, g as InkId, now) }); diary.open(); }
+  else diary.open({ sheet: g.slice('sticker_'.length) as SheetId });
+});
 builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
 function live(): Live | undefined {
@@ -274,10 +288,12 @@ rooms = setupInside({
   world: () => world, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
   shop: (at) => shop!.open(at), closet: () => closet.open(), garden: (p) => garden!.open(undefined, p), letter: (id) => post.open(id), photo,
   arrange: () => { rooms!.out(); builder!.open(); }, place: (g) => { rooms!.out(); builder!.open(g); }, over: () => { rooms!.out(); see(false); },
+  shelf: (id) => plan.open('books', id), dress: (book) => { if (book === 'plan') plan.dress(); else diary.open({ dress: true }); },
 });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
   { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
+  { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
   { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },

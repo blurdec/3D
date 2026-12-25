@@ -1,5 +1,6 @@
 /* Everything the shops sell, and what the garden gives. Prices are in economy.json. No page and no Three.js here. */
 import { CLOTH_IDS, cloth$, type ClothId } from './clothes';
+import { COVER_IDS, COVERS, INK_IDS, INKS, SHEET_IDS, SHEETS, type CoverId, type InkId, type SheetId } from './paper';
 import { PLANT_IDS, plant$, type PlantId } from './plants';
 
 export const DYES = {
@@ -10,7 +11,7 @@ export type Dye = keyof typeof DYES;
 /** The same colours as paint on a wall, over its own cream. In the order of `DYES`. */
 export const PAINT: Readonly<Record<Dye, string>> = { pink: '#ffd3dc', blue: '#cfe3fb', butter: '#ffeab0', mint: '#cdf0dd', lilac: '#e2d6fb', peach: '#ffd9c0', berry: '#ffc6c6', cream: '#ffffff' };
 
-export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', theme: 'ธีมเกาะ' } as const;
+export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', theme: 'ธีมเกาะ' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -110,17 +111,20 @@ const SOLD = {
 type FromGarden = `seed_${PlantId}` | `pot_${PlantId}`;
 /** Clothes are bought once too, and then fit every animal. */
 type ToWear = `wear_${ClothId}`;
-export type GoodId = keyof typeof SOLD | FromGarden | ToWear;
+/** Covers, inks and sticker sheets, for the notebook and the diary. The first sheet is everyone's. */
+type ToWrite = CoverId | InkId | `sticker_${Exclude<SheetId, 'basic'>}`;
+export type GoodId = keyof typeof SOLD | FromGarden | ToWear | ToWrite;
 export const GOODS = {
   ...SOLD,
   ...Object.fromEntries(CLOTH_IDS.map((id) => { const { name, say, dye } = cloth$(id); return [`wear_${id}`, good('wear', name, say, 0, 0, dye)]; })) as Record<ToWear, Good>,
+  ...Object.fromEntries([...COVER_IDS.map((id) => [id, good('paper', COVERS[id].name, COVERS[id].say, 0, 0)]), ...INK_IDS.map((id) => [id, good('paper', INKS[id][0], INKS[id][1], 0, 0)]), ...SHEET_IDS.filter((s) => s !== 'basic').map((s) => [`sticker_${s}`, good('paper', `สติกเกอร์${SHEETS[s][0]}`, SHEETS[s][1], 0, 0)])]) as Record<ToWrite, Good>,
   ...Object.fromEntries(PLANT_IDS.flatMap((p) => { const { name, say } = plant$(p); return [[`seed_${p}`, good('seed', `เมล็ด${name}`, say, 0, 0)], [`pot_${p}`, good('pot', `กระถาง${name}`, say, 0.5, 0.5, 'cream')]]; })) as Record<FromGarden, Good>,
 } as const satisfies Record<GoodId, Good>;
 export const isGood = (v: unknown): v is GoodId => typeof v === 'string' && Object.hasOwn(GOODS, v);
 export const good$ = (id: GoodId): Good => GOODS[id];
 export const packOf = (id: GoodId): number => good$(id).pack ?? 1;
 /** Shelves of things that are had once and never stand on the island. */
-export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'indoor'];
+export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'paper', 'indoor'];
 /** Is it put somewhere on the island? */
 export const stands = (id: GoodId): boolean => !ONCE.includes(good$(id).shelf);
 /** The plant in this pot or packet. */

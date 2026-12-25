@@ -1,10 +1,13 @@
 import { CLOTH_IDS } from '../clothes';
+import { COVER_IDS, INK_IDS, SHEET_IDS, STICKERS, type StickerId } from '../paper';
 import { PLANT_IDS } from '../plants';
 import worn from './clothes.webp';
 import sheet from './goods.webp';
 import homes from './homes.webp';
+import stationery from './paper.webp';
 import grown from './plants.webp';
 import rooms from './rooms.webp';
+import stickers from './stickers.webp';
 import { ROOM_PICTURES, type RoomId } from '../rooms';
 
 /* Pictures of everything that can stand on the island, eight to a row (art/blender/shopshots.py, same order). */
@@ -15,6 +18,8 @@ const GROWN = ['seeded', 'sprout', ...PLANT_IDS.flatMap((p) => [0, 1, 2].map((n)
 const WEAR = [...CLOTH_IDS.map((id) => `wear_${id}`), 'gift_scarf', 'gift_bag', 'gift_glasses', ...['cat', 'dog', 'rabbit', 'bear', 'fox', 'panda'].map((who) => `gift_hat_${who}`)];
 /* Houses, furniture and sweets, eight to a row (art/blender/shopshots.py, mode homes). */
 const HOMES = 'townhall dresser joiner mailhouse camerahouse bed_wood bed_cloud bed_tent table_round table_warm table_desk rug_round rug_paw rug_flower lamp_floor lamp_moon lamp_mushroom shelf_low shelf_mirror shelf_house wall_picture wall_clock wall_lights corner_plant corner_tank corner_climb shortcake tart carrotcake jelly pumpkinpie cookies mochi macaron parfait'.split(' ');
+/* Covers, inks and sheets of stickers, six to a row (art/stickers.py). */
+const PAPER_GOODS: readonly string[] = [...COVER_IDS, ...INK_IDS, ...SHEET_IDS.slice(1).map((s) => `sticker_${s}`)];
 /** Packets of seeds go through these colours. */
 const PAPER = ['#fde3a8', '#fbd0da', '#d9d0f5', '#f9c9c9', '#cfe0f8', '#d3ecd6'];
 document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
@@ -24,9 +29,15 @@ document.documentElement.style.setProperty('--rooms', `url("${rooms}")`);
 /** The picture of a room, four to a row (art/blender/roomshots.py). */
 export const roomShot = (id: RoomId): string => { const i = ROOM_PICTURES.indexOf(id); return `<i class="shot room" style="--x:${i % 4};--y:${Math.floor(i / 4)}"></i>`; };
 document.documentElement.style.setProperty('--worn', `url("${worn}")`);
+document.documentElement.style.setProperty('--stationery', `url("${stationery}")`);
+document.documentElement.style.setProperty('--stickers', `url("${stickers}")`);
+/** One sticker with its white edge, six to a row. */
+export const sticker = (id: StickerId): string => { const i = STICKERS.indexOf(id); return `<i class="sticker" style="--x:${i % 6};--y:${Math.floor(i / 6)}"></i>`; };
 export function shot(name: string): string {
   const seed = /^seed_(.+)$/.exec(name)?.[1];
   if (seed) return `<i class="shot packet" style="--c:${PAPER[PLANT_IDS.findIndex((p) => p === seed) % PAPER.length]}"><i>${shot(`${seed}_2`)}</i></i>`;
+  const paper = PAPER_GOODS.indexOf(name);
+  if (paper >= 0) return `<i class="shot written" style="--x:${paper % 6};--y:${Math.floor(paper / 6)}"></i>`;
   const cloth = WEAR.indexOf(name);
   if (cloth >= 0) return `<i class="shot worn" style="--x:${cloth % 8};--y:${Math.floor(cloth / 8)}"></i>`;
   const home = HOMES.indexOf(name);

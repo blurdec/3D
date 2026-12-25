@@ -9,6 +9,8 @@ import { goalOf } from '../goals';
 import { DYES, good$, PAINT, type Dye, type GoodId, type Shelf } from '../goods';
 import { nextUnlock, RANKS, UNLOCKS } from '../island';
 import { letters, wasRead } from '../letters';
+import { booksOf, standOf } from '../books';
+import type { Which } from '../paper';
 import { bondOf, companion, FOLK, nameOfPal, sizeOf, together } from '../pal';
 import { plant$, PLANT_IDS, type PlantId } from '../plants';
 import { owned } from '../purse';
@@ -19,6 +21,7 @@ import { temperOf } from '../temper';
 import { goodOf } from '../wardrobe';
 import type { Visit } from '../world/inside';
 import type { Company, World } from '../world/world';
+import { front } from './books';
 import { $, esc, icon, say } from './dom';
 import { BACKS, PHOTOS } from './portraits';
 import { shells } from './shop';
@@ -31,6 +34,7 @@ interface Hands {
   /** Play or stop the sounds again after the room has changed. */ hear(): void;
   shop(at: GoodId | Shelf): void; closet(): void; garden(p?: PlantId): void; letter(id?: string): void; photo(): void; arrange(): void; place(g: GoodId): void;
   /** The whole island, from outside. */ over(): void;
+  /** The bookshelf in the notebook, or one book on it. */ shelf(id?: string): void; /** Where covers and ink are chosen. */ dress(book: Which): void;
 }
 export interface Rooms {
   /** Where someone is, and whether the timer runs there or they only look around. */
@@ -156,7 +160,15 @@ export function setupInside(h: Hands): Rooms {
   }
   function library(): string {
     const s = save(), days = daysOf(s.log), t = now(), last = week(days, t), most = Math.max(60, ...last.map((d) => d.minutes)), today = days[dayKey(t)]?.minutes ?? 0, goal = goalOf(s.things, 'day');
-    return `<div class="spines" role="img" aria-label="${last.map((d) => `${WEEKDAY.format(d.date)} ${long(d.minutes)}`).join(' ')}">${last.map((d, i) => `<span class="${i === 6 ? 'now' : ''}"><i style="height:${d.minutes ? 26 + (d.minutes / most) * 58 : 8}px"${d.minutes ? '' : ' class="flat"'}></i>${WEEKDAY.format(d.date)}</span>`).join('')}<p><b>${today ? long(today) : 'ยังไม่ได้เริ่ม'}</b>${goal ? (today >= goal ? 'ครบเป้าหมายวันนี้แล้ว' : `อีก ${long(goal - today)} ครบเป้าหมายวันนี้`) : 'เวลาอ่านวันนี้ หนังสือแต่ละเล่มคือหนึ่งวัน'}</p></div>${row(btn('subjects', 'เลือกวิชา'), btn('stats', 'ดูสถิติ'), here())}`;
+    return `<div class="spines" role="img" aria-label="${last.map((d) => `${WEEKDAY.format(d.date)} ${long(d.minutes)}`).join(' ')}">${last.map((d, i) => `<span class="${i === 6 ? 'now' : ''}"><i style="height:${d.minutes ? 26 + (d.minutes / most) * 58 : 8}px"${d.minutes ? '' : ' class="flat"'}></i>${WEEKDAY.format(d.date)}</span>`).join('')}<p><b>${today ? long(today) : 'ยังไม่ได้เริ่ม'}</b>${goal ? (today >= goal ? 'ครบเป้าหมายวันนี้แล้ว' : `อีก ${long(goal - today)} ครบเป้าหมายวันนี้`) : 'เวลาอ่านวันนี้ หนังสือแต่ละเล่มคือหนึ่งวัน'}</p></div>${row(btn('subjects', 'เลือกวิชา'), btn('stats', 'ดูสถิติ'))}${row(btn('shelf', 'ชั้นหนังสือ'), here())}`;
+  }
+  function stationer(): string {
+    const have = owned(save().things), rest = FOR_SALE.filter((g) => good$(g).shelf === 'paper' && !have.has(g));
+    return `${hint(`${minded()}${rest.length ? 'ปก หมึก และสติกเกอร์ ใช้ได้ตลอดไม่มีวันหมด' : 'คุณมีครบทุกอย่างในร้านแล้ว'}`)}${rest.length ? tray(rest.map((g) => tile(`data-good="${g}"`, shot(g), good$(g).name.replace('สติกเกอร์', ''), { small: shells(priceOf(g)!) }))) : ''}${row(btn('dress-plan', 'แต่งสมุดงาน'), btn('dress-diary', 'แต่งไดอารี่'))}${row(here())}`;
+  }
+  function bookshop(): string {
+    const all = booksOf(save().things), now_ = all.filter((b) => standOf(b) === 'now'), wish = all.filter((b) => standOf(b) === 'wish'), show_ = [...now_, ...wish].slice(0, 12);
+    return `${hint(`${minded()}${now_.length ? `กำลังอ่านอยู่ ${now_.length} เล่ม` : all.length ? 'เล่มต่อไปอ่านอะไรดี' : 'ชั้นของคุณยังว่าง ใส่เล่มแรกได้เลย'}`)}${show_.length ? tray(show_.map((b) => tile(`data-volume="${b.id}"`, front(b), esc(b.name), { small: standOf(b) === 'wish' ? 'อยากอ่าน' : b.pages ? `${b.page}/${b.pages}` : 'กำลังอ่าน' }))) : ''}${row(btn('shelf', all.length ? 'เปิดชั้นหนังสือ' : 'เพิ่มหนังสือ'), here())}`;
   }
   function hall(): string {
     const s = save(), { rounds, log } = s, i = RANKS.findLastIndex(([a]) => rounds >= a), next = nextUnlock(rounds), called = townName(s.things);
@@ -187,7 +199,7 @@ export function setupInside(h: Hands): Rooms {
     const { rounds } = save(), ahead = UNLOCKS.filter((u) => u.at > rounds).slice(0, 3), far = ahead.at(-1)?.at ?? 0;
     return `${hint(ahead.length ? `${minded()}จากตรงนี้มองเห็นสิ่งที่กำลังจะมา` : `${minded()}เห็นเมืองครบทั้งเมืองแล้ว`)}${ahead.length ? `<ol class="horizon">${ahead.map((u) => `<li style="--far:${(u.at - rounds) / (far - rounds)}"><b>${u.name}</b><small>อีก ${u.at - rounds} รอบ</small></li>`).join('')}</ol>` : ''}${row(btn('over', 'มองทั้งเกาะ'), here())}`;
   }
-  const PAGES: Record<Door['room'], () => string> = { home, cafe, bakery, florist, library, hall, boutique, furniture, post, studio, lighthouse };
+  const PAGES: Record<Door['room'], () => string> = { home, cafe, bakery, florist, library, hall, boutique, furniture, post, studio, lighthouse, stationer, bookshop };
 
   function paint(): void {
     if (!at) return;
@@ -226,7 +238,7 @@ export function setupInside(h: Hands): Rooms {
     tea: () => { h.world()?.treat(['อุ่นจัง ขอบคุณนะ', 'หอมชาเลย', 'พักกันสักครู่ดีกว่า'][Math.floor(Math.random() * 3)]!); h.world()?.act('Drinking'); },
     group: () => $('group').showPopover(), subjects: () => $('subjects').showPopover(), stats: () => $('stats').showPopover(),
     bake: oven, taste: () => give(sweet!), put: () => h.place(sweet!), garden: () => h.garden(), name: () => { naming = true; was = ''; paint(); const f = $<HTMLInputElement>('hall-name'); f.focus(); f.select(); },
-    arrange: h.arrange, closet: h.closet, goods: () => h.shop('seat'), home: () => void go({ room: 'home' }, { spot: 'bed' }), letters: () => h.letter(), over: h.over,
+    arrange: h.arrange, closet: h.closet, goods: () => h.shop('seat'), home: () => void go({ room: 'home' }, { spot: 'bed' }), letters: () => h.letter(), over: h.over, shelf: () => h.shelf(), 'dress-plan': () => h.dress('plan'), 'dress-diary': () => h.dress('diary'),
   };
   panel.addEventListener('click', (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset, s = save();
@@ -248,6 +260,7 @@ export function setupInside(h: Hands): Rooms {
     else if (d.cloth) h.closet();
     else if (d.good) h.shop(d.good as GoodId);
     else if (d.letter) h.letter(d.letter);
+    else if (d.volume) h.shelf(d.volume);
     else if (d.star) { star = d.star as Species; paint(); }
   });
   panel.addEventListener('submit', (e) => { e.preventDefault(); const f = $<HTMLInputElement>('hall-name'); naming = false; f.blur(); h.commit({ things: rename(save().things, f.value, now()) }); was = ''; paint(); });

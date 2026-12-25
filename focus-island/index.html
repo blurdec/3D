@@ -57,6 +57,7 @@
   <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12.500c-2.800 0-5 2.300-5 4.700 0 1.600 1.200 2.500 2.600 2.300 1-.2 1.600-.5 2.400-.5s1.400.3 2.400.5c1.400.2 2.600-.7 2.600-2.300 0-2.400-2.200-4.700-5-4.700z"/><ellipse cx="5.500" cy="11" rx="1.600" ry="2.100"/><ellipse cx="9.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="14.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="18.500" cy="11" rx="1.600" ry="2.100"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.500" y="10.500" width="13" height="9" rx="2.500"/><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500"/></symbol>
   <symbol id="i-bag" viewBox="0 0 24 24"><path d="M8.500 7V6a3.500 3.500 0 0 1 7 0v1M5.500 12a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v6a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2zM8.500 20v-5.500h7V20M9 11h6"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M10.500 13.500L18.500 4.700a1.700 1.700 0 0 1 2.500 2.300l-8.500 8.300zM10.200 13.700c-2.700-.4-4.500 1.300-4.700 3.500-.1 1.400-.9 2.300-2.300 2.500 2.800 1.700 9 1.300 9.200-3.500"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 20.500V4.500M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><rect x="6.500" y="3.500" width="11" height="17" rx="2.500"/><path d="M10.500 17.500h3"/></symbol>
@@ -149,9 +150,14 @@
 </section>
 
 <section id="plan" class="win sheet binder" data-tone="mint" popover aria-labelledby="plan-title">
-  <header class="bar"><h2 id="plan-title">สมุดงาน</h2><button class="close" type="button" popovertarget="plan" popovertargetaction="hide" aria-label="ปิดสมุดงาน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-  <div id="plan-tabs" class="flaps" role="group" aria-label="หน้าในสมุด"><button type="button" value="day">วันนี้</button><button type="button" value="all">งานทั้งหมด</button><button type="button" value="month">ปฏิทิน</button></div>
+  <header class="bar"><h2 id="plan-title">สมุดงาน</h2><button id="plan-dress" class="dress" type="button" aria-label="เปลี่ยนปกสมุดงาน"><svg aria-hidden="true"><use href="#i-brush"/></svg></button><button class="close" type="button" popovertarget="plan" popovertargetaction="hide" aria-label="ปิดสมุดงาน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="plan-tabs" class="flaps" role="group" aria-label="หน้าในสมุด"><button type="button" value="day">วันนี้</button><button type="button" value="all">งาน</button><button type="button" value="month">ปฏิทิน</button><button type="button" value="books">หนังสือ</button></div>
   <div id="plan-body" class="body"></div>
+</section>
+
+<section id="diary" class="win sheet journal" data-tone="lilac" popover aria-labelledby="diary-title">
+  <header class="bar"><h2 id="diary-title">ไดอารี่</h2><button id="diary-dress" class="dress" type="button" aria-label="แต่งไดอารี่"><svg aria-hidden="true"><use href="#i-brush"/></svg></button><button class="close" type="button" popovertarget="diary" popovertargetaction="hide" aria-label="ปิดไดอารี่"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="diary-body" class="body"></div>
 </section>
 
 <section id="subjects" class="win sheet mid" data-tone="lemon" popover aria-labelledby="subjects-title">

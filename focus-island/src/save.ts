@@ -108,7 +108,7 @@ export function parse(raw: string | null): Save {
     things,
     settings: { focus: minutes('focus', s.focus), short: minutes('short', s.short), long: minutes('long', s.long), muted: s.muted === true, sound: readSound(s.sound), up: s.up === true, auto: s.auto === true, awake: s.awake !== false, nudge: s.nudge === true, solo: s.solo === true && s.up !== true, once: single(s.once), deep: s.deep === true },
     task: typeof v.task === 'string' ? v.task.slice(0, 80) : '',
-    job: typeof v.job === 'string' && things[`job:${v.job}`]?.v ? v.job : '',
+    job: typeof v.job === 'string' && (things[`job:${v.job}`]?.v || things[`book:${v.job}`]?.v) ? v.job : '',
   };
 }
 export const empty = (): Save => parse(null);

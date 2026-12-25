@@ -813,7 +813,194 @@ def lambda_sky(v):
     return mix(rgb('#ffeccf') * np.ones_like(v), rgb('#f7b9cb'), np.clip((v[:, 2] - .1) / 1.8, 0, 1))
 
 
-# ---- a home. Its walls and its floor take the colours someone picked, so they are pieces of their own.
+# ---- the stationery shop
+def cover(k, w, h, c, motif, ink=WHITE):
+    """A notebook seen from the front, standing on z=0, with something on its cover."""
+    k.box(0, 0, 0, w, .035, h, c, .018).box(-w * .42, -.004, 0, w * .1, .035, h, rgb(c) * .84, .014)
+    with k.at(w * .05, -.02, h * .52):
+        if motif == 'heart':
+            heart(k, w * .85, w * .85)
+        elif motif == 'dots':
+            for i in range(3):
+                for j in range(4):
+                    k.ball((i - 1) * w * .24, 0, (j - 1.5) * h * .21, (w * .055, .006, w * .055), ink, 8)
+        elif motif == 'star':
+            k.plate([((.2 if i % 2 else .42) * w * .8 * math.sin(i * PI / 5), (.2 if i % 2 else .42) * w * .8 * math.cos(i * PI / 5)) for i in range(10)][::-1], .01, ink, .003)
+        elif motif == 'cloud':
+            for a, b, r in ((-.16, -.03, .11), (0, .03, .15), (.17, -.03, .11), (0, -.06, .12)):
+                k.ball(a * w * 1.3, 0, b * w * 1.3, (r * w * 1.2, .008, r * w * 1.2), ink, 12)
+        elif motif == 'label':
+            k.box(0, 0, -.02, w * .6, .012, h * .3, ink, .006)
+        else:
+            for i in range(3):
+                k.box(0, 0, (i - 1.3) * h * .22, w * .82, .008, h * .08, ink, .003)
+    return k
+
+
+def pencil(k, x, y, z, long, c, r=.02, lean=0., tip=0.):
+    with k.at(x, y, z, lean=lean, tip=tip):
+        k.turned(0, 0, 0, [(r, 0), (r, long * .1)], PINK, 8).turned(0, 0, long * .1, [(r * 1.04, 0), (r * 1.04, long * .06)], '#d9dde6', 8, gloss=.5).turned(0, 0, long * .16, [(r, 0), (r, long * .66)], c, 7)
+        k.turned(0, 0, long * .82, [(r, 0), (r * .36, long * .13)], '#f3d3a4', 8).turned(0, 0, long * .95, [(r * .36, 0), (0, long * .05)], '#5b4a48', 7)
+    return k
+
+
+def stationer():
+    k = Kit(411)
+    floor(k, '#fff6e4', 'tile', '#e7cfae', '#cdeedd')
+    walls(k, '#eaf6ef', '#a9dcc3', WHITE, '#f5fbf7')
+    # Notebooks with their faces to the front, four steps of them.
+    with back(k, -.72):
+        w = 2.2
+        tones = ('#f7a9b8', '#a9c9ee', '#f8d383', '#c8b6f0', '#f9bb94', '#a5dcc0', '#f3a0a0')
+        looks = ('dots', 'cloud', 'stripes', 'heart', 'star', 'label', 'dots', 'heart')
+        for g in (1, -1):
+            k.box(g * (w / 2 + .03), -.2, 0, .07, .4, 2.02, '#e9c08e', .025, split=5)
+        k.box(0, -.02, 0, w, .03, 2.0, '#f7e0bd', .006, split=6).box(0, -.2, 2.0, w + .16, .44, .07, '#d9a273', .025, split=4)
+        for r in range(4):
+            z, deep = .16 + r * .47, .4 - .05 * r
+            k.box(0, -deep / 2, z - .05, w, deep, .05, '#e9c08e', .014, split=4).box(0, -deep, z - .03, w, .02, .09, WHITE, .008, split=4)
+            for i in range(6):
+                with k.at(-w / 2 + .2 + .36 * i, -deep + .09, z, tip=-.13):
+                    cover(k, .27, .35, tones[(i * 3 + r * 2) % 7], looks[(i + r * 3) % 8], (WHITE, '#fff3cf')[(i + r) % 2])
+    # A window over a bar of tape rolls, no two alike.
+    with left(k, .75, .98):
+        k.window(0, 0, .95, 1.15, WHITE)
+    with left(k, -.55, 1.02):
+        k.box(0, -.01, -.1, 1.36, .03, 1.18, '#fffaf0', .02, split=4)
+        for r in range(3):
+            k.rod([(-.6, -.1, .12 + .34 * r), (.6, -.1, .12 + .34 * r)], .016, OAK, 7, 1)
+            for g in (1, -1):
+                k.rod([(g * .58, 0, .12 + .34 * r), (g * .58, -.1, .12 + .34 * r)], .016, OAK, 7, 1)
+            for i in range(7):
+                c = tones[(i * 2 + r * 3) % 7]
+                with k.at(-.47 + .157 * i, -.1, .12 + .34 * r, PI / 2, tip=PI / 2):
+                    k.turned(0, 0, -.05, [(.06, 0), (.125, 0), (.13, .012), (.13, .088), (.125, .1), (.06, .1), (.06, 0)], c, 20).turned(0, 0, -.052, [(.045, 0), (.062, 0), (.062, .104), (.045, .104), (.045, 0)], '#f3dcb8', 14)
+    # A low chest of small drawers, with jars of pencils on top.
+    with left(k, -.55):
+        k.box(0, -.2, 0, 1.5, .38, .82, '#fffaf0', .03, split=4).box(0, -.2, .82, 1.58, .44, .05, '#e9c08e', .02, split=4)
+        for i in range(5):
+            for j in range(3):
+                k.box(-.58 + .29 * i, -.395, .08 + .245 * j, .26, .02, .215, ('#cdeedd', '#fbd0da', '#fdeaa9', '#d5e6f8', '#e2d6fb')[(i + j * 2) % 5], .012).ball(-.58 + .29 * i, -.415, .19 + .245 * j, .018, OAK, 7)
+        for i, c in enumerate(('#a9c9ee', '#f7a9b8', '#f8d383')):
+            x = -.5 + .5 * i
+            k.turned(x, -.2, .87, [(.09, 0), (.1, .02), (.1, .19), (.085, .19), (.08, .03), (0, .03)], c, 18)
+            for j in range(7):
+                a = j * TAU / 7
+                pencil(k, x + math.cos(a) * .045, -.2 + math.sin(a) * .045, .9, .3 + .03 * (j % 3), tones[(j + i) % 7], .0165, math.cos(a) * .2, math.sin(a) * .2)
+    # A pencil as tall as the door, and an eraser to sit on.
+    pencil(k, 1.72, 1.42, 0, 2.25, '#f8d383', .13)
+    k.box(1.62, .72, 0, .62, .42, .32, WHITE, .06, split=2).box(1.72, .72, -.003, .44, .43, .327, '#a9c9ee', .05, split=2)
+    # The table in the middle: sheets of stickers, stacks of paper, a cup of brushes.
+    with k.at(.92, -.28, 0):
+        k.turned(0, 0, 0, [(.3, 0), (.26, .04), (.08, .07), (.07, .5), (.2, .55)], '#d9a273', 22).turned(0, 0, .55, [(.66, 0), (.7, .02), (.7, .05), (.66, .07), (0, .07)], '#f3d3a4', 36)
+        for i, (x, y, t, c) in enumerate(((-.3, -.22, .2, PINK), (.02, -.4, -.12, '#d5e6f8'), (.33, -.2, .3, '#fdeaa9'))):
+            with k.at(x, y, .622, t):
+                k.box(0, 0, 0, .25, .33, .008, WHITE, .003)
+                for a in range(2):
+                    for b in range(3):
+                        k.ball(-.055 + .11 * a, -.1 + .1 * b, .01, (.034, .034, .008), (c, tones[(a + b * 2 + i) % 7])[(a + b) % 2], 9)
+        for i in range(6):
+            with k.at(-.28, .22, .62 + .026 * i, .09 * ((i * 3) % 4 - 1.5)):
+                k.box(0, 0, 0, .3, .24, .024, tones[(i * 2) % 7], .008).box(.008, -.004, .004, .295, .24, .015, WHITE, .004)
+        k.turned(.24, .25, .62, [(.075, 0), (.085, .02), (.085, .17), (.07, .17), (.068, .03), (0, .03)], '#c8b6f0', 18)
+        for j in range(6):
+            a = j * TAU / 6
+            pencil(k, .24 + math.cos(a) * .035, .25 + math.sin(a) * .035, .65, .27, tones[(j + 2) % 7], .0145, math.cos(a) * .2, math.sin(a) * .2)
+        with k.at(.02, .12, .62, .25, size=.55):  # a globe-shaped sharpener
+            k.ball(0, 0, .16, .15, '#f9bb94', 16, gloss=.2).box(0, 0, 0, .2, .2, .05, OAK, .02)
+    # The counter by the door.
+    cupboard(k, 1.62, -1.25, .6, .62, .56, '#a5dcc0', '#f3d3a4', 2)
+    with k.at(1.55, -1.2, .62, .2):
+        k.box(0, 0, 0, .28, .24, .12, '#f7a9b8', .03).box(0, .05, .11, .28, .12, .13, '#fbd0da', .03).box(0, -.012, .15, .18, .01, .06, '#fffdf6', .004)
+    k.ball(1.78, -1.38, .67, (.045, .045, .04), BUTTER, 12, gloss=.6).ball(1.78, -1.38, .715, .013, BUTTER, 6, gloss=.6)
+    rug(k, -.42, -.72, .74, '#fbd0da', WHITE, '#fff0f3')
+    hanging(k, .92, -.28, 1.95, '#f8d383', .21)
+    hanging(k, -.72, .55, 2.05, '#a5dcc0', .17)
+    return k
+
+
+# ---- the bookshop
+def bookshop():
+    k = Kit(412)
+    floor(k, '#dcae80', 'wood', '#bf8d62')
+    walls(k, '#fdeee0', '#8fbfae', WHITE)
+    tones = (BERRY, BLUE, BUTTER, MINT, LAV, PEACH, PINK, '#fffaf0')
+    # One arch of shelves around a window with a bench.
+    with back(k, -.35):
+        for g in (1, -1):
+            with k.at(g * 1.12, 0, 0):
+                k.box(0, -.16, 0, .86, .32, .1, '#c98f63', .02).box(0, -.012, 0, .86, .02, 2.05, '#f0d2aa', .005, split=5)
+                for e in (1, -1):
+                    k.box(e * .41, -.16, 0, .05, .32, 2.05, '#d9a273', .016, split=5)
+                for r in range(5):
+                    z = .1 + .39 * r
+                    if r:
+                        k.box(0, -.16, z - .04, .8, .3, .04, '#d9a273', .01, split=3)
+                    books(k, -.37, .37 if r % 2 else .1, z, .19, -.15, tones, r * 3 + (g > 0) * 4, .29)
+                    if not r % 2:
+                        with k.at(.24, -.2, z, tip=-.12):
+                            cover(k, .2, .27, tones[(r + (g > 0) * 3) % 7], ('star', 'heart', 'cloud')[r // 2], WHITE)
+        k.box(0, -.16, 2.05, 3.16, .4, .09, '#c98f63', .03, split=6)
+        with k.at(0, 0, .78):
+            k.window(0, 0, 1.02, 1.18, WHITE)
+        k.box(0, -.3, 0, 1.36, .58, .36, WHITE, .035, split=3).box(0, -.3, .36, 1.3, .54, .12, '#f7c3cb', .05, split=3)
+        k.ball(-.42, -.2, .6, (.17, .1, .16), '#fdeaa9', 14).ball(.44, -.2, .58, (.16, .1, .14), '#bfe3cf', 14)
+        for i in range(3):
+            goods.book(k, .1, -.34, .485 + .05 * i, .24 - .02 * i, tones[(i * 3 + 1) % 7], .2 * (i - 1), .05)
+    # The left wall: a slanted stand of new arrivals below a board.
+    with left(k, -.35):
+        for r in range(3):
+            z, deep = .1 + .3 * r, .5 - .13 * r
+            k.box(0, -deep / 2, z - .1, 1.9, deep, .1, ('#8fbfae', '#a9d3c4', '#c3e2d6')[r], .02, split=4).box(0, -deep, z - .02, 1.9, .02, .07, WHITE, .006, split=4)
+            for i in range(6):
+                with k.at(-.78 + .312 * i, -deep + .085, z, tip=-.16):
+                    cover(k, .23, .29, tones[(i * 2 + r * 3) % 7], ('label', 'dots', 'star', 'heart', 'cloud', 'stripes')[(i + r * 2) % 6], (WHITE, '#fff3cf')[i % 2])
+        with k.at(0, 0, 1.28):
+            k.box(0, -.015, 0, 1.3, .035, .62, '#d9a273', .02, split=3).box(0, -.035, .05, 1.18, .01, .52, '#54766b', .004)
+            with k.at(-.3, -.044, .3):  # an open book in chalk
+                for g in (1, -1):
+                    k.rod([(0, 0, -.1), (g * .09, 0, -.07), (g * .2, 0, -.1), (g * .2, 0, .1), (g * .09, 0, .13), (0, 0, .1)], .008, '#fffaf0', 5, 1)
+                k.rod([(0, 0, -.1), (0, 0, .1)], .008, '#fffaf0', 5, 1)
+            for i in range(3):
+                k.rod([(.08, -.044, .43 - .13 * i), (.5 - .1 * (i % 2), -.044, .43 - .13 * i)], .009, ('#fdeaa9', '#fffaf0', '#fbd0da')[i], 5, 1)
+    # An armchair to try the first page in, with a lamp over its shoulder.
+    with k.at(1.28, 1.02, 0, -.55):
+        k.box(0, 0, .1, .82, .72, .22, '#c8b6f0', .08, split=3).box(0, .27, .14, .82, .22, .78, '#d6c8f6', .1, split=3).box(0, -.06, .3, .54, .54, .14, '#e6dcfb', .06, split=2)
+        for g in (1, -1):
+            k.box(g * .37, -.04, .12, .18, .66, .44, '#d6c8f6', .085, split=2)
+            for e in (1, -1):
+                k.turned(g * .3, e * .26, 0, [(.03, 0), (.04, .12)], OAK, 10)
+        k.ball(.06, .1, .56, (.16, .09, .15), '#f8d383', 14)
+    with k.at(1.82, 1.5, 0):
+        k.turned(0, 0, 0, [(.16, 0), (.14, .03), (.022, .05), (.02, 1.55)], '#b98657', 18).turned(0, 0, 1.45, [(.23, 0), (.13, .26), (0, .27)], '#fbd9a8', 22, glow=.5).ball(0, 0, 1.5, .06, '#fff0b8', 9, glow=1.)
+    # Piles on the floor that nobody has found a shelf for.
+    for x, y, n, s in ((1.86, .1, 7, 0), (1.55, -.02, 4, 3), (-.35, .82, 5, 5)):
+        z = 0
+        for i in range(n):
+            w = .34 - .018 * i
+            goods.book(k, x, y, z, w, tones[(i * 3 + s) % 7], .22 * ((i * 5 + s) % 4 - 1.5), .065)
+            z += .068
+    with k.at(1.55, -.02, .285):  # a cup left on the lower one
+        cup_(k, 0, 0, 0, '#ffffff', CHOC, 1.1)
+    # The counter: a bell, paper bags and a ribbon.
+    cupboard(k, 1.52, -1.12, .82, .66, .58, '#8fbfae', '#f3d3a4', 2)
+    with k.at(1.38, -1.1, .635, .15):
+        for i in range(3):
+            goods.book(k, 0, 0, .055 * i, .3 - .03 * i, tones[(i * 2 + 4) % 7], .12 * (i - 1), .052)
+        for a in (0, PI / 2):
+            with k.at(0, 0, 0, a):
+                k.box(0, 0, .155, .32, .03, .012, BERRY, .004)
+        for g in (1, -1):
+            k.ball(g * .045, 0, .19, (.05, .028, .028), BERRY, 9)
+    k.box(1.76, -1.05, .635, .17, .1, .24, '#f0d2aa', .012).box(1.76, -1.104, .7, .08, .006, .08, WHITE, .002).ball(1.72, -1.32, .68, (.045, .045, .04), BUTTER, 12, gloss=.6).ball(1.72, -1.32, .725, .013, BUTTER, 6, gloss=.6)
+    rug(k, -.1, -.62, .84, '#bfe0d3', WHITE, '#e8f6f0')
+    plant(k, -1.72, 1.42, '#f9bb94', .15, .62)
+    hanging(k, -.1, -.4, 1.98, '#f3a0a0', .2)
+    hanging(k, .8, .3, 2.12, '#f8d383', .16)
+    return k
+
+
+# ---- home: the walls and the floor take a colour of their own
 def home():
     k = Kit(411)
     with left(k, .35, .95):
@@ -848,5 +1035,5 @@ def home_floor():
     return k
 
 
-ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, home)}
+ROOMS = {f.__name__: f for f in (cafe, bakery, library, florist, lighthouse, hall, boutique, furniture, post, studio, stationer, bookshop, home)}
 HOME = {f.__name__: f for f in (home_wall, home_floor)}

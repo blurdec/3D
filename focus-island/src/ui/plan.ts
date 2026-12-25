@@ -1,9 +1,12 @@
 import { blank, dayList, doneOn, dropExam, examsOf, groups, GROUPS, isFor, jobOf, jobsOf, keep, keepExam, MOST, noon, plus, RANKS, remove, spentOf, tick, until, weekOf, type Exam, type Job } from '../jobs';
+import { bookOf, workOf } from '../books';
 import { uid } from '../purse';
 import type { Save } from '../save';
 import { dayKey, daysOf, long } from '../stats';
 import type { Things } from '../things';
+import { setupBooks } from './books';
 import { look } from './charts';
+import type { Desk } from './desk';
 import { $, esc, icon, say, swap } from './dom';
 import notebook from './icons/notebook.webp';
 
@@ -12,26 +15,28 @@ const WHOLE = th({ weekday: 'long', day: 'numeric', month: 'long' }), SHORT = th
 /** The first of February 2026 is a Sunday. */
 const SUNDAY = '2026-02-01', WEEK = [1, 2, 3, 4, 5, 6, 0];
 const num = (n: number): string => n.toLocaleString('th-TH');
-type Tab = 'day' | 'all' | 'month';
+export type Tab = 'day' | 'all' | 'month' | 'books';
 
 interface Hands {
   save(): Save; commit(next: Partial<Save>): void;
   /** Start, or go on, with this job. */ focus(id: string): void;
   /** Everything for today has just been finished. */ cheer(): void;
   undo(text: string, run: () => void): void;
+  desk: Desk;
 }
-export interface Plan { paint(): void; open(tab?: Tab, job?: string): void }
+export interface Plan { paint(): void; /** Open at a flap, at a job or a book, or where its cover is chosen. */ open(tab?: Tab, id?: string): void; dress(): void }
 
 /** The notebook: a page for each day, every job there is, and a calendar with the days that matter. */
 export function setupPlan(h: Hands): Plan {
   const box = $('plan'), body = $('plan-body'), tabs = [...$('plan-tabs').querySelectorAll('button')], chip = $('task');
-  let tab: Tab = 'day', day = '', open: string | undefined, only: string | undefined, months = 0, was = '', first: { tab: Tab; job?: string } | undefined, all = false;
+  let tab: Tab = 'day', day = '', open: string | undefined, only: string | undefined, months = 0, was = '', first: { tab: Tab; job?: string; dress?: true } | undefined, all = false;
   const today = (): string => dayKey(Date.now());
   const things = (next: Things): void => { if (next !== h.save().things) h.commit({ things: next }); };
   const change = (id: string, next: Partial<Job>): void => { const s = h.save(), j = jobOf(s.things, id); if (j) things(keep(s.things, { ...j, ...next }, Date.now())); };
   /** What was typed is on the page already, so it is only written down. Drawing the page again could swallow the tap that ended the typing. */
   const typed = (id: string, next: Partial<Job>): void => { was = '.'; quiet = true; change(id, next); quiet = false; };
-  let quiet = false;
+  let quiet = false, dressing = false;
+  const books = setupBooks({ save: h.save, paint: () => { paint(); body.scrollTop = 0; }, undo: h.undo, things(next, still = false) { if (still) was = '.'; quiet = still; things(next); quiet = false; } });
 
   const every = (j: Job): string => (j.every.length === 7 ? 'ทุกวัน' : j.every.length === 5 && !j.every.includes(0) && !j.every.includes(6) ? 'จันทร์ถึงศุกร์' : `ทุก${WEEK.filter((n) => j.every.includes(n)).map((n) => NAMED.format(noon(plus(SUNDAY, n))).replace('วัน', '')).join(' ')}`);
   /** One line of the book: a box to tick, the name, and a button that starts it. */
@@ -102,22 +107,23 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   }
 
   function paint(showing = box.matches(':popover-open')): void {
-    const s = h.save(), on = jobOf(s.things, s.job);
-    chip.classList.toggle('unset', !on); say(chip, on ? on.name : 'เลือกงาน'); chip.ariaLabel = on ? `งาน ${on.name} กดเพื่อเปิดสมุดงาน` : 'เลือกงานจากสมุดงาน';
+    const s = h.save(), on = workOf(s.things, s.job);
+    chip.classList.toggle('unset', !on); say(chip, on ? on.name : 'เลือกงาน'); chip.ariaLabel = on ? `${on.book ? 'หนังสือ' : 'งาน'} ${on.name} กดเพื่อเปิดสมุดงาน` : 'เลือกงานจากสมุดงาน';
     if (!showing || quiet) return;
     day ||= today();
     const j = open ? jobOf(s.things, open) : undefined; if (!j || j.gone) open = undefined;
     for (const b of tabs) b.ariaPressed = String(b.value === tab);
-    const html = open ? jobPage(j!) : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
+    const html = dressing ? h.desk.page('plan') : open ? jobPage(j!) : tab === 'books' ? books.page() : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
     if (html !== was) { was = html; swap(body, html); }
   }
   /** Turn to another page. */
   function turn(next: { tab?: Tab; day?: string; job?: string | undefined }): void {
-    const from = open;
+    const from = open ?? books.at;
+    dressing = false; books.reset();
     if (next.tab) { tab = next.tab; if (tab === 'month') months = 0; }
     if (next.day) { day = next.day; tab = 'day'; }
     open = next.job; paint(); body.scrollTop = 0;
-    if (from && !open) body.querySelector<HTMLElement>(`[data-k="o-${from}"]`)?.focus({ preventScroll: true });
+    if (from && !open) body.querySelector<HTMLElement>(`[data-k="o-${from}"], [data-k="bk-${from}"]`)?.focus({ preventScroll: true });
     if (open) body.querySelector<HTMLElement>('[data-back]')?.focus({ preventScroll: true });
   }
   for (const b of tabs) b.onclick = () => { if (b.value === 'day') day = today(); turn({ tab: b.value as Tab }); };
@@ -125,6 +131,11 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
     if (!b || !d) return;
+    if (dressing && h.desk.pick('plan', d)) return;
+    if (d.undress !== undefined) { dressing = false; paint(); body.scrollTop = 0; return; }
+    if (d.book) { books.open(d.book); paint(); body.scrollTop = 0; body.querySelector<HTMLElement>('[data-shelf]')?.focus({ preventScroll: true }); return; }
+    if (d.shelf !== undefined) { turn({ tab: 'books' }); return; }
+    if (tab === 'books' && !open && books.click(d)) return;
     if (d.tick !== undefined) {
       const on = tab === 'day' && !open ? day : today(), j = jobOf(s.things, d.tick)!, next = tick(j, on, now), left = (t: Things): number => dayList(t, on, today()).filter((x) => !doneOn(x, on)).length, before = left(s.things), all = keep(s.things, next, now);
       h.commit({ things: all, ...(doneOn(next, on) && s.job === j.id && s.timer.status === 'idle' && { job: '' }) });
@@ -158,6 +169,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   });
   body.addEventListener('change', (e) => {
     const i = e.target as HTMLInputElement | HTMLTextAreaElement, d = i.dataset, j = open ? jobOf(h.save().things, open) : undefined, text = i.value.trim();
+    if (tab === 'books' && books.change(i)) return;
     if (!j) return;
     if (d.name !== undefined) { if (text) typed(j.id, { name: text }); else i.value = j.name; }
     if (d.note !== undefined) typed(j.id, { note: text });
@@ -167,20 +179,23 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   });
   body.addEventListener('focusout', (e) => { if ((e.target as HTMLElement).matches('[data-date]')) setTimeout(paint, 300); });
   body.addEventListener('click', (e) => { const i = e.target as HTMLInputElement; if (i.matches('[data-date]')) try { i.showPicker(); } catch { /* it opens in its own way */ } });
-  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLElement).matches('[data-name], [data-word]')) (e.target as HTMLElement).blur(); });
+  body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLElement).matches('[data-name], [data-word], [data-f]:not(textarea)')) (e.target as HTMLElement).blur(); });
   body.addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement, field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
     if (!text) { field.focus(); return; }
     field.value = '';
-    if (form.dataset.new !== undefined) { const j = { ...blank(uid(), text, now), day: form.dataset.new === 'some' ? '' : day, sub: form.dataset.new === 'some' ? (only ?? '') : '' }; things(keep(s.things, j, now)); body.querySelector(`[data-k="o-${j.id}"]`)?.scrollIntoView({ block: 'nearest' }); }
+    if (form.dataset.newBook !== undefined) books.add(text);
+    else if (form.dataset.new !== undefined) { const j = { ...blank(uid(), text, now), day: form.dataset.new === 'some' ? '' : day, sub: form.dataset.new === 'some' ? (only ?? '') : '' }; things(keep(s.things, j, now)); body.querySelector(`[data-k="o-${j.id}"]`)?.scrollIntoView({ block: 'nearest' }); }
     else if (form.dataset.examNew !== undefined) { const when = form.querySelector<HTMLInputElement>('[type=date]')!; things(keepExam(s.things, { id: uid(), name: text, day: when.value }, now)); }
     else { const j = open ? jobOf(s.things, open) : undefined; if (j) change(j.id, { steps: [...j.steps, { t: text, ok: false }].slice(0, MOST.steps) }); }
   });
   box.addEventListener('beforetoggle', (e) => {
     if ((e as ToggleEvent).newState !== 'open') { if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur(); return; }
-    day = today(); tab = first?.tab ?? 'day'; open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
+    day = today(); tab = first?.tab ?? 'day'; dressing = !!first?.dress; books.reset(); if (tab === 'books') { open = undefined; if (first?.job && bookOf(h.save().things, first.job)) books.open(first.job); } else open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
   });
   box.addEventListener('toggle', () => { body.scrollTop = 0; });
-  return { paint: () => paint(), open(to = 'day', job) { first = { tab: to, ...(job && { job }) }; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } };
+  const show = (at: NonNullable<typeof first>): void => { first = at; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); };
+  $('plan-dress').onclick = () => { dressing = !dressing; paint(); body.scrollTop = 0; };
+  return { paint: () => paint(), open: (to = 'day', id) => show({ tab: to, ...(id && { job: id }) }), dress: () => show({ tab: 'day', dress: true }) };
 }
