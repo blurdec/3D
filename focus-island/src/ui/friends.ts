@@ -1,3 +1,4 @@
+import { RULES } from '../tongue';
 import type { Friend, Open, Person, Privacy, Social } from '../friends';
 import { SHUT } from '../friends';
 import { ago, codeOf, doingNow, pretty, type Doing } from '../group';
@@ -44,7 +45,7 @@ ${toggle('stats', p.stats, 'stats', 'ให้เพื่อนเห็นเ�
 <div class="row">${found?.isle ? `<button class="btn" type="button" data-act="peek">${icon('island')}ไปเที่ยวเกาะ</button>` : ''}${h.alone ? '' : '<button class="btn main" type="button" data-act="login">ไปหน้าล็อกอิน</button>'}</div></div>${problem()}`;
   }
   const begin = (): string => `<div class="door"><div class="crowd">${found ? face(found.species) : (['bear', h.species(), 'rabbit'] as const).map(face).join('')}</div><h3>${found ? `${esc(found.name)} ชวนเป็นเพื่อน` : 'มีเพื่อนอยู่เกาะข้างๆ'}</h3><p>เลือกก่อนว่าจะให้เพื่อนเห็นอะไร เปลี่ยนทีหลังได้ตลอด</p></div>
-${choices(draft)}${problem()}<button class="btn main wide" type="button" data-act="start"${off()}>${found ? 'เริ่มใช้และเพิ่มเพื่อน' : 'เริ่มใช้'}</button>`;
+${choices(draft)}${problem()}<p class="hint">เริ่มใช้แล้วถือว่ารับ<a href="${RULES}" target="_blank">กติกาชุมชน</a></p><button class="btn main wide" type="button" data-act="start"${off()}>${found ? 'เริ่มใช้และเพิ่มเพื่อน' : 'เริ่มใช้'}</button>`;
 
   /** Someone came in by a link, or typed a code. */
   function meet(f: Found): string {

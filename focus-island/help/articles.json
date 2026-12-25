@@ -340,6 +340,20 @@
   "also": "ความเป็นส่วนตัว เพื่อน privacy email"
  },
  {
+  "id": "spots",
+  "topic": "safe",
+  "th": {
+   "title": "ดูว่าล็อกอินค้างที่เครื่องไหน",
+   "body": "เปิดกระเป๋า → บัตรของฉัน แล้วแตะ “เครื่องที่ล็อกอินอยู่”\n- เห็นชนิดของเครื่องและเวลาที่ใช้ล่าสุด\n- แตะ “ให้ออก” ที่เครื่องไหน เครื่องนั้นจะหลุดจากบัญชีทันที\n- ถ้าทำมือถือหาย ให้เปลี่ยนรหัสผ่านบัญชี Google ด้วย\n\nเกาะที่เก็บอยู่ในเครื่องนั้นไม่ถูกลบ แต่จะไม่ส่งและไม่รับข้อมูลกับบัญชีอีก"
+  },
+  "en": {
+   "title": "See where you are signed in",
+   "body": "Open the bag → My card and tap “Where you’re signed in”.\n- You see the kind of device and when it was last used.\n- Tap “Sign out” next to a device, and it leaves your account at once.\n- If you lost your phone, change the password of your Google account too.\n\nThe island stored on that device is not deleted, but it no longer sends anything to your account or gets anything from it."
+  },
+  "go": "me",
+  "also": "มือถือหาย ออกจากระบบ อุปกรณ์ devices lost phone"
+ },
+ {
   "id": "delete",
   "topic": "safe",
   "th": {

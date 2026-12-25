@@ -1,5 +1,6 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
+import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
@@ -12,7 +13,7 @@ import { pages } from './pages';
 import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
-const COOKIE = '__Host-session', STAY = 90 * DAY;
+const COOKIE = '__Host-session', STAY = 90 * DAY, HOUR = DAY / 24;
 /** Rounds taken and given in one call. A longer history goes in several. */
 const PAGE = 3000;
 /** Small things taken and given in one call. */
@@ -24,8 +25,10 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
   const token = cookieOf(request, COOKIE);
   if (!token || token.length > 100) throw new Refused(401, 'signed out');
   const h = await hash(token), now = Date.now();
-  const row = await env.DB.prepare('SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number }>();
+  const row = await env.DB.prepare('SELECT u.*, s.expires, s.seen AS used FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number; used: number }>();
   if (!row) throw new Refused(401, 'signed out');
+  // Often enough to tell people where they are signed in, and seldom enough to cost nothing.
+  if (now - row.used > HOUR) await env.DB.prepare('UPDATE sessions SET seen = ?, kind = ? WHERE hash = ?').bind(now, kindOf(request.headers.get('User-Agent') ?? ''), h).run();
   // Someone who keeps coming back stays signed in.
   let renew: string | undefined;
   if (row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(COOKIE, token, STAY / 1000); }
@@ -58,7 +61,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   const token = random(32);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE user = ? AND expires <= ?').bind(user.id, now),
-    env.DB.prepare('INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)').bind(await hash(token), user.id, now + STAY),
+    env.DB.prepare('INSERT INTO sessions (hash, user, expires, made, seen, kind) VALUES (?, ?, ?, ?, ?, ?)').bind(await hash(token), user.id, now + STAY, now, now, kindOf(request.headers.get('User-Agent') ?? '')),
   ]);
   return json({ user: view(user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
 }
@@ -144,10 +147,15 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
     return answer instanceof Response ? answer : json(answer, renew ? { headers: { 'Set-Cookie': renew } } : {});
   }
-  if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout'].includes(call)) throw new Refused(404, 'path');
+  if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout', 'GET /sessions', 'POST /sessions/end'].includes(call)) throw new Refused(404, 'path');
   const { user, hash: session, renew } = await userOf(request, env), db = env.DB;
   let answer: unknown = {}, set = renew;
   if (call === 'POST /sync') answer = await sync(request, env, user);
+  else if (call === 'GET /sessions') {
+    // The start of the hash names a session. It opens nothing: that takes the token it was made from.
+    const { results } = await db.prepare('SELECT hash, made, seen, kind FROM sessions WHERE user = ? AND expires > ? ORDER BY hash = ? DESC, seen DESC LIMIT 50').bind(user.id, Date.now(), session).all<{ hash: string; made: number; seen: number; kind: string }>();
+    answer = { sessions: results.map((s) => ({ id: s.hash.slice(0, 16), made: s.made, seen: s.seen, kind: s.kind, ...(s.hash === session && { here: true }) })) };
+  }
   else {
     const b = await bodyOf(request);
     if (call === 'PUT /me') {
@@ -159,6 +167,11 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       const next = b.on === true ? (user.slug ?? slug()) : null;
       await db.prepare('UPDATE users SET slug = ? WHERE id = ?').bind(next, user.id).run();
       answer = { user: view({ ...user, slug: next }) };
+    } else if (call === 'POST /sessions/end') {
+      // One of the others, or all of them. The one asking leaves by signing out.
+      if (b.id !== undefined && (typeof b.id !== 'string' || !/^[0-9a-f]{16}$/.test(b.id))) throw new Refused(400, 'id');
+      const { meta } = await db.prepare('DELETE FROM sessions WHERE user = ?1 AND hash <> ?2 AND (?3 IS NULL OR substr(hash, 1, 16) = ?3)').bind(user.id, session, b.id ?? null).run();
+      answer = { ended: meta.changes };
     } else if (call === 'POST /logout') {
       await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(session).run();
       set = cookie(COOKIE, '', 0);
@@ -189,7 +202,8 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
     .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   for (const [k, v] of Object.entries({
     'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    // The page brings the rest of its policy along (see vite.config.ts), but this part only counts here.
+    'Content-Security-Policy': "frame-ancestors 'none'",
   })) out.headers.set(k, v);
   return out;
 }

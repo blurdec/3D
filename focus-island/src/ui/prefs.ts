@@ -2,7 +2,7 @@ import { backup, restore, table, unpack } from '../backup';
 import { allowNudge, canNudge } from '../nudge';
 import type { Save, Settings } from '../save';
 import { dayKey } from '../stats';
-import { english, PRIVACY, speak, THAI, type Tongue } from '../tongue';
+import { english, PRIVACY, RULES, speak, TERMS, THAI, type Tongue } from '../tongue';
 import { decorate, decorates } from '../seasons';
 import { isKind, keepSky, KINDS, skyOf } from '../weather';
 import { ABOUT, level, LEVELS, setLevel, type Level } from '../gear';
@@ -28,7 +28,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
 <h3 class="part">ข้อมูลของคุณ</h3><p id="prefs-kept" class="hint flat"></p><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
 <p class="hint">กู้คืนแล้วรอบโฟกัสจากไฟล์กับที่มีอยู่จะรวมกัน ไม่มีอะไรหาย</p><input id="prefs-file" type="file" accept="application/json,.json" hidden>
 <h3 class="part">ภาษา</h3><div id="prefs-tongue" class="pick" role="group" aria-label="ภาษา"><button type="button" value="th" lang="th" aria-pressed="${!english}">${THAI}</button><button type="button" value="en" lang="en" aria-pressed="${english}">English</button></div>
-<p class="hint"><a href="${PRIVACY}">ความเป็นส่วนตัว</a></p>`;
+<p class="hint small"><a href="${PRIVACY}">ความเป็นส่วนตัว</a> · <a href="${TERMS}">ข้อกำหนดการใช้</a> · <a href="${RULES}">กติกาชุมชน</a></p>`;
   const list = body.querySelector('ul')!, file = $<HTMLInputElement>('prefs-file');
   const awake = 'wakeLock' in navigator ? flip(list, 'screen', 'จอไม่ดับตอนโฟกัส', 'เปิดหน้านี้ค้างไว้ได้ทั้งรอบ', () => change({ awake: !current().settings.awake })) : undefined;
   const nudge = canNudge ? flip(list, 'bell', 'แจ้งเตือนเมื่อครบรอบ', 'ตอนเปิดหน้าอื่นอยู่ บนมือถืออาจไม่เด้งถ้าปิดจอ', () => {

@@ -4,6 +4,10 @@
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+# Nobody may show the site inside theirs. What a page itself may load is written into the page (vite.config.ts).
+  Content-Security-Policy: frame-ancestors 'none'
 # Without no-transform, Cloudflare puts a visitor counter into the pages, and the privacy page says there is none.
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
@@ -14,6 +18,14 @@
 /privacy
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /privacy-en
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/terms
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/terms-en
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/rules
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/rules-en
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 # The old address asks for this one to see that the new address answers.
 /icon.svg

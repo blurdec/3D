@@ -5,3 +5,5 @@ export function browserOf(ua: string): string {
   const app = ([['Line', /\bLine\/(\d+)/], ['Facebook', /\bFBAV\/(\d+)/], ['Instagram', /\bInstagram (\d+)/], ['Edge', /\bEdg(?:e|A|iOS)?\/(\d+)/], ['Samsung', /SamsungBrowser\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari/]] as const).flatMap(([n, r]) => { const m = r.exec(ua); return m ? [`${n} ${m[1]}`] : []; })[0] ?? '?';
   return `${os}${v ? ` ${v[1]}${v[2] ? `.${v[2]}` : ''}` : ''} · ${app}`;
 }
+/** The same without versions, for the list of places someone is signed in. */
+export const kindOf = (ua: string): string => browserOf(ua).replace(/ [\d.]+/g, '').slice(0, 40);

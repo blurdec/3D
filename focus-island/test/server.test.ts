@@ -81,6 +81,55 @@ describe('signing in', () => {
   });
 });
 
+test('someone sees where they are signed in, and signs the others out', async () => {
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.2 Mobile/15E148 Safari/604.1';
+  const on = async (ua: string, sub = '1001') => (await call('POST', '/login', { credential: await token({ sub }) }, undefined, { 'User-Agent': ua })).cookie!;
+  const a = await on('Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36'), b = await on(phone), c = await on(phone), z = await on(phone, '2002');
+  const list = async (cookie: string) => (await call('GET', '/sessions', undefined, cookie)).body.sessions as Body[];
+  const seen = await list(a);
+  expect(seen.map((s) => [s.kind, !!s.here])).toEqual([['Windows · Chrome', true], ['iPhone · Safari', false], ['iPhone · Safari', false]]);
+  expect(Object.keys(seen[1]!).sort()).toEqual(['id', 'kind', 'made', 'seen']); expect(Date.now() - (seen[1]!.seen as number)).toBeLessThan(60_000);
+  // Someone else's session is not theirs to end, and neither is the one that asks.
+  const other = (await list(z))[0]!.id as string;
+  expect((await call('POST', '/sessions/end', { id: other }, a)).body).toEqual({ ended: 0 });
+  expect((await call('POST', '/sessions/end', { id: seen[0]!.id }, a)).body).toEqual({ ended: 0 });
+  for (const id of ['%', '', 5, 'g'.repeat(16)]) expect((await call('POST', '/sessions/end', { id }, a)).status).toBe(400);
+  expect((await call('POST', '/sessions/end', {}, a, { Origin: 'https://evil.example' })).status).toBe(403);
+  expect((await call('POST', '/sessions/end', { id: seen[1]!.id }, a)).body).toEqual({ ended: 1 });
+  expect((await Promise.all([b, c].map((x) => call('POST', '/sync', {}, x)))).map((r) => r.status).sort()).toEqual([200, 401]);
+  expect((await call('POST', '/sessions/end', {}, a)).body).toEqual({ ended: 1 });
+  expect(await list(a)).toHaveLength(1); expect(await list(z)).toHaveLength(1);
+  expect((await call('GET', '/sessions')).status).toBe(401);
+});
+
+test('a session from before devices were listed says so, and fills in when it is used', async () => {
+  const { cookie } = await signIn(), db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { run(): Promise<unknown>; first<T>(): Promise<T | null> } } }).DB, hour = 3_600_000;
+  await db.prepare("UPDATE sessions SET seen = 0, made = 0, kind = ''").run();
+  await call('POST', '/sync', {}, cookie, { 'User-Agent': 'Mozilla/5.0 (Macintosh) Version/19.0 Safari/605' });
+  const one = async () => (await db.prepare('SELECT seen, kind FROM sessions').first<{ seen: number; kind: string }>())!, first = await one();
+  expect(first.kind).toBe('Mac · Safari'); expect(first.seen).toBeGreaterThan(Date.now() - hour);
+  // Within the hour nothing is written.
+  await call('POST', '/sync', {}, cookie, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0' });
+  expect(await one()).toEqual(first);
+});
+
+test('pages say what they may load, and nobody may frame them', async () => {
+  const get = async (path: string) => { const r = await fetch(new URL(path, base)); return { status: r.status, head: r.headers, text: await r.text() }; };
+  for (const path of ['/', '/card', '/office', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en', '/c/nobody']) {
+    const { status, head, text } = await get(path), policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(text)?.[1] ?? '';
+    expect([path, status]).toEqual([path, path === '/c/nobody' ? 404 : 200]);
+    expect([path, head.get('Content-Security-Policy')]).toEqual([path, "frame-ancestors 'none'"]);
+    expect([path, head.get('X-Content-Type-Options')]).toEqual([path, 'nosniff']);
+    const scripts = /script-src ([^;]*)/.exec(policy)?.[1] ?? "'unsafe-inline'";
+    expect([path, /unsafe-inline|unsafe-eval'|\*/.test(scripts.replace("'wasm-unsafe-eval'", ''))]).toEqual([path, false]);
+    // Every script in the page is one the policy knows, and the policy comes before all of them.
+    for (const [, code] of text.matchAll(/<script>([\s\S]*?)<\/script>/g)) expect(scripts).toContain(Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))).toString('base64'));
+    expect(text.indexOf('http-equiv')).toBeLessThan(text.includes('<script') ? text.indexOf('<script') : Infinity);
+    expect(text.indexOf('charset')).toBeLessThan(200);
+    expect([path, scripts.includes('google')]).toEqual([path, path === '/']);
+  }
+});
+
 test('a missing file is never remembered as missing', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.text(); return [r.status, r.headers.get('Cache-Control')]; };
   expect(await get('/assets/gone-abc123.js')).toEqual([404, 'no-store']);

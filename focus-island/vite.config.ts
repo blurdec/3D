@@ -1,5 +1,6 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { tongues } from './i18n/plugin.ts';
@@ -13,15 +14,34 @@ const worker = (): Plugin => ({
   } },
 });
 
+/** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in is let in, and only on the island's own page. */
+const policy = (): Plugin => ({
+  name: 'page-policy', apply: 'build', enforce: 'post',
+  transformIndexHtml: { order: 'post', handler(html, { path }) {
+    const island = path === '/index.html', own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
+    const rules = {
+      'default-src': ["'self'"], 'script-src': ["'self'", "'wasm-unsafe-eval'", ...own, ...(island ? ['https://accounts.google.com/gsi/client'] : [])],
+      'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
+      // The old address looks whether the new one answers before it sends anyone there.
+      'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://island.blurdec.homes'] : [])],
+      'frame-src': island ? ['https://accounts.google.com/gsi/'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
+    };
+    // After the line with the letters used, which has to come early, and before the first script.
+    const [charset] = /<meta charset="utf-8">/i.exec(html) ?? []; if (!charset) throw new Error(`${path} does not say its charset`);
+    const meta = `${charset}\n<meta http-equiv="Content-Security-Policy" content="${Object.entries(rules).map(([k, v]) => `${k} ${v.join(' ')}`).join('; ')}">`;
+    return html.replace(charset, '').replace(/<head>/i, (head) => `${head}\n${meta}`);
+  } },
+});
+
 /** The day and the commit this was built from, so a report can say which version it is about. */
 const built = (() => { try { return `${new Date().toISOString().slice(0, 10)} ${execSync('git rev-parse --short HEAD', { cwd: import.meta.dirname }).toString().trim()}`; } catch { return 'unknown'; } })();
 
 export default defineConfig({
   define: { __BUILT__: JSON.stringify(built) },
-  plugins: [tongues(), cloudflare(), worker()],
+  plugins: [tongues(), cloudflare(), worker(), policy()],
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },
-  // The app, the public page of a shared card, which has no 3D in it, the privacy page in both languages, and the office.
-  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html', office: 'office.html' } } } } },
+  // The app, the public page of a shared card, which has no 3D in it, the pages about privacy, terms and rules in both languages, and the office.
+  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html', terms: 'terms.html', 'terms-en': 'terms-en.html', rules: 'rules.html', 'rules-en': 'rules-en.html', office: 'office.html' } } } } },
 });

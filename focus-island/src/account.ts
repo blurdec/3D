@@ -14,6 +14,9 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, 
 }
 function recall(): Account | undefined { try { const a = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Account | null; return a?.user?.id ? a : undefined; } catch { return undefined; } }
 
+/** A device this account is open on. Times are 0 when they are not known. */
+export interface Spot { id: string; made: number; seen: number; kind: string; here?: true }
+
 export interface Members {
   readonly user: Me | undefined;
   readonly state: State;
@@ -29,6 +32,10 @@ export interface Members {
   /** False when something is not saved yet and cannot be now. */
   logout(): Promise<boolean>;
   remove(): Promise<void>;
+  /** Where the account is open, this browser first. */
+  spots(): Promise<Spot[]>;
+  /** Sign out one of the others, or all of them. */
+  end(id?: string): Promise<void>;
 }
 
 export function members(current: () => Save, change: (s: Save) => void, changed: () => void, refused: (count: number) => void = () => {}): Members {
@@ -113,6 +120,8 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
       keep(undefined); blank(); show('guest');
       return true;
     },
+    async spots() { return (await call<{ sessions: Spot[] }>('GET', '/sessions')).sessions; },
+    async end(id) { await call('POST', '/sessions/end', id ? { id } : {}); },
     async remove() {
       clearTimeout(id); await busy;
       await call('DELETE', '/me');

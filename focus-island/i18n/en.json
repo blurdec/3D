@@ -2399,5 +2399,20 @@
  "ดูคู่หู": "See your companion",
  "สรุปรอบนี้": "Summary of this round",
  "โฟกัสครบ {0} นาที##แล้ว": "Focused for {0} {0|minute|minutes}",
- "ทำไมไม่เห็นเกาะ": "Why is there no island?"
+ "ทำไมไม่เห็นเกาะ": "Why is there no island?",
+ "ข้อกำหนดการใช้": "Terms of use",
+ "กติกาชุมชน": "Community rules",
+ "เครื่องที่ล็อกอินอยู่": "Where you’re signed in",
+ "ไม่รู้ชนิดเครื่อง": "Unknown device",
+ "ใช้ล่าสุด {0}": "Last used {0}",
+ "ไม่ได้ใช้มาสักพัก": "Not used for a while",
+ "ให้ออก": "Sign out",
+ "ให้ออกทั้ง {0} เครื่อง": "Sign out all {0} other devices",
+ "เครื่องที่ถูกให้ออกยังมีเกาะเก็บอยู่ในเครื่องนั้น แต่จะไม่ได้รับและไม่ส่งข้อมูลกับบัญชีอีก": "A device you sign out still has the island stored on it, but no longer sends anything to your account or gets anything from it.",
+ "ตอนนี้มีแค่เครื่องนี้": "Only this device right now",
+ "ให้ออกจากระบบแล้ว": "Signed out",
+ "เริ่มใช้แล้วถือว่ารับ": "By starting, you accept the ",
+ "ล็อกอินแล้วถือว่ารับ": "By signing in, you accept the ",
+ "โหลดไม่ได้ ลองอีกครั้งเมื่อต่อเน็ตแล้ว": "Couldn’t load this. Try again when you’re online.",
+ "เครื่องนี้": "This device"
 }
