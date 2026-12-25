@@ -7,15 +7,15 @@ import { CODE, codeOf, GOALS, LIMITS, type Circle, type Doing, type Mate, type R
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type Loose, type User } from './http';
 
 const PASS = '__Host-pass', KEEP = 400 * DAY, NAME = 20;
-interface Row { id: string; user: string | null; name: string; species: string; seen: number; doing: Doing; since: number; until: number }
+export interface Row { id: string; user: string | null; name: string; species: string; seen: number; doing: Doing; since: number; until: number }
 
 /** Eight letters and digits, about 40 bits. Tries are counted, so nobody finds one by guessing. */
-const code = (): string => Array.from(crypto.getRandomValues(new Uint32Array(8)), (n) => CODE[n % CODE.length]).join('');
+export const code = (): string => Array.from(crypto.getRandomValues(new Uint32Array(8)), (n) => CODE[n % CODE.length]).join('');
 const text = (v: unknown, most: number): string => line(v, most);
 const goalOf = (v: unknown): number => GOALS.find((g) => g === v) ?? 180;
-const dateOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+export const dateOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 /** A local date, so it can be one day off from ours either way. */
-const near = (v: unknown, now: number, back: number): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= dateOf(now - (back + 1) * DAY) && v <= dateOf(now + DAY);
+export const near = (v: unknown, now: number, back: number): v is string => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && v >= dateOf(now - (back + 1) * DAY) && v <= dateOf(now + DAY);
 
 /** Whoever is asking, if they have been here before. `clear` when their pass has done its work. */
 async function mateOf(request: Request, env: Env, user: User | undefined): Promise<{ mate: Row | undefined; clear: boolean }> {
@@ -39,7 +39,7 @@ async function mateOf(request: Request, env: Env, user: User | undefined): Promi
 }
 
 /** What someone says about themselves: their name and animal, what they are doing, and their last days. */
-function tell(db: D1Database, b: Loose, mate: Row, now: number): D1PreparedStatement[] {
+export function tell(db: D1Database, b: Loose, mate: Row, now: number): D1PreparedStatement[] {
   const work: D1PreparedStatement[] = [], who = (b.who && typeof b.who === 'object' ? b.who : {}) as Loose;
   const name = text(who.name, NAME) || mate.name, species = typeof who.species === 'string' && Object.hasOwn(SPECIES, who.species) ? who.species : mate.species;
   let { doing, since, until } = mate;

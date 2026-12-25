@@ -1,7 +1,9 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { BUY } from '../src/economy';
+import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
+import { friendly } from './friends';
 import { verify } from './google';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
@@ -82,7 +84,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const notes = Array.isArray(b.things) ? b.things : [];
   if (notes.length > NOTES) throw new Refused(413, 'things');
   // A clock that runs ahead must not keep its values the newest for ever.
-  const all = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : [])), kept = all.filter(([k]) => !k.startsWith(BUY)), buys = all.filter(([k]) => k.startsWith(BUY));
+  const all = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : [])), kept = all.filter(([k]) => ![BUY, GAVE, GIFT].some((p) => k.startsWith(p))), buys = all.filter(([k]) => k.startsWith(BUY));
   if (kept.length) work.push(db.prepare(`INSERT INTO things (user, name, value, at, seq)
     SELECT ?1, value->>0, value->>1, value->>2, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM json_each(?2)
     WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
@@ -123,6 +125,11 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     await open(env, 'groups');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return groups(request, env, call, found?.user);
+  }
+  if (path.startsWith('/friends/')) {
+    await open(env, 'friends');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return json(await friendly(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
   if (path === '/office' || path.startsWith('/office/')) {
     const { user, renew } = await userOf(request, env);

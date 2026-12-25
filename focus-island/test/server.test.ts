@@ -448,6 +448,157 @@ describe('the office', () => {
   });
 });
 
+describe('friends', () => {
+  interface One { cookie: string; id: string; code: string; go: (what: string, body?: Record<string, unknown>) => Promise<Told> }
+  const today = new Date().toISOString().slice(0, 10), uid = (n: number): string => `card${String(n).padStart(14, '0')}`;
+  async function someone(sub: string, name: string, privacy: Record<string, unknown> = { island: 1, stats: true, status: true }): Promise<One> {
+    const a = await signIn({ sub, given_name: name }), go: One['go'] = (what, body = {}) => call('POST', `/friends/${what}`, { day: today, ...body }, a.cookie);
+    const r = await go('start', privacy);
+    return { cookie: a.cookie, id: a.user.id, code: r.body.social.code, go };
+  }
+  async function pair(p?: Record<string, unknown>): Promise<[One, One]> { const a = await someone('1', 'ฟ้า', p), b = await someone('2', 'ปอ'); await b.go('add', { code: a.code }); await a.go('yes', { id: b.id }); return [a, b]; }
+  const names = (list: Body[]): string[] => list.map((p) => p.name);
+  const things = async (who: One): Promise<Record<string, unknown>> => Object.fromEntries((await call('POST', '/sync', { cursor: 0, seen: 0 }, who.cookie)).body.things.map((t: unknown[]) => [t[0], t[1]]));
+  const rich = (who: One, more: unknown[] = []): Promise<Told> => call('POST', '/sync', { cursor: 0, seen: 0, rounds: Array.from({ length: 10 }, (_, i) => round(i * 2, 25)), things: more }, who.cookie);
+
+  test('nobody is part of it before they open it, and then nothing shows until they say so', async () => {
+    const a = await signIn();
+    expect((await call('POST', '/friends/now', { day: today }, a.cookie)).body.social).toMatchObject({ code: '', friends: [], island: 0, stats: false, status: false });
+    expect((await call('POST', '/friends/add', { code: 'AAAAAAAA' }, a.cookie)).body.error).toBe('start');
+    expect((await call('POST', '/friends/start', {}, a.cookie)).body.social).toMatchObject({ island: 0, stats: false, status: false, code: expect.stringMatching(/^[A-Z2-9]{8}$/) });
+    for (const what of ['now', 'start', 'add', 'mail', 'send', 'book', 'like', 'report']) expect([what, (await call('POST', `/friends/${what}`)).status]).toEqual([what, 401]);
+    expect((await call('POST', '/friends/now', {}, a.cookie, { Origin: 'https://evil.example' })).status).toBe(403);
+    expect((await call('GET', '/friends/now', undefined, a.cookie)).status).toBe(404);
+  });
+  test('a code asks, and the other one decides', async () => {
+    const a = await someone('1', 'ฟ้า'), b = await someone('2', 'ปอ');
+    expect((await b.go('look', { code: a.code.toLowerCase() })).body).toEqual({ name: 'ฟ้า', species: 'cat', is: '', isle: false });
+    expect(names((await b.go('add', { code: a.code })).body.social.sent)).toEqual(['ฟ้า']);
+    // Asked but not answered: nothing opens yet.
+    expect((await b.go('visit', { id: a.id })).status).toBe(403); expect((await b.go('send', { card: uid(1), id: a.id, art: 'morning', text: 'หวัดดี' })).status).toBe(404);
+    const asked = (await a.go('now')).body.social; expect([names(asked.asks), names(asked.friends)]).toEqual([['ปอ'], []]);
+    expect(names((await a.go('yes', { id: b.id })).body.social.friends)).toEqual(['ปอ']); expect(names((await b.go('now')).body.social.friends)).toEqual(['ฟ้า']);
+    await b.go('remove', { id: a.id }); expect((await a.go('now')).body.social).toMatchObject({ friends: [], asks: [], sent: [] });
+    // Saying no takes the request away. Asking each other is as good as a yes.
+    await b.go('add', { code: a.code }); expect((await a.go('no', { id: b.id })).body.social.asks).toEqual([]); expect((await b.go('now')).body.social.sent).toEqual([]);
+    await b.go('add', { code: a.code }); expect(names((await a.go('add', { code: b.code })).body.social.friends)).toEqual(['ปอ']);
+    expect((await a.go('add', { code: a.code })).body.error).toBe('self'); expect((await a.go('add', { code: 'AAAAAAAA' })).body.error).toBe('code'); expect((await a.go('yes', { id: 'nobody' })).status).toBe(404);
+    // A new code makes the old one useless, and keeps friends.
+    const next = (await a.go('renew')).body.social; expect(next.code).not.toBe(a.code); expect(next.friends).toHaveLength(1); expect((await b.go('look', { code: a.code })).status).toBe(404);
+  });
+  test('friends see exactly what someone shows', async () => {
+    const [a, b] = await pair({ island: 0, stats: false, status: false }), ends = Date.now() + 1_200_000;
+    await call('POST', '/sync', { cursor: 0, seen: 0, rounds: [[Date.now() - 60_000, today, 40, '', 0]], things: [['town:name', 'เกาะฟ้า', Date.now()]] }, a.cookie);
+    const focus = { doing: 'focus', since: Date.now(), until: ends }, seen = async (): Promise<Body> => (await b.go('now')).body.social.friends[0];
+    await a.go('now', focus);
+    expect(await seen()).toEqual({ id: a.id, name: 'ฟ้า', species: 'cat', isle: false, town: '' }); expect((await b.go('visit', { id: a.id })).body.error).toBe('shut');
+    await a.go('privacy', { island: 1, stats: true, status: true }); await a.go('now', focus);
+    expect(await seen()).toMatchObject({ isle: true, town: 'เกาะฟ้า', today: 40, week: 40, doing: 'focus', until: ends });
+    await a.go('privacy', { island: 1, stats: false, status: false });
+    const less = await seen(); expect(less).toMatchObject({ isle: true, town: 'เกาะฟ้า' }); expect(Object.keys(less)).not.toEqual(expect.arrayContaining(['doing'])); expect(less.week).toBeUndefined();
+    expect((await a.go('privacy', { island: 7 })).status).toBe(400);
+  });
+  test('an island is open to nobody, to friends, or to whoever has the code', async () => {
+    const [a, b] = await pair({ island: 1 }), z = await someone('3', 'คนนอก'), way = (who: One | undefined): Promise<Told> => (who ? who.go('visit', { code: a.code }) : call('POST', '/friends/visit', { code: a.code }));
+    expect([(await way(b)).status, (await way(z)).status, (await way(undefined)).status]).toEqual([200, 403, 403]);
+    await a.go('write', {}); await b.go('write', { id: a.id, text: 'มาเยี่ยมแล้ว' }); await a.go('privacy', { island: 2 });
+    const open = (await way(undefined)).body.isle; expect(open).toMatchObject({ who: { name: 'ฟ้า' }, friend: false, liked: false, notes: [] });
+    // Names of friends are not for strangers, and they cannot write.
+    expect((await way(z)).body.isle.notes).toEqual([]); expect((await z.go('write', { id: a.id, text: 'x' })).status).toBe(403); expect((await way(b)).body.isle.notes).toMatchObject([{ name: 'ปอ', text: 'มาเยี่ยมแล้ว', mine: true }]);
+    await a.go('privacy', { island: 0 }); expect([(await way(b)).status, (await way(z)).status, (await way(undefined)).status, (await way(a)).status]).toEqual([403, 403, 403, 200]);
+  });
+  test('a visit shows what stands there and nothing private', async () => {
+    const [a, b] = await pair(), t = Date.now(), island = { seed: 5, rounds: 12, items: [{ kind: 'oak', x: 1, z: 2, turn: 0, size: 1, tone: 0, grown: 0 }] };
+    await call('POST', '/sync', { cursor: 0, seen: 0, saved: 0, rounds: Array.from({ length: 12 }, (_, i) => round(i * 2, 25)), island, prefs: { focus: 25, short: 5, long: 15, subjects: [{ id: 's1', name: 'ลับ', tone: 0 }], pals: { since: [[1, 'dog']], names: { dog: 'ถุงเงิน' }, wears: {} } }, things: [
+      ['buy:one', { g: 'tub', p: economy.prices.tub }, t], ['buy:two', { g: 'seed_carrot', p: economy.prices.seed_carrot }, t], ['put:tubaaa', { g: 'tub', x: 3, z: 3, r: 0 }, t], ['town:name', 'เกาะถุงเงิน', t], ['pal:dog:born', '02-14', t],
+      ['diary:2026-11-01', { t: 'ความลับ' }, t], ['job:aa', { n: 'ความลับ' }, t], ['bed:1', { s: 'daisy', at: at(0) }, t], ['crop:rose', { n: 3, u: 1, at: t }, t], ['capsule:a', { t: 'ความลับ' }, t], ['town:theme', 'spring', t],
+    ] }, a.cookie);
+    const r = await b.go('visit', { id: a.id }), { isle } = r.body, text = JSON.stringify(r.body);
+    expect(isle).toMatchObject({ who: { id: a.id, name: 'ฟ้า', species: 'dog' }, town: 'เกาะถุงเงิน', island, names: { dog: 'ถุงเงิน' }, bonds: { dog: 240 }, bought: { tub: 1 }, got: {}, beds: [[1, 'daisy', 1]], friend: true, likes: 0, liked: false });
+    expect(isle.looks.map((l: unknown[]) => l[0]).sort()).toEqual(['put:tubaaa', 'town:theme']);
+    for (const word of ['ลับ', 'born', 'seed_carrot', '02-14', '"p"', 'rose']) expect([word, text.includes(word)]).toEqual([word, false]);
+  });
+  test('hearts, and a book that friends write in', async () => {
+    const [a, b] = await pair();
+    expect((await b.go('like', { id: a.id, on: true })).body).toEqual({ likes: 1, liked: true }); expect((await b.go('like', { id: a.id, on: true })).body.likes).toBe(1); expect((await a.go('like', { id: a.id, on: true })).body.error).toBe('self');
+    for (let i = 0; i < 3; i++) expect((await b.go('write', { id: a.id, text: `ครั้งที่ ${i}\n<b>` })).status).toBe(200);
+    expect((await b.go('write', { id: a.id, text: 'อีก' })).body.error).toBe('enough');
+    expect((await a.go('now')).body.social).toMatchObject({ likes: 1, notes: 3 });
+    const mine = (await a.go('book')).body.notes; expect(mine).toHaveLength(3); expect(mine[0]).toMatchObject({ from: b.id, name: 'ปอ' }); expect(mine[0].text).not.toContain('\n'); expect((await a.go('now')).body.social.notes).toBe(0);
+    const z = await someone('3', 'คนนอก'); await z.go('erase', { ref: mine[0].id }); expect((await a.go('book')).body.notes).toHaveLength(3);
+    await a.go('erase', { ref: mine[0].id }); expect((await b.go('erase', { ref: mine[1].id })).body.notes).toHaveLength(1);
+    expect((await b.go('like', { id: a.id, on: false })).body).toEqual({ likes: 0, liked: false });
+  });
+  test('a postcard arrives once and only with a friend', async () => {
+    const [a, b] = await pair(), z = await someone('3', 'คนนอก'), card = { card: uid(1), id: a.id, art: 'sunset', text: 'สู้ๆ นะ' };
+    expect((await b.go('send', card)).status).toBe(200); expect((await b.go('send', card)).status).toBe(200); expect((await z.go('send', { ...card, card: uid(2) })).body.error).toBe('friend');
+    for (const bad of [{ art: 'nude' }, { text: '' }, { card: 'x' }, { good: 'castle' }, { good: 'theme_sea' }, { good: 'constructor' }]) expect([bad, (await b.go('send', { ...card, card: uid(3), ...bad })).status]).toEqual([bad, 400]);
+    expect((await a.go('now')).body.social.mail).toBe(1);
+    const { mail } = (await a.go('mail')).body; expect(mail).toMatchObject([{ id: uid(1), from: { id: b.id, name: 'ปอ' }, art: 'sunset', text: 'สู้ๆ นะ', opened: false }]); expect(mail[0].good).toBeUndefined();
+    expect((await z.go('open', { ref: uid(1) })).body.mail).toEqual([]); const r = (await a.go('open', { ref: uid(1) })).body; expect([r.social.mail, r.mail[0].opened]).toEqual([0, true]);
+    expect((await a.go('take', { ref: uid(1) })).body.error).toBe('gone'); await z.go('toss', { ref: uid(1) }); expect((await a.go('toss', { ref: uid(1) })).body.mail).toEqual([]);
+    for (let i = 10; i < 15; i++) await b.go('send', { ...card, card: uid(i) });
+    expect((await b.go('send', { ...card, card: uid(20) })).body.error).toBe('enough'); expect((await a.go('mail')).body.mail).toHaveLength(5);
+  });
+  test('a gift is paid for once, and taken once', async () => {
+    const [a, b] = await pair(), price = economy.prices.tub, gift = { id: a.id, art: 'garden', text: '', good: 'tub', price };
+    expect((await b.go('send', { ...gift, card: uid(1) })).body.error).toBe('poor'); await rich(b);
+    expect((await b.go('send', { ...gift, card: uid(1), price: 1 })).body.error).toBe('price');
+    const twice = await Promise.all([b.go('send', { ...gift, card: uid(1) }), b.go('send', { ...gift, card: uid(1) })]);
+    expect(twice.some((r) => r.status === 200)).toBe(true); expect(await things(b)).toMatchObject({ [`gave:${uid(1)}`]: { g: 'tub', p: price } }); expect((await a.go('mail')).body.mail).toHaveLength(1);
+    // What was given away cannot be spent again.
+    const all = await call('POST', '/sync', { cursor: 0, seen: 0, things: Array.from({ length: 20 }, (_, i) => [`buy:x${i}`, { g: 'tub', p: price }, Date.now()]) }, b.cookie), got = Object.keys(await things(b)).filter((k) => /^(buy|gave):/.test(k)).length;
+    expect(all.body.refused.length).toBe(20 - (got - 1)); const earned = 10 * 25 + 40 + 60 + 80; expect(got).toBe(Math.floor(earned / price)); expect((await b.go('send', { ...gift, card: uid(2) })).body.error).toBe('poor');
+    const took = await Promise.all([a.go('take', { ref: uid(1) }), a.go('take', { ref: uid(1) }), b.go('take', { ref: uid(1) })]); expect(took.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    expect(Object.entries(await things(a)).filter(([k]) => k.startsWith('gift:'))).toEqual([[`gift:${uid(1)}`, { g: 'tub' }]]);
+    // Throwing the card away keeps the gift.
+    await a.go('toss', { ref: uid(1) }); expect(Object.keys(await things(a))).toContain(`gift:${uid(1)}`);
+  });
+  test('something from the garden leaves the bag of whoever gives it', async () => {
+    const [a, b] = await pair(), gift = { id: a.id, art: 'garden', text: 'จากสวน', good: 'pot_rose' };
+    expect((await b.go('send', { ...gift, card: uid(1) })).body.error).toBe('gone'); await rich(b, [['crop:rose', { n: 2, u: 1, at: 5 }, Date.now()], ['bake:tart', { n: 1, u: 0, at: 5 }, Date.now()]]);
+    expect((await b.go('send', { ...gift, card: uid(1) })).status).toBe(200); expect((await b.go('send', { ...gift, card: uid(2) })).body.error).toBe('gone'); expect((await b.go('send', { ...gift, card: uid(3), good: 'tart' })).status).toBe(200);
+    expect(await things(b)).toMatchObject({ 'crop:rose': { n: 2, u: 2, at: 5 }, 'bake:tart': { n: 1, u: 1 } });
+    await a.go('take', { ref: uid(1) }); expect((await things(a))[`gift:${uid(1)}`]).toEqual({ g: 'pot_rose' });
+  });
+  test('a page cannot write itself a gift', async () => {
+    const [a] = await pair(); await rich(a, [['gift:fake', { g: 'piano' }, Date.now()], ['gave:fake', { g: 'tub', p: -500 }, Date.now()], ['bed:1', { s: 'daisy', at: 1 }, Date.now()]]);
+    expect(Object.keys(await things(a))).toEqual(['bed:1']);
+  });
+  test('someone who is blocked is gone, and does not learn why', async () => {
+    const [a, b] = await pair({ island: 2 }); await b.go('like', { id: a.id, on: true }); await b.go('write', { id: a.id, text: 'หยาบ' }); await b.go('send', { card: uid(1), id: a.id, art: 'night', text: 'หยาบ' });
+    const after = (await a.go('block', { id: b.id })).body.social; expect(after).toMatchObject({ friends: [], mail: 0, likes: 0, notes: 0, blocked: [{ name: 'ปอ' }] }); expect((await a.go('book')).body.notes).toEqual([]);
+    expect((await b.go('now')).body.social).toMatchObject({ friends: [], sent: [], blocked: [] });
+    for (const [what, body] of [['look', { code: a.code }], ['add', { code: a.code }], ['visit', { id: a.id }], ['visit', { code: a.code }], ['like', { id: a.id, on: true }], ['write', { id: a.id, text: 'x' }], ['send', { card: uid(2), id: a.id, art: 'night', text: 'x' }]] as const) expect([what, (await b.go(what, body)).status]).toEqual([what, 404]);
+    // The one who blocked must open it again before they can ask.
+    expect((await a.go('add', { code: b.code })).status).toBe(404); expect((await a.go('unblock', { id: b.id })).body.social.blocked).toEqual([]); expect(names((await b.go('add', { code: a.code })).body.social.sent)).toEqual(['ฟ้า']);
+  });
+  test('leaving, or deleting the account, takes everything along', async () => {
+    const [a, b] = await pair(); await b.go('like', { id: a.id, on: true }); await b.go('write', { id: a.id, text: 'x' }); await b.go('send', { card: uid(1), id: a.id, art: 'night', text: 'x' }); await a.go('report', { kind: 'post', ref: uid(1), why: 'rude' });
+    expect((await b.go('stop')).body.social.code).toBe(''); expect((await a.go('now')).body.social).toMatchObject({ friends: [], mail: 0, likes: 0, notes: 0 });
+    await b.go('start', { island: 1 }); const again = (await b.go('now')).body.social; expect(again.code).not.toBe(b.code); await a.go('add', { code: again.code }); await b.go('yes', { id: a.id }); await a.go('like', { id: b.id, on: true });
+    expect((await call('DELETE', '/me', {}, a.cookie)).status).toBe(200); expect((await b.go('now')).body.social).toMatchObject({ friends: [], likes: 0 });
+    const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T | null> } } }).DB; for (const t of ['bonds', 'likes', 'notes', 'post', 'reports']) expect([t, (await db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first<{ n: number }>())!.n]).toEqual([t, 0]);
+  });
+  test('a report brings the words to the office, which can take them away', async () => {
+    const [a, b] = await pair(), z = await someone('3', 'คนนอก'), ed = await signIn({ sub: '9' }); await run(`UPDATE users SET role = 'editor' WHERE id = '${ed.user.id}'`);
+    await b.go('write', { id: a.id, text: 'คำหยาบ' }); await b.go('send', { card: uid(1), id: a.id, art: 'night', text: 'คำหยาบสอง' }); const note = (await a.go('book')).body.notes[0].id;
+    for (const [kind, ref] of [['note', note], ['post', uid(1)], ['name', b.id], ['name', b.id]] as const) expect((await a.go('report', { kind, ref, why: 'rude' })).status).toBe(200);
+    // Only about something they were shown.
+    for (const [kind, ref] of [['note', note], ['post', uid(1)], ['name', b.id]] as const) expect((await z.go('report', { kind, ref, why: 'rude' })).status).toBe(404); expect((await a.go('report', { kind: 'note', ref: note, why: 'bored' })).status).toBe(400);
+    const desk = async (): Promise<Body[]> => (await call('GET', '/office', undefined, ed.cookie)).body.reports, rule = (id: number, what: string): Promise<Told> => call('POST', '/office/report', { id, do: what }, ed.cookie), list = await desk();
+    expect(list.map((r) => [r.kind, r.text, r.name, r.times]).sort()).toEqual([['name', 'ปอ', 'ปอ', 3], ['note', 'คำหยาบ', 'ปอ', 3], ['post', 'คำหยาบสอง', 'ปอ', 3]]); expect(JSON.stringify(list)).not.toContain('ฟ้า'); expect((await call('POST', '/office/report', { id: 1, do: 'drop' }, b.cookie)).status).toBe(403);
+    const of = (k: string): number => list.find((r) => r.kind === k)!.id; await rule(of('note'), 'drop'); expect((await a.go('book')).body.notes).toEqual([]); await rule(of('post'), 'mute'); expect((await a.go('mail')).body.mail[0].text).toBe('');
+    for (const [what, body] of [['write', { id: a.id, text: 'x' }], ['send', { card: uid(2), id: a.id, art: 'night', text: 'x' }], ['add', { code: z.code }]] as const) expect([what, (await b.go(what, body)).body.error]).toEqual([what, 'muted']); expect((await b.go('now')).body.social.muted).toBe(true);
+    // Leaving and coming back does not undo it.
+    await b.go('stop'); await b.go('start', {}); expect((await b.go('now')).body.social.muted).toBe(true); expect(await desk()).toEqual([]);
+  });
+  test('the office can close it', async () => {
+    const a = await someone('1', 'ฟ้า'); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['friends'] } }, a.cookie);
+    expect((await a.go('now')).body).toEqual({ error: 'closed' });
+  });
+});
+
 describe('errors from pages', () => {
   const tell = (body: unknown, ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.2 Mobile/15E148 Safari/604.1') => call('POST', '/fault', body, undefined, { 'User-Agent': ua });
   test('the same one counts up, and only the kind of browser is kept', async () => {

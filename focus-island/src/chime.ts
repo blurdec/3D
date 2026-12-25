@@ -6,8 +6,8 @@ export let ctx: AudioContext | undefined;
 export let began = Infinity;
 
 /** Browsers allow sound only after a tap or key press, so call this from one. Before one it does no harm: some browsers let a page they know play at once. */
-export function unlock(): void {
-  try { if (!ctx) { const c = ctx = new AudioContext(); c.onstatechange = () => { began = c.state === 'running' ? performance.now() : Infinity; }; } if (ctx.state !== 'running') void ctx.resume(); } catch { /* no sound on this device */ }
+export function unlock(allowed?: () => void): void {
+  try { if (!ctx) { const c = ctx = new AudioContext(); c.onstatechange = () => { began = c.state === 'running' ? performance.now() : Infinity; if (c.state === 'running') allowed?.(); }; } if (ctx.state !== 'running') void ctx.resume(); } catch { /* no sound on this device */ }
 }
 
 export function chime(kind: keyof typeof NOTES): void {
