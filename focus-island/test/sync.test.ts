@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { earn } from '../src/island';
+import { moveIn, pack, unpackLink } from '../src/move';
 import { empty, parse, type Save } from '../src/save';
 import { note } from '../src/stats';
 import { get, merge, put, type Things } from '../src/things';
@@ -140,5 +141,31 @@ describe('small things', () => {
     const a = keep(new Device().read(1), 'goal:day', 60, 10); a.sync(store());
     const q = ask(a.save, a.account), { things: _, seen: __, ...old } = store()(q);
     expect(take(a.save, a.account, q, old).save.things).toEqual(a.save.things);
+  });
+});
+
+describe('an island that moves in from the old address', () => {
+  /** What the old address sends along. */
+  const link = async (save: Save): Promise<Save> => (await unpackLink(await pack(save, {}, 'first')))!.save;
+  const old = new Device({ ...empty(), subjects: [{ id: 's1', name: 'ชีววิทยา', tone: 2 }], things: put({}, 'goal:day', 100, 5) }).read(4, 's1').read(9);
+
+  test('goes on to the account that signed in with an empty one', async () => {
+    const server = store(), here = new Device(), later = new Device();
+    here.sync(server);
+    here.save = moveIn(here.save, await link(old.save));
+    expect(behind(here.save, here.account)).toBe(true);
+    here.sync(server); later.sync(server);
+    for (const { save } of [here, later]) {
+      expect(save.rounds).toBe(2); expect(save.items).toEqual(old.save.items); expect(save.log.map((e) => e.at)).toEqual(old.save.log.map((e) => e.at));
+      expect(save.subjects.map((x) => x.name)).toEqual(['ชีววิทยา']); expect(get(save.things, 'goal:day')).toBe(100);
+    }
+    expect(behind(here.save, here.account)).toBe(false);
+  });
+  test('adds its rounds to an account that has some', async () => {
+    const server = store(), here = new Device().read(20), later = new Device();
+    here.sync(server);
+    here.save = moveIn(here.save, await link(old.save));
+    here.sync(server); later.sync(server);
+    for (const { save } of [here, later]) { expect(save.log).toHaveLength(3); expect(save.rounds).toBe(3); }
   });
 });
