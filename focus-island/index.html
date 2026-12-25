@@ -86,6 +86,12 @@
   </div>
 </main>
 
+<div id="still" class="still" hidden>
+  <button type="button" class="ring" popovertarget="pal" aria-label="ดูคู่หู"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="fills" cx="50" cy="50" r="46" pathLength="1"/></svg><img alt="" width="552" height="624"></button>
+  <p></p><button type="button" class="more"></button>
+</div>
+<section id="roundup" class="roundup" aria-label="สรุปรอบนี้" aria-live="polite" hidden></section>
+
 <section id="dock" class="dock" aria-label="ควบคุมเวลา">
   <div class="actions">
     <button id="plot" class="pill round" type="button" hidden></button>
@@ -111,6 +117,7 @@
 <section id="bag" class="win sheet" data-tone="lemon" popover aria-labelledby="bag-title">
   <header class="bar"><h2 id="bag-title">กระเป๋า</h2><button class="close" type="button" popovertarget="bag" popovertargetaction="hide" aria-label="ปิดกระเป๋า"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="bag-list" class="body"></div>
+  <p id="kept" class="kept" role="status"></p>
 </section>
 
 <section id="letters" class="win sheet" data-tone="pink" popover aria-labelledby="letters-title">

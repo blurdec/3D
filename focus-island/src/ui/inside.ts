@@ -38,7 +38,7 @@ import { toast } from './toast';
 import { GAP } from '../tongue';
 
 interface Hands {
-  world(): World | undefined; save(): Save; company(): Company; commit(next: Partial<Save>): void;
+  world(): World | undefined; /** Says why when there is no scene. */ none(): boolean; save(): Save; company(): Company; commit(next: Partial<Save>): void;
   settings(next: Partial<Settings>): void;
   /** Play or stop the sounds again after the room has changed. */ hear(): void;
   shop(at: GoodId | Shelf): void; closet(): void; garden(p?: PlantId): void; letter(id?: string): void; /** Postcards from friends. Nothing for whoever has no friends' page. */ cards(): readonly Mail[] | undefined; card(id: string): void; write(): void; photo(): void; arrange(): void; place(g: GoodId): void;
@@ -94,7 +94,7 @@ export function setupInside(h: Hands): Rooms {
   async function go(to: Door, how: { cozy?: boolean; spot?: Spot } = {}): Promise<void> {
     const no = why(to), mine = ++busy;
     if (no) { toast(no); return; }
-    if (!h.world()) { toast('ฉากยังโหลดไม่เสร็จ ลองอีกครั้งในอีกสักครู่'); return; }
+    if (h.none()) return;
     await cover(to);
     try {
       const v = visit(to);

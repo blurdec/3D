@@ -18,7 +18,7 @@ import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { bondOf, companion, FOLK, nameOfPal, neighbours, sizeOf, together, WEARS } from './pal';
 import type { Species } from './card';
 import { holdOn, offline } from './offline';
-import { debug, empty, KEY, load, setAside, store, type Save } from './save';
+import { debug, empty, KEY, lately, load, setAside, store, type Save } from './save';
 import { dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
 import { bornOf, lines, PURRS, temperOf } from './temper';
@@ -92,6 +92,7 @@ import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
 import { THEMES, type ThemeId } from './theme';
 import { get, put } from './things';
+import { broughtBy } from './island';
 import { daysIn, goalOf, reached, SPANS } from './goals';
 import { bedsOf, type Live } from './garden';
 import { nudge } from './nudge';
@@ -113,6 +114,10 @@ import { setupHelp } from './ui/help';
 import { stepOf, wantsTour } from './tour';
 import type { Door } from './help';
 import { stuffed } from './stuffed';
+import { level, setLevel } from './gear';
+import { setupRoundup } from './ui/roundup';
+import { setupStill } from './ui/still';
+import { shot } from './ui/shots';
 import { letters as lettersToUs } from './tell';
 import postboxIcon from './ui/icons/postbox.webp';
 import { setupPlaces } from './ui/places';
@@ -127,7 +132,12 @@ const opening = adopt(await arrive(load()), uid(), Date.now());
 store(opening);
 let save = opening;
 let world: World | undefined;
-let warned = false;
+let warned = false, stored = true;
+/** Stands in for the island where that is not drawn. */
+const still = $('still'), quietly = setupStill(() => { if (level() === 'none') on3d(); else help.open('no-3d'); });
+/** What the last round came to. It goes when the next thing begins. */
+const ticket = setupRoundup();
+document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newState === 'open' && (e.target as Element).id !== 'toast') ticket.hide(); }, true);
 
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
@@ -138,21 +148,30 @@ const beat = pulse(tick);
 
 function set(next: Save): void {
   save = next;
-  if (!store(save) && !warned) { warned = true; toast('เบราว์เซอร์ไม่ให้บันทึกข้อมูล ความคืบหน้าจะหายเมื่อปิดหน้านี้'); }
+  if (!(stored = store(save)) && !warned) { warned = true; toast('เบราว์เซอร์ไม่ให้บันทึกข้อมูล ความคืบหน้าจะหายเมื่อปิดหน้านี้'); }
   paint();
+}
+/** True, and says why, when something needs the island and it is not there. */
+let broken = false;
+const on3d = (): void => { setLevel('auto'); location.reload(); };
+function flat(): boolean {
+  if (world) return false;
+  if (level() === 'none') toast('ตรงนี้ต้องใช้ภาพ 3D', { label: 'เปิดภาพ 3D', run: on3d }); else toast(broken ? 'เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ' : 'ฉากยังโหลดไม่เสร็จ ลองอีกครั้งในอีกสักครู่');
+  return true;
 }
 /** The one way anything changes here: update the save, store it, show it, and tell the account. */
 function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
 
 /** Test mode has no account, so its rounds never reach a real one. */
-const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
 
 /** Deep focus: the time and the companion, and nothing else until the round is over. */
 const deep = (): boolean => save.settings.deep && save.timer.phase === 'focus' && save.timer.status === 'running';
 /** Friends who cheered meanwhile. */
 let cheers: string[] = [], filled = false, quiet = 0;
-const waited = (): string => { const n = cheers.length, who = cheers[0]; cheers = []; return n ? ` · ${n === 1 ? `${who} ส่งกำลังใจให้คุณ` : `${who} กับเพื่อนอีก ${n - 1} คน ส่งกำลังใจให้คุณ`}` : ''; };
+const waited = (): string => { const n = cheers.length, who = cheers[0]; cheers = []; return n ? `${n === 1 ? `${who} ส่งกำลังใจให้คุณ` : `${who} กับเพื่อนอีก ${n - 1} คน ส่งกำลังใจให้คุณ`}` : ''; };
+const cheered = (): string => { const w = waited(); return w && ` · ${w}`; };
 /** Fills the screen where that can be done, and gives it back once the timer rests. Someone who did it alone keeps it. */
 function fill(): void {
   if (document.body.classList.contains('deep') !== deep()) { document.body.classList.toggle('deep', deep()); stir(); }
@@ -193,7 +212,7 @@ function paint(): void {
   world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
   tour.paint();
-  paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase));
+  paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase)); paintStill();
   paintSounds();
   playSounds();
   beat(timer.status === 'running' || !!tour.timer);
@@ -232,14 +251,15 @@ function unwrap(): string[] {
 }
 
 function tick(): void {
-  const now = Date.now();
-  if (due(save.timer, now)) {
+  // A tab that is out of sight waits a moment, so the one someone looks at is the one that tells them.
+  const now = Date.now(), over = document.hidden ? now - 1500 : now;
+  if (due(save.timer, over)) {
     // Another tab may have finished this round already, so look at what is stored first.
     save = load();
-    if (due(save.timer, now)) complete(save.timer, now); else paint();
+    if (due(save.timer, over)) complete(save.timer, now); else paint();
   }
   tour.tick(now);
-  paintClock(tour.timer ?? save.timer, now, lengthOf(save.timer.phase));
+  paintClock(tour.timer ?? save.timer, now, lengthOf(save.timer.phase)); paintStill();
   garden?.paint();
   const time = save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!;
   if (builder?.on) builder.clock(time);
@@ -285,8 +305,24 @@ function complete(ended: Timer, now: number): void {
   const reading = focus ? bookOf(save.things, save.job) : undefined;
   if (over) commit({ job: '' });
   const presents = focus ? unwrap() : [], finds = focus ? find() : [], stamps = focus ? stamp() : [], paid = purse(save, now, debug).left - purse(before, now, debug).left;
-  const words = focus ? `${late || !UNLOCKS.some((u) => u.at === save.rounds) ? `ครบรอบ${at} ${gift}` : gift}${grew && ` · ${grew}`}${grown.length ? ` · ${grown.join(' กับ ')}พร้อมเก็บแล้ว` : ''}${goals.length ? ` · ครบเป้าหมาย${goals.join('และ')}แล้ว` : ''}${presents.length ? ` · ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : ''}${finds.length ? ` · เจอ${finds.join(' กับ ')}ครั้งแรก` : ''}${full ? ` · ครบ ${job.want} รอบของ “${job.name}” แล้ว` : ''}${stamps.length ? ` · ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : ''}${waited()}${paid > 0 ? ` · +${paid} เปลือกหอย` : ''}` : `หมดเวลาพัก${at}`;
-  toast(words, grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) });
+  const hail = waited(), stood = UNLOCKS.some((u) => u.at === save.rounds), got = focus ? [
+    gift, grew, grown.length ? `${grown.join(' กับ ')}พร้อมเก็บแล้ว` : '', goals.length ? `ครบเป้าหมาย${goals.join('และ')}แล้ว` : '', presents.length ? `ได้ของขวัญเทศกาล: ${presents.join(' กับ ')}` : '',
+    finds.length > 2 ? `เจอของใหม่ ${finds.length} อย่าง` : finds.length ? `เจอ${finds.join(' กับ ')}ครั้งแรก` : '', full ? `ครบ ${job.want} รอบของ “${job.name}” แล้ว` : '', stamps.length ? `ได้ตรา${stamps.length > 2 ? ` ${stamps.length} ดวง` : stamps.map((n) => ` “${n}”`).join(' กับ')}` : '', hail,
+  ].filter(Boolean) : [];
+  const words = focus ? [late || !stood ? `ครบรอบ${at} ${gift}` : gift, ...got.slice(1), ...(paid > 0 ? [`+${paid} เปลือกหอย`] : [])].join(' · ') : `หมดเวลาพัก${at}`;
+  const act = grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : undefined;
+  const write = { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) };
+  // A ticket when the island is all there is to see, and a line when something else is open or the next round runs already.
+  if (focus && !auto && !document.querySelector(':popover-open:not(#toast)') && !rooms?.at && !document.body.matches('.build, .photo, .bygone, .away, .touring')) {
+    const day = daysOf(save.log)[dayKey(ended.endsAt)] ?? { minutes: 0, rounds: 0 }, mark = UNLOCKS.find((u) => u.at === save.rounds);
+    hide();
+    ticket.show({
+      picture: shot(mark ? `mark_${mark.id}` : broughtBy(save, save.rounds - 1)), title: late ? `ครบรอบตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : `โฟกัสครบ ${ended.minutes} นาที##แล้ว`, got, shells: paid,
+      today: [day.minutes, day.rounds], goal: goalOf(save.things, 'day'), acts: [...(act ? [act] : []), write],
+      // Seldom, and only where an answer reaches someone.
+      ...(!debug && !shown.site.off.includes('feedback') && save.rounds % 50 === 12 && { ask: (score: number) => tellUs.open('other', '', score) }),
+    });
+  } else toast(words, act ?? (focus ? write : undefined));
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
@@ -327,7 +363,7 @@ function award(ended: number, minutes: number, timer: Timer): string {
 
 $('go').onclick = () => {
   const { timer } = save, now = Date.now();
-  hide();
+  hide(); ticket.hide();
   commit({ timer: timer.status === 'running' ? hold(timer, now) : timer.status === 'paused' ? resume(timer, now) : start(timer, now) });
 };
 $('drop').onclick = () => {
@@ -335,7 +371,7 @@ $('drop').onclick = () => {
   if (whole) { complete(whole, now); return; }
   commit({ timer: drop(before) });
   // The round is just an end time, so taking the cancel back puts it exactly where it would be.
-  if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ${waited()}` : `ยกเลิกรอบนี้แล้ว${waited()}`, { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
+  if (before.phase === 'focus') toast(before.up ? `โฟกัสยังไม่ถึง ${LEAST} นาที รอบนี้จึงไม่ได้ของ${cheered()}` : `ยกเลิกรอบนี้แล้ว${cheered()}`, { label: 'ทำต่อ', run: () => { if (save.timer.status === 'idle' && save.timer.phase === 'focus') commit({ timer: before }); } });
 };
 const paintTimes = setupTimes(() => save, commit);
 const desk = setupDesk(() => save, commit, (g) => shop!.open(g)), undo = (text: string, run: () => void): void => toast(text, { label: 'เอากลับ', run });
@@ -372,13 +408,25 @@ const paintStats = setupStats(() => save, (span, ago) => {
 const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Focus Island' }));
 const closet = setupCloset(() => save, commit);
 const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
-const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit);
+/** Where everything is kept right now. */
+const kept = (): readonly [icon: string, words: string, fine: boolean] => {
+  if (!stored) return ['close', 'เบราว์เซอร์ไม่ให้บันทึก ความคืบหน้าจะหายเมื่อปิดหน้านี้', false];
+  switch (account?.state) {
+    case 'saved': return ['check', 'บันทึกในบัญชีแล้ว', true];
+    case 'waiting': return ['save', 'บันทึกในเครื่องแล้ว กำลังส่งขึ้นบัญชี', true];
+    case 'offline': return ['save', 'บันทึกในเครื่องแล้ว จะส่งขึ้นบัญชีเมื่อมีเน็ต', true];
+    case 'closed': return ['close', 'บันทึกแค่ในเครื่อง ล็อกอินอีกครั้งเพื่อเก็บในบัญชี', false];
+    default: return ['check', 'บันทึกในเครื่องนี้แล้ว', true];
+  }
+};
+const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l));
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
 const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
 shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false); }, (t) => {
   if (!(t in THEMES)) return;
+  if (flat()) return;
   rooms!.out(); trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
   toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
@@ -388,7 +436,7 @@ shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, 
   else if (g.startsWith('ink_')) { commit({ things: write(save.things, g as InkId, now) }); diary.open(); }
   else diary.open({ sheet: g.slice('sticker_'.length) as SheetId });
 });
-builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
+builder = setupBuild({ world: () => world, none: flat, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
 function live(): Live | undefined {
   const { timer } = save, now = Date.now();
@@ -401,7 +449,7 @@ garden = setupGarden({
 });
 let sorting = false;
 rooms = setupInside({
-  world: () => world, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
+  world: () => world, none: flat, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
   shop: (at) => shop!.open(at), closet: () => closet.open(), garden: (p) => garden!.open(undefined, p), letter: (id) => post.open(id), photo,
   cards() {
     const s = social.social;
@@ -427,7 +475,7 @@ const scrap = setupCollect({
     else if (to === 'bakery' || to === 'museum') void rooms!.go({ room: to });
     else if (to === 'passport') $('passport').showPopover();
     else if (to === 'pal') $('pal').showPopover();
-    else { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
+    else if (!flat()) { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
   },
 });
 /** New land is seen from its best known corner. */
@@ -452,12 +500,12 @@ const told = lettersToUs(signedIn, () => { tellUs.paint(); paintBag(); });
 const tellUs = setupTell(told, {
   signedIn, closed: () => !!shown.site.off.includes('feedback'),
   island: () => (world && !rooms?.at ? world.snap({ x: 0, y: 0, width: innerWidth, height: innerHeight }, Math.min(1400, innerWidth * 2)) : undefined),
-  about: () => [`3D ${world ? 'on' : 'off'} · ${stuffed() ? 'full' : 'plain'} · ${save.rounds} rounds · ${save.timer.status}`],
+  about: () => [`3D ${world ? 'on' : 'off'} · ${level()} · ${stuffed() ? 'full' : 'plain'} · ${save.rounds} rounds · ${save.timer.status}`],
 });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
-const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); if (world) builder!.open(); else toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ'); }, closet: () => closet.open() };
-setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
+const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
+const help = setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
@@ -491,7 +539,7 @@ const paintBag = setupBag([
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
-]);
+], kept);
 paintGroup = setupGroup(groups, me, name, toast);
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
@@ -499,7 +547,7 @@ const report = setupReport(social, toast), book = setupGuestbook(social, { tell:
 const writing = setupPostcard(social, { save: () => save, friends: () => social.social?.friends ?? [], sync: matched, tell: toast });
 cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), report: (ref, words) => report('post', ref, words), place: (g) => { away!.home(true); rooms!.out(); builder!.open(g); }, tell: toast, again: () => post.paint() });
 away = setupAway(social, {
-  ready: () => !!world, signedIn,
+  ready: () => !flat(), signedIn,
   async show(guest) {
     void guest; world?.update(shownIsland(), company(), decor());
     // Two frames draw it, and a moment more lets its larger buildings arrive.
@@ -523,6 +571,7 @@ $('places').addEventListener('beforetoggle', () => paintPlaces());
 for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(playSounds); playSounds(); }, { capture: true });
 // The song begins with the page wherever the browser allows it: in an installed app, on a page someone comes back to, or when they allowed it themselves.
 if (save.settings.sound.song.on) unlock(playSounds);
+addEventListener('pageshow', (e) => { if (e.persisted) wake(); });
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = load(); paint(); paintTimes(); } });
 
 /** Test mode can pick an hour. Everyone else gets the real one. */
@@ -562,6 +611,8 @@ for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const) add
 stir();
 
 function wake(): void {
+  // Browsers may put a page to sleep, and then it does not hear what another tab stored.
+  if (lately() !== undefined) { save = load(); paint(); paintTimes(); }
   const timer = settle(save.timer, Date.now());
   if (timer !== save.timer) commit({ timer });
   paintSky();
@@ -602,12 +653,12 @@ let said = -1;
 /** What the companion says after being stroked. */
 const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save, (p) => { rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
+const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
 
 /** Two views are kept: close to the companion, or the whole island. */
 function see(near: boolean): void { commit({ near }); world?.settle(near); }
 $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near); };
-function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
+function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; b.hidden = !still.hidden; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
 /** Says once what the office announced, or that a festival has begun. Never during a round. */
 function welcome(): void {
@@ -623,10 +674,18 @@ function welcome(): void {
   toast(`${name}มาถึงแล้ว · ${say}`, first && { label: 'ดูของขวัญ', run: () => $('feast').showPopover() });
 }
 
+function paintStill(): void {
+  if (still.hidden) return;
+  const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
+  quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth());
+}
+const stillThere = (): void => { quietly.show(level() === 'none'); paintStill(); paintLook(); };
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
-leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : import('./world/world'))).then(async ({ createWorld }) => {
+leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : import('./world/world'))).then(async (scene) => {
+  if (!scene) { stillThere(); setTimeout(welcome, 3200); return; }
+  const { createWorld } = scene;
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     growth, hour, air, talk, purr, visited: tell, 
@@ -646,7 +705,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   requestAnimationFrame(() => view.classList.add('on'));
   setTimeout(welcome, 3200);
 }).catch((e: unknown) => {
-  console.error(e); broke(e);
+  console.error(e); broke(e); broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // Everywhere else it gets ready now, and starts with the first tap, wherever that is.

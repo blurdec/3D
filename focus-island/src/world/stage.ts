@@ -1,3 +1,4 @@
+import { gearOf, level, type Gear, type Level } from '../gear';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import { shared } from './shared';
@@ -64,6 +65,11 @@ export interface Stage {
   tap: (ray: THREE.Ray) => boolean;
   /** How high the camera must stay at a place, so it never ends up inside a hill or a building. */
   floor: (x: number, z: number) => number;
+  /** How much the picture may ask of the device. */
+  gear(l: Level): void;
+  readonly work: Gear;
+  /** Something worth seeing happens: draw smoothly for a while. */
+  lively(): void;
   /** Something moved: draw again, and redo the shadows if asked. */
   touch(shadows?: boolean): void;
   each(fn: (f: Frame) => void): void;
@@ -226,9 +232,14 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
 
   /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
-  const steps = [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1].filter((v, i, all) => i === 0 || v < all[0]!);
-  let step = 0, count = 0, spent = 0, before = 0, settled = false;
-  const setRatio = (): void => { shared.light.value = step > 0; renderer.setPixelRatio(steps[step]!); dirty = true; };
+  let gear = gearOf(level()), steps: number[] = [], step = 0, count = 0, spent = 0, before = 0, settled = false;
+  /** Someone who chose for themselves gets just that. */
+  function dress(l: Level): void {
+    gear = gearOf(l); step = count = spent = before = 0; settled = l !== 'auto';
+    steps = settled ? [Math.min(devicePixelRatio, gear.dots)] : [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1].filter((v, i, all) => i === 0 || v < all[0]!);
+  }
+  dress(level());
+  const setRatio = (): void => { shared.light.value = gear.light || step > 0; renderer.setPixelRatio(steps[step]!); dirty = true; };
   setRatio();
   function watch(dt: number): void {
     if (settled || dt > 0.25) return;
@@ -258,11 +269,12 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
 
   const work: ((f: Frame) => void)[] = [];
-  let time = 0, spare = 0;
+  let time = 0, spare = 0, lull = 0;
   function draw(_: number, ms: number): void {
     if (document.hidden) return;
     // Thirty pictures a second while nobody touches anything: a phone stays cool for a whole round.
-    spare += ms; if (me.easy && !glide?.isActive() && spare < 30) return;
+    spare += ms; lull = holding || glide?.isActive() ? 0 : lull + ms;
+    if (spare < (lull ? Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy) : gear.busy)) return;
     ms = spare; spare = 0;
     const dt = Math.min(ms / 1000, 0.1);
     if (!quiet.matches) { time += dt; dirty = true; if (!me.easy) watch(ms / 1000); }
@@ -339,6 +351,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(all, c);
       return out;
     },
+    gear(l) { dress(l); setRatio(); }, get work() { return gear; }, lively() { lull = 0; },
     touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },
     each(fn) { work.push(fn); },
   };

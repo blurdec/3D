@@ -119,6 +119,7 @@ const sound = (raw: string | null): boolean => { try { return !!raw && typeof (J
 export function load(key = KEY): Save {
   try {
     const raw = localStorage.getItem(key);
+    if (key === KEY) known = raw;
     if (key === KEY && raw !== null && !sound(raw)) { const spare = localStorage.getItem(SPARE); if (sound(spare)) return parse(spare); }
     return parse(raw);
   } catch { return empty(); }
@@ -133,8 +134,12 @@ export function setAside(now: number): void {
     localStorage.setItem(SPARE, raw!); localStorage.setItem(`${SPARE}:day`, day);
   } catch { /* no room for a second copy */ }
 }
+/** What this page wrote or read last, to notice what another one wrote meanwhile. */
+let known: string | null | undefined;
+/** The stored save when another tab has changed it since, or undefined. */
+export function lately(): string | undefined { try { const raw = localStorage.getItem(KEY); return raw !== null && known !== undefined && raw !== known ? raw : undefined; } catch { return undefined; } }
 /** False when the browser refuses to store, for example with storage blocked or full. */
 export function store(s: Save): boolean {
   // The day totals are for an older version still open in another tab, which would otherwise lose them.
-  try { localStorage.setItem(KEY, JSON.stringify({ ...s, days: daysOf(s.log) })); return true; } catch { return false; }
+  try { const raw = JSON.stringify({ ...s, days: daysOf(s.log) }); localStorage.setItem(KEY, raw); known = raw; return true; } catch { return false; }
 }

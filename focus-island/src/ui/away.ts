@@ -9,7 +9,7 @@ import { SNAGS } from './snags';
 
 type To = { name: string; species: Species } & ({ id: string } | { code: string });
 interface Hands {
-  /** Is there a scene to show it in? */ ready(): boolean;
+  /** Is there a scene to show it in? It says so when there is none. */ ready(): boolean;
   /** Draw this island, or mine again. Done once it is on the screen. */ show(g: Guest | undefined): Promise<void>;
   settle(near: boolean): void; within(box: { x: number; y: number; width: number; height: number } | undefined): void;
   /** Leave whatever else is open. */ begin(): void; done(): void;
@@ -44,7 +44,7 @@ ${h.signedIn() ? `<button type="button" class="fond" data-do="like" aria-pressed
   }
   async function go(to: To): Promise<void> {
     const mine = ++busy;
-    if (!h.ready()) { h.tell('ฉากยังโหลดไม่เสร็จ ลองอีกครั้งในอีกสักครู่'); return; }
+    if (!h.ready()) return;
     h.begin();
     await cover(`กำลังไปเกาะของ ${to.name}`, to.species);
     const r = await us.ask('visit', 'code' in to ? { code: to.code } : { id: to.id });

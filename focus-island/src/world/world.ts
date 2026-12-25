@@ -1,3 +1,4 @@
+import type { Level } from '../gear';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import natureFile from '../assets/3d/nature.glb?url';
@@ -57,6 +58,8 @@ export interface World {
   visit(place?: Place): void;
   /** Stay close to the companion, or see the whole island. */
   settle(near: boolean): void;
+  /** How much the picture may ask of the device. */
+  gear(l: Level): void;
   /** The companion jumps for joy, and then the camera shows what the round brought. */
   cheer(): void;
   /** The companion holds this pose for a photo. Without one, everything goes on. */
@@ -137,6 +140,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
+  lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -247,6 +251,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     }
     const place = lively ? PLACES.findLast((p) => p.at > before.rounds && p.at <= next.rounds) : undefined;
     if (place) news = place;
+    if (lively) stage.lively();
     ready = true; shadows();
   }
   /** Put up what this many rounds have earned. A different companion has a different house. */
@@ -395,7 +400,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       shared.time.value = time; stage.easy = calm();
       if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); rooms!.light(); }
       rooms!.move(dt, mood()); follow();
-      if (!stage.still && (shade += dt) > 0.1) { shade = 0; shadows(); }
+      if (!stage.still && (shade += dt) > stage.work.shade) { shade = 0; shadows(); }
       return;
     }
     // Frames stop while the page is hidden, so whatever was earned then springs up when you come back.
@@ -416,7 +421,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     const head = stage.near ? buddy.head(above) : held ? above.set(held.x, terrain.ground(held.x, held.z) + 0.5, held.z) : undefined, step = stage.still ? 1 : dt, a = props.clear(eye, head, step), b = goods.clear(eye, head, step);
     if (a || b) shadows();
     // The animals carry their shadows with them. Ten times a second is enough for soft ones.
-    if (!stage.still && (shade += dt) > 0.1) { shade = 0; shadows(); }
+    if (!stage.still && (shade += dt) > stage.work.shade) { shade = 0; shadows(); }
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);
@@ -480,7 +485,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     within: (box) => stage.within(box),
     snap: (box, wide) => stage.snap(box, wide),
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
+    gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },
     cheer() {
+      stage.lively();
       pal().cheer();
       if (inside) return;
       // The round is over, so a short look at what it brought does not disturb anyone.

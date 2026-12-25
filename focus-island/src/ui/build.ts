@@ -22,13 +22,13 @@ export interface Builder {
   /** The time that is left, while a round runs. */
   clock(text: string): void;
 }
-interface Hands { world(): World | undefined; save(): Save; decor(): Decor; commit(next: Partial<Save>): void; /** Show the island again: the real one or the dream. */ again(): void; shop(at?: GoodId | Shelf): void }
+interface Hands { world(): World | undefined; /** Says why when there is no scene. */ none(): boolean; save(): Save; decor(): Decor; commit(next: Partial<Save>): void; /** Show the island again: the real one or the dream. */ again(): void; shop(at?: GoodId | Shelf): void }
 const THEME_NAMES: Record<ThemeId, string> = { spring: 'ฤดูใบไม้ผลิ', sakura: 'ซากุระ', autumn: 'ใบไม้ร่วง', sea: 'เมืองริมทะเล' };
 const DATE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 type Hand = { pose: Pose; from: Pose | undefined; no: string | undefined } & ({ g: GoodId; id: string; c?: Dye; was?: Dye } | { item: number });
 
 /** Arranging the island: a tray of things below, the island above it, and whatever is in hand. */
-export function setupBuild({ world, save, decor, commit, again, shop }: Hands): Builder {
+export function setupBuild({ world, none, save, decor, commit, again, shop }: Hands): Builder {
   const page = $('build'), panel = $('build-panel'), menu = $('build-menu'), menuBody = $('build-menu-body'), why = $('build-why'), sign = $<HTMLButtonElement>('build-name'), field = $<HTMLInputElement>('build-field'), back = $<HTMLButtonElement>('build-undo'), forth = $<HTMLButtonElement>('build-redo');
   let on = false, dream = false, town = false, hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
 
@@ -253,7 +253,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   return {
     get on() { return on; }, get dream() { return dream; },
     open(g, c) {
-      if (!world()) return;
+      if (none()) return;
       if (!on) { on = true; town = false; was = ''; page.hidden = false; document.body.classList.add('build'); paint(); world()!.arrange(ears); fit(); $('build-done').focus({ preventScroll: true }); }
       if (g) { if (dream) visit(false); last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 }); }
     },

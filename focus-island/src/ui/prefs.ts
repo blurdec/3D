@@ -5,6 +5,7 @@ import { dayKey } from '../stats';
 import { english, PRIVACY, speak, THAI, type Tongue } from '../tongue';
 import { decorate, decorates } from '../seasons';
 import { isKind, keepSky, KINDS, skyOf } from '../weather';
+import { ABOUT, level, LEVELS, setLevel, type Level } from '../gear';
 import { setStuffed, stuffed } from '../stuffed';
 import { $ } from './dom';
 import { flip } from './flip';
@@ -18,13 +19,13 @@ const inside = (): boolean => matchMedia('(display-mode: standalone)').matches |
 const apple = (): boolean => /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /** The settings window: what happens during a round, copies of everything, and putting it on the home screen. */
-export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
+export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) => void, kept: () => string, tune: (l: Level) => void): () => void {
   const box = $('prefs'), body = $('prefs-body'), change = (next: Partial<Settings>): void => { commit({ settings: { ...current().settings, ...next } }); paint(); };
   body.innerHTML = `<h3 class="part first">ระหว่างจับเวลา</h3><ul class="sounds"></ul>
 <h3 class="part">อากาศบนเกาะ</h3><div id="prefs-sky" class="pick" role="group" aria-label="อากาศบนเกาะ"><button type="button" value="">ตามเกาะ</button>${Object.entries(KINDS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p class="hint flat">“ตามเกาะ” เปลี่ยนเองตามเดือนและเวลา ไม่ใช้ตำแหน่งของคุณ</p><ul class="sounds"></ul>
-<h3 class="part">ภาพบนเกาะ</h3><ul class="sounds"></ul>
+<h3 class="part">ภาพบนเกาะ</h3><div id="prefs-gear" class="pick three" role="group" aria-label="ภาพบนเกาะ">${Object.entries(LEVELS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p id="prefs-gear-say" class="hint flat"></p><ul class="sounds"></ul>
 <div id="prefs-app"><h3 class="part">ใช้เป็นแอป</h3><p id="prefs-how" class="hint flat"></p><button id="prefs-install" class="btn main wide" type="button">ติดตั้ง Focus Island</button></div>
-<h3 class="part">ข้อมูลของคุณ</h3><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
+<h3 class="part">ข้อมูลของคุณ</h3><p id="prefs-kept" class="hint flat"></p><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
 <p class="hint">กู้คืนแล้วรอบโฟกัสจากไฟล์กับที่มีอยู่จะรวมกัน ไม่มีอะไรหาย</p><input id="prefs-file" type="file" accept="application/json,.json" hidden>
 <h3 class="part">ภาษา</h3><div id="prefs-tongue" class="pick" role="group" aria-label="ภาษา"><button type="button" value="th" lang="th" aria-pressed="${!english}">${THAI}</button><button type="button" value="en" lang="en" aria-pressed="${english}">English</button></div>
 <p class="hint"><a href="${PRIVACY}">ความเป็นส่วนตัว</a></p>`;
@@ -35,6 +36,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
     void allowNudge().then((ok) => { if (ok) change({ nudge: true }); else toast('เบราว์เซอร์ยังไม่อนุญาต เปิดการแจ้งเตือนของเว็บนี้ในการตั้งค่าเบราว์เซอร์ก่อน'); });
   }) : undefined;
   const party = flip(body.querySelectorAll('ul')[1]!, 'gift', 'ตกแต่งตามเทศกาล', 'ของตกแต่งชั่วคราว และหมวกของเพื่อนบ้าน', () => { const { things } = current(); commit({ things: decorate(things, !decorates(things), Date.now()) }); paint(); }), skies = $('prefs-sky');
+  $('prefs-gear').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Level | undefined; if (!to || to === level()) return; const turn = to === 'none' || level() === 'none'; setLevel(to); if (turn) location.reload(); else { tune(to); paint(); } };
   $('prefs-tongue').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Tongue | undefined; if (to && (to === 'en') !== english) speak(to); };
   skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   const feel = flip(body.querySelectorAll('ul')[2]!, 'brush', 'ผิววัสดุหลายแบบ', 'ขนฟู ไม้ หิน ไหมพรม และเซรามิก ปิดได้ถ้าเครื่องช้า', () => { setStuffed(!stuffed()); commit({}); paint(); });
@@ -60,6 +62,8 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   function paint(): void {
     const { settings, things } = current(), sky = skyOf(things) ?? '';
     feel(stuffed()); party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
+    for (const b of $('prefs-gear').querySelectorAll('button')) b.ariaPressed = String(b.value === level());
+    $('prefs-gear-say').textContent = ABOUT[level()]; $('prefs-kept').textContent = kept();
     awake?.(settings.awake); nudge?.(settings.nudge && Notification.permission === 'granted');
     const phone = apple();
     $('prefs-app').hidden = inside() || (!install && !phone); $('prefs-install').hidden = !install;

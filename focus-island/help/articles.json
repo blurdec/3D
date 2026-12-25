@@ -273,11 +273,11 @@
   "topic": "phone",
   "th": {
    "title": "เครื่องร้อนหรือภาพกระตุก",
-   "body": "- เปิดกระเป๋า → ตั้งค่า แล้วปิด “ผิววัสดุหลายแบบ”\n- ปิดแท็บอื่นที่เปิดค้างไว้\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- ปิดโหมดประหยัดพลังงานของเครื่อง ถ้าภาพช้าทั้งเครื่อง\n\nฉากบนเกาะหยุดวาดเองเมื่อสลับไปแท็บอื่น"
+   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนไปที่ “ภาพบนเกาะ”\n- เลือก “เบา” ถ้าภาพกระตุก\n- เลือก “ประหยัดแบต” ถ้าเครื่องร้อนหรือแบตหมดเร็ว\n- เลือก “ปิด 3D” ถ้ายังช้าอยู่ จะเหลือตัวจับเวลากับคู่หู รอบและของรางวัลนับตามปกติ\n\nปิดแท็บอื่นที่เปิดค้างไว้ก็ช่วยได้ ฉากบนเกาะหยุดวาดเองเมื่อสลับไปแท็บอื่น"
   },
   "en": {
    "title": "My device gets warm, or the picture is not smooth",
-   "body": "- Open the bag → Settings and turn off “Rich materials”.\n- Close other tabs.\n- Update your browser.\n- If everything on the device is slow, turn off its power saving mode.\n\nThe island is not drawn while you are in another tab."
+   "body": "Open the bag → Settings and scroll to “How the island looks”.\n- Choose “Light” if the picture is not smooth.\n- Choose “Battery saver” if the device gets warm or the battery drains fast.\n- Choose “No 3D” if it is still slow. The timer and your companion stay, and rounds and rewards count as usual.\n\nClosing other tabs helps too. The island is not drawn while you are in another tab."
   },
   "go": "prefs",
   "also": "ช้า แลค กระตุก แบต ร้อน lag battery slow"
@@ -373,11 +373,11 @@
   "topic": "fix",
   "th": {
    "title": "เห็นแต่ตัวจับเวลา ไม่เห็นเกาะ",
-   "body": "ตัวจับเวลายังใช้ได้และนับรอบให้ตามปกติ ลองแก้ตามนี้\n- รีเฟรชหน้าเว็บหนึ่งครั้ง\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- บนคอม เปิด “การเร่งด้วยฮาร์ดแวร์” ในการตั้งค่าเบราว์เซอร์"
+   "body": "ตัวจับเวลายังใช้ได้และนับรอบให้ตามปกติ\n- ถ้าเลือก “ปิด 3D” ไว้ ให้แตะ “เปิดภาพเกาะ” ใต้รูปคู่หู\n- รีเฟรชหน้าเว็บหนึ่งครั้ง\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- บนคอม เปิด “การเร่งด้วยฮาร์ดแวร์” ในการตั้งค่าเบราว์เซอร์"
   },
   "en": {
    "title": "I see the timer but no island",
-   "body": "The timer still works, and your rounds count. To bring the island back\n- refresh the page once\n- update your browser\n- on a computer, turn on “hardware acceleration” in the settings of your browser"
+   "body": "The timer still works, and your rounds count.\n- If you chose “No 3D”, tap “Show the island” under your companion.\n- Refresh the page once.\n- Update your browser.\n- On a computer, turn on “hardware acceleration” in the settings of your browser."
   },
   "also": "จอดำ จอว่าง 3d webgl blank black"
  },
