@@ -13,8 +13,13 @@ import { BLANK, changes, costs, GIFTS, HATS, MOST, readSite, SWITCHES, type Chan
 import { dayKey, long } from './stats';
 import { WHYS, type Kind, type Why } from './friends';
 import { ENDS, FITS, PAGES as PLACES, STEPS, TOPICS, type Filed, type Step } from './feedback';
-import { DOORS, readArticle, ROOM, shelve, TOPICS as SHELF, type Article, type Kept, type Topic } from './help';
+import { DOORS, readArticle, ROOM, shelve, TOPICS as SHELF, type Article, type Kept, type Topic, type Words } from './help';
 import articles from '../help/articles.json';
+import news_ from '../help/news.json';
+import stops from '../help/road.json';
+import { ABOUT as IDEA_ABOUT, ROOM as IDEA_ROOM, SORTS as IDEA_SORTS, STAGES, STEPS as IDEA_STEPS, type About, type Step as IdeaStep, type Tended } from './ideas';
+import { along, ARTS, byDay, readStop, readUpdate, SORTS, type Art, type Stop, type Update } from './road';
+import { artOf } from './ui/arts';
 import { may, type Right, type Role } from './roles';
 import { $, esc, icon, say, swap } from './ui/dom';
 import { shot } from './ui/shots';
@@ -34,9 +39,9 @@ async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unkn
   return said;
 }
 
-const TABS = { letters: 'ความเห็น', reports: 'รับแจ้ง', notices: 'ประกาศ', help: 'ช่วยเหลือ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
+const TABS = { letters: 'ความเห็น', ideas: 'ไอเดีย', reports: 'รับแจ้ง', road: 'แผน', news: 'อัปเดต', notices: 'ประกาศ', help: 'ช่วยเหลือ', fests: 'เทศกาล', prices: 'ราคา', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
 type Tab = keyof typeof TABS;
-const FOR: Record<Tab, Right> = { letters: 'voice', reports: 'voice', notices: 'site', help: 'site', fests: 'site', prices: 'site', care: 'care', people: 'people', book: 'book' };
+const FOR: Record<Tab, Right> = { letters: 'voice', ideas: 'voice', reports: 'voice', road: 'site', news: 'site', notices: 'site', help: 'site', fests: 'site', prices: 'site', care: 'care', people: 'people', book: 'book' };
 const mine_ = (): Tab[] => (Object.keys(TABS) as Tab[]).filter((t) => may(data.me.role, FOR[t]));
 const PARTS: Record<Switch, [string, string]> = { ideas: ['กระดานไอเดีย', 'ปิดแล้วเขียนและโหวตไม่ได้ ของที่อยู่บนกระดานยังอ่านได้'], feedback: ['ตู้รับความเห็น', 'ปิดแล้วส่งเรื่องใหม่ไม่ได้ เรื่องที่ส่งไว้ยังเปิดอ่านได้'], login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
 const ROLES: Record<string, string> = { '': 'ผู้ใช้', mod: 'ผู้ดูแลชุมชน', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
@@ -48,7 +53,7 @@ const PRICES: Record<string, number> = economy.prices;
 
 const desk = $('desk'), tabs = $('tabs'), bar = $('bar'), told = $('said');
 let data: Desk, draft: Site = BLANK, tab: Tab = 'letters', busy = false, sure = '', find = '', wrong = '', quiet = 0;
-let editing: { what: 'notice' | 'made' | 'moved' | 'page'; id: string } | undefined;
+let editing: { what: 'notice' | 'made' | 'moved' | 'page' | 'post'; id: string } | undefined;
 let people: { list: Person[]; more: boolean } | undefined, seek = '';
 
 const today = (): string => dayKey(Date.now());
@@ -104,33 +109,113 @@ ${english(n?.en, 'ชื่อเทศกาล', 'ประโยคต้อ�
   return `<ul class="fests">${draft.made.map((m) => line(m.id, m.title, days(m.from, m.to), m.gifts, m.on, 'made', false)).join('')}${Object.keys(FESTS).map((id) => line(id, FESTS[id]!.name, when(id), FESTS[id]!.gifts, draft.moved[id]?.on ?? FESTS[id]!.on, 'moved', !!FESTS[id]!.days)).join('')}</ul>${draft.made.length < MOST.made ? `<button class="btn wide" type="button" data-k="f-new" data-edit="made" data-id="">${icon('plus')}เพิ่มเทศกาล</button>` : ''}<p class="hint">ของขวัญที่คนได้ไปแล้วไม่หาย แม้ปิดหรือลบเทศกาล</p>`;
 }
 
-/* Help articles. Each goes up at once and alone, not with the rest of the changes. What the office wrote lies on top of what the site brings. */
-const FILE = (articles as unknown[]).flatMap((a) => readArticle(a) ?? []);
-let pages: Kept[] | undefined;
-const keptOf = (id: string): Kept | undefined => pages?.find((p) => p.page.id === id);
-function help(): string {
-  if (!pages) return '<p class="empty">กำลังโหลด</p>';
-  const all = shelve(FILE, pages.map((p) => p.page));
+/* Pages: help articles, the plan, and what is new. Each goes up at once and alone, not with the rest of the changes. What the office wrote lies on top of what the site brings. */
+type Any = Article | Stop | Update;
+type Shelved = 'help' | 'road' | 'news';
+const isShelved = (t: string): t is Shelved => t === 'help' || t === 'road' || t === 'news';
+const READ: Record<Shelved, (v: unknown) => Any | undefined> = { help: readArticle, road: readStop, news: readUpdate };
+const FILES = Object.fromEntries(Object.entries({ help: articles, road: stops, news: news_ }).map(([k, all]) => [k, (all as unknown[]).flatMap((a) => READ[k as Shelved](a) ?? [])])) as Record<Shelved, Any[]>;
+const CALLED: Record<Shelved, [one: string, inBook: string, said: string]> = { help: ['บทความ', 'บทความช่วยเหลือ', 'แก้แล้วขึ้นเว็บทันที คนที่เปิดหน้าช่วยเหลือครั้งถัดไปจะเห็น'], road: ['จุดหมาย', 'แผน', 'แก้แล้วขึ้นเว็บทันที อยู่ในหน้า “แผนของเรา” คู่กับกระดานไอเดีย'], news: ['ข่าวอัปเดต', 'ข่าวอัปเดต', 'แก้แล้วขึ้นเว็บทันที อยู่ในหนังสือพิมพ์และกล่องแจ้งเตือน ข่าวที่ลงวันล่วงหน้าจะรอถึงวันนั้น'] };
+const kept: Partial<Record<Shelved, Kept<Any>[]>> = {};
+const keptOf = (kind: Shelved, id: string): Kept<Any> | undefined => kept[kind]?.find((p) => p.page.id === id);
+const allOf = (kind: Shelved): Any[] => shelve(FILES[kind], (kept[kind] ?? []).map((p) => p.page));
+const pick = (name: string, label: string, list: Readonly<Record<string, string>>, on: string): string => `<label class="field">${label}<select name="${name}" data-k="${name}">${Object.entries(list).map(([v, n]) => `<option value="${v}"${v === on ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+const area = (label: string, name: string, value: string, most: number, more = ''): string => `<label class="field">${label}<textarea name="${name}" data-k="${name}" rows="8" maxlength="${most}"${more}>${esc(value)}</textarea></label>`;
+const drawn = (on: Art): string => `<div class="drawn"><span id="drawn">${artOf(on)}</span>${pick('art', 'รูป', ARTS, on)}</div>`;
+/** What only this kind has. */
+function own(kind: Shelved, x: Any | undefined): string {
+  if (kind === 'help') { const a = x as Article | undefined; return `<div class="two">${pick('topic', 'หมวด', SHELF, a?.topic ?? 'start')}${pick('go', 'ปุ่มใต้บทความ', { '': 'ไม่มี', ...DOORS }, a?.go ?? '')}</div>
+<label class="tickbox"><input type="checkbox" name="often"${a?.often ? ' checked' : ''}><span>อยู่ในถามกันบ่อย</span></label>${field('คำค้นเพิ่ม คั่นด้วยเว้นวรรค', 'also', a?.also ?? '', ROOM.also)}`; }
+  if (kind === 'road') { const a = x as Stop | undefined, from = a?.idea ?? grown?.id, number = (label: string, name: string, v: number | undefined): string => `<label class="field">${label}<input name="${name}" data-k="${name}" type="number" inputmode="numeric" min="0" max="20" step="1" value="${v ?? ''}"></label>`; return `${drawn(a?.art ?? 'idea')}${pick('stage', 'ถึงขั้นไหนแล้ว', STAGES, a?.stage ?? 'look')}
+<div class="two">${number('ทำเสร็จแล้วกี่ส่วน', 'made', a?.part?.[0])}${number('จากทั้งหมดกี่ส่วน', 'of', a?.part?.[1])}</div><p class="hint">ใส่สองช่องนี้เมื่อแบ่งงานเป็นส่วนไว้จริง ไม่ใส่ก็ได้</p>
+<label class="field">วันที่เสร็จ<input name="day" data-k="day" type="date" value="${a?.day ?? ''}"></label><p class="hint">วันที่ขึ้นเฉพาะขั้น “เสร็จแล้ว” ขั้นอื่นไม่บอกวัน เพราะยังไม่แน่นอน</p>${from ? `<label class="tickbox"><input type="checkbox" name="idea" value="${from}" checked><span>โยงกับไอเดียบนกระดาน<small>คนที่ติดตามไอเดียนี้จะรู้ทุกครั้งที่เปลี่ยนขั้น</small></span></label>` : ''}`; }
+  const a = x as Update | undefined; return `${drawn(a?.art ?? 'paper')}<div class="two">${pick('sort', 'ประเภท', SORTS, a?.sort ?? 'new')}${date('ลงวันที่', 'day', a?.day ?? today())}</div>
+<label class="tickbox"><input type="checkbox" name="loud"${a?.loud ? ' checked' : ''}><span>เด้งบอกหนึ่งครั้งตอนเปิดเว็บ<small>เก็บไว้ใช้กับเรื่องใหญ่ ไม่เด้งระหว่างโฟกัส และคนที่ปิดข่าวไว้จะไม่เห็น</small></span></label>`;
+}
+/** What was filled in, as a page of its kind. The kind's own reader decides whether it is whole. */
+function filled(kind: Shelved, f: FormData, id: string, en: Words | undefined): Any | undefined {
+  const text = (k: string): string => String(f.get(k) ?? ''), on = (k: string): boolean => f.get(k) === 'on', made = text('made'), of = text('of');
+  return READ[kind]({
+    id, th: { title: text('title'), body: text('body') }, en, off: keptOf(kind, id)?.page.off,
+    ...(kind === 'help' ? { topic: text('topic'), go: text('go'), also: text('also'), often: on('often') } : kind === 'road' ? { art: text('art'), stage: text('stage'), ...(made && of && { part: [Number(made), Number(of)] }), day: text('day'), idea: text('idea') } : { art: text('art'), sort: text('sort'), day: text('day'), loud: on('loud') }),
+  });
+}
+/** A stop on the plan that begins with an idea from the board. */
+let grown: Tended | undefined;
+function shelfOf(kind: Shelved): string {
+  if (!kept[kind]) return '<p class="empty">กำลังโหลด</p>';
+  const all = allOf(kind), [called, , hint] = CALLED[kind];
   if (editing?.what === 'page') {
-    const { id } = editing, a = all.find((x) => x.id === id), k = keptOf(id), mine = !FILE.some((f) => f.id === id);
-    const pick = (name: string, label: string, list: Readonly<Record<string, string>>, on: string): string => `<label class="field">${label}<select name="${name}" data-k="${name}">${Object.entries(list).map(([v, n]) => `<option value="${v}"${v === on ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
-    const text = (label: string, name: string, value: string, more = ''): string => `<label class="field">${label}<textarea name="${name}" data-k="${name}" rows="8" maxlength="${ROOM.body}"${more}>${esc(value)}</textarea></label>`;
-    return `<form class="slip"><h2>${a ? 'แก้บทความ' : 'บทความใหม่'}</h2>${field('หัวข้อ', 'title', a?.th.title ?? '', ROOM.title, ' required')}${text('เนื้อหา', 'body', a?.th.body ?? '', ' required')}<p class="hint">เว้นบรรทัดเพื่อขึ้นย่อหน้า ขึ้นต้นด้วย - เป็นรายการ และ 1. เป็นขั้นตอน</p>
-<div class="two">${pick('topic', 'หมวด', SHELF, a?.topic ?? 'start')}${pick('go', 'ปุ่มใต้บทความ', { '': 'ไม่มี', ...DOORS }, a?.go ?? '')}</div>
-<label class="tickbox"><input type="checkbox" name="often"${a?.often ? ' checked' : ''}><span>อยู่ในถามกันบ่อย</span></label>${field('คำค้นเพิ่ม คั่นด้วยเว้นวรรค', 'also', a?.also ?? '', ROOM.also)}
-<details class="en"${a?.en ? ' open' : ''}><summary>ภาษาอังกฤษ ไม่ใส่ก็ได้</summary>${field('หัวข้อ', 'en-title', a?.en?.title ?? '', ROOM.title, ' lang="en"')}${text('เนื้อหา', 'en-body', a?.en?.body ?? '', ' lang="en"')}</details>
+    const { id } = editing, a = all.find((x) => x.id === id), k = keptOf(kind, id), mine = !FILES[kind].some((f) => f.id === id);
+    return `<form class="slip"><h2>${a ? 'แก้' : 'เขียน'}${called}</h2>${field('หัวข้อ', 'title', a?.th.title ?? grown?.title ?? '', ROOM.title, ' required')}${area('เนื้อหา', 'body', a?.th.body ?? grown?.text ?? '', ROOM.body, ' required')}<p class="hint">เว้นบรรทัดเพื่อขึ้นย่อหน้า ขึ้นต้นด้วย - เป็นรายการ และ 1. เป็นขั้นตอน</p>
+${own(kind, a)}
+<details class="en"${a?.en ? ' open' : ''}><summary>ภาษาอังกฤษ ไม่ใส่ก็ได้</summary>${field('หัวข้อ', 'en-title', a?.en?.title ?? '', ROOM.title, ' lang="en"')}${area('เนื้อหา', 'en-body', a?.en?.body ?? '', ROOM.body, ' lang="en"')}</details>
 ${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}<div class="row">${k ? `<button class="btn" type="button" data-act="forget">${sure === 'forget' ? 'แน่ใจ ทำเลย' : mine ? 'ลบ' : 'ใช้ของเดิม'}</button>` : ''}<button class="btn" type="button" data-act="back">ยกเลิก</button><button class="btn main" type="submit">ขึ้นเว็บ</button></div></form>`;
   }
-  return `${(Object.keys(SHELF) as Topic[]).map((t) => { const list = all.filter((a) => a.topic === t); return list.length ? `<h2 class="part${t === 'start' ? ' first' : ''}">${SHELF[t]}</h2><ul class="fests">${list.map((a) => { const k = keptOf(a.id), tags = [a.often ? 'ถามกันบ่อย' : '', k ? (FILE.some((f) => f.id === a.id) ? 'แก้แล้ว' : 'เขียนเพิ่ม') : '', a.off ? 'ซ่อนอยู่' : '', a.en ? '' : 'ยังไม่มีภาษาอังกฤษ'].filter(Boolean).join(' · '); return `<li class="${a.off ? 'off' : ''}"><span class="name"><b>${esc(a.th.title)}</b>${tags ? `<small>${tags}</small>` : ''}</span><button class="text" type="button" data-k="h-${a.id}" data-edit="page" data-id="${a.id}">แก้</button><button class="switch bare" type="button" role="switch" aria-checked="${!a.off}" aria-label="แสดง${esc(a.th.title)}" data-k="hs-${a.id}" data-page="${a.id}"><i class="flip"></i></button></li>`; }).join('')}</ul>` : ''; }).join('')}<button class="btn wide" type="button" data-k="h-new" data-edit="page" data-id="">${icon('plus')}เขียนบทความ</button><p class="hint">แก้แล้วขึ้นเว็บทันที คนที่เปิดหน้าช่วยเหลือครั้งถัดไปจะเห็น</p>`;
+  const row = (a: Any, more: string): string => { const k = keptOf(kind, a.id), tags = [more, k ? (FILES[kind].some((f) => f.id === a.id) ? 'แก้แล้ว' : 'เขียนเพิ่ม') : '', a.off ? 'ซ่อนอยู่' : '', a.en ? '' : 'ยังไม่มีภาษาอังกฤษ'].filter(Boolean).join(' · '); return `<li class="${a.off ? 'off' : ''}">${'art' in a ? artOf(a.art) : ''}<span class="name"><b>${esc(a.th.title)}</b>${tags ? `<small>${tags}</small>` : ''}</span><button class="text" type="button" data-k="h-${a.id}" data-edit="page" data-id="${a.id}">แก้</button><button class="switch bare" type="button" role="switch" aria-checked="${!a.off}" aria-label="แสดง${esc(a.th.title)}" data-k="hs-${a.id}" data-page="${a.id}"><i class="flip"></i></button></li>`; };
+  const parts: [string, string][] = kind === 'help' ? (Object.keys(SHELF) as Topic[]).map((t) => [SHELF[t], (all as Article[]).filter((a) => a.topic === t).map((a) => row(a, a.often ? 'ถามกันบ่อย' : '')).join('')])
+    : kind === 'road' ? along(all as Stop[]).map(([s, list]) => [STAGES[s], list.map((a) => row(a, [a.part ? `${a.part[0]} จาก ${a.part[1]} ส่วน` : '', a.day ? DAY.format(dateOf(a.day)) : '', a.idea ? 'มาจากกระดาน' : ''].filter(Boolean).join(' · '))).join('')])
+      : byDay(all as Update[], '2999').map(([day, list]) => [`${DAY.format(dateOf(day))}${day > today() ? ' · รอถึงวัน' : ''}`, list.map((a) => row(a, [SORTS[a.sort], a.loud ? 'เด้งบอก' : ''].filter(Boolean).join(' · '))).join('')]);
+  return `<button class="btn wide" type="button" data-k="h-new" data-edit="page" data-id="">${icon('plus')}เขียน${called}</button><p class="hint">${hint}</p>${parts.map(([name, rows]) => (rows ? `<h2 class="part">${name}</h2><ul class="fests">${rows}</ul>` : '')).join('')}`;
 }
-const readPages = async (): Promise<void> => { try { pages = (await call<{ pages: Kept[] }>('GET', '/office/pages?kind=help')).pages; paint(); } catch (e) { tell(trouble(e)); } };
+const readPages = async (kind: Shelved): Promise<void> => { try { kept[kind] = (await call<{ pages: Kept<Any>[] }>('GET', `/office/pages?kind=${kind}`)).pages; paint(); } catch (e) { tell(trouble(e)); } };
 /** Puts one page up, or takes away what the office wrote. What was typed stays in the form when it does not work. */
-async function putUp(id: string, page: Article | null, done: string): Promise<void> {
+async function putUp(kind: Shelved, id: string, page: Any | null, done: string): Promise<void> {
   if (busy) return;
   busy = true;
-  try { pages = (await call<{ pages: Kept[] }>('PUT', '/office/page', { kind: 'help', id, rev: keptOf(id)?.rev ?? 0, page })).pages; close(); tell(done); void again(); paint(); } catch (e) {
-    if (e instanceof Failed && e.status === 409) { wrong = 'มีคนแก้บทความนี้ก่อนหน้าคุณ กดขึ้นเว็บอีกครั้งถ้าจะใช้ของคุณแทน'; if (desk.querySelector('form')) { paintForm(); pages = (await call<{ pages: Kept[] }>('GET', '/office/pages?kind=help').catch(() => ({ pages: pages! }))).pages; } else { wrong = ''; void readPages(); tell(trouble(e)); } } else tell(trouble(e));
+  const was = allOf(kind).find((x) => x.id === id);
+  try {
+    kept[kind] = (await call<{ pages: Kept<Any>[] }>('PUT', '/office/page', { kind, id, rev: keptOf(kind, id)?.rev ?? 0, page })).pages; close(); tell(done);
+    // Whoever follows the idea it grew from hears how far it is.
+    if (page && 'stage' in page && page.idea && (was as Stop | undefined)?.stage !== page.stage && may(data.me.role, 'voice')) await call('POST', '/office/idea', { id: page.idea, do: 'step', step: page.stage }).then(() => { wall = undefined; }, () => tell('แผนขึ้นเว็บแล้ว แต่เปลี่ยนสถานะของไอเดียที่โยงไว้ไม่ได้ อาจถูกลบไปแล้ว'));
+    void again(); paint();
+  } catch (e) {
+    if (e instanceof Failed && e.status === 409) { wrong = 'มีคนแก้หน้านี้ก่อนหน้าคุณ กดขึ้นเว็บอีกครั้งถ้าจะใช้ของคุณแทน'; if (desk.querySelector('form')) { paintForm(); kept[kind] = (await call<{ pages: Kept<Any>[] }>('GET', `/office/pages?kind=${kind}`).catch(() => ({ pages: kept[kind]! }))).pages; } else { wrong = ''; void readPages(kind); tell(trouble(e)); } } else tell(trouble(e));
   } finally { busy = false; }
+}
+
+/* The idea board, as those who look after it see it. */
+let wall: { ideas: Tended[]; more: boolean; steps: Partial<Record<IdeaStep, number>> } | undefined, look = { step: 'on', kind: '', sort: 'top', q: '' }, unfolded = '';
+/** The one that goes into another, while that other is looked for. */
+let joining: Tended | undefined;
+const option = (v: string, name: string, on: string): string => `<option value="${v}"${v === on ? ' selected' : ''}>${name}</option>`;
+function ideas(): string {
+  if (editing?.what === 'post') return `<form class="slip"><h2>ประกาศบนกระดาน</h2><p class="hint flat">ปักหมุดไว้บนสุด เขียนในชื่อทีม และทุกคนอ่านได้</p>${field('หัวข้อ', 'title', '', IDEA_ROOM.title, ' required')}${area('ข้อความ', 'body', '', IDEA_ROOM.text, ' required')}${ends(true)}</form>`;
+  const n = wall?.steps ?? {}, on = (Object.keys(IDEA_STEPS) as IdeaStep[]).reduce((sum, s) => sum + (s === 'done' || s === 'shut' ? 0 : n[s] ?? 0), 0);
+  const button = (i: Tended, what: string, text: string, more = ''): string => `<button class="btn" type="button" data-k="i-${i.id}-${what}" data-idea="${i.id}" data-do="${what}"${more}>${text}</button>`;
+  const said = (i: Tended, w: Tended['talk'][number]): string => `<li class="${w.team ? 'us' : 'them'}"><p>${esc(w.text)}</p><small>${w.team ? 'ทีม · ' : ''}${esc(w.name ?? 'บัญชีที่ลบแล้ว')} · ${TIME.format(w.at)}<button class="text" type="button" data-k="w-${w.id}" data-idea="${i.id}" data-do="wipe" data-word="${w.id}">${sure === `wipe ${w.id}` ? 'แน่ใจ ลบเลย' : 'ลบ'}</button></small></li>`;
+  const one = (i: Tended): string => {
+    const team = i.kind === 'team', head = `<span class="name"><b>${esc(i.title)}</b><small>${team ? 'ประกาศจากทีม' : `${IDEA_ABOUT[i.kind as About]} · ${esc(i.who || 'บัญชีที่ลบแล้ว')}${i.name ? '' : ' (ไม่บอกชื่อบนกระดาน)'}`} · ${TIME.format(i.at)}${i.muted ? ' · ถูกปิดการเขียนอยู่' : ''}</small></span>${team ? '' : `<span class="hearts">${icon('heart')}${i.votes.toLocaleString('th-TH')}</span>`}<em class="step-${team ? 'open' : i.step}">${i.pinned ? 'ปักหมุด' : IDEA_STEPS[i.step]}</em>`;
+    if (joining) return i.id === joining.id || team ? '' : `<li class="target">${head}<button class="btn" type="button" data-k="i-${i.id}-to" data-idea="${i.id}" data-do="to">${sure === `to ${i.id}` ? 'แน่ใจ รวมเลย' : 'รวมเข้าเรื่องนี้'}</button></li>`;
+    return `<li><details data-letter="${i.id}"${unfolded === i.id ? ' open' : ''}><summary data-k="i-${i.id}">${head}</summary><blockquote>${esc(i.text)}</blockquote>
+${i.talk.length ? `<ol class="talk">${i.talk.map((w) => said(i, w)).join('')}</ol>` : ''}<form data-answer="${i.id}"><label class="field">ตอบใต้ไอเดีย ทุกคนอ่านได้<textarea name="text" data-k="ia-${i.id}" rows="2" maxlength="${IDEA_ROOM.say}"></textarea></label><div class="acts"><button class="btn main" type="submit" data-k="is-${i.id}">ส่งคำตอบ</button></div></form>
+<div class="acts">${team ? '' : `<label class="field">สถานะ<select data-k="it-${i.id}" data-stage="${i.id}">${Object.entries(IDEA_STEPS).map(([v, name]) => option(v, name, i.step)).join('')}</select></label>`}${button(i, 'pin', i.pinned ? 'เอาหมุดออก' : 'ปักหมุด')}${team ? '' : `${button(i, 'join', 'รวมกับเรื่องอื่น')}${may(data.me.role, 'site') ? button(i, 'plan', 'ใส่ในแผน') : ''}`}${button(i, 'drop', sure === `drop ${i.id}` ? 'แน่ใจ ลบเลย' : 'ลบ')}</div></details></li>`;
+  };
+  const list = wall?.ideas.map(one).join('') ?? '';
+  return `${joining ? `<div class="merge" role="status"><p><b>รวม “${esc(joining.title)}” เข้ากับเรื่องไหน</b>เสียงโหวต คนติดตาม และความเห็นจะย้ายไปอยู่เรื่องนั้น แยกกลับไม่ได้</p><button class="btn" type="button" data-act="apart" data-k="apart">ไม่รวมแล้ว</button></div>` : `<button class="btn wide" type="button" data-k="i-new" data-edit="post" data-id="">${icon('plus')}เขียนประกาศบนกระดาน</button>`}
+<div class="sift"><label class="field">สถานะ<select data-k="g-step" data-look="step">${option('on', `ยังไม่จบ ${on}`, look.step)}${Object.entries(IDEA_STEPS).map(([v, name]) => option(v, `${name} ${n[v as IdeaStep] ?? 0}`, look.step)).join('')}${option('', 'ทั้งหมด', look.step)}</select></label><label class="field">เรื่อง<select data-k="g-kind" data-look="kind">${option('', 'ทุกเรื่อง', look.kind)}${Object.entries(IDEA_ABOUT).map(([v, name]) => option(v, name, look.kind)).join('')}</select></label><label class="field">เรียง<select data-k="g-sort" data-look="sort">${Object.entries(IDEA_SORTS).map(([v, name]) => option(v, name, look.sort)).join('')}</select></label></div><label class="field find">หาคำ<input type="text" data-k="g-q" data-find="idea" value="${esc(look.q)}" autocomplete="off"></label>
+${!wall ? '<p class="empty">กำลังโหลด</p>' : list ? `<ul class="roster mailroom">${list}</ul>` : `<p class="empty">${joining ? 'ไม่มีเรื่องอื่นในช่องนี้ ลองเปลี่ยนตัวกรอง' : 'ไม่มีไอเดียในช่องนี้'}</p>`}${wall?.more ? '<button class="btn wide" type="button" data-act="further" data-k="further">ดูต่อ</button>' : ''}`;
+}
+async function gather(more = false): Promise<void> {
+  const asked = JSON.stringify(look), from = more ? wall?.ideas.length ?? 0 : 0;
+  try {
+    const r = await call<NonNullable<typeof wall>>('GET', `/office/ideas?${new URLSearchParams({ ...look, from: String(from) })}`);
+    if (asked !== JSON.stringify(look)) return;
+    const had = more ? wall?.ideas ?? [] : []; wall = { ...r, ideas: [...had, ...r.ideas.filter((i) => !had.some((x) => x.id === i.id))] }; paint();
+  } catch (e) { tell(trouble(e)); }
+}
+async function onIdea(what: Record<string, unknown>, done: string): Promise<boolean> {
+  try { await call('POST', '/office/idea', what); sure = ''; tell(done); await Promise.all([gather(), again()]); return true; } catch (e) { tell(e instanceof Failed && e.why === 'join' ? 'รวมสองเรื่องนี้ไม่ได้ เรื่องใดเรื่องหนึ่งถูกรวมหรือถูกลบไปแล้ว' : e instanceof Failed && e.status === 404 ? 'ไอเดียนี้ถูกลบไปแล้ว' : trouble(e)); return false; }
+}
+function doIdea(b: HTMLElement): void {
+  const { idea: id = '', do: what = '', word } = b.dataset, i = wall?.ideas.find((x) => x.id === id), again_ = (key: string): boolean => { if (sure === key) return true; sure = key; paint(); return false; };
+  if (!i) return;
+  if (what === 'pin') void onIdea({ id, do: 'pin', on: !i.pinned }, i.pinned ? 'เอาหมุดออกแล้ว' : 'ปักหมุดแล้ว');
+  else if (what === 'join') { joining = i; sure = ''; paint(); scrollTo({ top: 0 }); }
+  else if (what === 'to') { if (again_(`to ${id}`)) void onIdea({ id: joining!.id, do: 'join', to: id }, 'รวมเป็นเรื่องเดียวแล้ว').then((ok) => { if (ok) { joining = undefined; unfolded = id; paint(); } }); }
+  else if (what === 'plan') { const has = allOf('road').find((s) => (s as Stop).idea === id); tab = 'road'; close(); if (!has) grown = i; editing = { what: 'page', id: has?.id ?? '' }; void (kept.road ? paint() : readPages('road')); scrollTo({ top: 0 }); }
+  else if (what === 'drop') { if (again_(`drop ${id}`)) void onIdea({ id, do: 'drop' }, 'ลบแล้ว'); }
+  else if (what === 'wipe' && again_(`wipe ${word}`)) void onIdea({ id, do: 'wipe', word: Number(word) }, 'ลบความเห็นแล้ว');
 }
 
 /* Prices, shelf by shelf. */
@@ -161,7 +246,6 @@ function reports(): string {
 let mail: { letters: Filed[]; more: boolean; steps: Partial<Record<Step, number>> } | undefined, sort = { step: 'open', kind: '', keeper: '', q: '' }, opened = '';
 function letters(): string {
   const n = mail?.steps ?? {}, open = (Object.keys(STEPS) as Step[]).reduce((sum, s) => sum + (ENDS.has(s) ? 0 : n[s] ?? 0), 0);
-  const option = (v: string, name: string, on: string): string => `<option value="${v}"${v === on ? ' selected' : ''}>${name}</option>`;
   const say_ = (w: Filed['talk'][number]): string => `<li class="${w.side}"><p>${esc(w.text)}</p><small>${w.side === 'them' ? 'คนส่ง' : `${esc(w.name ?? 'ทีมงาน')}${w.side === 'desk' ? ' · โน้ตในทีม' : ''}`} · ${TIME.format(w.at)}</small></li>`;
   const one = (l: Filed): string => `<li><details data-letter="${l.id}"${opened === l.id ? ' open' : ''}><summary data-k="l-${l.id}"><span class="name"><b>${esc(l.title)}</b><small>${TOPICS[l.kind]} · ${esc(l.name ?? 'ไม่บอกชื่อ')} · ${TIME.format(l.at)}</small></span><em class="step-${l.step}">${STEPS[l.step]}</em></summary>
 <blockquote>${esc(l.text)}</blockquote>${l.pictures ? `<div class="pics">${Array.from({ length: l.pictures }, (_, i) => `<a href="/api/office/picture?id=${l.id}&n=${i}" target="_blank" rel="noopener"><img loading="lazy" src="/api/office/picture?id=${l.id}&n=${i}" alt="รูปที่ ${i + 1}"></a>`).join('')}</div>` : ''}
@@ -198,24 +282,26 @@ function told_(n: Note): string {
   if (n.what === 'site' && Array.isArray(d)) return (d as Change[]).map(([what, name, was, now]) => (what === 'price' ? `ราคา${esc(name in PRICES ? good$(name as GoodId).name : name)} ${esc(was)} เป็น ${esc(now)}` : what === 'switch' ? `${now === 'off' ? 'ปิด' : 'เปิด'}${PARTS[name as Switch]?.[0] ?? esc(name)}` : `${!was ? (what === 'fest' && name in FESTS ? 'แก้' : 'เพิ่ม') : !now ? (what === 'fest' && name in FESTS ? 'คืนค่าเดิม' : 'ลบ') : 'แก้'}${what === 'notice' ? 'ประกาศ' : 'เทศกาล'} “${esc(FESTS[name]?.name ?? name)}”`)).join('<br>');
   const who = Array.isArray(d) ? String(d[0]) : String(d), name = people?.list.find((p) => p.id === who)?.name, whom = name ? ` “${esc(name)}”` : '';
   if (n.what === 'letter' && Array.isArray(d)) { const [, kind, act, more] = d.map(String); return `เรื่อง${TOPICS[kind as keyof typeof TOPICS] ?? ''} ${act === 'step' ? `เปลี่ยนเป็น “${STEPS[more as Step] ?? ''}”` : act === 'say' ? 'ตอบคนส่ง' : act === 'keep' ? 'เปลี่ยนคนดูแล' : 'ลบ'}`; }
-  if (n.what === 'page' && Array.isArray(d)) { const [, , act, title] = d.map(String); return `${{ write: 'เขียน', hide: 'ซ่อน', drop: 'เลิกใช้' }[act ?? ''] ?? ''}บทความช่วยเหลือ${title ? ` “${esc(title)}”` : ''}`; }
+  if (n.what === 'page' && Array.isArray(d)) { const [kind, , act, title] = d.map(String); return `${{ write: 'เขียน', hide: 'ซ่อน', drop: 'เลิกใช้' }[act ?? ''] ?? ''}${CALLED[kind as Shelved]?.[1] ?? ''}${title ? ` “${esc(title)}”` : ''}`; }
+  if (n.what === 'idea' && Array.isArray(d)) { const [, act, title, more] = d.map(String), it = title ? `ไอเดีย “${esc(title)}”` : 'ไอเดียหนึ่งเรื่อง'; return ({ post: `ปักประกาศ “${esc(title ?? '')}” บนกระดาน`, step: `เปลี่ยน${it} เป็น “${IDEA_STEPS[more as IdeaStep] ?? ''}”`, say: `ตอบใต้${it}`, pin: `${more === 'on' ? 'ปักหมุด' : 'เอาหมุดออกจาก'}${it}`, join: `รวม${it} เข้ากับ “${esc(more ?? '')}”`, drop: `ลบ${it}`, wipe: `ลบความเห็นใต้${it}` } as Record<string, string>)[act ?? ''] ?? ''; }
   return n.what === 'role' && Array.isArray(d) ? `เปลี่ยนบทบาท${whom} เป็น${ROLES[String(d[2])] ?? ''}` : n.what === 'unshare' ? `ปิดลิงก์บัตร${whom}` : n.what === 'signout' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}ออกจากทุกเครื่อง` : n.what === 'unmute' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}กลับมาเขียนได้` : n.what === 'report' && Array.isArray(d) ? (d[2] === 'fine' ? `อ่าน${ABOUT[d[1] as Kind] ?? 'เรื่อง'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''} แล้วไม่มีปัญหา` : `ลบ${ABOUT[d[1] as Kind] ?? 'ข้อความ'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''}${d[2] === 'mute' ? ' และปิดการเขียน' : ''}`) : n.what === 'fixed' ? `แก้ปัญหาแล้ว <code>${esc(String(d))}</code>` : esc(n.what);
 }
 const book = (): string => (data.book!.length ? `<ol class="logbook">${data.book!.map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join('')}</ol>` : '<p class="empty">ยังไม่มีใครแก้อะไร</p>');
 
-const PAGES: Record<Tab, () => string> = { letters, notices, help, fests, prices, care, reports, people: folk, book };
+const PAGES: Record<Tab, () => string> = { letters, ideas, notices, help: () => shelfOf('help'), road: () => shelfOf('road'), news: () => shelfOf('news'), fests, prices, care, reports, people: folk, book };
 function paint(): void {
   const n = edited().length, all = mine_(), many: Partial<Record<Tab, number>> = { care: data.faults?.length, reports: data.reports?.length, letters: data.letters };
   if (!all.includes(tab)) tab = all[0]!;
   if (tab === 'letters' && !mail) void sift();
-  if (tab === 'help' && !pages) void readPages();
+  if (tab === 'ideas' && !wall) void gather();
+  if (isShelved(tab) && !kept[tab]) void readPages(tab);
   swap(tabs, all.map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${many[t] ? `<small>${many[t]}</small>` : ''}</button>`).join(''));
   swap(desk, PAGES[tab]());
   // A form has its own buttons, and the bar would lie over them.
   bar.hidden = !n || !!editing; say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
 }
 const change = (next: Partial<Site>): void => { draft = readSite({ ...draft, ...next }); paint(); };
-const close = (): void => { editing = undefined; wrong = ''; sure = ''; };
+const close = (): void => { editing = undefined; grown = undefined; wrong = ''; sure = ''; };
 
 async function open(): Promise<void> {
   try {
@@ -255,18 +341,23 @@ function join(base: Site, my: Site, theirs: Site): Site {
 
 $('bar-save').onclick = () => void save();
 $('bar-drop').onclick = () => { draft = data.site; close(); paint(); };
-tabs.onclick = (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined; if (!t) return; tab = t; close(); if ((t === 'people' || t === 'book') && !people && data.me.role === 'owner') void load(); paint(); scrollTo({ top: 0 }); };
+tabs.onclick = (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined; if (!t) return; tab = t; close(); joining = undefined; if ((t === 'people' || t === 'book') && !people && data.me.role === 'owner') void load(); paint(); scrollTo({ top: 0 }); };
 desk.addEventListener('submit', (e) => {
   e.preventDefault();
   const to = (e.target as HTMLElement).dataset.say;
   if (to) { const field = (e.target as HTMLElement).querySelector('textarea')!, act = (e.submitter as HTMLButtonElement | null)?.value === 'note' ? 'note' : 'say', words = field.value.trim(); if (!words) { field.focus(); return; } field.value = ''; void onLetter(to, { do: act, text: words }, act === 'note' ? 'เก็บโน้ตแล้ว' : 'ส่งคำตอบแล้ว').then((ok) => { if (!ok) field.value = words; }); return; }
+  const under = (e.target as HTMLElement).dataset.answer;
+  if (under) { const field = (e.target as HTMLElement).querySelector('textarea')!, words = field.value.trim(); if (!words) { field.focus(); return; } field.value = ''; void onIdea({ id: under, do: 'say', text: words }, 'ตอบแล้ว ทุกคนที่ติดตามจะรู้').then((ok) => { if (!ok) field.value = words; }); return; }
   const f = new FormData(e.target as HTMLFormElement), text = (k: string): string => String(f.get(k) ?? ''), id = editing!.id, en = text('en-title') || text('en-body') ? { title: text('en-title'), body: text('en-body') } : undefined;
   if (en && !(en.title.trim() && en.body.trim())) { wrong = 'ภาษาอังกฤษต้องใส่ทั้งสองช่อง หรือเว้นไว้ทั้งคู่'; paintForm(); return; }
   if (editing!.what === 'page') {
-    const key = id || `x${random(7, 'abcdefghjkmnpqrstuvwxyz23456789')}`, a = readArticle({ id: key, topic: text('topic'), th: { title: text('title'), body: text('body') }, en, go: text('go'), also: text('also'), often: f.get('often') === 'on', off: keptOf(id)?.page.off });
+    const kind = tab as Shelved, a = filled(kind, f, id || `x${random(7, 'abcdefghjkmnpqrstuvwxyz23456789')}`, en);
+    if (kind === 'road' && text('stage') === 'done' && !text('day')) { wrong = 'ขั้น “เสร็จแล้ว” ต้องใส่วันที่เสร็จ'; paintForm(); return; }
+    if (kind === 'road' && text('stage') !== 'done' && (text('made') || text('of')) && !(a as Stop | undefined)?.part) { wrong = 'จำนวนส่วนทั้งหมดต้องเป็น 2 ถึง 20 และส่วนที่เสร็จต้องไม่เกินนั้น'; paintForm(); return; }
     if (!a) { wrong = 'ใส่หัวข้อกับเนื้อหาก่อน'; paintForm(); return; }
-    void putUp(key, a, 'ขึ้นเว็บแล้ว'); return;
+    void putUp(kind, a.id, a, 'ขึ้นเว็บแล้ว'); return;
   }
+  if (editing!.what === 'post') { void onIdea({ do: 'post', title: text('title'), text: text('body') }, 'ปักประกาศบนกระดานแล้ว').then((ok) => { if (ok) { close(); look = { ...look, step: 'on', kind: '', q: '' }; void gather(); } }); return; }
   const base = { from: text('from'), to: text('to'), title: text('title'), body: text('body'), ...(en && { en }) };
   if (base.to < base.from) { wrong = 'วันสุดท้ายอยู่ก่อนวันแรก'; paintForm(); return; }
   if (editing!.what === 'moved') {
@@ -296,6 +387,7 @@ desk.addEventListener('click', (e) => {
     if (sure !== `${person} ${what}`) { sure = `${person} ${what}`; paint(); return; }
     void call('POST', '/office/person', { id: person, do: what }).then(() => { tell(what === 'unshare' ? 'ปิดลิงก์แล้ว' : what === 'unmute' ? 'กลับมาเขียนได้แล้ว' : 'ออกจากทุกเครื่องแล้ว'); return again(); }, (x: unknown) => tell(trouble(x)));
   }
+  else if (b.dataset.idea) doIdea(b);
   else if (b.dataset.case && what) {
     const key = b.dataset.case;
     if (what !== 'fine' && sure !== `${key} ${what}`) { sure = `${key} ${what}`; paint(); return; }
@@ -306,9 +398,11 @@ desk.addEventListener('click', (e) => {
     if (sure !== `bin ${id}`) { sure = `bin ${id}`; paint(); return; }
     void onLetter(id, { do: 'drop' }, 'ลบแล้ว');
   }
-  else if (b.dataset.page) { const at = b.dataset.page, a = shelve(FILE, pages!.map((p) => p.page)).find((x) => x.id === at)!; void putUp(at, { ...a, off: a.off ? undefined : true } as Article, a.off ? 'แสดงแล้ว' : 'ซ่อนแล้ว'); }
-  else if (act === 'forget') { if (sure !== 'forget') { sure = 'forget'; b.textContent = 'แน่ใจ ทำเลย'; return; } const own = !FILE.some((x) => x.id === editing!.id); void putUp(editing!.id, null, own ? 'ลบแล้ว' : 'กลับไปใช้ของเดิมแล้ว'); }
+  else if (b.dataset.page) { const at = b.dataset.page, kind = tab as Shelved, a = allOf(kind).find((x) => x.id === at)!; void putUp(kind, at, { ...a, off: a.off ? undefined : true } as Any, a.off ? 'แสดงแล้ว' : 'ซ่อนแล้ว'); }
+  else if (act === 'forget') { if (sure !== 'forget') { sure = 'forget'; b.textContent = 'แน่ใจ ทำเลย'; return; } const kind = tab as Shelved, mine = !FILES[kind].some((x) => x.id === editing!.id); void putUp(kind, editing!.id, null, mine ? 'ลบแล้ว' : 'กลับไปใช้ของเดิมแล้ว'); }
   else if (act === 'older') void sift(true);
+  else if (act === 'further') void gather(true);
+  else if (act === 'apart') { joining = undefined; sure = ''; paint(); }
   else if (act === 'more') void load(true);
   else if (act === 'back') { close(); paint(); }
   else if (act === 'undo') { const { id: key } = editing!, { [key]: was, ...rest } = draft.moved; close(); change({ moved: was?.on === false ? { ...rest, [key]: { on: false } } : rest }); }
@@ -323,6 +417,7 @@ desk.addEventListener('input', (e) => {
   const x = e.target as HTMLInputElement, kind = x.dataset.find;
   if (kind === 'price') { find = x.value; paint(); }
   else if (kind === 'letter') { sort = { ...sort, q: x.value }; clearTimeout(wait); wait = window.setTimeout(() => void sift(), 300); }
+  else if (kind === 'idea') { look = { ...look, q: x.value }; clearTimeout(wait); wait = window.setTimeout(() => void gather(), 300); }
   else if (kind === 'person') { seek = x.value; clearTimeout(wait); wait = window.setTimeout(() => void load(), 300); }
   else if (x.name === 'gift' && x.checked && desk.querySelectorAll('[name=gift]:checked').length > MOST.gifts) { x.checked = false; tell(`เลือกได้ ${MOST.gifts} ชิ้น`); }
 });
@@ -332,10 +427,13 @@ desk.addEventListener('change', (e) => {
     const good = x.dataset.price, n = Number(x.value);
     if (Number.isInteger(n) && n >= 1 && n <= MOST.price) change({ prices: { ...draft.prices, [good]: n } }); else { x.value = String(costs(draft, good)); tell(`ราคาเป็นเลขเต็ม 1 ถึง ${MOST.price.toLocaleString('th-TH')}`); }
   } else if (x.dataset.sift) { sort = { ...sort, [x.dataset.sift]: x.value }; mail = undefined; paint(); }
+  else if (x.dataset.look) { look = { ...look, [x.dataset.look]: x.value }; wall = undefined; paint(); }
+  else if (x.dataset.stage) void onIdea({ id: x.dataset.stage, do: 'step', step: x.value }, 'เปลี่ยนสถานะแล้ว ทุกคนที่ติดตามจะรู้');
+  else if (x.name === 'art') $('drawn').innerHTML = artOf(x.value as Art);
   else if (x.dataset.step) void onLetter(x.dataset.step, { do: 'step', step: x.value }, 'เปลี่ยนสถานะแล้ว คนส่งจะเห็นในหน้าของเขา');
   else if (x.dataset.keeper) void onLetter(x.dataset.keeper, { do: 'keep', who: x.value }, 'เปลี่ยนคนดูแลแล้ว');
   else if (x.dataset.role) void call('POST', '/office/person', { id: x.dataset.role, do: 'role', role: x.value }).then(() => { tell('เปลี่ยนบทบาทแล้ว'); return again(); }, (err: unknown) => { tell(trouble(err)); void load(); });
 });
-desk.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement, id = d.dataset?.letter; if (id) opened = d.open ? id : opened === id ? '' : opened; }, { capture: true });
+desk.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement, id = d.dataset?.letter; if (!id) return; if (tab === 'ideas') unfolded = d.open ? id : unfolded === id ? '' : unfolded; else opened = d.open ? id : opened === id ? '' : opened; }, { capture: true });
 addEventListener('beforeunload', (e) => { if (data && edited().length) e.preventDefault(); });
 void open();

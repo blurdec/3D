@@ -44,6 +44,34 @@
   "also": "ภาษาอังกฤษ english thai ไทย"
  },
  {
+  "id": "ideas",
+  "topic": "start",
+  "th": {
+   "title": "อยากให้เกาะมีอะไรเพิ่ม บอกที่ไหน",
+   "body": "กระเป๋า → กระดานไอเดีย อ่านได้ทุกคน ส่วนการปักไอเดีย กดหัวใจ และคุยใต้ไอเดียต้องล็อกอินก่อน\n\n- กดหัวใจให้เรื่องที่อยากได้เหมือนกัน เรื่องที่คนอยากได้มากอยู่บนสุด\n- เปิด “บอกฉันเมื่อเรื่องนี้ขยับ” แล้วจะรู้เมื่อเรากำลังทำหรือทำเสร็จ\n- หน้า “แผนของเรา” บอกว่ากำลังทำอะไรอยู่\n\nทุกคนอ่านกระดานได้ เรื่องส่วนตัวหรือปัญหาการใช้งาน ส่งที่กระเป๋า → ส่งความเห็น"
+  },
+  "en": {
+   "title": "Where can I ask for something new?",
+   "body": "Open the bag → Idea board. Anyone can read it. To pin up an idea, give a heart or comment, sign in first.\n\n- Give a heart to what you want too. The ideas most people want are at the top.\n- Turn on “Tell me when this moves” to hear when we start on it and when it is done.\n- “Our plan” shows what we are working on.\n\nEveryone can read the board. For something private, or a problem, use the bag → Feedback."
+  },
+  "go": "board",
+  "also": "เสนอ ขอเพิ่ม ฟีเจอร์ โหวต แผน request feature vote roadmap"
+ },
+ {
+  "id": "bell",
+  "topic": "start",
+  "th": {
+   "title": "ตัวเลขสีแดงที่กระเป๋าคืออะไร",
+   "body": "จำนวนเรื่องใหม่ที่ยังไม่ได้เปิดดู เปิดกระเป๋าแล้วแตะ “กล่องแจ้งเตือน” ด้านบนสุด จะเห็นทุกเรื่องรวมกัน\n\n- กด “อ่านทั้งหมดแล้ว” เพื่อล้างทีเดียว\n- กด “เลือกเรื่องที่อยากรู้” ด้านล่าง เพื่อปิดเรื่องที่ไม่สนใจ\n\nกล่องนี้ไม่เด้งขึ้นมาระหว่างโฟกัส"
+  },
+  "en": {
+   "title": "What is the red number on my bag?",
+   "body": "It counts new things you have not opened yet. Open your bag and tap “Notifications” at the top to see them all in one place.\n\n- “Mark all as read” clears them at once.\n- “Choose what you hear about” at the bottom turns off what you don't need.\n\nNothing in it pops up while you focus."
+  },
+  "go": "bell",
+  "also": "แจ้งเตือน ใหม่ จุดแดง notification badge"
+ },
+ {
   "id": "change-times",
   "topic": "timer",
   "th": {
@@ -330,11 +358,11 @@
   "topic": "safe",
   "th": {
    "title": "ใครเห็นข้อมูลของฉันบ้าง",
-   "body": "เริ่มต้นไม่มีใครเห็น คุณเลือกเปิดเองได้ว่าจะให้เพื่อนเยี่ยมเกาะ เห็นเวลาโฟกัส หรือดูบัตรผ่านลิงก์\n\nถ้าเข้ากลุ่มอ่านด้วยกัน คนในกลุ่มจะเห็นชื่อ สัตว์คู่หู และเวลาโฟกัสของคุณ\n\nวิชา งาน โน้ต และไดอารี่ไม่แสดงให้ใครเห็น เราไม่เก็บอีเมลหรือรูปจากบัญชี Google"
+   "body": "เริ่มต้นไม่มีใครเห็น คุณเลือกเปิดเองได้ว่าจะให้เพื่อนเยี่ยมเกาะ เห็นเวลาโฟกัส หรือดูบัตรผ่านลิงก์\n\nถ้าเข้ากลุ่มอ่านด้วยกัน คนในกลุ่มจะเห็นชื่อ สัตว์คู่หู และเวลาโฟกัสของคุณ\n\nสิ่งที่เขียนบนกระดานไอเดียทุกคนอ่านได้ แต่ไม่เห็นว่าเป็นคุณ เว้นแต่ติ๊ก “บอกชื่อของฉันด้วย”\n\nวิชา งาน โน้ต และไดอารี่ไม่แสดงให้ใครเห็น เราไม่เก็บอีเมลหรือรูปจากบัญชี Google"
   },
   "en": {
    "title": "Who can see my data?",
-   "body": "At first nobody. You choose whether friends may visit your island or see your focus time, and whether your card has a link.\n\nIn a study group, the other members see your name, your companion and your focus time.\n\nSubjects, tasks, notes and your diary are never shown to anyone. We do not keep the email or the picture of your Google account."
+   "body": "At first nobody. You choose whether friends may visit your island or see your focus time, and whether your card has a link.\n\nIn a study group, the other members see your name, your companion and your focus time.\n\nEveryone can read what you write on the idea board, but not that it was you, unless you tick “Show my name”.\n\nSubjects, tasks, notes and your diary are never shown to anyone. We do not keep the email or the picture of your Google account."
   },
   "go": "friends",
   "also": "ความเป็นส่วนตัว เพื่อน privacy email"

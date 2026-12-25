@@ -673,6 +673,14 @@ describe('the help the office writes', () => {
     expect((await shown()).pages).toEqual([page]); expect(await book()).toHaveLength(1);
     expect((await call('GET', '/pages/constructor')).status).toBe(404);
   });
+  test('goes for the plan and the updates too, each with a shelf of its own', async () => {
+    const put = await staff('editor', '98'), words = { th: { title: 'ที่ดินเพิ่ม', body: 'กำลังปั้น' }, art: 'shovel' };
+    const stop = { id: 'slow', ...words, stage: 'doing', part: [1, 5] }, update = { id: 'slow', ...words, day: '2026-12-26', sort: 'new', loud: true };
+    // A day that nobody can be sure of is not kept.
+    expect((await put(0, { ...stop, day: '2027-05-01' }, { kind: 'road' })).body.pages[0].page).toEqual(stop); expect((await put(0, update, { kind: 'news' })).status).toBe(200);
+    expect((await call('GET', '/pages/road')).body.pages).toEqual([stop]); expect((await call('GET', '/pages/news')).body.pages).toEqual([update]); expect((await shown()).pages).toEqual([]);
+    for (const [kind, p] of [['road', update], ['news', stop], ['road', { ...stop, stage: 'soon' }], ['news', { ...update, day: '2026-02-30' }]] as const) expect([kind, (await put(1, p, { kind })).status]).toEqual([kind, 400]);
+  });
   test('is not for those who only look after the community', async () => { expect((await (await staff('mod', '97'))(0, page)).status).toBe(403); });
 });
 

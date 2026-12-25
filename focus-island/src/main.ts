@@ -108,6 +108,17 @@ import { setupGuestbook } from './ui/guestbook';
 import { setupCards, type Cards } from './ui/mail';
 import { setupPostcard } from './ui/postcard';
 import { setupReport } from './ui/report';
+import { board as ideaBoard } from './board';
+import { BOARD_SNAGS, setupBoard } from './ui/board';
+import { setupRoad } from './ui/road';
+import { shelf } from './shelf';
+import { readUpdate } from './road';
+import { firstTime, offBells, rings } from './bell';
+import { setupBell } from './ui/bell';
+import { english } from './tongue';
+import { wordsIn } from './help';
+import bellIcon from './ui/icons/doorbell.webp';
+import { SNAGS } from './ui/snags';
 import { setupTell } from './ui/tell';
 import { setupTour } from './ui/tour';
 import { setupHelp } from './ui/help';
@@ -120,6 +131,7 @@ import { setupStill } from './ui/still';
 import { shot } from './ui/shots';
 import { letters as lettersToUs } from './tell';
 import postboxIcon from './ui/icons/postbox.webp';
+import boardIcon from './ui/icons/board.webp';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import { PLACES, type Place } from './world/places';
@@ -481,7 +493,9 @@ const scrap = setupCollect({
 /** New land is seen from its best known corner. */
 const VIEW: Readonly<Record<string, string>> = { land1: 'square', land2: 'pond', land3: 'watermill' };
 const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
-const paper = setupPaper({ save: () => save, commit, born, town: () => townName(save.things) || 'Focus Island' });
+/** What changed on the site: a page of the newspaper, and the notification box. */
+const updates = shelf('news', () => import('../help/news.json'), readUpdate, () => { paper.paint(); paintBag(); });
+const paper = setupPaper({ save: () => save, commit, born, town: () => townName(save.things) || 'Focus Island', updates });
 const capsule = setupCapsule({ save: () => save, commit });
 const past = setupPast({
   save: () => save, still: () => matchMedia('(prefers-reduced-motion: reduce)').matches, within: (box) => world?.within(box),
@@ -502,6 +516,13 @@ const tellUs = setupTell(told, {
   island: () => (world && !rooms?.at ? world.snap({ x: 0, y: 0, width: innerWidth, height: innerHeight }, Math.min(1400, innerWidth * 2)) : undefined),
   about: () => [`3D ${world ? 'on' : 'off'} · ${level()} · ${stuffed() ? 'full' : 'plain'} · ${save.rounds} rounds · ${save.timer.status}`],
 });
+/** What everyone would like the island to have, and our plan next to it. */
+const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
+const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
+setupRoad({ idea: (id) => ideas.open(id) });
+/** Everything that happened, in one box. Nothing in it is kept twice. */
+const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, english }, Date.now());
+const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
@@ -536,14 +557,18 @@ const paintBag = setupBag([
     { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
     { picture: kioskIcon, name: 'ช่วยเหลือ', go: 'help' },
     { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: walk },
+    { picture: boardIcon, name: 'กระดานไอเดีย', go: () => ideas.open(), news: () => wall.news.length },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
-], kept);
+], { picture: bellIcon, ...bell }, kept);
 paintGroup = setupGroup(groups, me, name, toast);
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
-const report = setupReport(social, toast), book = setupGuestbook(social, { tell: toast, report: (ref, words) => report('note', ref, words), changed: (notes) => away?.notes(notes) });
+const report = setupReport(async (kind, ref, why) => {
+  if (kind === 'idea' || kind === 'word') { const snag = await wall.report(kind === 'idea' ? { id: ref } : { word: Number(ref) }, why); return snag && BOARD_SNAGS[snag]; }
+  const { error } = await social.ask('report', { kind, ref, why }); return error && SNAGS[error];
+}, toast), book = setupGuestbook(social, { tell: toast, report: (ref, words) => report('note', ref, words), changed: (notes) => away?.notes(notes) });
 const writing = setupPostcard(social, { save: () => save, friends: () => social.social?.friends ?? [], sync: matched, tell: toast });
 cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), report: (ref, words) => report('post', ref, words), place: (g) => { away!.home(true); rooms!.out(); builder!.open(g); }, tell: toast, again: () => post.paint() });
 away = setupAway(social, {
@@ -618,7 +643,7 @@ function wake(): void {
   paintSky();
   tick();
   void refresh(paint);
-  told.glance();
+  told.glance(); wall.glance();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
@@ -660,13 +685,18 @@ function see(near: boolean): void { commit({ near }); world?.settle(near); }
 $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near); };
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; b.hidden = !still.hidden; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
-/** Says once what the office announced, or that a festival has begun. Never during a round. */
+/** What is new comes first, so the greeting and the box by the door can tell it. */
+const greeting = (): void => { void updates.load().then(() => { const t = firstTime(save, ringing(), Date.now()); if (t) commit({ things: t }); paintBag(); welcome(); }); };
+/** Says once what the office announced, what is new on the site, or that a festival has begun. Never during a round. */
 function welcome(): void {
   if (tour.on) return;
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
   if (news && get(save.things, 'note:seen') !== news.id) { const { title, body } = wordsOf(news); commit({ things: put(save.things, 'note:seen', news.id, Date.now()) }); toast(`${title} · ${body}`, undefined, 10_000); return; }
+  // Only the large ones, only once, and only while they are new. Whoever turned these off in the box hears nothing.
+  const today = dayKey(Date.now()), fresh = save.rounds && !offBells(save.things).has('news') ? updates.all?.find((u) => u.loud && u.day <= today && u.day > dayKey(Date.now() - 14 * 86_400_000)) : undefined;
+  if (fresh && get(save.things, 'update:told') !== fresh.id) { commit({ things: put(save.things, 'update:told', fresh.id, Date.now()) }); toast(wordsIn(fresh, english).title, { label: 'อ่านข่าว', run: () => paper.updates() }, 9000); return; }
   const f = feast();
   if (!f || !save.rounds || greeted(save.things, f)) return;
   commit({ things: greet(save.things, f, Date.now()) });
@@ -684,7 +714,7 @@ const stillThere = (): void => { quietly.show(level() === 'none'); paintStill();
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : import('./world/world'))).then(async (scene) => {
-  if (!scene) { stillThere(); setTimeout(welcome, 3200); return; }
+  if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
@@ -703,7 +733,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   paintLook(); tour.fit();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
-  setTimeout(welcome, 3200);
+  setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
   console.error(e); broke(e); broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');

@@ -55,10 +55,10 @@ export async function ideas(request: Request, env: Env, call: string, user: User
   if (call === 'GET /ideas') { const { rows, more } = await listOf(db, me, url); return { ideas: rows.map((r) => shown(r, me)), more }; }
   if (call === 'GET /ideas/one') return one(idOf(url.searchParams.get('id')));
   if (call === 'GET /ideas/near') {
-    // Every word that is in a title counts, so an idea that is there already is found before it is written again.
+    // Every word that is in a title counts, a long one twice, so an idea that is there already is found before it is written again.
     const all = [...new Set(lines(url.searchParams.get('q'), 120).split(' ').filter((w) => w.length > 2))].slice(0, 6);
     if (!all.length) return { ideas: [] };
-    const { results } = await db.prepare(`SELECT ${COLUMNS}, ${all.map((_, n) => `(i.title LIKE ?${n + 3} ESCAPE '\\')`).join(' + ')} AS near ${FROM} WHERE i.same = '' AND i.kind <> 'team' AND near >= ?2 ORDER BY near DESC, i.votes DESC LIMIT 3`)
+    const { results } = await db.prepare(`SELECT ${COLUMNS}, ${all.map((w, n) => `(i.title LIKE ?${n + 3} ESCAPE '\\') * ${w.length > 5 ? 2 : 1}`).join(' + ')} AS near ${FROM} WHERE i.same = '' AND i.kind <> 'team' AND near >= ?2 ORDER BY near DESC, i.votes DESC LIMIT 3`)
       .bind(me, all.length > 2 ? 2 : 1, ...all.map(like)).all<Row>();
     return { ideas: results.map((r) => shown(r, me)) };
   }

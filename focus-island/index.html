@@ -121,6 +121,11 @@
   <p id="kept" class="kept" role="status"></p>
 </section>
 
+<section id="bell" class="win sheet" data-tone="lemon" popover aria-labelledby="bell-title">
+  <header class="bar"><h2 id="bell-title">กล่องแจ้งเตือน</h2><button class="close" type="button" popovertarget="bell" popovertargetaction="hide" aria-label="ปิดกล่องแจ้งเตือน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="bell-body" class="body"></div>
+</section>
+
 <section id="letters" class="win sheet" data-tone="pink" popover aria-labelledby="letters-title">
   <header class="bar"><h2 id="letters-title">จดหมาย</h2><button class="close" type="button" popovertarget="letters" popovertargetaction="hide" aria-label="ปิดจดหมาย"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="letters-body" class="body"></div>
@@ -178,6 +183,18 @@
   <div id="tell-body" class="body"></div>
 </section>
 
+<section id="board" class="win sheet" data-tone="pink" popover aria-labelledby="board-title">
+  <header class="bar"><h2 id="board-title">กระดานของเกาะ</h2><button class="close" type="button" popovertarget="board" popovertargetaction="hide" aria-label="ปิดกระดานของเกาะ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-swap="board" aria-pressed="true">ไอเดียของทุกคน</button><button type="button" data-swap="road" aria-pressed="false">แผนของเรา</button></div>
+  <div id="board-body" class="body"></div>
+</section>
+
+<section id="road" class="win sheet" data-tone="pink" popover aria-labelledby="road-title">
+  <header class="bar"><h2 id="road-title">กระดานของเกาะ</h2><button class="close" type="button" popovertarget="road" popovertargetaction="hide" aria-label="ปิดกระดานของเกาะ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-swap="board" aria-pressed="false">ไอเดียของทุกคน</button><button type="button" data-swap="road" aria-pressed="true">แผนของเรา</button></div>
+  <div id="road-body" class="body"></div>
+</section>
+
 <section id="report" class="win sheet" data-tone="pink" popover aria-labelledby="report-title">
   <header class="bar"><h2 id="report-title">แจ้งปัญหา</h2><button class="close" type="button" popovertarget="report" popovertargetaction="hide" aria-label="ปิดหน้าต่างแจ้งปัญหา"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="report-body" class="body"></div>
@@ -226,6 +243,7 @@
 
 <section id="paper" class="win sheet press" data-tone="lemon" popover aria-labelledby="paper-title">
   <header class="bar"><h2 id="paper-title">หนังสือพิมพ์</h2><button class="close" type="button" popovertarget="paper" popovertargetaction="hide" aria-label="ปิดหนังสือพิมพ์"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-leaf="week" aria-pressed="true">เรื่องของเกาะ</button><button type="button" data-leaf="new" aria-pressed="false">เว็บมีอะไรใหม่</button></div>
   <div id="paper-body" class="body"></div>
 </section>
 

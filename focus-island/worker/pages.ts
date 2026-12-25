@@ -1,13 +1,15 @@
 /* Pages the office writes. Everyone may read them, and those who look after the site may change them. */
-import { readArticle, ROOM, type Kept } from '../src/help';
+import { readArticle, ROOM, type Article, type Kept } from '../src/help';
+import { readStop, readUpdate, type Stop, type Update } from '../src/road';
 import { json, Refused, type Loose, type User } from './http';
 
 /** How each kind is checked, for whoever sends it. */
-const KINDS = { help: readArticle } as const;
+type Page = Article | Stop | Update;
+const KINDS: Record<'help' | 'road' | 'news', (v: unknown) => Page | undefined> = { help: readArticle, road: readStop, news: readUpdate };
 type Kind = keyof typeof KINDS;
 const isKind = (v: unknown): v is Kind => typeof v === 'string' && Object.hasOwn(KINDS, v);
 
-export async function pagesOf(db: D1Database, kind: unknown): Promise<Kept[]> {
+export async function pagesOf(db: D1Database, kind: unknown): Promise<Kept<Page>[]> {
   if (!isKind(kind)) throw new Refused(404, 'kind');
   const { results } = await db.prepare('SELECT value, rev, at FROM pages WHERE kind = ? ORDER BY at, id LIMIT ?').bind(kind, ROOM.most).all<{ value: string; rev: number; at: number }>();
   return results.flatMap((r) => { const page = KINDS[kind](JSON.parse(r.value)); return page ? [{ rev: r.rev, at: r.at, page }] : []; });

@@ -65,6 +65,13 @@ body.office {
   .mailroom summary { gap: 10px; } .mailroom summary::after { content: none; } .mailroom em { flex: none; padding: 4px 11px; border-radius: 12px; background: #f1e8d8; color: #6b6058; font-style: normal; font-size: 13px; } .mailroom .step-got { background: var(--bar); color: var(--ink); font-weight: 500; } .mailroom .step-done { background: #dcefd8; color: #35683a; }
   .mailroom blockquote { margin: 2px 0 10px; white-space: pre-line; } .mailroom .hint a { color: var(--deep); } .mailroom pre { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f5eee2; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .mailroom .pics { margin-bottom: 12px; } .mailroom .pics > * { width: 120px; height: 120px; } .mailroom form .acts { padding: 10px 0 14px; } .mailroom .talk { margin: 4px 0 12px; } .mailroom .talk li { border: 0; }
 
+  .mailroom .hearts { flex: none; display: flex; align-items: center; gap: 4px; font-size: 15px; color: #a3384f; } .hearts svg { width: 17px; height: 17px; } .mailroom :is(.step-plan, .step-doing, .step-test) { background: #dbe8f5; color: #2c587c; }
+  .mailroom .talk .text { min-height: 40px; margin-left: 6px; padding: 0 6px; font-size: 13px; } .mailroom .target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 0; } .mailroom .target .name { flex: 1 1 100%; } .mailroom .target .btn { min-height: 44px; margin-left: auto; }
+  .merge { margin-bottom: 16px; padding: 14px 16px; display: grid; gap: 12px; border-radius: 16px; background: var(--bar); line-height: 1.5; } .merge b { display: block; font-weight: 500; } .merge .btn { justify-self: start; background: #fffdf8; }
+  .btn.wide + .sift { margin-top: 18px; } .roster + .btn { margin-top: 16px; }
+  .fests li > img { flex: none; width: 52px; height: 52px; object-fit: contain; } .fests .off > img { filter: saturate(.2); opacity: .5; }
+  .drawn { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 14px; margin-top: 14px; } .drawn img { display: block; width: 76px; height: 76px; }
+
   .cases { list-style: none; margin: 0; padding: 0; } .cases li { padding: 14px 0 0; border-bottom: 1.5px dashed var(--dash); } .cases blockquote { margin: 6px 0 10px; }
   .logbook li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 12px 0; border-bottom: 1.5px dashed var(--dash); } .logbook time { grid-area: 1 / 2; font-size: 14px; color: var(--soft); } .logbook b { font-weight: 500; } .logbook p { grid-column: 1 / -1; font-size: 15px; line-height: 1.5; color: #57515a; overflow-wrap: anywhere; } .logbook code { font: 14px/1.4 ui-monospace, monospace; }
 

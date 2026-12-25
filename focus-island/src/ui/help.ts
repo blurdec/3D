@@ -1,4 +1,5 @@
-import { blocks, DOORS, readArticle, seek, shelve, TOPICS, wordsIn, type Article, type Door, type Topic } from '../help';
+import { blocks, DOORS, readArticle, seek, TOPICS, wordsIn, type Article, type Door, type Topic } from '../help';
+import { shelf } from '../shelf';
 import { english } from '../tongue';
 import { $, esc, icon, swap } from './dom';
 import alarm from './icons/alarm.webp';
@@ -17,17 +18,8 @@ interface Hooks { go(door: Door): void; /** Write to us, about what was looked f
 /** The visitor centre: leaflets on a rack, the questions people ask most, and a way to ask us. */
 export function setupHelp(on: Hooks): { open(id?: string): void } {
   const box = $('help'), body = $('help-body');
-  let file: readonly Article[] | undefined, office: readonly Article[] = [], gone: ReadonlySet<string> = new Set(), failed = false, loading: Promise<void> | undefined;
   let topic: Topic | undefined, one = '', from = 0, looked = '';
-  const all = (): Article[] => shelve(file ?? [], office).filter((a) => !gone.has(a.id));
-  /** The articles come with the site. What the office changed is asked for each time, and missing it is no trouble. */
-  function load(): void {
-    loading ??= import('../../help/articles.json').then((m) => { file = (m.default as unknown[]).flatMap((a) => readArticle(a) ?? []); failed = false; }, (e: unknown) => { console.error(e); failed = true; loading = undefined; }).then(paint);
-    fetch('/api/pages/help').then((r) => (r.ok ? r.json() as Promise<{ pages: unknown[]; off: string[] }> : undefined)).then((r) => {
-      if (!r) return;
-      office = r.pages.flatMap((a) => readArticle(a) ?? []); gone = new Set(r.off); paint();
-    }).catch(() => { /* what came with the site is enough */ });
-  }
+  const pages = shelf('help', () => import('../../help/articles.json'), readArticle, () => paint()), all = (): readonly Article[] => pages.all ?? [];
   const rows = (list: readonly Article[]): string => `<ul class="leaves">${list.map((a) => `<li><button type="button" data-k="a-${a.id}" data-one="${a.id}"><span>${esc(wordsIn(a, english).title)}</span>${icon('right')}</button></li>`).join('')}</ul>`;
   const back = (text: string): string => `<button type="button" class="text back" data-k="back" data-back>${icon('left')}${text}</button>`;
   const ask = (text: string): string => `<div class="asked"><p>${text}</p><button type="button" class="btn" data-k="ask" data-ask>ถามคนทำเกาะ</button></div>`;
@@ -51,7 +43,7 @@ ${near.length ? `<h3 class="part">เรื่องใกล้กัน</h3>${
     if (!box.matches(':popover-open')) return;
     const a = one ? all().find((x) => x.id === one) : undefined, shelf = topic ? all().filter((x) => x.topic === topic) : [];
     const field = `<div class="counter"><img src="${kiosk}" alt="" width="192" height="192"><p><b>มีอะไรให้ช่วยไหม</b>พิมพ์คำที่สงสัย หรือหยิบแผ่นพับด้านล่าง</p></div><label class="seek">${icon('search')}<span class="sr">ค้นหาวิธีใช้</span><input type="text" data-k="q" enterkeyhint="search" autocomplete="off" maxlength="60" placeholder="เช่น เปลี่ยนเวลา ล็อกอิน เสียง" value="${esc(looked)}"></label>`;
-    swap(body, !file ? (failed ? `<p class="none">เปิดแผ่นพับไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง</p><button type="button" class="btn wide" data-again>ลองอีกครั้ง</button>` : '<p class="none" role="status">กำลังหยิบแผ่นพับ</p>')
+    swap(body, !pages.all ? (pages.failed ? `<p class="none">เปิดแผ่นพับไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง</p><button type="button" class="btn wide" data-again>ลองอีกครั้ง</button>` : '<p class="none" role="status">กำลังหยิบแผ่นพับ</p>')
       : a ? article(a) : topic && !looked ? `${back('บ้านต้อนรับ')}<h3 class="lead">${TOPICS[topic]}</h3>${rows(shelf)}${ask('หาไม่เจอ หรืออยากเล่าอะไรให้ฟัง')}` : `${field}<div id="help-found">${looked.trim() ? found() : home()}</div>`);
   }
   /** Turn to another page, and begin at its top. */
@@ -62,11 +54,11 @@ ${near.length ? `<h3 class="part">เรื่องใกล้กัน</h3>${
     if (d.one) turn(() => { one = d.one!; });
     else if (d.topic) turn(() => { topic = d.topic as Topic; });
     else if ('back' in d) turn(() => { if (one) one = ''; else topic = undefined; });
-    else if ('again' in d) { failed = false; load(); paint(); }
+    else if ('again' in d) { void pages.load(); paint(); }
     else if ('ask' in d) { box.hidePopover(); on.ask(); }
     else if (d.go) { box.hidePopover(); on.go(d.go as Door); }
   });
   body.addEventListener('input', (e) => { looked = (e.target as HTMLInputElement).value; topic = undefined; $('help-found').innerHTML = looked.trim() ? found() : home(); });
-  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { load(); paint(); } else { one = ''; topic = undefined; looked = ''; from = 0; } });
+  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { void pages.load(); paint(); } else { one = ''; topic = undefined; looked = ''; from = 0; } });
   return { open(id = '') { one = id; box.showPopover(); } };
 }

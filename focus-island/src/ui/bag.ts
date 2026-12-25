@@ -3,7 +3,7 @@ import { $, icon } from './dom';
 export interface Tile { picture: string; name: string; /** Opens this window, or does something else. */ go: string | (() => void); /** Left out when it cannot work here. */ here?: () => boolean; /** How many new things are inside. */ news?: () => number }
 
 /** The bag: everything that is not needed every minute, as small toys, sorted into pockets. */
-export function setupBag(pockets: readonly (readonly [name: string, tiles: readonly Tile[]])[], kept: () => readonly [icon: string, words: string, fine: boolean]): () => void {
+export function setupBag(pockets: readonly (readonly [name: string, tiles: readonly Tile[]])[], bell: { picture: string; news(): number; first(): { title: string; count: number } | undefined }, kept: () => readonly [icon: string, words: string, fine: boolean]): () => void {
   const box = $('bag'), badge = $('bag-count');
   const all = pockets.flatMap(([title, tiles], i) => {
     const head = document.createElement('h3'), list = document.createElement('ul');
@@ -16,8 +16,13 @@ export function setupBag(pockets: readonly (readonly [name: string, tiles: reado
       return { t, li, b, dot };
     });
   });
+  // The notification box hangs above the pockets, with the newest thing written on it.
+  const ring = document.createElement('button'), pic = new Image(192, 192), text = document.createElement('span'), many = document.createElement('i');
+  pic.src = bell.picture; pic.alt = ''; ring.type = 'button'; ring.className = 'doorbell'; many.className = 'count'; many.ariaHidden = 'true'; ring.append(pic, text, many); $('bag-list').prepend(ring);
+  ring.onclick = () => { box.hidePopover(); $('bell').showPopover(); };
   const paint = (): void => {
-    let sum = 0;
+    let sum = bell.news();
+    const top = bell.first(); many.hidden = !top; many.textContent = String(top?.count ?? 0); text.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'กล่องแจ้งเตือน' }), Object.assign(document.createElement('small'), { textContent: top?.title ?? 'อ่านครบทุกเรื่องแล้ว' }));
     for (const { t, li, b, dot } of all) { const n = t.news?.() ?? 0; sum += n; li.hidden = t.here ? !t.here() : false; dot.hidden = !n; dot.textContent = String(n); b.ariaLabel = n ? `${t.name} ใหม่ ${n}` : t.name; }
     const [sign, words, fine] = kept(), line = $('kept'); if (line.dataset.of !== words) { line.dataset.of = words; line.classList.toggle('not', !fine); line.innerHTML = `${icon(sign)}<span>${words}</span>`; }
     badge.hidden = !sum; badge.textContent = String(sum);

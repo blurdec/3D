@@ -16,7 +16,7 @@ export const STEPS = { open: 'รอเสียงจากทุกคน', ..
 export type Step = keyof typeof STEPS;
 export const isStep = (v: unknown): v is Step => typeof v === 'string' && Object.hasOwn(STEPS, v);
 
-export const SORTS = { top: 'คนอยากได้มากสุด', new: 'ใหม่สุด', moved: 'เพิ่งขยับ' } as const;
+export const SORTS = { top: 'ยอดนิยม', new: 'ใหม่สุด', moved: 'เพิ่งขยับ' } as const;
 export type Sort = keyof typeof SORTS;
 export const isSort = (v: unknown): v is Sort => typeof v === 'string' && Object.hasOwn(SORTS, v);
 
@@ -52,15 +52,23 @@ export function readIdea(v: Record<string, unknown>): Put | Wrong {
   return { kind: v.kind, title, text, named: v.named === true };
 }
 
-const GROWS = [3, 8, 20, 50] as const;
+const GROWS = [3, 10, 30] as const;
 /** Every idea is a plant that grows with each person who wants it. Which plant it is stays the same. */
 export function plantOf(idea: Pick<Idea, 'id' | 'votes'>): string {
   const n = GROWS.filter((g) => idea.votes >= g).length, plant = PLANT_IDS[[...idea.id].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 9973, 7) % PLANT_IDS.length]!;
-  return n === 0 ? 'seeded' : n === 1 ? 'sprout' : `${plant}_${n - 2}`;
+  return n === 0 ? 'sprout' : `${plant}_${n - 1}`;
 }
-/** The longer words of a title, to look for the same idea with. Thai has no spaces between words. */
+/** The words of a title that say something, to look for the same idea with. Thai has no spaces between words, and what the browser does not know as a word falls into crumbs, which are put together again. */
 export function wordsOf(title: string): string[] {
   const all = typeof Intl.Segmenter === 'function' ? [...new Intl.Segmenter('th', { granularity: 'word' }).segment(title)].filter((s) => s.isWordLike).map((s) => s.segment) : title.split(/\s+/);
-  return [...new Set(all.map((w) => w.toLowerCase()).filter((w) => w.length > 2 && !COMMON.has(w)))].slice(0, 6);
+  const out: string[] = [];
+  let crumbs = '';
+  for (const w of [...all.map((x) => x.toLowerCase()), '']) {
+    if (w && w.length <= 2 && !COMMON.test(w)) { crumbs += w; continue; }
+    if (crumbs.length > 2) out.push(crumbs);
+    crumbs = ''; if (w.length > 2 && !COMMON.test(w)) out.push(w);
+  }
+  return [...new Set(out)].slice(0, 6);
 }
-const COMMON: ReadonlySet<string> = new Set(['อยาก', 'อยากได้', 'อยากให้', 'ขอให้', 'เพิ่ม', 'แบบ', 'ด้วย', 'ได้', 'ให้', 'มี', 'ใน', 'บน', 'ของ', 'และ', 'หรือ', 'เป็น', 'ที่', 'ไหม', 'the', 'and', 'for', 'add', 'more', 'with', 'want', 'please']);
+/** Not texts of ours but words others write, so they stay as they are in English too. */
+const COMMON = /^(?:อยาก|อยากได้|อยากให้|ขอให้|เพิ่ม|แบบ|ด้วย|ได้|ให้|มี|ใน|บน|ของ|และ|หรือ|เป็น|ที่|ไหม|กับ|ทั้ง|รวม|ถึง|ตาม|จาก|แล้ว|เลย|เกาะ|the|island|and|for|add|more|with|want|please)$/;

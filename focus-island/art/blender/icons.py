@@ -408,6 +408,43 @@ def flag(k):
         k.ball(x, y, .15, .042, c)
 
 
+def board(k):
+    # The notice board of the village: a little roof over cork, and what people pinned to it.
+    for x in (-.46, .46):
+        k.box(x, .02, 0, .09, .1, .8, WOOD, r=.03)
+    k.box(0, 0, .24, .96, .09, .56, WOOD, r=.03)
+    k.box(0, -.035, .29, .84, .05, .46, '#dcae76', r=.02)
+    k.gable(0, .01, .78, 1.02, .24, .2, c=PINK, over=.05, rows=3, wall=OAK, trim=CREAM, size=.17)
+    for x, z, w, h, c, turn in ((-.25, .54, .25, .3, '#fffaf0', .07), (.05, .57, .24, .24, '#d8eee0', -.05), (.28, .5, .21, .28, '#fde1e6', .06)):
+        with k.at(x, -.065, z, lean=turn):
+            k.plate(soft(w, h, .02), .014, c, soft=.004)
+            k.ball(0, -.02, h / 2 - .035, .024, BERRY)
+    with k.at(-.25, -.08):
+        k.plate(heart(.075, 0, .52), .02, BERRY, soft=.006)
+    with k.at(.05, -.08):
+        k.rod([(0, 0, .5), (0, 0, .56)], .012, LEAF, ends=1)
+        k.ball(-.035, 0, .575, .03, LEAF)
+        k.ball(.035, 0, .585, .034, LEAF)
+    with k.at(.28, -.08):
+        k.plate(star(.07, 0, .49), .02, GOLD, soft=.006)
+    k.bush(-.42, -.08, .12, LEAF, n=4, flowers=PINK)
+    k.bush(.44, -.06, .1, LEAF, n=3, flowers='#ffffff')
+
+
+def doorbell(k):
+    # A brass bell on a bracket by the front door, with a ribbon to pull.
+    k.box(-.36, .06, .06, .16, .1, .86, OAK, r=.04)
+    k.rod([(-.34, 0, .84), (-.1, 0, .9), (.1, 0, .88), (.14, 0, .82)], .04, WOOD, ends=1)
+    k.rod([(-.34, 0, .6), (-.2, 0, .74), (-.1, 0, .88)], .028, WOOD, ends=1)
+    k.turned(.14, 0, .3, [(.3, 0), (.31, .03), (.27, .07), (.21, .2), (.19, .32), (.12, .42), (.05, .46), (0, .47)], GOLD, seg=32, gloss=.5)
+    k.turned(.14, 0, .33, [(0, 0), (.26, 0), (.27, .02)], '#a8792f', seg=28)
+    k.ball(.14, -.01, .27, .062, '#c98f3a', gloss=.4)
+    k.ball(.14, 0, .79, .045, GOLD, gloss=.5)
+    k.rod([(.14, -.01, .22), (.16, -.02, .12), (.13, -.03, .03)], .02, BERRY, ends=1)
+    with k.at(.14, -.24):
+        k.plate(heart(.1, 0, .47), .03, BERRY, soft=.01)
+
+
 def lamp_idea(k):
     """A light bulb with a leaf growing in it."""
     k.turned(0, 0, 0, [(0, 0), (.09, 0), (.13, .03), (.14, .08), (.14, .12), (.15, .13), (.15, .17), (.14, .18), (.15, .19), (.15, .23), (.14, .25), (0, .25)], OAK, seg=28)
@@ -500,7 +537,7 @@ def fb_other(k):
             k.ball(-.17 + i * .17, -.165, .42, (.05, .035, .05), (BERRY, BUTTER, MINT)[i])
 
 
-ICONS = (years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea,
+ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea,
          fb_bug, fb_look, fb_animal, fb_building, fb_speed, fb_account, fb_other)
 
 if __name__ == '__main__':
