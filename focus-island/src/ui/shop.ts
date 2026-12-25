@@ -1,3 +1,4 @@
+import { blip } from '../chime';
 import { BEDS } from '../build';
 import { FOR_SALE, priceOf, RATES, type Line } from '../economy';
 import { minutesOf } from '../garden';
@@ -86,7 +87,7 @@ ${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0
     else if (d.do === 'buy' && good) {
       const things = buy(current(), good, Date.now(), debug, count);
       if (!things) { toast('เปลือกหอยไม่พอแล้ว'); show('good'); return; }
-      view = 'got'; commit({ things }); show('got');
+      view = 'got'; blip('coin'); commit({ things }); show('got');
     } else if (d.do === 'use' && good) { const g = good, c = dye; box.hidePopover(); const p = plantIn(g); if (stands(g)) place(g, c); else if (p) sow(p); else if (good$(g).shelf === 'indoor') settle(g); else if (good$(g).shelf === 'paper') desk(g, d.on as Which | undefined); else dress(g.slice(6)); }
     else if (d.do === 'peek' && good) { box.hidePopover(); peek(good.slice(6)); }
   };

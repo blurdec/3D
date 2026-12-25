@@ -1,3 +1,4 @@
+import { blip } from '../chime';
 import type { Species } from '../card';
 import { cloth$, CLOTH_IDS, isCloth, SLOTS, type ClothId, type Slot } from '../clothes';
 import { priceOf, RATES } from '../economy';
@@ -83,7 +84,7 @@ export function setupCloset(current: () => Save, commit: (next: Partial<Save>) =
       const now = Date.now(), w = trying, things = buy(current(), goodOf(w.id as ClothId), now, debug);
       sure = false; trying = undefined;
       if (!things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
-      commit({ things: wear(things, who, slot, w, now) }); doll?.glad(); paint(); refocus('id', w.id);
+      blip('coin'); commit({ things: wear(things, who, slot, w, now) }); doll?.glad(); paint(); refocus('id', w.id);
     }
   };
   async function stand(): Promise<void> {

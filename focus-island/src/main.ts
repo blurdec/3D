@@ -5,13 +5,13 @@ import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
-import { chime, ctx, unlock } from './chime';
+import { chime, coo, ctx, levels, unlock } from './chime';
 import { broke, watchFaults } from './faults';
 import { refresh } from './live';
 import { live as shown, posted } from './site';
 import { speak, stranger } from './tongue';
 import { pulse } from './pulse';
-import { hear, playing } from './sound';
+import { hear, playing, slide } from './sound';
 import { hourNow, partOf, type Part } from './daylight';
 import { setupDebug, travel } from './debug';
 import { builtBy, earn, KINDS, UNLOCKS } from './island';
@@ -402,16 +402,17 @@ const plan = setupPlan({
   cheer() { if (!away?.guest) world?.cheer(); toast(`ครบทุกงานของวันนี้แล้ว ${nameOfPal(save.pals)}ดีใจด้วย`); },
 });
 
-const paintSounds = setupSounds(() => save.settings, (next) => {
+const { paint: paintSounds, alone } = setupSounds(() => save.settings, (next) => {
   commit({ settings: { ...save.settings, ...next } });
   if (next.muted === false) chime('rest');
-});
+}, () => playSounds());
 /** Is the island there? Until then the song is only made ready where the browser already lets it play. */
 let arrived = false;
 function playSounds(): void {
   const { timer, settings } = save;
+  for (const kind of ['bell', 'game', 'pet'] as const) levels[kind] = slide(settings.sound, kind);
   if (!arrived && ctx?.state !== 'running') return;
-  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, part: partOf(hour()), rain: rooms?.at ? 0 : air().rain }));
+  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, alone: alone(), rain: rooms?.at ? 0 : air().rain }));
 }
 $('sounds').addEventListener('toggle', playSounds);
 
@@ -679,7 +680,7 @@ function talk(who: Species): string {
 }
 let said = -1;
 /** What the companion says after being stroked. */
-const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; return all[(said = said + 1) % all.length]!; };
+const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; coo(companion(s.pals)); return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
 const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
 

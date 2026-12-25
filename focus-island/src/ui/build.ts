@@ -1,3 +1,4 @@
+import { blip } from '../chime';
 import { lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
@@ -74,6 +75,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     if (!hand) return;
     if (hand.no) { why.classList.remove('shake'); void why.offsetWidth; why.classList.add('shake'); return; }
     const h = hand, { pose } = h, fresh = !h.from;
+    blip('set');
     hand = undefined;
     if ('item' in h) { const moved = !h.from || h.from.x !== pose.x || h.from.z !== pose.z || h.from.r !== pose.r; if (moved) write([writeMove(h.item, pose, dream)]); drop(); return; }
     const now: Placed = { id: h.id, g: h.g, ...pose, ...(h.c && { c: h.c }) }, before = last;

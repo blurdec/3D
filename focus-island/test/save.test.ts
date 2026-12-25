@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { empty, parse } from '../src/save';
-import { playing, sources } from '../src/sound';
+import { blend, BLENDS, flip, keepBlend, LAYERS, playing, sources } from '../src/sound';
 import { daysOf } from '../src/stats';
 
-const SILENT = { on: [], loud: { beat: 0.6, waves: 0.6, rain: 0.6, forest: 0.6, fire: 0.6, music: 0.6 }, beat: 'beta', song: { on: true, loud: 0.45 } };
+const SILENT = { on: [], loud: Object.fromEntries(LAYERS.map((l) => [l, 0.6])), beat: 'beta', song: { on: true, loud: 0.45 }, slides: { all: 1, music: 1, nature: 1, game: 1, pet: 1, bell: 1 }, hush: false, fond: [], last: [], kept: [] };
 const USUAL = { up: false, auto: false, awake: true, nudge: false, solo: false, once: 45, deep: false };
 
 describe('reading the save', () => {
@@ -33,13 +33,13 @@ describe('sounds', () => {
     expect(read({ on: ['rain', 'drums', 'beat'], loud: { rain: 0.3, beat: 9 }, beat: 'gamma' })).toMatchObject({ on: ['beat', 'rain'], loud: { rain: 0.3, beat: 1, waves: 0.6 }, beat: 'gamma' });
     expect(read({ on: 'rain', loud: 4, beat: 'toString' })).toEqual(SILENT);
   });
-  it('plays the tone in focus only, and birds or crickets by the hour', () => {
+  it('plays the tone in focus only', () => {
     const s = read({ on: ['beat', 'forest'], beat: 'alpha' });
-    expect(sources(s, true, 'day')).toEqual({ alpha: 0.6, birds: 0.6 });
-    expect(sources(s, false, 'night')).toEqual({ night: 0.6 });
+    expect(sources(s, true)).toEqual({ alpha: 0.6, forest: 0.6 });
+    expect(sources(s, false)).toEqual({ forest: 0.6 });
   });
   it('plays the song from the start, until it is turned off or the page is left', () => {
-    const idle = { running: false, focus: true, trying: false, away: false, part: 'day' as const }, s = read({ on: ['rain'] });
+    const idle = { running: false, focus: true, trying: false, away: false }, s = read({ on: ['rain'] });
     expect(playing(s, idle)).toEqual({ song: 0.45 });
     expect(playing(s, { ...idle, away: true })).toEqual({});
     expect(playing(read({ song: { on: false, loud: 0.3 } }), idle)).toEqual({});
@@ -49,8 +49,29 @@ describe('sounds', () => {
   });
   it('never plays two pieces of music at once', () => {
     const s = read({ on: ['music'] });
-    expect(playing(s, { running: true, focus: true, trying: false, away: false, part: 'day' })).toEqual({ music: 0.6 });
-    expect(playing(s, { running: false, focus: true, trying: false, away: false, part: 'day' })).toEqual({ song: 0.45 });
+    expect(playing(s, { running: true, focus: true, trying: false, away: false })).toEqual({ music: 0.6 });
+    expect(playing(s, { running: false, focus: true, trying: false, away: false })).toEqual({ song: 0.45 });
+  });
+  const now = { running: true, focus: true, trying: false, away: false };
+  it('turns every kind down by its own slider and by the one for everything, and all of it off', () => {
+    const s = read({ on: ['waves', 'music'], slides: { all: 0.5, nature: 0.5 } }), quiet = read({ on: ['waves'], hush: true });
+    expect(playing(s, now)).toEqual({ waves: 0.15, music: 0.3 });
+    expect(playing(quiet, { ...now, rain: 1, alone: 'fire' })).toEqual({});
+  });
+  it('plays one sound by itself while it is tried', () => {
+    expect(playing(read({ on: ['waves', 'fire'] }), { ...now, running: false, alone: 'river' })).toEqual({ river: 0.6 });
+  });
+  it('lets the island rain only where no other rain was chosen', () => {
+    expect(playing(read({}), { ...now, rain: 1 })).toHaveProperty('drizzle');
+    for (const l of ['rain', 'window', 'garden', 'far']) expect(playing(read({ on: [l] }), { ...now, rain: 1 })).not.toHaveProperty('drizzle');
+  });
+  it('takes a whole mix, remembers what was played, and keeps a mix of one\'s own', () => {
+    const s = blend(read({}), BLENDS.rainy);
+    expect(s.on).toEqual(['rain', 'window', 'fire']); expect(s.loud.window).toBe(0.3); expect(s.song.on).toBe(true);
+    const t = flip(flip(s, 'fire'), 'cafe'); expect(t.on).toEqual(['rain', 'window', 'cafe']); expect(t.last[0]).toBe('cafe'); expect(new Set(t.last).size).toBe(t.last.length);
+    const kept = read(keepBlend(t, 'ของฉัน')); expect(kept.kept).toEqual([{ name: 'ของฉัน', on: ['rain', 'window', 'cafe'], loud: { rain: 0.6, window: 0.3, cafe: 0.6 } }]);
+    const silent = blend(kept, BLENDS.silent, true); expect(playing(silent, now)).toEqual({}); expect(silent.kept).toHaveLength(1);
+    expect(read({ kept: [{ name: ' ', on: ['rain'] }, { name: 'x', on: ['nothing'] }, 7], fond: ['rain', 'drums'], last: ['fire', 'fire', 'x'] })).toMatchObject({ kept: [], fond: ['rain'], last: ['fire'] });
   });
 });
 

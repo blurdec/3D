@@ -19,7 +19,7 @@ import { plant$, PLANT_IDS, type PlantId } from '../plants';
 import { owned } from '../purse';
 import { cozyOf, furnish, homeOf, hoursOf, keeperOf, nameOfRoom, paintHome, piecesFor, settleIn, settlers, shut, SPOT_IDS, SPOTS, spotOf, type Door, type Spot } from '../rooms';
 import { debug, type Save, type Settings } from '../save';
-import { LAYERS, type Layer } from '../sound';
+import { flip, LAYERS, type Layer } from '../sound';
 import { temperOf } from '../temper';
 import { goodOf } from '../wardrobe';
 import type { Visit } from '../world/inside';
@@ -65,7 +65,7 @@ export interface Rooms {
 }
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const DATE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }), WEEKDAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' });
-const TUNES: Partial<Record<Layer, string>> = { waves: 'คลื่นทะเล', rain: 'ฝนตก', forest: 'ป่าบนเกาะ', fire: 'เตาผิง', music: 'ดนตรีเบาๆ' };
+const TUNES: Partial<Record<Layer, string>> = { waves: 'คลื่นทะเล', rain: 'ฝนโปรย', cafe: 'ร้านกาแฟ', fire: 'เตาผิง', music: 'ดนตรีเบาๆ' };
 /** Quiet things to do on the secret island: what the button says, what the companion does, and what it says. */
 const IDLE = {
   spring: ['แช่น้ำอุ่น', 'Stretching', ['อุ่นไปถึงปลายหูเลย', 'ขอแช่อีกห้านาทีนะ']],
@@ -283,7 +283,7 @@ export function setupInside(h: Hands): Rooms {
     }
     else if (isSweet(d.eat)) give(d.eat);
     else if (isSweet(d.sweet)) { sweet = d.sweet; paint(); }
-    else if (d.tune) { const { sound } = s.settings, l = d.tune as Layer; h.settings({ sound: { ...sound, on: sound.on.includes(l) ? sound.on.filter((x) => x !== l) : [...sound.on, l] } }); }
+    else if (d.tune) { const { sound } = s.settings, l = d.tune as Layer; h.settings({ sound: flip(sound, l) }); }
     else if (d.seed) { const p = d.seed as PlantId; if (seedsOf(s.things).includes(p)) h.garden(p); else h.shop(`seed_${p}` as GoodId); }
     else if (d.cloth) h.closet();
     else if (d.good) h.shop(d.good as GoodId);

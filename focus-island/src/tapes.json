@@ -1,0 +1,112 @@
+{
+ "waves": [
+  {
+   "by": "Luftrum",
+   "license": "CC BY",
+   "from": "https://freesound.org/people/Luftrum/sounds/48412/"
+  }
+ ],
+ "rain": [
+  {
+   "by": "alex36917",
+   "license": "CC BY",
+   "from": "https://freesound.org/people/alex36917/sounds/524605/"
+  }
+ ],
+ "window": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/rain/rain-on-window.mp3"
+  }
+ ],
+ "garden": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/rain/rain-on-leaves.mp3"
+  }
+ ],
+ "far": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/rain/light-rain.mp3"
+  }
+ ],
+ "river": [
+  {
+   "by": "gluckose",
+   "license": "CC0",
+   "from": "https://freesound.org/people/gluckose/sounds/333987/"
+  }
+ ],
+ "aqua": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/places/underwater.mp3"
+  }
+ ],
+ "forest": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/nature/wind-in-trees.mp3"
+  },
+  {
+   "by": "kvgarlic",
+   "license": "CC0",
+   "from": "https://freesound.org/people/kvgarlic/sounds/156826/"
+  }
+ ],
+ "birds": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/animals/birds.mp3"
+  }
+ ],
+ "night": [
+  {
+   "by": "Lisa Redfern",
+   "license": "Public Domain",
+   "from": "https://soundbible.com/2083-Crickets-Chirping-At-Night.html"
+  }
+ ],
+ "wind": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/nature/wind.mp3"
+  }
+ ],
+ "snow": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/nature/walk-in-snow.mp3"
+  }
+ ],
+ "fire": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/nature/campfire.mp3"
+  }
+ ],
+ "cafe": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/places/cafe.mp3"
+  }
+ ],
+ "library": [
+  {
+   "by": "",
+   "license": "Pixabay/CC0",
+   "from": "https://github.com/remvze/moodist/blob/11c0be2200116a3635880d600fd6953899cc51a3/public/sounds/places/library.mp3"
+  }
+ ]
+}

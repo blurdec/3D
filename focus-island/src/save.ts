@@ -1,6 +1,6 @@
 import { KINDS, MOST, type Island, type Item, type Kind } from './island';
 import { nobody, readPals, type Pals } from './pal';
-import { BEATS, LAYERS, type Beat, type Layer, type Sound } from './sound';
+import { BEATS, KEPT, LAST, LAYERS, SLIDES, type Beat, type Blend, type Layer, type Slide, type Sound } from './sound';
 import { dayKey, daysOf } from './stats';
 import { readThings, type Things } from './things';
 import { CYCLE, fresh, LONGEST, type Phase, type Timer } from './timer';
@@ -54,12 +54,18 @@ function readItem(v: unknown): Item[] {
   return [{ kind, x: i.x as number, z: i.z as number, turn: num(i.turn, 0, 7, 0), size: num(i.size, 0.5, 1.5, 1), tone: Math.floor(num(i.tone, 0, KINDS[kind].tones.length - 1, 0)), grown: Math.floor(num(i.grown, 0, 1e4, 0)) }];
 }
 function readSound(v: unknown): Sound {
-  const s = obj(v), loud = obj(s.loud);
+  const s = obj(v), loud = obj(s.loud), slides = obj(s.slides), some = (x: unknown): Layer[] => LAYERS.filter((l) => Array.isArray(x) && x.includes(l));
+  const kept = (Array.isArray(s.kept) ? s.kept : []).map(obj).flatMap((k): Blend[] => {
+    const name = typeof k.name === 'string' ? k.name.trim().slice(0, 24) : '', on = some(k.on);
+    return name && on.length ? [{ name, on, loud: Object.fromEntries(on.map((l) => [l, num(obj(k.loud)[l], 0.05, 1, 0.6)])) }] : [];
+  }).slice(-KEPT);
   return {
-    on: LAYERS.filter((l) => Array.isArray(s.on) && s.on.includes(l)),
+    on: some(s.on),
     loud: Object.fromEntries(LAYERS.map((l) => [l, num(loud[l], 0.05, 1, 0.6)])) as Record<Layer, number>,
     beat: typeof s.beat === 'string' && Object.hasOwn(BEATS, s.beat) ? (s.beat as Beat) : 'beta',
     song: { on: obj(s.song).on !== false, loud: num(obj(s.song).loud, 0.05, 1, 0.45) },
+    slides: Object.fromEntries(SLIDES.map((k) => [k, num(slides[k], 0, 1, 1)])) as Record<Slide, number>, hush: s.hush === true,
+    fond: some(s.fond), last: (Array.isArray(s.last) ? s.last : []).filter((l, i, all): l is Layer => LAYERS.includes(l as Layer) && all.indexOf(l) === i).slice(0, LAST), kept,
   };
 }
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
