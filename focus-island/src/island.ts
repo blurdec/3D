@@ -43,7 +43,8 @@ export const UNLOCKS = [
 ] as const;
 export type Unlock = (typeof UNLOCKS)[number];
 /** What the place has become. */
-export const rankAt = (rounds: number): string => (rounds < 5 ? 'เกาะร้าง' : rounds < 40 ? 'บ้านริมทะเล' : rounds < 100 ? 'หมู่บ้านเล็ก' : rounds < 180 ? 'หมู่บ้านใหญ่' : rounds < 250 ? 'เมืองเชิงปราสาท' : 'เมืองปราสาท');
+export const RANKS = [[0, 'เกาะร้าง'], [5, 'บ้านริมทะเล'], [40, 'หมู่บ้านเล็ก'], [100, 'หมู่บ้านใหญ่'], [180, 'เมืองเชิงปราสาท'], [250, 'เมืองปราสาท']] as const;
+export const rankAt = (rounds: number): string => RANKS.findLast(([at]) => rounds >= at)![1];
 export function nextUnlock(rounds: number): (Unlock & { togo: number; from: number }) | undefined {
   const i = UNLOCKS.findIndex((u) => rounds < u.at), u = UNLOCKS[i];
   return u && { ...u, togo: u.at - rounds, from: UNLOCKS[i - 1]?.at ?? 0 };

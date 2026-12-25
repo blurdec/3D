@@ -1,12 +1,16 @@
 import type * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import goodsFile from '../assets/3d/goods.glb?url';
-import { plantIn, type GoodId } from '../goods';
+import housesFile from '../assets/3d/houses.glb?url';
+import sweetsFile from '../assets/3d/sweets.glb?url';
+import { good$, plantIn, type GoodId, type Shelf } from '../goods';
 import type { PlantId } from '../plants';
 import { fetchShapes, type Shapes } from './toy';
 
 /* Where the shape of each thing comes from. Files are fetched when something first needs them, one for each plant. */
 const PLANTS = import.meta.glob<string>('../assets/3d/plant_*.glb', { query: '?url', import: 'default', eager: true });
+const PIECES = import.meta.glob<string>('../assets/3d/indoor/in_*.glb', { query: '?url', import: 'default', eager: true });
+const SHELL = import.meta.glob<string>('../assets/3d/rooms/room_*.glb', { query: '?url', import: 'default', eager: true });
 const kept = new Map<string, Promise<Shapes>>();
 /** A failed fetch may be tried again. */
 function pack(url: string): Promise<Shapes> {
@@ -33,9 +37,12 @@ function potted(p: PlantId): Promise<Shapes> {
   }
   return made;
 }
+/** A room, not kept: it is large, and only one is ever open. */
+export const roomShapes = (id: string): Promise<Shapes> => fetchShapes(SHELL[`../assets/3d/rooms/room_${id}.glb`]!);
+const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!) };
 /** The shape of one thing under its own name, and under `<name>_far`. Others from the same file come along. */
 export async function shapesOf(g: GoodId): Promise<Shapes> {
   const plant = plantIn(g);
   if (plant) return new Map([...(await potted(plant))].map(([far, s]) => [g + far, s]));
-  return g === 'planter' ? new Map([...(await bedShapes())].filter(([k]) => k.startsWith('planter'))) : pack(goodsFile);
+  return g === 'planter' ? new Map([...(await bedShapes())].filter(([k]) => k.startsWith('planter'))) : FILES[good$(g).shelf]?.(g) ?? pack(goodsFile);
 }

@@ -33,6 +33,8 @@ export interface Pal {
   /** Close its eyes in delight for a while, and lean into the hand. */
   bliss(seconds: number): void;
   move(dt: number): void;
+  /** Take it out of the scene and give back what only it was using. */
+  leave(): void;
 }
 
 let material: THREE.MeshStandardMaterial | undefined;
@@ -109,6 +111,7 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
         strip(); gifts(); sewn = all.map((p) => sew(p, bones)); body.add(...sewn); then?.();
       }, (e: unknown) => { console.error(e); if (key === wants) { wants = ''; gifts(); then?.(); } });
     },
+    leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },
     bliss(seconds) { bliss = Math.max(bliss, seconds); },
     move(dt) {
       bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));

@@ -1,9 +1,20 @@
+import { nameOfRoom, room$, ROOM_PICTURES, shut, type Door } from '../rooms';
+import type { Save } from '../save';
 import { PLACES, type Place } from '../world/places';
-import { $, icon } from './dom';
+import { $, esc, icon } from './dom';
+import { roomShot } from './shots';
 
-/** The map window: everything the camera can fly to, and how far away the rest still is. */
-export function setupPlaces(rounds: () => number, go: (place?: Place) => void, name: () => string): () => void {
-  const list = $('place-list'), box = $('places');
+/** The map window: everything the camera can fly to, every room with a door, and how far away the rest still is. */
+export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void): () => void {
+  const list = $('place-list'), box = $('places'), rooms = $('room-list'), sides = [...$('place-sides').querySelectorAll('button')], rounds = (): number => current().rounds;
+  let inside = false;
+  const side = (): void => { for (const b of sides) b.ariaPressed = String((b.value === 'in') === inside); list.hidden = inside; rooms.hidden = !inside; };
+  for (const b of sides) b.onclick = () => { inside = b.value === 'in'; side(); };
+  /** What is missing, in a few words. */
+  function doors(): void {
+    rooms.innerHTML = ROOM_PICTURES.map((room) => { const no = shut(current(), { room }); return `<li><button type="button" data-room="${room}"${no && 'togo' in no ? ' disabled' : ''}${no ? ' class="shut"' : ''}>${roomShot(room)}<b>${esc(nameOfRoom(current(), { room }))}</b><small>${!no ? room$(room).say : 'togo' in no ? `อีก ${no.togo} รอบ` : 'มีขายในร้านค้า'}</small></button></li>`; }).join('');
+  }
+  rooms.onclick = (e) => { const room = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset.room as Door['room'] | undefined; if (!room) return; box.hidePopover(); if (shut(current(), { room })) sold({ room }); else enter({ room }); };
   const row = (name: string, run: () => void): { button: HTMLButtonElement; end: HTMLElement } => {
     const li = document.createElement('li'), button = document.createElement('button'), end = document.createElement('span');
     button.type = 'button'; button.append(name, end); li.append(button); list.append(li);
@@ -13,5 +24,5 @@ export function setupPlaces(rounds: () => number, go: (place?: Place) => void, n
   };
   row('ดูทั้งเกาะ', () => go()).end.innerHTML = `<i>${icon('map')}</i>`;
   const rows = PLACES.map((place) => ({ place, ...row(place.name, () => go(place)) }));
-  return () => { for (const { place, button, end } of rows) { const togo = place.at - rounds(); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
+  return () => { side(); doors(); for (const { place, button, end } of rows) { const togo = place.at - rounds(); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
 }

@@ -7,8 +7,10 @@ export const DYES = {
   lilac: ['ม่วง', '#c8b6f0'], peach: ['พีช', '#f9bb94'], berry: ['แดง', '#f3a0a0'], cream: ['ครีม', '#fff3e2'],
 } as const satisfies Record<string, readonly [name: string, color: string]>;
 export type Dye = keyof typeof DYES;
+/** The same colours as paint on a wall, over its own cream. In the order of `DYES`. */
+export const PAINT: Readonly<Record<Dye, string>> = { pink: '#ffd3dc', blue: '#cfe3fb', butter: '#ffeab0', mint: '#cdf0dd', lilac: '#e2d6fb', peach: '#ffd9c0', berry: '#ffc6c6', cream: '#ffffff' };
 
-export const SHELVES = { seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', theme: 'ธีมเกาะ' } as const;
+export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', theme: 'ธีมเกาะ' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -65,6 +67,41 @@ const SOLD = {
   tilestone: good('path', 'ทางหิน', 'หินมนห้าก้อนต่อแผ่น', 1, 1, 'cream', { flat: true, pack: 4 }),
   tilebrick: good('path', 'ทางอิฐ', 'ต่อกันสนิททุกด้าน', 1, 1, 'peach', { flat: true, pack: 4 }),
   tilewood: good('path', 'ทางไม้', 'เหมาะกับริมหาด', 1, 1, 'butter', { flat: true, pack: 4 }),
+  townhall: good('house', 'ศาลากลาง', 'ตั้งชื่อเกาะ ดูว่าเกาะโตมาถึงไหน', 2.6, 2.25, 'blue'),
+  dresser: good('house', 'ร้านเสื้อผ้า', 'ห้องลองชุดมีกระจกบานใหญ่', 2.4, 2.2, 'pink'),
+  joiner: good('house', 'ร้านเฟอร์นิเจอร์', 'เข้าไปเลือกของแต่งบ้าน', 2.7, 2.2, 'butter'),
+  mailhouse: good('house', 'ไปรษณีย์', 'จดหมายทุกฉบับมาถึงที่นี่', 2.2, 2.3, 'berry'),
+  camerahouse: good('house', 'สตูดิโอถ่ายรูป', 'มีฉากพระจันทร์ให้ถ่าย', 2.6, 1.9, 'lilac'),
+  bed_wood: good('indoor', 'เตียงไม้', 'ผ้าห่มอุ่นพอดี', 0, 0, 'blue'),
+  bed_cloud: good('indoor', 'เตียงก้อนเมฆ', 'มีดาวแขวนไว้กล่อมนอน', 0, 0, 'lilac'),
+  bed_tent: good('indoor', 'เตียงเต็นท์', 'เหมือนไปค่ายทุกคืน', 0, 0, 'butter'),
+  table_round: good('indoor', 'โต๊ะกลม', 'ชาสองถ้วย เก้าอี้สองตัว', 0, 0, 'pink'),
+  table_warm: good('indoor', 'โต๊ะอุ่นขา', 'นั่งแล้วไม่อยากลุก', 0, 0, 'lilac'),
+  table_desk: good('indoor', 'โต๊ะเขียนหนังสือ', 'มีบอร์ดแปะแผนอ่าน', 0, 0, 'mint'),
+  rug_round: good('indoor', 'พรมกลม', 'มีพู่รอบวง', 0, 0, 'mint'),
+  rug_paw: good('indoor', 'พรมอุ้งเท้า', 'ใหญ่กว่าอุ้งเท้าจริงสิบเท่า', 0, 0, 'pink'),
+  rug_flower: good('indoor', 'พรมดอกไม้', 'แปดกลีบ นุ่มทุกกลีบ', 0, 0, 'butter'),
+  lamp_floor: good('indoor', 'โคมตั้งพื้น', 'แสงอุ่นข้างเตียง', 0, 0, 'butter'),
+  lamp_moon: good('indoor', 'โคมพระจันทร์ตั้งพื้น', 'พระจันทร์หลับตายิ้ม', 0, 0, 'blue'),
+  lamp_mushroom: good('indoor', 'โคมเห็ดยักษ์', 'สูงเกือบเท่าเพื่อนคุณ', 0, 0, 'peach'),
+  shelf_low: good('indoor', 'ชั้นหนังสือเตี้ย', 'มีตุ๊กตาหิมะเฝ้าอยู่', 0, 0, 'lilac'),
+  shelf_mirror: good('indoor', 'โต๊ะเครื่องแป้ง', 'กระจกมีโบว์', 0, 0, 'pink'),
+  shelf_house: good('indoor', 'ชั้นบ้านตุ๊กตา', 'มีหมีอยู่ชั้นล่าง', 0, 0, 'blue'),
+  wall_picture: good('indoor', 'กรอบรูป', 'รูปเกาะวันแรก', 0, 0, 'mint'),
+  wall_clock: good('indoor', 'นาฬิกานก', 'มีนกอยู่หลังบานประตูเล็ก', 0, 0, 'peach'),
+  wall_lights: good('indoor', 'ไฟหนีบรูป', 'โปสการ์ดสี่ใบกับไฟดวงเล็ก', 0, 0, 'peach'),
+  corner_plant: good('indoor', 'กระถางหน้ายิ้ม', 'ยิ้มให้ทุกเช้า', 0, 0, 'blue'),
+  corner_tank: good('indoor', 'ตู้ปลา', 'ปลาทองหนึ่งตัวกับสาหร่าย', 0, 0, 'butter'),
+  corner_climb: good('indoor', 'คอนโดแมว', 'ใครๆ ก็ปีนได้', 0, 0, 'pink'),
+  shortcake: good('sweet', 'เค้กสตรอว์เบอร์⁠รี', 'ครีมนุ่ม สตรอว์เบอร์⁠รีห้าลูก', 0.6, 0.6, 'blue'),
+  tart: good('sweet', 'ทาร์ตบลูเบอร์⁠รี', 'บลูเบอร์⁠รีเรียงจนล้น', 0.6, 0.6, 'peach'),
+  carrotcake: good('sweet', 'เค้กแครอต', 'หอมอบเชยกับครีมชีส', 0.6, 0.6, 'mint'),
+  jelly: good('sweet', 'เยลลีส้ม', 'เด้งทุกครั้งที่เดินผ่าน', 0.6, 0.6, 'butter'),
+  pumpkinpie: good('sweet', 'พายฟักทอง', 'อบเสร็จหอมไปทั้งเกาะ', 0.6, 0.6, 'lilac'),
+  cookies: good('sweet', 'คุกกี้ลาเวนเดอร์', 'กินแล้วใจเย็น', 0.6, 0.6, 'pink'),
+  mochi: good('sweet', 'ซากุระโมจิ', 'ห่อใบไม้มาอย่างดี', 0.6, 0.6, 'cream'),
+  macaron: good('sweet', 'มาการองกุหลาบ', 'กรอบนอกนุ่มใน', 0.6, 0.6, 'peach'),
+  parfait: good('sweet', 'พาร์เฟต์ผลไม้', 'สามรสในแก้วเดียว', 0.6, 0.6, 'mint'),
   theme_sakura: good('theme', 'ซากุระ', 'ต้นไม้ทั้งเกาะกลายเป็นสีชมพู', 0, 0),
   theme_autumn: good('theme', 'ใบไม้ร่วง', 'สีทองกับสีส้มทั้งเกาะ', 0, 0),
   theme_sea: good('theme', 'เมืองริมทะเล', 'หลังคาฟ้าขาวกับหญ้าอมเขียวน้ำทะเล', 0, 0),
@@ -82,7 +119,9 @@ export const GOODS = {
 export const isGood = (v: unknown): v is GoodId => typeof v === 'string' && Object.hasOwn(GOODS, v);
 export const good$ = (id: GoodId): Good => GOODS[id];
 export const packOf = (id: GoodId): number => good$(id).pack ?? 1;
-/** Is it put somewhere? Seeds, clothes and themes are had once and never stand anywhere. */
-export const stands = (id: GoodId): boolean => !['theme', 'seed', 'wear'].includes(good$(id).shelf);
+/** Shelves of things that are had once and never stand on the island. */
+export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'indoor'];
+/** Is it put somewhere on the island? */
+export const stands = (id: GoodId): boolean => !ONCE.includes(good$(id).shelf);
 /** The plant in this pot or packet. */
 export const plantIn = (id: string): PlantId | undefined => { const m = /^(?:pot|seed)_(.+)$/.exec(id)?.[1]; return PLANT_IDS.find((p) => p === m); };

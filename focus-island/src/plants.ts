@@ -18,8 +18,8 @@ export const PLANTS = {
   rose: { name: 'กุหลาบ', say: 'กลีบซ้อนกันหลายชั้น', many: 3, size: 0.95 },
   hydrangea: { name: 'ไฮเดรนเยีย', say: 'ช่อกลมโตสีฟ้ากับม่วง', many: 1, size: 1.35 },
   bellflower: { name: 'ดอกกระดิ่ง', say: 'กระดิ่งขาวเรียงกันเป็นแถว', many: 2, size: 1 },
-  strawberry: { name: 'สตรอว์เบอร์รี', say: 'ลูกแดงห้อยอยู่ขอบแปลง', fruit: true, many: 2, size: 1.05 },
-  blueberry: { name: 'บลูเบอร์รี', say: 'ลูกสีน้ำเงินเต็มพุ่ม', fruit: true, many: 2, size: 1.05 },
+  strawberry: { name: 'สตรอว์เบอร์⁠รี', say: 'ลูกแดงห้อยอยู่ขอบแปลง', fruit: true, many: 2, size: 1.05 },
+  blueberry: { name: 'บลูเบอร์⁠รี', say: 'ลูกสีน้ำเงินเต็มพุ่ม', fruit: true, many: 2, size: 1.05 },
   carrot: { name: 'แครอต', say: 'โผล่พ้นดินเมื่อพร้อมเก็บ', fruit: true, many: 3, size: 0.85 },
   orange: { name: 'ส้ม', say: 'ต้นเล็กแต่ลูกดก', fruit: true, many: 1, size: 1.4 },
   sakura: { name: 'ซากุระ', say: 'กลีบร่วงลงพื้นเป็นสีชมพู', many: 1, size: 1.45, season: [3, 5] },
@@ -30,7 +30,7 @@ export const PLANTS = {
   hearttulip: { name: 'ทิวลิปหัวใจ', say: 'มองจากทางไหนก็เป็นรูปหัวใจ', many: 3, size: 0.95, from: ['tulip', 'rose'] },
   duskrose: { name: 'กุหลาบยามเย็น', say: 'สีเดียวกับฟ้าตอนพระอาทิตย์ตก', many: 3, size: 0.95, from: ['rose', 'lavender'] },
   starbell: { name: 'กระดิ่งดาว', say: 'ส่องแสงเองตอนกลางคืน', many: 2, size: 1, from: ['bellflower', 'daisy'] },
-  pinkberry: { name: 'เบอร์รีหัวใจ', say: 'หวานกว่าทั้งสองต้นที่ผสมมา', fruit: true, many: 2, size: 1.05, from: ['strawberry', 'blueberry'] },
+  pinkberry: { name: 'เบอร์⁠รีหัวใจ', say: 'หวานกว่าทั้งสองต้นที่ผสมมา', fruit: true, many: 2, size: 1.05, from: ['strawberry', 'blueberry'] },
 } as const satisfies Record<string, Plant>;
 export type PlantId = keyof typeof PLANTS;
 export const PLANT_IDS = Object.keys(PLANTS) as PlantId[];

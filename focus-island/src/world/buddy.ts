@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
-import { CAT, height } from './layout';
 import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
 import type { Temper } from '../temper';
@@ -29,6 +28,9 @@ const PACE = 0.52;
 /** Turn towards an angle the short way round. */
 export const turnTo = (from: number, to: number, most: number): number => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + Math.max(-most, Math.min(most, d)); };
 
+/** Where it stays: its spot, which way it looks, how high the floor is, and whether there is room to walk about. */
+export interface Nest { x: number; z: number; turn: number; floor(x: number, z: number): number; walks: boolean }
+
 export interface Buddy {
   readonly group: THREE.Group;
   /** Where its head is. */
@@ -43,15 +45,20 @@ export interface Buddy {
   /** Someone tapped it. */
   greet(): void;
   cheer(): void;
+  /** Do this one thing now, and then go on with the day. */
+  act(clip: Clip): void;
+  readonly doing: Clip | undefined;
+  /** Someone is here, dressed and ready to be seen. */
+  readonly here: boolean;
 }
 
-export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
+export function buildBuddy(changed: () => void, still: () => boolean, home: Nest): Buddy {
   const group = new THREE.Group();
-  group.position.set(CAT.x, 0, CAT.z); group.rotation.y = CAT.turn;
+  group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
-  const home = { x: CAT.x, z: CAT.z };
   const start = (what: Clip | 'Stroll'): void => {
     if (!pal) return;
+    if (what === 'Stroll' && !home.walks) what = 'Special';
     if (what === 'Stroll') { leg = 0; pal.play('Walking'); left = 99; return; }
     leg = -1; pal.play(what); left = (LAST[what] ?? 6) * (0.85 + Math.random() * 0.4);
   };
@@ -67,7 +74,7 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
     try {
       const fresh = await buildPal(who);
       if (want !== who) return;
-      if (pal) group.remove(pal.group);
+      pal?.leave();
       pal = fresh; pal.dress(outfit, changed); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
       group.position.x = home.x; group.position.z = home.z;
       changed();
@@ -84,14 +91,16 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
     move(dt, mood) {
       if (!pal) return;
       night = shared.glow.value > 0.9;
-      group.position.y = height(0, group.position.x, group.position.z) + (leg < 0 || Math.hypot(group.position.x - home.x, group.position.z - home.z) < 0.86 ? 0.07 : 0.01);
+      group.position.y = home.floor(group.position.x, group.position.z);
       if (held) {
         if (pal.doing !== held || pal.done) { pal.play(held, still() ? 0 : 0.3); if (still()) pal.move(1.1); }
-        const to = eye ? Math.atan2(eye.x - group.position.x, eye.z - group.position.z) : CAT.turn;
+        const to = eye ? Math.atan2(eye.x - group.position.x, eye.z - group.position.z) : home.turn;
         group.rotation.y = still() ? to : turnTo(group.rotation.y, to, dt * 3); group.scale.setScalar(size); if (!still()) pal.move(dt); changed();
         return;
       }
       if (still()) {
+        if (busy && (left -= dt) > 0) return;
+        busy = false;
         // Quiet pictures: the right pose for the moment, without the movement.
         const pose: Clip = mood === 'focus' ? 'Reading' : mood === 'idle' && night ? 'Sleeping' : 'Sitting';
         if (pal.doing !== pose || was === undefined) { pal.play(pose, 0); pal.move(0.4); was = mood; group.scale.setScalar(size); changed(); }
@@ -100,11 +109,11 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
       if (mood !== was && !busy) { was = mood; if (leg >= 0) { group.position.x = home.x; group.position.z = home.z; } next(mood); }
       left -= dt;
       if (leg >= 0) {
-        const [x, z] = ROUND[leg]!, c = Math.cos(CAT.turn), s = Math.sin(CAT.turn), tx = home.x + x * c + z * s, tz = home.z + z * c - x * s, dx = tx - group.position.x, dz = tz - group.position.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * PACE * size);
+        const [x, z] = ROUND[leg]!, c = Math.cos(home.turn), s = Math.sin(home.turn), tx = home.x + x * c + z * s, tz = home.z + z * c - x * s, dx = tx - group.position.x, dz = tz - group.position.z, d = Math.hypot(dx, dz), step = Math.min(d, dt * PACE * size);
         group.rotation.y = turnTo(group.rotation.y, Math.atan2(dx, dz), dt * 3.4);
         if (d > 0.02) { group.position.x += (dx / d) * step; group.position.z += (dz / d) * step; } else if (++leg >= ROUND.length) { leg = -1; busy = false; next(mood); }
       } else {
-        group.rotation.y = turnTo(group.rotation.y, CAT.turn, dt * 2.6);
+        group.rotation.y = turnTo(group.rotation.y, home.turn, dt * 2.6);
         if (pal.done || left <= 0) { busy = false; was = mood; next(mood); }
       }
       pop += (1 - pop) * (1 - Math.exp(-dt * 7)); group.scale.setScalar(size * pop);
@@ -114,9 +123,12 @@ export function buildBuddy(changed: () => void, still: () => boolean): Buddy {
     pose(clip, from) {
       if (clip && !held) { leg = -1; busy = false; group.position.x = home.x; group.position.z = home.z; }
       held = clip; eye = from;
-      if (!clip) { was = undefined; left = 0; group.rotation.y = CAT.turn; changed(); }
+      if (!clip) { was = undefined; left = 0; group.rotation.y = home.turn; changed(); }
     },
     greet() { if (!pal || still()) return; if (leg >= 0) { group.position.x = home.x; group.position.z = home.z; } leg = -1; busy = true; pal.play(was === 'focus' ? 'Waving' : Math.random() < 0.6 ? 'Waving' : 'Celebrating', 0.25); left = 9; },
     cheer() { if (!pal || still()) return; leg = -1; group.position.x = home.x; group.position.z = home.z; busy = true; pal.play('Celebrating', 0.2); left = 9; },
+    act(clip) { if (!pal) return; busy = true; leg = -1; pal.play(clip, still() ? 0 : 0.25); if (still()) pal.move(1.1); left = 9; changed(); },
+    get doing() { return pal?.doing; },
+    get here() { return !!pal && pal.who === want; },
   };
 }

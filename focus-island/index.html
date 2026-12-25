@@ -130,7 +130,7 @@
 
 <section id="places" class="win sheet" data-tone="mint" popover aria-labelledby="places-title">
   <header class="bar"><h2 id="places-title">แผนที่</h2><button class="close" type="button" popovertarget="places" popovertargetaction="hide" aria-label="ปิดแผนที่"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-  <div class="body"><ul id="place-list" class="places"></ul></div>
+  <div class="body"><div id="place-sides" class="pick" role="group" aria-label="แผนที่ของ"><button type="button" value="">บนเกาะ</button><button type="button" value="in">เข้าไปข้างใน</button></div><ul id="place-list" class="places"></ul><ul id="room-list" class="rooms" hidden></ul></div>
 </section>
 
 <section id="stats" class="win sheet" data-tone="pink" popover aria-labelledby="stats-title">
@@ -210,6 +210,16 @@
   <header class="bar"><h2 id="build-menu-title">ธีมและแบบ</h2><button class="close" type="button" popovertarget="build-menu" popovertargetaction="hide" aria-label="ปิดธีมและแบบ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="build-menu-body" class="body"></div>
 </section>
+
+<section id="inside" class="inside-page" aria-labelledby="inside-name" hidden>
+  <header id="inside-top" class="build-top">
+    <button id="inside-out" class="chip out" type="button"><svg aria-hidden="true"><use href="#i-left"/></svg>ออก</button>
+    <div class="town"><h2 id="inside-name" class="sign" tabindex="-1"></h2><small id="inside-clock" class="chip tiny"></small></div>
+    <span class="balance"></span>
+  </header>
+  <div id="inside-panel" class="build-panel" data-tone="leaf"></div>
+</section>
+<div id="curtain" class="curtain" aria-hidden="true"></div>
 
 <section id="photo" class="photo-page" aria-label="ถ่ายรูป" hidden>
   <div id="photo-box" class="photo-box" aria-hidden="true"><canvas id="photo-trim"></canvas></div>

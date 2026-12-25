@@ -8,6 +8,9 @@
     "milestones": { "1": 40, "5": 60, "10": 80, "20": 120, "40": 200, "70": 250, "100": 400, "150": 400, "180": 500, "250": 800, "350": 1000, "500": 1500 }
   },
   "prices": {
+    "townhall": 480, "dresser": 320, "joiner": 320, "mailhouse": 240, "camerahouse": 300,
+    "bed_cloud": 260, "bed_tent": 220, "table_warm": 180, "table_desk": 210, "rug_paw": 90, "rug_flower": 100, "lamp_moon": 150, "lamp_mushroom": 130,
+    "shelf_mirror": 190, "shelf_house": 200, "wall_clock": 110, "wall_lights": 80, "corner_tank": 230, "corner_climb": 170,
     "heartseat": 110, "swing": 220, "hammock": 180, "teaset": 160, "lounger": 170, "campfire": 140, "piano": 380,
     "starlamp": 90, "moonlamp": 210, "garland": 130, "jars": 95, "toro": 120, "glowcaps": 150,
     "bloomarch": 240, "bloomcart": 170, "topcat": 260, "birdbath": 150, "planter": 90, "tub": 60, "hedge": 35, "picket": 25, "sunflowers": 85,

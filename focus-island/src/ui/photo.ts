@@ -12,7 +12,7 @@ type Trim = keyof typeof TRIMS;
 /** Width, height and name of each size. */
 const SIZES = { post: [1080, 1350, '4:5'], story: [1080, 1920, '9:16'], square: [1080, 1080, '1:1'] } as const;
 type Size = keyof typeof SIZES;
-interface Subject { who: Species; name: string; /** The name of the island. */ town: string; near: boolean }
+interface Subject { who: Species; name: string; /** The name of the island. */ town: string; near: boolean; /** What the other view shows. */ whole: string }
 
 /** Where the picture itself goes, inside its frame. */
 function hole(trim: Trim, w: number, h: number): { x: number; y: number; width: number; height: number } {
@@ -41,7 +41,7 @@ function frame(g: CanvasRenderingContext2D, trim: Trim, w: number, h: number, na
 }
 
 /** Taking a photo: everything else steps aside, and what is inside the frame becomes a picture. */
-export function setupPhoto(world: () => World | undefined, about: () => Subject, see: (near: boolean) => void): () => void {
+export function setupPhoto(world: () => World | undefined, about: () => Subject, see: (near: boolean) => void, done: () => void): () => void {
   const page = $('photo'), box = $('photo-box'), trimmed = $<HTMLCanvasElement>('photo-trim'), take = $<HTMLButtonElement>('photo-take');
   let pose: Clip = 'Waving', trim: Trim = 'card', size: Size = 'post', on = false;
   const chips = <T extends string>(id: string, all: readonly (readonly [T, string])[], now: () => T, pick: (v: T) => void): (() => void) => {
@@ -67,11 +67,11 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
     const inner = hole(trim, width, height); world()?.within({ ...inner, x: inner.x + left, y: inner.y + top });
     for (const r of rows) r();
     $('photo-poses').hidden = !near;
-    views[0]!.textContent = name; for (const b of views) b.ariaPressed = String((b.value === 'near') === near);
+    views[0]!.textContent = name; views[1]!.textContent = about().whole; for (const b of views) b.ariaPressed = String((b.value === 'near') === near);
   }
   function shut(): void {
     if (!on) return;
-    on = false; page.hidden = true; document.body.classList.remove('photo'); world()?.pose(undefined); world()?.within(undefined);
+    on = false; page.hidden = true; document.body.classList.remove('photo'); world()?.pose(undefined); world()?.within(undefined); done();
     document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus();
   }
   $('photo-close').onclick = shut;

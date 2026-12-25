@@ -10,9 +10,9 @@ import { BACKS, PHOTOS } from './portraits';
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The letter box: a pile of envelopes, and one letter opened out. */
-export function setupLetters(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
+export function setupLetters(current: () => Save, commit: (next: Partial<Save>) => void): { paint(): void; open(id?: string): void } {
   const box = $('letters'), body = $('letters-body');
-  let open: string | undefined, was = '';
+  let open: string | undefined, was = '', first: string | undefined;
   const face = (l: Letter): string => `<img src="${PHOTOS[l.who]}" alt="" width="552" height="624" style="background:${BACKS[l.who]}">`;
 
   function pile(all: readonly Letter[], save: Save): string {
@@ -27,15 +27,18 @@ export function setupLetters(current: () => Save, commit: (next: Partial<Save>) 
     const save = current(), all = letters(save, Date.now()), one = all.find((l) => l.id === open), html = one ? sheet(one, save) : pile(all, save);
     if (html !== was) { was = html; body.innerHTML = html; }
   }
+  function show(id: string | undefined): void {
+    open = id;
+    if (id && !current().things[`read:${id}`]) commit({ things: put(current().things, `read:${id}`, 1, Date.now()) });
+    paint(); body.scrollTop = 0;
+  }
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), id = b?.dataset.letter;
     if (!b) return;
-    const last = open; open = id;
-    if (id && !current().things[`read:${id}`]) commit({ things: put(current().things, `read:${id}`, 1, Date.now()) });
-    paint(); body.scrollTop = 0;
+    const last = open; show(id);
     (id ? body.querySelector<HTMLElement>('h3') : body.querySelector<HTMLElement>(`[data-letter="${last}"]`))?.focus();
   };
-  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { open = undefined; was = ''; paint(); } });
-  return paint;
+  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; show(first); first = undefined; } });
+  return { paint, open(id) { first = id; box.showPopover(); } };
 }
 export const newMail = (save: Save): number => unread(save, Date.now());

@@ -1,12 +1,11 @@
 import { lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
-import { themesOf, TOWN_NAME, townName, type Decor } from '../decor';
+import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
-import { DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
+import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
 import { KINDS } from '../island';
 import { nameOfPal, neighbours } from '../pal';
 import type { Save } from '../save';
 import type { ThemeId } from '../theme';
-import { put } from '../things';
 import { fromTown, LOTS, nameOf, OWN, stageAt } from '../world/layout';
 import type { Target, World } from '../world/world';
 import { $, esc, icon, say } from './dom';
@@ -106,7 +105,7 @@ export function setupBuild({ world, save, decor, commit, again, shop }: Hands): 
     decor().items.forEach((it, i) => { if (!it.size) away.set(it.kind, [...(away.get(it.kind) ?? []), i]); });
     const tile = (data: string, pic: string, name: string, n: number): string => `<li><button type="button" ${data} aria-label="วาง${name}${n ? ` เหลือ ${n}` : ''}">${shot(pic)}<span>${name}</span>${n > 1 ? `<i class="count">${n}</i>` : ''}</button></li>`;
     const goods = all.map(([g, n]) => tile(`data-take="${g}"`, g, good$(g).name, n)), mine = [...away].map(([k, list]) => tile(`data-item="${list[0]}"`, k, KINDS[items[list[0]!]!.kind].name, list.length));
-    const signs = dream ? `<div class="signs" role="group" aria-label="หมวดของ">${(Object.entries(SHELVES) as [Shelf, string][]).filter(([k]) => !['theme', 'seed', 'wear'].includes(k)).map(([k, name]) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${name}</button>`).join('')}</div>` : '';
+    const signs = dream ? `<div class="signs" role="group" aria-label="หมวดของ">${(Object.entries(SHELVES) as [Shelf, string][]).filter(([k]) => !ONCE.includes(k)).map(([k, name]) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${name}</button>`).join('')}</div>` : '';
     const jump = stageAt(save().rounds) > 0 ? `<button type="button" class="text" data-do="${town ? 'home' : 'town'}">${town ? 'หน้าเกาะ' : 'หมู่บ้าน'}${icon('right')}</button>` : '';
     return `<div class="over"><p class="hint">${goods.length + mine.length ? 'แตะของในถาดเพื่อวาง หรือแตะของบนเกาะเพื่อย้าย' : 'กระเป๋าว่างอยู่ แตะต้นไม้ บ้าน หรือของบนเกาะเพื่อย้ายได้เลย'}</p>${jump}</div>${signs}<ul class="tray">${mine.join('')}${goods.join('')}${dream ? '' : `<li><button type="button" class="more" data-do="shop">${icon('plus')}<span>ไปร้านค้า</span></button></li>`}</ul>`;
   }
@@ -229,7 +228,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   $('build-done').onclick = shut;
   sign.onclick = () => { if (dream) { menu.showPopover(); return; } sign.hidden = true; field.hidden = false; field.value = townName(save().things); field.focus(); field.select(); };
   field.maxLength = TOWN_NAME;
-  const named = (keep: boolean): void => { if (field.hidden) return; const name = field.value.trim(); field.hidden = true; sign.hidden = false; if (keep && name !== townName(save().things)) commit({ things: put(save().things, 'town:name', name || null, Date.now()) }); };
+  const named = (keep: boolean): void => { if (field.hidden) return; const name = field.value.trim(); field.hidden = true; sign.hidden = false; if (keep && name !== townName(save().things)) commit({ things: rename(save().things, name, Date.now()) }); };
   field.onblur = () => named(true);
   field.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') field.blur(); if (e.key === 'Escape') { e.stopPropagation(); named(false); sign.focus(); } };
   addEventListener('keydown', (e) => {

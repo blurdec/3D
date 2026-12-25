@@ -26,7 +26,7 @@ export function buildFolk(changed: () => void, still: () => boolean): Folk {
       for (const o of all) o.pal?.dress(outfits[o.who], changed);
       const now = who.slice(0, Math.min(MOST, settled(townAt(rounds))));
       if (now.join() === all.map((o) => o.who).join()) return;
-      for (const o of all) if (o.pal) group.remove(o.pal.group);
+      for (const o of all) o.pal?.leave();
       all = now.map((w, i) => { const route = ROUTES[i]!(); return { who: w, route, at: Math.floor(route.length * (0.25 + i * 0.13)), way: 1, rest: 0, seated: false }; });
       for (const o of all) buildPal(o.who, true).then((pal) => {
         if (!all.includes(o)) return;

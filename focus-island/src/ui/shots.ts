@@ -2,7 +2,10 @@ import { CLOTH_IDS } from '../clothes';
 import { PLANT_IDS } from '../plants';
 import worn from './clothes.webp';
 import sheet from './goods.webp';
+import homes from './homes.webp';
 import grown from './plants.webp';
+import rooms from './rooms.webp';
+import { ROOM_PICTURES, type RoomId } from '../rooms';
 
 /* Pictures of everything that can stand on the island, eight to a row (art/blender/shopshots.py, same order). */
 const SHEET = 'heartseat swing hammock teaset lounger campfire piano starlamp moonlamp garland jars toro glowcaps bloomarch bloomcart topcat birdbath tub hedge picket sunflowers studydesk bookcase globe easel telescope mailbox signpost pinwheels balloons sandcastle rowboat tent frogpool cake donut tilestone tilebrick tilewood planter raintree trumpet pine palm bougain daisy lavender boulder stack theme_spring theme_sakura theme_autumn theme_sea'.split(' ');
@@ -10,16 +13,24 @@ const SHEET = 'heartseat swing hammock teaset lounger campfire piano starlamp mo
 const GROWN = ['seeded', 'sprout', ...PLANT_IDS.flatMap((p) => [0, 1, 2].map((n) => `${p}_${n}`)), ...PLANT_IDS.map((p) => `pot_${p}`)];
 /* Clothes, and what friendship brings, eight to a row (art/blender/clothshots.py). Every animal has a hat of its own. */
 const WEAR = [...CLOTH_IDS.map((id) => `wear_${id}`), 'gift_scarf', 'gift_bag', 'gift_glasses', ...['cat', 'dog', 'rabbit', 'bear', 'fox', 'panda'].map((who) => `gift_hat_${who}`)];
+/* Houses, furniture and sweets, eight to a row (art/blender/shopshots.py, mode homes). */
+const HOMES = 'townhall dresser joiner mailhouse camerahouse bed_wood bed_cloud bed_tent table_round table_warm table_desk rug_round rug_paw rug_flower lamp_floor lamp_moon lamp_mushroom shelf_low shelf_mirror shelf_house wall_picture wall_clock wall_lights corner_plant corner_tank corner_climb shortcake tart carrotcake jelly pumpkinpie cookies mochi macaron parfait'.split(' ');
 /** Packets of seeds go through these colours. */
 const PAPER = ['#fde3a8', '#fbd0da', '#d9d0f5', '#f9c9c9', '#cfe0f8', '#d3ecd6'];
 document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
 document.documentElement.style.setProperty('--grown', `url("${grown}")`);
+document.documentElement.style.setProperty('--homes', `url("${homes}")`);
+document.documentElement.style.setProperty('--rooms', `url("${rooms}")`);
+/** The picture of a room, four to a row (art/blender/roomshots.py). */
+export const roomShot = (id: RoomId): string => { const i = ROOM_PICTURES.indexOf(id); return `<i class="shot room" style="--x:${i % 4};--y:${Math.floor(i / 4)}"></i>`; };
 document.documentElement.style.setProperty('--worn', `url("${worn}")`);
 export function shot(name: string): string {
   const seed = /^seed_(.+)$/.exec(name)?.[1];
   if (seed) return `<i class="shot packet" style="--c:${PAPER[PLANT_IDS.findIndex((p) => p === seed) % PAPER.length]}"><i>${shot(`${seed}_2`)}</i></i>`;
   const cloth = WEAR.indexOf(name);
   if (cloth >= 0) return `<i class="shot worn" style="--x:${cloth % 8};--y:${Math.floor(cloth / 8)}"></i>`;
+  const home = HOMES.indexOf(name);
+  if (home >= 0) return `<i class="shot homely" style="--x:${home % 8};--y:${Math.floor(home / 8)}"></i>`;
   const plant = GROWN.indexOf(name), i = plant < 0 ? SHEET.indexOf(name) : plant, row = plant < 0 ? 8 : 9;
   return `<i class="shot${plant < 0 ? '' : ' grown'}" style="--x:${i % row};--y:${Math.floor(i / row)}"></i>`;
 }

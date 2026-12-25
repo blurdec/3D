@@ -15,7 +15,7 @@ const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มี�
 const pick = (id: string, label: string, names: readonly string[], on: number | undefined): string => `<select id="${id}" aria-label="${label}"><option value="">${label}</option>${names.map((n, i) => `<option value="${i + 1}"${on === i + 1 ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
 
 /** The companion: the chip in the corner, and its window to name, dress and change it. */
-export function setupPal(current: () => Save, commit: (next: Partial<Save>) => void, dress: (who: Species) => void): () => void {
+export function setupPal(current: () => Save, commit: (next: Partial<Save>) => void, dress: (who: Species) => void, visit: () => void): () => void {
   const box = $('pal'), body = $('pal-body'), chip = $('friend'), img = $<HTMLImageElement>('friend-face');
   let was = '';
   const who_ = (): Species => companion(current().pals);
@@ -26,7 +26,7 @@ export function setupPal(current: () => Save, commit: (next: Partial<Save>) => v
     return `<div class="pal">${face(who)}<input id="pal-name" maxlength="${PAL_NAME}" autocomplete="off" enterkeyhint="done" aria-label="ชื่อของ${SPECIES[who]}" placeholder="${NAMES[who]}" value="${esc(nameOfPal(pals))}"><p>${NATURE[temper]}</p></div>
 <div class="bond"><div><b>${b.name}</b><span>${b.minutes ? `โฟกัสด้วยกัน ${long(b.minutes)}` : 'ยังไม่เคยโฟกัสด้วยกัน'}</span></div><div class="meter"><i style="width:${(b.share * 100).toFixed(1)}%"></i></div>${next ? `<p>อีก ${long(b.togo!)} เป็น${next.name}${next.gift ? ` และได้${WEARS[next.gift]}` : ''}</p>` : '<p>สนิทกันที่สุดแล้ว</p>'}</div>
 <h3 class="part">แต่งตัว</h3><button type="button" class="btn wide dressed" data-go="closet">${on.length ? `ใส่${on.map((w) => nameOfWear(w.id)).join(' กับ ')}อยู่` : 'ยังไม่ได้ใส่อะไร'}<b>เปิดตู้เสื้อผ้า</b></button>
-<h3 class="part">นิสัย</h3><div class="wears">${(Object.keys(TEMPERS) as Temper[]).map((t) => `<button type="button" data-temper="${t}" aria-pressed="${t === temper}">${TEMPERS[t]}</button>`).join('')}</div>
+${rounds >= 5 ? '<button type="button" class="btn wide" data-go="home">ไปที่บ้าน</button>\n' : ''}<h3 class="part">นิสัย</h3><div class="wears">${(Object.keys(TEMPERS) as Temper[]).map((t) => `<button type="button" data-temper="${t}" aria-pressed="${t === temper}">${TEMPERS[t]}</button>`).join('')}</div>
 <h3 class="part">วันเกิด</h3><div class="born">${pick('born-day', 'วันที่', Array.from({ length: 31 }, (_, i) => String(i + 1)), bd)}${pick('born-month', 'เดือน', MONTHS, bm)}</div>
 <h3 class="part">เปลี่ยนคู่หู</h3><div class="folk">${FOLK.map((k) => `<button type="button" data-who="${k}" aria-pressed="${k === who}">${face(k)}<b>${esc(nameOfPal(pals, k))}</b><small>${home(k)}</small></button>`).join('')}</div>
 <p class="hint">เปลี่ยนได้ทุกเมื่อ ความผูกพันของแต่ละตัวไม่หาย</p>`;
@@ -65,7 +65,7 @@ export function setupPal(current: () => Save, commit: (next: Partial<Save>) => v
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), { pals, log } = current();
     if (b?.dataset.who) { commit({ pals: choose(pals, b.dataset.who as Species, Date.now(), log.at(-1)?.at ?? 0) }); body.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (b?.dataset.temper) commit({ things: put(current().things, `pal:${companion(pals)}:temper`, b.dataset.temper, Date.now()) });
-    else if (b?.dataset.go) { box.hidePopover(); dress(companion(pals)); }
+    else if (b?.dataset.go) { box.hidePopover(); if (b.dataset.go === 'home') visit(); else dress(companion(pals)); }
   });
   box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; paint(); } });
   return paint;

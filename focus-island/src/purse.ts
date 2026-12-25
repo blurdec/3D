@@ -1,6 +1,6 @@
 /* The shells of this save: what came in, what went out, and what is left. */
 import { BUY, income, priceOf, receipts, sum, WON, type Line } from './economy';
-import { packOf, type GoodId } from './goods';
+import { good$, isGood, packOf, type GoodId } from './goods';
 import { isPlant, type PlantId } from './plants';
 import type { Save } from './save';
 import { dayKey } from './stats';
@@ -32,10 +32,13 @@ export function buy(save: Pick<Save, 'log' | 'things'>, g: GoodId, now: number, 
 export interface Crop { n: number; u: number; at: number }
 export const readCrop = (v: unknown): Crop | undefined => { const c = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, whole = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0; return whole(c.n) && whole(c.u) && c.n > 0 && typeof c.at === 'number' ? { n: c.n, u: Math.min(c.u, c.n), at: c.at } : undefined; };
 export const cropsOf = (all: Things): Map<PlantId, Crop> => new Map(under(all, 'crop:').flatMap(([p, v]) => { const c = readCrop(v); return isPlant(p) && c ? [[p, c] as const] : []; }));
+/** What came out of the oven (bakery.ts), counted like the harvest. */
+export const bakedOf = (all: Things): Map<GoodId, Crop> => new Map(under(all, 'bake:').flatMap(([g, v]) => { const c = readCrop(v); return isGood(g) && good$(g).shelf === 'sweet' && c ? [[g, c] as const] : []; }));
 /** How many of each thing someone owns, before any are put somewhere. The first planter is a gift. */
 export function owned(all: Things): Map<GoodId, number> {
   const out = new Map<GoodId, number>([['planter', 1]]);
   for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
   for (const [p, { n, u }] of cropsOf(all)) if (n > u) out.set(`pot_${p}`, n - u);
+  for (const [g, { n, u }] of bakedOf(all)) if (n > u) out.set(g, n - u);
   return out;
 }

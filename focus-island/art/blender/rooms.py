@@ -472,7 +472,7 @@ def lighthouse():
     for place, long in ((back(k), W), (left(k), D)):
         with place:
             k.box(0, .05, 0, long + .12, .12, .8, WHITE, .03, split=8).box(0, .04, .8, long + .16, .24, .07, BERRY, .025, split=8).box(0, .05, H - .16, long + .12, .14, .16, BERRY, .03, split=8)
-            k.box(0, .06, .84, long, .02, H - 1, '#bfe3f4', .004, split=6, gloss=.8)
+            k.box(0, .06, .84, long, .02, H - 1, '#bfe3f4', .004, split=6, gloss=.8, glow=.46)
             k.box(0, .045, .84, long, .012, .52, '#86c6e2', .003, split=6, gloss=.6)
             n = round(long / .7)
             for i in range(n + 1):
@@ -487,7 +487,7 @@ def lighthouse():
     k.turned(-.75, .35, 0, [(.62, 0), (.6, .07), (.46, .09), (.42, .44), (.5, .48), (.52, .55), (0, .56)], '#e98c94', 34).turned(-.75, .35, .13, [(.445, 0), (.47, .03), (.435, .07)], BUTTER, 34)
     for i in range(7):  # rings of glass
         z, r = .66 + .13 * i, .36 * math.sin(PI * (i + 1.6) / 9.2) + .06
-        k.turned(-.75, .35, z - .05, [(r * .9, 0), (r + .03, .05), (r * .9, .1)], mix(rgb('#fff6cf'), rgb('#cfeaf6'), abs(i - 3) / 3.4), 30, gloss=.8, glow=.5)
+        k.turned(-.75, .35, z - .05, [(r * .9, 0), (r + .03, .05), (r * .9, .1)], mix(rgb('#fff6cf'), rgb('#cfeaf6'), abs(i - 3) / 3.4), 30, gloss=.7, glow=.5)
     k.ball(-.75, .35, 1.07, (.2, .2, .36), '#ffe88f', 16, glow=1.).turned(-.75, .35, 1.55, [(.36, 0), (.33, .05), (.12, .2), (.03, .24)], '#e98c94', 28).ball(-.75, .35, 1.83, .05, BUTTER, 10, gloss=.5)
     for i in range(6):
         a = i * TAU / 6 + .2

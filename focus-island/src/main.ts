@@ -28,6 +28,8 @@ import { newMail, setupLetters } from './ui/letters';
 import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
 import { setupGarden } from './ui/garden';
+import { setupInside, type Rooms } from './ui/inside';
+import { room$, spotOf } from './rooms';
 import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
@@ -112,10 +114,10 @@ function paint(): void {
   paintSubjects();
   paintPal();
   paintMe();
-  paintBag(); paintLetters(); paintPrefs();
+  paintBag(); post.paint(); paintPrefs();
   groups.report();
   world?.update(save, company(), decor());
-  builder?.paint(); shop?.paint(); garden?.paint(); closet.paint();
+  builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
   paintClock(timer, Date.now(), lengthOf(timer.phase));
   if (document.activeElement !== task) task.value = save.task;
   paintSounds();
@@ -133,12 +135,14 @@ function tick(): void {
   }
   paintClock(save.timer, now, lengthOf(save.timer.phase));
   garden?.paint();
-  if (builder?.on) builder.clock(save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!);
+  const time = save.timer.status === 'idle' ? '' : document.title.split(' · ')[0]!;
+  if (builder?.on) builder.clock(time);
+  if (rooms?.at) rooms.clock(time);
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
 const decorate = decorator();
-let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
+let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
   const d = decorate(save, builder?.dream);
   if (!trying) return (tried = undefined, d);
@@ -210,21 +214,23 @@ const paintSounds = setupSounds(() => save.settings, (next) => {
 });
 function playSounds(): void {
   const { timer, settings } = save;
-  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open'), away: document.hidden, part: partOf(hour()) }));
+  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, part: partOf(hour()) }));
 }
 $('sounds').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save);
 const closet = setupCloset(() => save, commit);
-const paintPal = setupPal(() => save, commit, closet.open);
-const paintLetters = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
-const photo = setupPhoto(() => world, () => ({ who: companion(save.pals), name: nameOfPal(save.pals), town: townName(save.things) || 'Focus Island', near: save.near }), (near) => see(near));
-shop = setupShop(() => save, commit, (g, c) => builder!.open(g, c), (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); see(false); }, (t) => {
+const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
+const post = setupLetters(() => save, commit), paintPrefs = setupPrefs(() => save, commit);
+const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); });
+let indoors = true;
+const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
+shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false); }, (t) => {
   if (!(t in THEMES)) return;
-  trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
+  rooms!.out(); trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
   toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
-}, (p) => garden!.open(undefined, p), () => closet.open());
+}, (p) => garden!.open(undefined, p), () => closet.open(), (g) => { void rooms!.go({ room: 'home' }, { spot: spotOf(g)! }); });
 builder = setupBuild({ world: () => world, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
 function live(): Live | undefined {
@@ -233,15 +239,20 @@ function live(): Live | undefined {
 }
 const YUM: readonly string[] = ['อร่อยจัง', 'หวานมากเลย', 'ขออีกได้ไหม'];
 garden = setupGarden({
-  save: () => save, commit, decor, live, shop: (at) => shop!.open(at), place: (g) => builder!.open(g), start: () => $('go').click(),
-  feed: (p: PlantId) => { see(true); world?.treat(`${plant$(p).name}${YUM[Math.floor(Math.random() * YUM.length)]!}`); },
+  save: () => save, commit, decor, live, shop: (at) => shop!.open(at), place: (g) => { rooms!.out(); builder!.open(g); }, start: () => $('go').click(),
+  feed: (p: PlantId) => { if (rooms?.at) world?.settle(true); else see(true); world?.treat(`${plant$(p).name}${YUM[Math.floor(Math.random() * YUM.length)]!}`); },
+});
+rooms = setupInside({
+  world: () => world, save: () => save, company, commit, settings: (next) => commit({ settings: { ...save.settings, ...next } }), hear: () => { paintLook(); playSounds(); },
+  shop: (at) => shop!.open(at), closet: () => closet.open(), garden: (p) => garden!.open(undefined, p), letter: (id) => post.open(id), photo,
+  arrange: () => { rooms!.out(); builder!.open(); }, place: (g) => { rooms!.out(); builder!.open(g); }, over: () => { rooms!.out(); see(false); },
 });
 const full = (): void => { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast('เปิดเต็มจอไม่ได้ในเบราว์เซอร์นี้')); };
 const paintBag = setupBag([
   { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
   { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
   { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
-  { picture: shovelIcon, name: 'แต่งเกาะ', go: () => builder!.open(), here: () => !!world },
+  { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
   { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) },
   { picture: cameraIcon, name: 'ถ่ายรูป', go: photo, here: () => !!world },
   { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
@@ -324,12 +335,12 @@ let said = -1;
 /** What the companion says after being stroked. */
 const purr = (): string => { const all = PURRS[temperOf(save.things, companion(save.pals))]; return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(save.pals) : p.at ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save.rounds, (p) => { if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals));
+const paintPlaces = setupPlaces(() => save, (p) => { rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
 
 /** Two views are kept: close to the companion, or the whole island. */
 function see(near: boolean): void { commit({ near }); world?.settle(near); }
-$('look').onclick = () => see(!save.near);
-function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', save.near ? '#i-island' : '#i-paw'); }
+$('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near); };
+function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
@@ -342,11 +353,15 @@ import('./world/world').then(async ({ createWorld }) => {
     tend: (id) => { setTimeout(() => garden!.tend(id)); },
     beds: () => (builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
     mood: () => (save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'),
+    // The camera is on its way to the building. Whoever does something else meanwhile stays outside.
+    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo')) void rooms!.go(door); }, 620); },
+    spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
   }, opening, company(), decorate(opening), save.near);
   world.update(save, company(), decor());
   paintLook();
+  await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
 }).catch((e: unknown) => {
   console.error(e);
