@@ -23,7 +23,7 @@ if (shown === 'shut') { $('card').hidden = true; $('shut').hidden = false; } els
   say($('title'), `${townOf(shown.town, shown.name)} บัตรของ ${shown.name}`);
 
   // Only a card whose owner shows their code can be asked.
-  if (shown.code) { const a = $<HTMLAnchorElement>('befriend'); a.href = `/?friend=${shown.code}`; a.hidden = false; }
+  if (shown.code) { const a = $<HTMLAnchorElement>('befriend'); a.href = `/play?friend=${shown.code}`; a.hidden = false; }
 
   const SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), MONTH = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
   const page = $('page'), tabs = [...$('tabs').querySelectorAll('button')];

@@ -1,4 +1,4 @@
-/* Accounts, saving and public cards. Everything else on the site is a plain file. */
+/* Accounts, saving, public cards, and the pages for everyone (web.ts). The game itself is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
@@ -14,6 +14,7 @@ import { pages } from './pages';
 import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 import { shownOf } from './shown';
+import { web } from './web';
 
 const COOKIE = '__Host-session', STAY = 90 * DAY, HOUR = DAY / 24;
 /** Rounds taken and given in one call. A longer history goes in several. */
@@ -219,7 +220,8 @@ export default {
     try {
       if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
-      // Only files that do not exist get here. _headers lets browsers keep everything under /assets for a year, and a
+      const page = await web(request, env); if (page) return page;
+      // What is left are files, most of which do not exist. _headers lets browsers keep everything under /assets for a year, and a
       // file that is missing for a moment, while a new version spreads, must not be remembered as missing.
       const r = await env.ASSETS.fetch(request);
       return r.status === 404 ? new Response(r.body, { status: 404, headers: { 'Cache-Control': 'no-store' } }) : r;

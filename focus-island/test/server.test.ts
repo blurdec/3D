@@ -115,9 +115,9 @@ test('a session from before devices were listed says so, and fills in when it is
 
 test('pages say what they may load, and nobody may frame them', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); return { status: r.status, head: r.headers, text: await r.text() }; };
-  for (const path of ['/', '/card', '/office', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en', '/c/nobody']) {
+  for (const path of ['/', '/en', '/play', '/card', '/office', '/pomodoro', '/en/ambient-sounds', '/blog', '/privacy', '/en/privacy', '/terms', '/en/terms', '/rules', '/en/rules', '/c/nobody', '/nothing']) {
     const { status, head, text } = await get(path), policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(text)?.[1] ?? '';
-    expect([path, status]).toEqual([path, path === '/c/nobody' ? 404 : 200]);
+    expect([path, status]).toEqual([path, path === '/c/nobody' || path === '/nothing' ? 404 : 200]);
     expect([path, head.get('Content-Security-Policy')]).toEqual([path, "frame-ancestors 'none'"]);
     expect([path, head.get('X-Content-Type-Options')]).toEqual([path, 'nosniff']);
     const scripts = /script-src ([^;]*)/.exec(policy)?.[1] ?? "'unsafe-inline'";
@@ -126,7 +126,8 @@ test('pages say what they may load, and nobody may frame them', async () => {
     for (const [, code] of text.matchAll(/<script>([\s\S]*?)<\/script>/g)) expect(scripts).toContain(Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))).toString('base64'));
     expect(text.indexOf('http-equiv')).toBeLessThan(text.includes('<script') ? text.indexOf('<script') : Infinity);
     expect(text.indexOf('charset')).toBeLessThan(200);
-    expect([path, scripts.includes('google')]).toEqual([path, path === '/']);
+    expect([path, scripts.includes('google')]).toEqual([path, path === '/play']);
+    expect([path, /no-transform|no-store/.test(head.get('Cache-Control') ?? '')]).toEqual([path, true]);
   }
 });
 
@@ -135,7 +136,7 @@ test('a missing file is never remembered as missing', async () => {
   expect(await get('/assets/gone-abc123.js')).toEqual([404, 'no-store']);
   expect((await get('/'))[0]).toBe(200);
   expect((await get('/privacy'))[0]).toBe(200);
-  expect((await get('/privacy-en'))[0]).toBe(200);
+  expect((await get('/en/privacy'))[0]).toBe(200);
   expect((await fetch(new URL('/privacy.html', base), { redirect: 'manual' })).headers.get('Location')).toBe('/privacy');
 });
 
@@ -728,6 +729,41 @@ describe('the help the office writes', () => {
     for (const [kind, p] of [['road', update], ['news', stop], ['road', { ...stop, stage: 'soon' }], ['news', { ...update, day: '2026-02-30' }]] as const) expect([kind, (await put(1, p, { kind })).status]).toEqual([kind, 400]);
   });
   test('is not for those who only look after the community', async () => { expect((await (await staff('mod', '97'))(0, page)).status).toBe(403); });
+});
+
+describe('the public pages', () => {
+  const get = async (path: string, more: RequestInit = {}) => { const r = await fetch(new URL(path, base), { redirect: 'manual', ...more }); return { status: r.status, to: r.headers.get('Location'), head: r.headers, text: await r.text() }; };
+  const desk = async (role = 'editor') => { const a = await signIn({ sub: '970', given_name: 'คนดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`); return (kind: string, page: Body | null, id: string, rev = 0) => call('PUT', '/office/page', { kind, id, rev, page }, a.cookie); };
+  test('are all there for whoever follows the map of the site', async () => {
+    const map = await get('/sitemap.xml'), all = [...map.text.matchAll(/<loc>https:\/\/island\.blurdec\.homes(\/[^<]*)<\/loc><lastmod>(\d{4}-\d\d-\d\d)<\/lastmod>/g)].map((m) => m[1]!); expect(map.head.get('Content-Type')).toContain('xml');
+    expect(all.length).toBeGreaterThan(60); expect(new Set(all).size).toBe(all.length); expect(all.some((p) => /^\/(en\/)?(play|office|api|c|card|shell)(\/|$)/.test(p))).toBe(false);
+    await Promise.all(all.map(async (path) => { const { status, head, text } = await get(path); expect([path, status, head.get('X-Robots-Tag'), text.includes(`<link rel="canonical" href="https://island.blurdec.homes${path}">`), /<html lang="(..)">/.exec(text)?.[1]]).toEqual([path, 200, null, true, /^\/en(\/|$)/.test(path) ? 'en' : 'th']); }));
+    const robots = await get('/robots.txt'); expect(robots.text).toContain('Sitemap: https://island.blurdec.homes/sitemap.xml'); expect(robots.text).not.toContain('/office');
+  });
+  test('lead from every old address to one new one', async () => {
+    for (const [from, status, to] of [['/privacy-en', 301, '/en/privacy'], ['/terms-en', 301, '/en/terms'], ['/rules-en', 301, '/en/rules'], ['/index.html', 301, '/'], ['/features/', 301, '/features'], ['/Features', 301, '/features'], ['/faq.html', 301, '/faq'], ['/?friend=ABC&x=1', 302, '/play?friend=ABC&x=1'], ['/?join=ABC', 302, '/play?join=ABC'], ['/?debug=1', 302, '/play?debug=1'], ['/account', 302, '/play?open=me'], ['/settings', 302, '/play?open=prefs'], ['/friends', 302, '/play?open=friends'], ['/inventory', 302, '/play?open=bag'], ['/admin', 302, '/office']] as const) { const r = await get(from); expect([from, r.status, r.to]).toEqual([from, status, to]); }
+    // Not to another site.
+    for (const path of ['//evil.example/', '/\\\\evil.example', '/%2F%2Fevil.example/']) { const r = await get(`http://${new URL(base).host}${path}`); expect([path, !r.to || (r.to.startsWith('/') && !r.to.startsWith('//'))]).toEqual([path, true]); }
+  });
+  test('say so when there is nothing, in the language of the address, and are not kept', async () => {
+    for (const [path, words] of [['/nothing', 'หน้านี้ไม่ได้อยู่บนเกาะ'], ['/en/nothing', 'This page is not on the island'], ['/blog/nothing', 'หน้านี้ไม่ได้อยู่บนเกาะ'], ['/shell', 'หน้านี้ไม่ได้อยู่บนเกาะ']] as const) { const r = await get(path); expect([path, r.status, r.head.get('Cache-Control'), r.text.includes(words), r.text.includes('content="noindex"')]).toEqual([path, 404, 'no-store', true, true]); }
+    expect((await get('/features', { method: 'POST', headers: { Origin: base } })).status).toBeGreaterThanOrEqual(400);
+  });
+  test('keep the game, the office and shared cards away from search engines', async () => { for (const path of ['/play', '/office', '/card', '/c/nobody']) expect([path, (await get(path)).head.get('X-Robots-Tag')?.includes('noindex')]).toEqual([path, true]); });
+  test('take what the office writes at once: articles, words for search engines, and new addresses', async () => {
+    const put = await desk(), post = { id: 'from-office', tag: 'news', day: '2026-12-26', upd: '2026-12-26', cover: 'view-moon', th: { title: 'ข่าวจากเกาะ', desc: 'เล่าให้ฟัง', body: 'สวัสดี' } };
+    expect((await get('/blog/from-office')).status).toBe(404); expect((await put('blog', post, 'from-office')).status).toBe(200);
+    expect((await get('/blog/from-office')).text).toContain('<h1>ข่าวจากเกาะ</h1>'); expect((await get('/blog')).text).toContain('/blog/from-office'); expect((await get('/en/blog/from-office')).to).toBe('/blog/from-office');
+    let map = (await get('/sitemap.xml')).text; expect(map).toContain('homes/blog/from-office<'); expect(map).not.toContain('/en/blog/from-office');
+    expect((await put('blog', { ...post, off: true }, 'from-office', 1)).status).toBe(200); expect((await get('/blog/from-office')).status).toBe(404);
+    // One of the site's own, hidden.
+    expect((await put('blog', { ...post, id: 'daily-goal', off: true }, 'daily-goal')).status).toBe(200); expect((await get('/blog/daily-goal')).status).toBe(404); expect((await get('/study-timer')).text).not.toContain('href="/blog/daily-goal"><b>');
+    expect((await put('seo', { id: 'features', path: '/features', title: 'ชื่อใหม่ <x>', hide: true }, 'features')).status).toBe(200); const f = await get('/features'); expect(f.text).toContain('<title>ชื่อใหม่ &lt;x&gt;</title>'); expect(f.head.get('X-Robots-Tag')).toBe('noindex'); map = (await get('/sitemap.xml')).text; expect(map).not.toContain('homes/features<'); expect(map).toContain('homes/en/features<');
+    expect((await put('move', { id: 'old-page', from: '/old-page', to: '/faq' }, 'old-page')).status).toBe(200); expect(await get('/old-page')).toMatchObject({ status: 301, to: '/faq' });
+    // None of this is for the game to ask for.
+    for (const kind of ['blog', 'seo', 'move']) expect((await call('GET', `/pages/${kind}`)).status).toBe(404);
+    expect((await (await desk('mod'))('move', null, 'old-page', 1)).status).toBe(403);
+  });
 });
 
 describe('the letter box', () => {

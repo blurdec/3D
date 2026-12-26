@@ -6,8 +6,8 @@ export default defineConfig({
     name: 'focus-island',
     entrypoint,
     compatibilityDate: '2026-12-17',
-    // Everything else is a file and never wakes the Worker.
-    assets: { runWorkerFirst: ['/api/*', '/c/*'] },
+    // Files are served without waking the Worker. It writes the public pages, for which there are no files, and keeps the empty shell they are written into to itself.
+    assets: { runWorkerFirst: ['/shell', '/shell.html'] },
     observability: { enabled: true },
     // The old address, focus-island.blurdec.workers.dev, stays open and sends people here (src/move.ts).
     domains: ['island.blurdec.homes'],

@@ -1,6 +1,6 @@
 export const $ = <T extends Element = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
-  if (!el) throw new Error(`#${id} is missing from index.html`);
+  if (!el) throw new Error(`#${id} is missing from play.html`);
   return el as unknown as T;
 };
 /** Set text only when it differs, so nothing is laid out again for no reason. */

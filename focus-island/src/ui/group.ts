@@ -110,7 +110,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
     was = ''; paint();
   }
   async function pass(c: Circle): Promise<void> {
-    const url = `${location.origin}/?join=${c.code}`, text = `มาอ่านด้วยกันในกลุ่ม ${c.name}`;
+    const url = `${location.origin}/play?join=${c.code}`, text = `มาอ่านด้วยกันในกลุ่ม ${c.name}`;
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Focus Island', text, url }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); tell('คัดลอกลิงก์เชิญแล้ว ส่งให้เพื่อนได้เลย'); } catch { prompt('คัดลอกลิงก์นี้ส่งให้เพื่อน', url); }
   }

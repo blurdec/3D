@@ -129,7 +129,7 @@ import { setupTour } from './ui/tour';
 import { setupDoor } from './ui/door';
 import { setupHelp } from './ui/help';
 import { stepOf, wantsDoor, wantsTour } from './tour';
-import type { Door } from './help';
+import { DOORS, type Door } from './help';
 import { stuffed } from './stuffed';
 import { level, setLevel } from './gear';
 import { setupRoundup } from './ui/roundup';
@@ -549,7 +549,7 @@ const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { 
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
-const help = setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
+const into = (door: Door): void => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, help = setupHelp({ go: into, ask: () => tellUs.open() });
 let reading = 0;
 /** On the button for friends: what waits for an answer, or else how many are reading now. */
 function paintTool(): void {
@@ -684,7 +684,7 @@ function wake(): void {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
-const newcomer = debug ? new URLSearchParams(location.search).has('tour') : wantsTour(save) && !/[?&](join|friend)=/.test(location.search);
+const newcomer = debug ? new URLSearchParams(location.search).has('tour') : wantsTour(save) && !/[?&](join|friend|open)=/.test(location.search);
 paint();
 wake();
 if (!debug) setAside(Date.now());
@@ -694,6 +694,10 @@ void refresh(paint);
 const leaving = setupMoving(() => save, set);
 // Not before it is known that the island did not just move here with everything on it.
 void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':popover-open')) return; if (door && wantsDoor(save, !!account?.user)) door.open(); else tour.start(stepOf(save.things) ?? 0); });
+
+// /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
+const wanted = new URLSearchParams(location.search).get('open');
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag') $('bag').showPopover(); else if (Object.hasOwn(DOORS, wanted)) into(wanted as Door); }
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {

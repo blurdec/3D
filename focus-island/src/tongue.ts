@@ -4,7 +4,7 @@ const EN = (globalThis as { EN?: Readonly<Record<string, string>> }).EN, KEY = '
 export const english = !!EN;
 export type Tongue = 'th' | 'en';
 /** The name of the language in itself, whatever the page speaks. */
-export const THAI = 'ไทย', PRIVACY = english ? '/privacy-en' : '/privacy', TERMS = english ? '/terms-en' : '/terms', RULES = english ? '/rules-en' : '/rules';
+export const THAI = 'ไทย', PRIVACY = english ? '/en/privacy' : '/privacy', TERMS = english ? '/en/terms' : '/terms', RULES = english ? '/en/rules' : '/rules';
 
 /** The text in the language of the page. {0} is the first value, and {0|day|days} picks by whether it is one. What
  * comes after ## is never shown: it tells two uses of one Thai word apart, where English needs two words. */

@@ -1,0 +1,46 @@
+/* The little life on the public pages. Everything can be read and followed without it. */
+const $ = <T extends Element = HTMLElement>(q: string, from: ParentNode = document): T | null => from.querySelector<T>(q);
+const all = <T extends Element = HTMLElement>(q: string, from: ParentNode = document): T[] => [...from.querySelectorAll<T>(q)];
+
+// Choosing a language here chooses it for the game too.
+for (const a of all<HTMLAnchorElement>('.tongue')) a.addEventListener('click', () => { try { localStorage.setItem('focus-island-lang', a.hreflang); } catch { /* it is only kept for next time */ } });
+
+// The menu closes when someone taps beside it.
+const menu = $<HTMLDetailsElement>('.menu');
+if (menu) {
+  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; $('summary', menu)?.focus(); } });
+}
+
+// The six animals hop and say who they are.
+const crew = $('[data-crew]');
+if (crew) {
+  const bubble = Object.assign(document.createElement('p'), { className: 'bubble', hidden: true }); bubble.setAttribute('role', 'status'); crew.append(bubble);
+  let gone = 0;
+  crew.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-say]'); if (!b) return;
+    b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
+    bubble.textContent = b.dataset.say!; bubble.hidden = false;
+    // It stays inside the screen, above whoever speaks.
+    const half = bubble.offsetWidth / 2, at = b.offsetLeft + b.offsetWidth / 2; bubble.style.left = `${Math.min(crew.offsetWidth - half - 8, Math.max(half + 8, at))}px`; bubble.style.bottom = `${crew.offsetHeight - b.offsetTop - b.offsetHeight * 0.12}px`;
+    clearTimeout(gone); gone = window.setTimeout(() => { bubble.hidden = true; }, 3200);
+  });
+}
+
+// The island grows along with the slider.
+const grow = $('[data-grow]');
+if (grow) {
+  const pull = $<HTMLInputElement>('input[type=range]', grow)!, pictures = all<HTMLImageElement>('figure img', grow), steps = JSON.parse(pull.dataset.steps!) as [string, string][];
+  const show = (): void => {
+    const n = Number(pull.value), [at, what] = steps[n]!;
+    pictures.forEach((p, i) => { if (Math.abs(i - n) < 2) p.loading = 'eager'; p.classList.toggle('on', i === n); });
+    $('[data-at]', grow)!.textContent = at; $('[data-what]', grow)!.textContent = what; pull.setAttribute('aria-valuetext', `${at}: ${what}`); pull.style.setProperty('--at', `${(n / (steps.length - 1)) * 100}%`);
+  };
+  pull.addEventListener('input', show); show();
+}
+
+// The way to install that fits this device comes first.
+const ways = $('.ways');
+if (ways) { const ua = navigator.userAgent, id = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'computer', mine = document.getElementById(id); if (mine) { mine.classList.add('mine'); ways.prepend(mine); } }
+
+if ($('[data-tool]')) void import('./tools').then((t) => t.wake());

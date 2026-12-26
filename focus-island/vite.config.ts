@@ -18,7 +18,7 @@ const worker = (): Plugin => ({
 const policy = (): Plugin => ({
   name: 'page-policy', apply: 'build', enforce: 'post',
   transformIndexHtml: { order: 'post', handler(html, { path }) {
-    const island = path === '/index.html', own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
+    const island = path === '/play.html', own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
     const rules = {
       'default-src': ["'self'"], 'script-src': ["'self'", "'wasm-unsafe-eval'", ...own, ...(island ? ['https://accounts.google.com/gsi/client'] : [])],
       'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
@@ -42,6 +42,6 @@ export default defineConfig({
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },
-  // The app, the public page of a shared card, which has no 3D in it, the pages about privacy, terms and rules in both languages, and the office.
-  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html', terms: 'terms.html', 'terms-en': 'terms-en.html', rules: 'rules.html', 'rules-en': 'rules-en.html', office: 'office.html' } } } } },
+  // The app, the shell every public page is written into (web/, worker/web.ts), the page of a shared card, and the office. Only the app has 3D in it.
+  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { play: 'play.html', shell: 'shell.html', card: 'card.html', office: 'office.html' } } } } },
 });

@@ -8,25 +8,21 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 # Nobody may show the site inside theirs. What a page itself may load is written into the page (vite.config.ts).
   Content-Security-Policy: frame-ancestors 'none'
-# Without no-transform, Cloudflare puts a visitor counter into the pages, and the privacy page says there is none.
-/
+# Without no-transform, Cloudflare puts a visitor counter into the pages, and the privacy page says there is none. The Worker says the same for the pages it writes (worker/web.ts).
+/play
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+  X-Robots-Tag: noindex
 /card
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+  X-Robots-Tag: noindex
 /office
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-/privacy
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/privacy-en
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/terms
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/terms-en
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/rules
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
-/rules-en
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
+  X-Robots-Tag: noindex, nofollow
+# Pictures of the public pages. A new picture gets a new name.
+/i/*
+  Cache-Control: public, max-age=2592000
+/og/*
+  Cache-Control: public, max-age=604800
 # The old address asks for this one to see that the new address answers.
 /icon.svg
   Access-Control-Allow-Origin: *

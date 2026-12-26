@@ -4,7 +4,7 @@
   "description": "ตัวจับเวลาโฟกัสที่มีเกาะเล็กๆ โตไปกับคุณ",
   "lang": "th",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/play",
   "scope": "/",
   "display": "standalone",
   "background_color": "#a9d4e4",
