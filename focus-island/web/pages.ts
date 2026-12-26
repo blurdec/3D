@@ -3,7 +3,7 @@ import { TOPICS, wordsIn, type Topic } from '../src/help';
 import { along } from '../src/road';
 import { mixer, planner, SOUNDS, soundName, timer, type SoundId } from './gadgets';
 import { cards, HOME_PAGE, tools } from './home';
-import { animal, ask, asked, esc, longDay, PALS, phone, prose, tool, view, type Both, type Ctx, type Page } from './parts';
+import { animal, ask, asked, esc, longDay, PALS, phone, prose, tool, view, type Both, type Ctx, type Live, type Page } from './parts';
 import privacyEn from './legal/privacy.en.html?raw';
 import privacyTh from './legal/privacy.th.html?raw';
 import rulesEn from './legal/rules.en.html?raw';
@@ -27,6 +27,9 @@ const free = (p: Omit<Page, 'kind' | 'body' | 'ld'> & { use(c: Ctx): string; wor
   body: (c) => `<section class="use">${p.use(c)}</section><section class="text">${p.words(c)}<h2>${c.t('คำถามที่พบบ่อย', 'Common questions')}</h2>${ask(c, p.asks(c))}</section><section class="free"><h2>${c.t('เครื่องมือฟรีอื่นๆ', 'More free tools')}</h2>${tools(c, p.path)}</section>`,
   ld: (c, url) => [tool(p.name[c.lang], p.head[c.lang].desc, url, c.lang), asked(p.asks(c))],
 });
+
+/** A page with next to nothing on it yet. It can be read, and search engines are not asked to keep it. */
+export const thin = (path: string, live: Live): boolean => path === '/islands' && live.isles.length < 6;
 
 export const PAGES: readonly Page[] = [HOME_PAGE,
 {
@@ -137,6 +140,12 @@ ${say(c, '## เรื่องที่ควรรู้ก่อนย้า�
   head: head('แผนพัฒนา Focus Island: กำลังทำอะไร และอะไรเสร็จแล้ว', 'ดูแผนของ Focus Island ว่ากำลังทำอะไร กำลังพิจารณาอะไร และอะไรเสร็จแล้ว ไม่มีการบอกวันล่วงหน้า เพราะเราบอกเฉพาะสิ่งที่เป็นจริงวันนี้', 'Focus Island Roadmap: What We Are Building', 'What we are working on in Focus Island, what we are considering and what is done. We give no dates ahead of time, only what is true today.'),
   h1: two('แผนของเกาะ', 'The plan for the island'), lead: two('อยากเสนออะไร เขียนบนกระดานไอเดียในเกมได้เลย', 'Have an idea? Pin it to the idea board in the game.'),
   body: (c) => `<section class="text">${along(c.live.road).map(([stage, all]) => `<h2>${{ doing: c.t('กำลังทำ', 'In progress'), test: c.t('กำลังทดสอบ', 'Being tested'), plan: c.t('อยู่ในแผน', 'Planned'), look: c.t('กำลังพิจารณา', 'Being considered'), done: c.t('เสร็จแล้ว', 'Done') }[stage]}</h2><ul class="log">${all.map((s) => { const w = wordsIn(s, c.lang === 'en'); return `<li>${s.day ? `<time datetime="${s.day}">${longDay(s.day, c.lang)}</time>` : ''}<h3>${esc(w.title)}</h3>${prose(w.body, c.lang, 'h4')}</li>`; }).join('')}</ul>`).join('')}</section>`,
+},
+{
+  path: '/islands', kind: 'list', who: 'dog-wave', name: two('เกาะน่าแวะ', 'Islands to visit'), near: ['/how-to-play', '/features'],
+  head: head('เกาะน่าแวะของชาว Focus Island', 'แวะดูบัตรชาวเกาะของคนที่อ่านหนังสือไปกับเรา มีเฉพาะเกาะที่เจ้าของเลือกให้ขึ้นหน้านี้เอง และเอาออกได้ทุกเมื่อ', 'Islands to Visit on Focus Island', 'Meet other islanders who study along. Only islands whose owners chose to be listed are here, and they can leave at any time.'),
+  h1: two('เกาะน่าแวะ', 'Islands to visit'), lead: two('เกาะของคนที่อ่านหนังสือไปด้วยกัน เจ้าของเลือกให้ขึ้นหน้านี้เองทุกเกาะ', 'Islands of people who study along. Every owner here chose to be listed.'),
+  body: (c) => `<section class="text">${c.live.isles.length ? `<ul class="isles">${c.live.isles.map((i) => `<li><a href="/c/${esc(i.slug)}">${animal(`${i.species}-wave`)}<b>${esc(i.town || c.t(`เกาะของ ${i.name}`, `${i.name}'s island`))}</b><span>${esc(i.name)} · ${c.t(`เกาะระดับ ${i.level}`, `island level ${i.level}`)}</span></a></li>`).join('')}</ul>` : `<p class="note">${c.t('ยังไม่มีเกาะในหน้านี้ เกาะของคุณเป็นเกาะแรกได้', 'No island is here yet. Yours can be the first.')}</p>`}${say(c, '## อยากให้เกาะขึ้นหน้านี้\n1. เปิดเกมแล้วล็อกอิน\n2. กดที่บัตรชาวเกาะของฉัน แล้วเปิด “แชร์ด้วยลิงก์”\n3. เปิด “ขึ้นหน้าเกาะน่าแวะ”\n\nคนอื่นเห็นชื่อ ชื่อเกาะ สัตว์คู่หู ระดับเกาะ และบัตรเท่าที่คุณเปิดไว้ ไม่เห็นวิชาหรืองาน ปิดเมื่อไรก็หายจากหน้านี้ภายในหนึ่งนาที\n\nเจอชื่อที่ไม่เหมาะสม บอกเราได้จากตู้รับความเห็นใน[เกม](/play) เราดูตาม[กติกาชุมชน](/rules)', '## Put your island here\n1. Open the game and sign in\n2. Tap your islander card and switch on “Share with a link”\n3. Switch on “Show on Islands to visit”\n\nOthers see your name, your island\'s name, your companion, your level, and as much of the card as you show. They never see subjects or tasks. Switch it off and you are gone from here within a minute.\n\nSeen a name that does not belong here? Tell us from the feedback box in the [game](/play). We go by the [community rules](/rules).')}</section>`,
 },
 {
   path: '/faq', kind: 'list', who: 'fox-wave', name: two('คำถามที่พบบ่อย', 'FAQ'), near: ['/how-to-play', '/install', '/privacy'],

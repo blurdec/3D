@@ -26,7 +26,7 @@ export interface Members {
   /** Send and fetch once things have been quiet for a moment. */
   soon(wait?: number): void;
   edit(name: string, card: Card): Promise<void>;
-  share(on: boolean): Promise<Me>;
+  /** `shown` also puts it on the page of islands to visit. */ share(on: boolean, shown?: boolean): Promise<Me>;
   /** Do it now, and wait for it. False when it did not work. */
   sync(): Promise<boolean>;
   /** False when something is not saved yet and cannot be now. */
@@ -109,7 +109,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
     // One that is on its way already may have left before the last change.
     async sync() { clearTimeout(id); await busy; return mine && state !== 'closed' ? sync() : false; },
     async edit(name, card) { const { user } = await call<{ user: Me }>('PUT', '/me', { name, card }); if (mine) keep({ ...mine, user }); changed(); },
-    async share(on) { const { user } = await call<{ user: Me }>('POST', '/share', { on }); if (mine) keep({ ...mine, user }); changed(); return user; },
+    async share(on, shown) { const { user } = await call<{ user: Me }>('POST', '/share', { on, shown }); if (mine) keep({ ...mine, user }); changed(); return user; },
     async logout() {
       clearTimeout(id);
       if (state !== 'closed') {

@@ -5,7 +5,7 @@ import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
 import { tend, tended } from './ideas';
-import { forget } from './web';
+import { atlas, forget } from './web';
 import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
@@ -51,6 +51,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
   if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
   if (call === 'GET /office/ideas') { only('voice'); return tended(db, user, url); }
   if (call === 'GET /office/pages') { only('site'); return { pages: await pagesOf(db, url.searchParams.get('kind')) }; }
+  if (call === 'GET /office/seo') { only('site'); return atlas(env); }
   if (call === 'GET /office/people') {
     only('people');
     const q = line(url.searchParams.get('q'), 40), from = Number(url.searchParams.get('from') ?? 0);
@@ -98,7 +99,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     only('people');
     const who = typeof b.id === 'string' ? await db.prepare('SELECT * FROM users WHERE id = ?').bind(b.id).first<User>() : null;
     if (!who) throw new Refused(404, 'person');
-    if (b.do === 'unshare') await db.batch([db.prepare('UPDATE users SET slug = NULL WHERE id = ?').bind(who.id), note(db, user, 'unshare', who.id)]);
+    if (b.do === 'unshare') await db.batch([db.prepare('UPDATE users SET slug = NULL, shown = 0 WHERE id = ?').bind(who.id), note(db, user, 'unshare', who.id)]);
     else if (b.do === 'signout') await db.batch([db.prepare('DELETE FROM sessions WHERE user = ?').bind(who.id), note(db, user, 'signout', who.id)]);
     else if (b.do === 'unmute') await db.batch([db.prepare('UPDATE hosts SET muted = 0 WHERE user = ?').bind(who.id), note(db, user, 'unmute', who.id)]);
     else if (b.do === 'role' && (b.role === '' || isRole(b.role))) {

@@ -25,13 +25,15 @@ body.office {
   .pins.cork .add > * { min-height: 104px; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 10px; background: rgb(255 251 233 / .5); box-shadow: inset 0 0 0 2px rgb(255 251 233 / .8); font-weight: 500; }
   .pins.cork .add > *::before { display: none; } .pins.cork .add svg { width: 24px; height: 24px; }
 
-  .slip h2 { font-size: 21px; font-weight: 500; line-height: 1.3; }
-  .slip > .field, .slip .en .field { margin-top: 14px; }
+  .written h2 { font-size: 21px; font-weight: 500; line-height: 1.3; }
+  .written > .field, .written .en .field { margin-top: 14px; }
   .field input, .field textarea, .field select { border-radius: 12px; background: #f5eee2; } input[type="date"] { appearance: none; min-width: 0; text-align: left; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
   .tickbox { display: flex; gap: 11px; margin-top: 16px; padding: 4px 0; font-weight: 500; line-height: 1.4; cursor: pointer; } .tickbox input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #4d8a4b; } .tickbox small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
   .en { margin-top: 14px; } .en summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; font-size: 15px; color: var(--deep); }
-  .slip .row { margin-top: 22px; }
+  .written .row { margin-top: 22px; }
+  .fits { margin: 4px 0 0; font-size: 14px; } .fits[data-over] { color: #a8481f; } .drawn.cover { grid-template-columns: 128px minmax(0, 1fr); display: grid; gap: 14px; align-items: end; } .drawn.cover > span { width: auto; height: auto; } .drawn.cover img { width: 128px; height: 86px; border-radius: 14px; object-fit: cover; } .written .og { width: 100%; height: auto; margin-top: 14px; border-radius: 14px; }
+  .serp { margin: 14px 0 4px; padding: 14px 16px; border-radius: 14px; background: #fff; font-family: Arial, 'Mitr', sans-serif; } .serp small { display: block; color: #4d5156; font-size: 13px; overflow-wrap: anywhere; } .serp b { display: block; margin: 4px 0; color: #1a0dab; font-size: 19px; font-weight: 400; line-height: 1.35; } .serp p { margin: 0; color: #4d5156; font-size: 14px; line-height: 1.5; }
   fieldset { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; } legend { padding: 0; margin-bottom: 8px; font-size: 14px; color: var(--soft); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; } .grid legend { grid-column: 1 / -1; }
   .grid label, .wears label { position: relative; cursor: pointer; }

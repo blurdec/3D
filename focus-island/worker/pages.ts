@@ -1,13 +1,13 @@
 /* Pages the office writes. Everyone may read them, and those who look after the site may change them. */
 import { readArticle, ROOM, type Article, type Kept } from '../src/help';
 import { readStop, readUpdate, type Stop, type Update } from '../src/road';
-import { readMoved, readPost, readTuned, type Moved, type Tuned } from '../web/kept';
+import { readMark, readMoved, readPost, readTuned, type Mark, type Moved, type Tuned } from '../web/kept';
 import type { Post } from '../web/parts';
 import { json, Refused, type Loose, type User } from './http';
 
 /** How each kind is checked, for whoever sends it. */
-type Page = Article | Stop | Update | Post | Tuned | Moved;
-const KINDS: Record<'help' | 'road' | 'news' | 'blog' | 'seo' | 'move', (v: unknown) => Page | undefined> = { help: readArticle, road: readStop, news: readUpdate, blog: readPost, seo: readTuned, move: readMoved };
+type Page = Article | Stop | Update | Post | Tuned | Moved | Mark;
+const KINDS: Record<'help' | 'road' | 'news' | 'blog' | 'seo' | 'move' | 'mark', (v: unknown) => Page | undefined> = { help: readArticle, road: readStop, news: readUpdate, blog: readPost, seo: readTuned, move: readMoved, mark: readMark };
 /** What the game asks for itself. The rest is only for the public pages, which the Worker writes. */
 const GIVEN: readonly string[] = ['help', 'road', 'news'];
 type Kind = keyof typeof KINDS;
@@ -38,7 +38,7 @@ export async function write(db: D1Database, user: User, b: Loose, now: number): 
   if (typeof id !== 'string' || typeof rev !== 'number' || !Number.isInteger(rev) || rev < 0) throw new Refused(400, 'id');
   const page = b.page === null ? null : KINDS[kind](b.page);
   if (page === undefined || (page && page.id !== id)) throw new Refused(400, 'page');
-  const title = !page ? '' : 'th' in page ? page.th.title : 'to' in page ? page.to : page.title ?? page.path, value = JSON.stringify(page);
+  const title = !page ? '' : 'th' in page ? page.th.title : 'to' in page ? `${page.from} → ${page.to}` : 'google' in page ? '' : page.path, value = JSON.stringify(page);
   const [done] = await db.batch([
     !page ? db.prepare('DELETE FROM pages WHERE kind = ? AND id = ? AND rev = ?').bind(kind, id, rev)
       : rev ? db.prepare('UPDATE pages SET value = ?, at = ?, rev = rev + 1 WHERE kind = ? AND id = ? AND rev = ?').bind(value, now, kind, id, rev)

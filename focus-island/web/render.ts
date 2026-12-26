@@ -1,7 +1,7 @@
 /* Puts a page together: what search engines read in its head, the way around the site, and the page itself. */
 import { cards } from './home';
-import type { Tuned } from './kept';
-import { PAGES } from './pages';
+import { FIT, type Tuned } from './kept';
+import { PAGES, thin } from './pages';
 import { animal, at, esc, icon, LANGS, longDay, prose, SITE, TAGS, type Ctx, type Lang, type Live, type Page, type Post } from './parts';
 
 export const START = '2026-12-26';
@@ -11,11 +11,13 @@ export const known = (ids: readonly string[]): void => { for (const id of ids) O
 
 export const ctxOf = (lang: Lang, live: Live): Ctx => ({ lang, live, t: (th, en) => (lang === 'th' ? th : en), to: (path) => at(path, lang), play: lang === 'en' ? '/play?lang=en' : '/play' });
 
+/** The name of the site goes behind a title that leaves room for it. */
+const signed = (title: string): string => { const both = `${title} · Focus Island`; return both.length > FIT.title ? title : both; };
 /** An article as a page. */
 export function postPage(p: Post, live: Live): Page {
   const en = p.en ?? p.th, near = live.posts.filter((x) => x.id !== p.id).sort((a, b) => Number(b.tag === p.tag) - Number(a.tag === p.tag)).slice(0, 3);
   return {
-    path: `/blog/${p.id}`, kind: 'post', name: { th: p.th.title, en: en.title }, head: { th: { title: `${p.th.title} · Focus Island`, desc: p.th.desc }, en: { title: `${en.title} · Focus Island`, desc: en.desc } }, h1: { th: p.th.title, en: en.title }, lead: { th: p.th.desc, en: en.desc },
+    path: `/blog/${p.id}`, kind: 'post', name: { th: p.th.title, en: en.title }, head: { th: { title: signed(p.th.title), desc: p.th.desc }, en: { title: signed(en.title), desc: en.desc } }, h1: { th: p.th.title, en: en.title }, lead: { th: p.th.desc, en: en.desc },
     day: p.upd, cover: p.cover, ...(!p.en && { only: 'th' as const }),
     body: (c) => `<article class="text post"><p class="by">${esc(p.by ?? c.t('ทีม Focus Island', 'The Focus Island team'))} · <time datetime="${p.day}">${longDay(p.day, c.lang)}</time>${p.upd > p.day ? ` · ${c.t('แก้ไข', 'updated')} <time datetime="${p.upd}">${longDay(p.upd, c.lang)}</time>` : ''} · ${TAGS[p.tag][c.lang]}</p><img class="cover" src="/i/${esc(p.cover)}.webp" alt="" width="840" height="560" fetchpriority="high">${prose((c.lang === 'en' ? en : p.th).body, c.lang)}<p class="end"><a class="btn main" href="${c.play}">${icon('play')}${c.t('เริ่มเกาะของฉัน', 'Start my island')}</a></p></article>${near.length ? `<section class="reads"><h2>${c.t('อ่านต่อ', 'Read next')}</h2>${cards(c, near)}</section>` : ''}`,
     ld: (c, url) => { const w = c.lang === 'en' ? en : p.th; return [{ '@type': 'BlogPosting', '@id': `${url}#post`, headline: w.title, description: w.desc, inLanguage: c.lang, datePublished: p.day, dateModified: p.upd, mainEntityOfPage: url, image: `${SITE}${ogOf(`/blog/${p.id}`, c.lang)}`, author: p.by ? { '@type': 'Person', name: p.by } : { '@id': `${SITE}/#org` }, publisher: { '@id': `${SITE}/#org` } }]; },
@@ -37,7 +39,7 @@ export function headOf(page: Page, c: Ctx, tuned?: Tuned, mark?: Mark): string {
   const graph = { '@context': 'https://schema.org', '@graph': [org, { '@type': page.path === '/about' ? 'AboutPage' : page.kind === 'list' && page.path !== '/faq' ? 'CollectionPage' : 'WebPage', '@id': url, url, name: title, description: desc, inLanguage: lang, isPartOf: { '@id': `${SITE}/#site` }, primaryImageOfPage: og, ...(page.day && { dateModified: page.day }) }, ...trail, ...(page.ld?.(c, url) ?? [])] };
   return `<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<meta name="robots" content="${tuned?.hide ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
+<meta name="robots" content="${tuned?.hide || thin(page.path, c.live) ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
 <link rel="canonical" href="${url}">
 ${both ? LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${at(page.path, l)}">`).join('\n') + `\n<link rel="alternate" hreflang="x-default" href="${SITE}${at(page.path, 'en')}">` : ''}
 <meta property="og:type" content="${page.kind === 'post' ? 'article' : 'website'}">
@@ -57,14 +59,14 @@ ${page.path === '/' && mark?.google ? `<meta name="google-site-verification" con
 const trailOf = (page: Page, c: Ctx): (readonly [string, string])[] => [[c.t('หน้าแรก', 'Home'), c.to('/')], ...(page.kind === 'post' ? [[c.t('บทความ', 'Articles'), c.to('/blog')] as const] : []), [page.name[c.lang], c.to(page.path)]];
 
 const NAV = ['/features', '/companions', '/ambient-sounds', '/pomodoro', '/blog'] as const;
-const FOOT = [[['สำรวจเกาะ', 'The island'], ['/features', '/companions', '/how-to-play', '/install', '/updates', '/roadmap']], [['เครื่องมือฟรี', 'Free tools'], ['/pomodoro', '/study-timer', '/ambient-sounds', '/rain-sounds', '/ocean-waves', '/study-planner', '/study-companion']], [['เกี่ยวกับ', 'About'], ['/about', '/blog', '/faq', '/privacy', '/terms', '/rules']]] as const;
+const FOOT = [[['สำรวจเกาะ', 'The island'], ['/features', '/companions', '/islands', '/how-to-play', '/install', '/updates', '/roadmap']], [['เครื่องมือฟรี', 'Free tools'], ['/pomodoro', '/study-timer', '/ambient-sounds', '/rain-sounds', '/ocean-waves', '/study-planner', '/study-companion']], [['เกี่ยวกับ', 'About'], ['/about', '/blog', '/faq', '/privacy', '/terms', '/rules']]] as const;
 const nameOf = (path: string, c: Ctx): string => PAGES.find((p) => p.path === path)!.name[c.lang];
 const links = (paths: readonly string[], c: Ctx, now: string): string => paths.map((p) => `<li><a href="${c.to(p)}"${p === now ? ' aria-current="page"' : ''}>${nameOf(p, c)}</a></li>`).join('');
 
 /** The waterline between two parts of a page, drawn from the colour below. */
 export const shore = (cls: string): string => `<svg class="shore ${cls}" viewBox="0 0 1440 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46C120 14 240 20 370 44s250 34 390 10 250-44 390-22 190 40 290 20v38H0z" opacity=".5"/><path d="M0 62c130-26 250-18 380 2s260 26 390 4 250-34 380-16 190 30 290 14v24H0z"/></svg>`;
 
-function frame(inner: string, c: Ctx, now: string, other: string | undefined, cls: string): string {
+export function frame(inner: string, c: Ctx, now: string, other: string | undefined, cls: string): string {
   const change = `<a class="tongue" href="${other ?? (c.lang === 'th' ? '/en' : '/')}" hreflang="${c.lang === 'th' ? 'en' : 'th'}" lang="${c.lang === 'th' ? 'en' : 'th'}">${c.lang === 'th' ? 'English' : 'ภาษาไทย'}</a>`;
   return `<body class="${cls}"><a class="skip" href="#main">${c.t('ข้ามไปที่เนื้อหา', 'Skip to the page')}</a>
 <header class="top"><a class="logo" href="${c.to('/')}"><img src="/icon.svg" alt="" width="36" height="36">Focus Island</a><nav aria-label="${c.t('เมนูหลัก', 'Main')}"><ul>${links(NAV, c, now)}</ul></nav>${change}<a class="btn main go" href="${c.play}">${c.t('เล่นฟรี', 'Play free')}</a><details class="menu"><summary aria-label="${c.t('เมนู', 'Menu')}"><i></i></summary><div><ul>${links([...NAV, '/how-to-play', '/install', '/faq'], c, now)}</ul>${change}</div></details></header>

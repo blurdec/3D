@@ -761,8 +761,44 @@ describe('the public pages', () => {
     expect((await put('seo', { id: 'features', path: '/features', title: 'ชื่อใหม่ <x>', hide: true }, 'features')).status).toBe(200); const f = await get('/features'); expect(f.text).toContain('<title>ชื่อใหม่ &lt;x&gt;</title>'); expect(f.head.get('X-Robots-Tag')).toBe('noindex'); map = (await get('/sitemap.xml')).text; expect(map).not.toContain('homes/features<'); expect(map).toContain('homes/en/features<');
     expect((await put('move', { id: 'old-page', from: '/old-page', to: '/faq' }, 'old-page')).status).toBe(200); expect(await get('/old-page')).toMatchObject({ status: 301, to: '/faq' });
     // None of this is for the game to ask for.
-    for (const kind of ['blog', 'seo', 'move']) expect((await call('GET', `/pages/${kind}`)).status).toBe(404);
+    for (const kind of ['blog', 'seo', 'move', 'mark']) expect((await call('GET', `/pages/${kind}`)).status).toBe(404);
     expect((await (await desk('mod'))('move', null, 'old-page', 1)).status).toBe(403);
+  });
+  test('the office proves whose site it is, and sees every address', async () => {
+    const boss = await signIn({ sub: '90' }); await run(`UPDATE users SET role = 'editor' WHERE id = '${boss.user.id}'`);
+    const put = (page: Body | null, rev = 0) => call('PUT', '/office/page', { kind: 'mark', id: 'site', rev, page }, boss.cookie), key = 'aB3_-xyz0123456789abcdefg';
+    expect((await put({ id: 'site', google: '"><script>', bing: '' })).status).toBe(400); expect((await get('/')).text).not.toContain('google-site-verification');
+    expect((await put({ id: 'site', google: `<meta name="google-site-verification" content="${key}" />`, bing: '' })).status).toBe(200);
+    expect((await get('/')).text).toContain(`<meta name="google-site-verification" content="${key}">`); expect((await get('/features')).text).not.toContain('google-site-verification');
+    const { map } = (await call('GET', '/office/seo', undefined, boss.cookie)).body; expect(map.length).toBeGreaterThan(60); expect(map.find((m: Body) => m.path === '/en/islands')).toMatchObject({ in: false, lang: 'en' });
+    const mod = await signIn({ sub: '91' }); await run(`UPDATE users SET role = 'mod' WHERE id = '${mod.user.id}'`);
+    for (const c of [mod.cookie, undefined]) expect([401, 403]).toContain((await call('GET', '/office/seo', undefined, c)).status);
+    await put(null, 1);
+  });
+  test('an invitation says who asks, and no more than the game would', async () => {
+    const a = await signIn({ given_name: 'มะลิ <b>' }), { code } = (await call('POST', '/friends/start', {}, a.cookie)).body.social;
+    await run(`INSERT INTO things (user, name, value, at, seq) VALUES ('${a.user.id}', 'town:name', '"อ่าวลับ"', 1, 1)`);
+    let r = await get(`/f/${code}`); expect(r.status).toBe(200); expect(r.head.get('X-Robots-Tag')).toBe('noindex'); expect(r.text).toContain('มะลิ &lt;b&gt; ชวนมาเป็นเพื่อนกันบนเกาะ'); expect(r.text).toContain(`href="/play?friend=${code}"`); expect(r.text).toMatch(/og:image" content="[^"]+\/og\/friend-cat-th\.jpg"/);
+    // The island is closed to strangers and there is no public card, so its name stays out.
+    expect(r.text).not.toContain('อ่าวลับ'); await call('POST', '/share', { on: true }, a.cookie); expect((await get(`/f/${code}`)).text).toContain('อ่าวลับ');
+    r = await get(`/en/f/${code}`); expect(r.text).toContain('<html lang="en">'); expect(r.text).toContain('/play?friend=' + code + '&amp;lang=en');
+    await run(`UPDATE hosts SET muted = 1 WHERE user = '${a.user.id}'`); expect((await get(`/f/${code}`)).text).not.toContain('มะลิ');
+    r = await get('/f/AAAAAAAA'); expect(r.status).toBe(200); expect(r.text).toContain('มีคนชวนมาเป็นเพื่อนบนเกาะ'); expect((await get('/f/<script>')).status).toBe(404);
+    const g = (await call('POST', '/groups/new', { who: { name: 'มะลิ', species: 'cat', status: 'off', until: 0 }, name: 'ติวสอบ', goal: 60, day: new Date().toISOString().slice(0, 10), days: [] }, a.cookie)).body, c = JSON.stringify(g).match(/"code":"([A-Z2-9]{8})"/)?.[1]; expect(c).toBeTruthy();
+    r = await get(`/g/${c}`); expect(r.text).toContain('ชวนมาอ่านด้วยกันในกลุ่ม ติวสอบ'); expect(r.text).toContain('ตอนนี้มี 1 คน'); expect(r.text).toContain(`href="/play?join=${c}"`);
+  });
+  test('an island is on the page of islands only while its owner wants that', async () => {
+    const a = await signIn({ given_name: 'มะลิ' }), share = (body: Body): Promise<Told> => call('POST', '/share', body, a.cookie), there = async (): Promise<boolean> => (await get('/islands')).text.includes('/c/');
+    expect((await share({ on: true })).body.user).not.toHaveProperty('shown'); expect(await there()).toBe(false);
+    const { user } = (await share({ on: true, shown: true })).body; expect(user.shown).toBe(true); const page = await get('/islands'); expect(page.text).toContain(`href="/c/${user.slug}"`); expect(page.text).toContain('เกาะของ มะลิ');
+    // Hardly anything on it yet, so search engines are not asked to keep it.
+    expect(page.text).toContain('content="noindex, follow"'); expect((await get('/sitemap.xml')).text).not.toContain('/islands<');
+    const card = await get(`/c/${user.slug}`); expect(card.text).toMatch(/og:image" content="[^"]+\/og\/card-cat-th\.jpg"/); expect(card.text).toContain('เกาะระดับ');
+    expect((await share({ on: true, shown: false })).body.user).not.toHaveProperty('shown'); expect(await there()).toBe(false);
+    // Closing the link takes it off, and opening a new one does not bring it back.
+    await share({ on: true, shown: true }); await share({ on: false }); expect((await share({ on: true })).body.user).not.toHaveProperty('shown'); expect(await there()).toBe(false);
+    await share({ on: true, shown: true }); await call('DELETE', '/me', {}, a.cookie); await new Promise((r) => setTimeout(r, 5));
+    for (let n = 0; n < 6; n++) { const x = await signIn({ sub: `i${n}` }); await call('POST', '/share', { on: true, shown: true }, x.cookie); } expect((await get('/islands')).text).toContain('content="index, follow'); expect((await get('/sitemap.xml')).text).toContain('homes/islands<');
   });
 });
 

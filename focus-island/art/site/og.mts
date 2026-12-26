@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const [base = '', out = 'public/og', only] = process.argv.slice(2);
 const { chromium } = createRequire(import.meta.url)('playwright') as typeof import('playwright');
-const map = await (await fetch(`${base}/sitemap.xml`)).text(), paths = [...map.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]!).filter((p) => !only || p.includes(only));
+const map = await (await fetch(`${base}/sitemap.xml`)).text(), paths = [...new Set([...[...map.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map((m) => m[1]!), /* left out of the map until there are islands on it */ '/islands', '/en/islands'])].filter((p) => !only || p.includes(only));
 mkdirSync(out, { recursive: true });
 const b = await chromium.launch(), TONES = ['#d5edf9', '#fde1ea', '#d9f1e6', '#fdebc8'];
 const work = paths.map((path, i) => async (page: import('playwright').Page) => {
@@ -21,4 +21,20 @@ const work = paths.map((path, i) => async (page: import('playwright').Page) => {
   await page.screenshot({ path: `${out}/${name}-${en ? 'en' : 'th'}.jpg`, type: 'jpeg', quality: 78 });
 });
 await Promise.all(Array.from({ length: 4 }, async () => { const page = await b.newPage({ viewport: { width: 1200, height: 630 } }); for (let job = work.shift(); job; job = work.shift()) await job(page); }));
+/* For links that belong to someone. Their name goes in the title beside the picture (worker/web.ts and worker/index.ts), and the picture shows the animal. */
+const FOLK = ['cat', 'dog', 'rabbit', 'bear', 'fox', 'panda'], extra = [
+  ...FOLK.flatMap((k) => [[`card-${k}-th`, `${k}-cheer`, 'บัตรชาวเกาะ', '#fde1ea'], [`friend-${k}-th`, `${k}-wave`, 'มาเป็นเพื่อนกันบนเกาะ', '#d5edf9'], [`friend-${k}-en`, `${k}-wave`, 'Let’s be island friends', '#d5edf9']]),
+  ['group-th', '', 'มาอ่านหนังสือด้วยกัน', '#d9f1e6'], ['group-en', '', 'Come and focus together', '#d9f1e6'],
+].filter(([n]) => !only || n!.includes(only));
+if (extra.length) {
+  const page = await b.newPage({ viewport: { width: 1200, height: 630 } }); await page.goto(`${base}/about`);
+  for (const [name, who, title, tone] of extra) {
+    await page.evaluate(async ([who, title, tone, folk]) => {
+      document.body.className = ''; document.body.innerHTML = `<div style="position:fixed;inset:0;overflow:hidden;background:${tone};z-index:99"><svg viewBox="0 0 1200 200" preserveAspectRatio="none" style="position:absolute;bottom:0;width:100%;height:190px;fill:#fbeed4"><path d="M0 70C200 20 420 20 640 60s380 40 560 0v140H0z"/></svg>${who ? `<img src="/i/${who}.webp" style="position:absolute;right:70px;bottom:24px;width:auto;height:540px">` : (folk as string[]).map((k, i) => `<img src="/i/${k}-read.webp" style="position:absolute;left:${10 + i * 196}px;bottom:26px;width:auto;height:290px">`).join('')}
+<div style="position:absolute;left:64px;${who ? 'top:0;bottom:0;width:640px;display:flex;flex-direction:column;justify-content:center' : 'right:64px;top:64px;text-align:center'}"><p style="display:flex;gap:14px;align-items:center;${who ? '' : 'justify-content:center;'}font-size:30px;font-weight:500"><img src="/icon.svg" width="50" height="50" style="border-radius:13px">Focus Island</p><h1 style="margin-top:20px;font-size:76px;line-height:1.3">${title}</h1></div></div>`;
+      await document.fonts.ready; await Promise.all([...document.images].map((x) => x.decode().catch(() => {})));
+    }, [who, title, tone, FOLK] as const);
+    await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 78 });
+  }
+}
 await b.close(); console.log(paths.length);

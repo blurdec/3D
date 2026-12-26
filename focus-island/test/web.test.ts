@@ -17,7 +17,7 @@ import { at, LANGS, type Live, type Post } from '../web/parts';
 import { bodyOf, ctxOf, headOf, known, ogOf, pageOf, postPage } from '../web/render';
 import { spread } from '../web/tools';
 
-const posts = (blog as unknown[]).map((p) => readPost(p)!), live = { help: articles, news, road, posts } as unknown as Live;
+const posts = (blog as unknown[]).map((p) => readPost(p)!), live = { isles: [], help: articles, news, road, posts } as unknown as Live;
 known(posts.map((p) => p.id));
 const every = [...PAGES, ...posts.map((p) => postPage(p, live))].flatMap((page) => LANGS.map((lang) => { const c = ctxOf(lang, live); return { path: at(page.path, lang), page, lang, head: headOf(page, c), body: bodyOf(page, c) }; }));
 const text = (html: string): string => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ');

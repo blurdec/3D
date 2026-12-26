@@ -18,7 +18,9 @@ export type Tag = keyof typeof TAGS;
 export interface Post { id: string; tag: Tag; day: string; upd: string; cover: string; by?: string; th: Head & { body: string }; en?: Head & { body: string }; off?: true }
 
 /** What the office may have changed since the site was built. */
-export interface Live { news: readonly Update[]; road: readonly Stop[]; help: readonly Article[]; posts: readonly Post[] }
+/** An island whose owner wants it seen. */
+export interface Isle { slug: string; name: string; town: string; species: string; level: number }
+export interface Live { isles: readonly Isle[];  news: readonly Update[]; road: readonly Stop[]; help: readonly Article[]; posts: readonly Post[] }
 export interface Ctx { lang: Lang; t(th: string, en: string): string; /** The address of a page in the language of this one. */ to(path: string): string; /** Into the game, in this language. */ play: string; live: Live }
 
 export interface Page {

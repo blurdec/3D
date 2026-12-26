@@ -5,10 +5,14 @@ import news from '../help/news.json';
 import road from '../help/road.json';
 import { shelve, type Article } from '../src/help';
 import type { Stop, Update } from '../src/road';
-import { isPrivate, langOf, type Moved, type Tuned } from '../web/kept';
-import { PAGES } from '../web/pages';
-import { at, LANGS, SITE, type Lang, type Live, type Post } from '../web/parts';
-import { bodyOf, ctxOf, fill, headOf, known, lost, pageOf, postPage, START } from '../web/render';
+import { isPrivate, langOf, type Mark, type Moved, type Tuned } from '../web/kept';
+import { invitePage, type Guest, type Way } from '../web/invite';
+import { codeOf } from '../src/group';
+import { levelAt } from '../src/island';
+import { line, SPECIES, TOWN_NAME } from '../src/card';
+import { PAGES, thin } from '../web/pages';
+import { at, LANGS, SITE, type Isle, type Lang, type Live, type Post } from '../web/parts';
+import { bodyOf, ctxOf, fill, headOf, known, lost, ogOf, pageOf, postPage, START } from '../web/render';
 import { type Env } from './http';
 import { every } from './pages';
 
@@ -23,18 +27,43 @@ const bangkok = (now: number): string => new Date(now + 7 * 3_600_000).toISOStri
 export async function webOf(env: Env, now = Date.now()): Promise<Web> {
   if (had && now - had.at < MINUTE) return had.web;
   // The pages of the site can be read even while the database cannot.
-  const kept = await every(env.DB).catch((e: unknown) => { console.error('web', e); return undefined; }), of = <T>(kind: string): T[] => (kept?.[kind] ?? []) as T[], today = bangkok(now), open = <T extends { off?: true }>(all: T[]): T[] => all.filter((x) => !x.off);
+  const [kept, isles] = await Promise.all([every(env.DB).catch((e: unknown) => { console.error('web', e); return undefined; }), islesOf(env.DB).catch((e: unknown) => { console.error('isles', e); return []; })]), of = <T>(kind: string): T[] => (kept?.[kind] ?? []) as T[], today = bangkok(now), open = <T extends { off?: true }>(all: T[]): T[] => all.filter((x) => !x.off);
   const web: Web = {
+    isles,
     help: open(shelve(articles as Article[], of<Article>('help'))), road: open(shelve(road as unknown as Stop[], of<Stop>('road'))),
     news: open(shelve(news as unknown as Update[], of<Update>('news'))).filter((u) => u.day <= today).sort((a, b) => b.day.localeCompare(a.day)),
     posts: open(shelve(blog as Post[], of<Post>('blog'))).filter((p) => p.day <= today).sort((a, b) => b.day.localeCompare(a.day)),
-    tuned: new Map(of<Tuned>('seo').map((t) => [t.path, t])), moved: new Map(of<Moved>('move').map((m) => [m.from, m.to])), mark: { google: '', bing: '' },
+    tuned: new Map(of<Tuned>('seo').map((t) => [t.path, t])), moved: new Map(of<Moved>('move').map((m) => [m.from, m.to])), mark: of<Mark>('mark')[0] ?? { google: '', bing: '' },
   };
   if (kept) had = { at: now, web };
   return web;
 }
 
+const isSpecies = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(SPECIES, v);
+/** Islands to visit: only of people who said so, whose card still has a link, and who may write. */
+async function islesOf(db: D1Database): Promise<Isle[]> {
+  const { results } = await db.prepare(`SELECT u.slug, u.name, json_extract(u.card, '$.species') AS species, MAX(u.island_rounds, (SELECT COUNT(*) FROM rounds r WHERE r.user = u.id)) AS rounds, (SELECT value FROM things WHERE user = u.id AND name = 'town:name') AS town
+    FROM users u LEFT JOIN hosts h ON h.user = u.id WHERE u.shown = 1 AND u.slug IS NOT NULL AND COALESCE(h.muted, 0) = 0 ORDER BY rounds DESC, u.created LIMIT 24`).all<{ slug: string; name: string; species: string; rounds: number; town: string | null }>();
+  return results.map((r) => ({ slug: r.slug, name: r.name, species: isSpecies(r.species) ? r.species : 'cat', level: levelAt(r.rounds), town: r.town ? line(JSON.parse(r.town), TOWN_NAME) : '' }));
+}
+/** Every address there is, also those that are hidden, with what is said about it. For the office. */
+export const atlas = async (env: Env): Promise<unknown> => {
+  const web = await webOf(env), listed = new Set(mapOf(web).map((m) => m.path));
+  return { map: [...PAGES, ...web.posts.map((p) => postPage(p, web))].flatMap((p) => LANGS.filter((l) => !p.only || p.only === l).map((lang) => { const path = at(p.path, lang); return { path, lang, name: p.name[lang], title: p.head[lang].title, desc: p.head[lang].desc, og: ogOf(p.path, lang), in: listed.has(path) }; })) };
+};
+
+/** Who sent an invitation. It tells no more than the game tells anyone with the code, and nothing at all to someone who tries many. */
+async function guestOf(request: Request, env: Env, way: Way, code: string): Promise<Guest> {
+  const { success } = await env.DOOR.limit({ key: `link ${request.headers.get('CF-Connecting-IP') ?? 'local'}` });
+  if (!success) return { code };
+  if (way === 'g') { const g = await env.DB.prepare('SELECT name, (SELECT COUNT(*) FROM members m WHERE m.circle = c.id) AS count FROM circles c WHERE code = ?').bind(code).first<{ name: string; count: number }>(); return { code, ...g }; }
+  // The name of an island goes along when everyone may visit it, or when its owner shares a card that says it anyway.
+  const h = await env.DB.prepare(`SELECT u.name, json_extract(u.prefs, '$.pals.since[#-1][1]') AS species, CASE WHEN h.island = 2 OR u.slug IS NOT NULL THEN (SELECT value FROM things WHERE user = u.id AND name = 'town:name') END AS town FROM hosts h JOIN users u ON u.id = h.user WHERE h.code = ? AND h.muted = 0`).bind(code).first<{ name: string; species: string | null; town: string | null }>();
+  return h ? { code, name: h.name, species: isSpecies(h.species) ? h.species : 'cat', town: h.town ? line(JSON.parse(h.town), TOWN_NAME) : '' } : { code };
+}
+
 const shellOf = async (request: Request, env: Env): Promise<string> => { const r = await env.ASSETS.fetch(new URL('/shell', request.url)); if (!r.ok) throw new Error(`shell: ${r.status}`); return r.text(); };
+const framed = (request: Request, env: Env): Promise<string> => (import.meta.env.DEV ? shellOf(request, env) : (shell ??= shellOf(request, env).catch((e: unknown) => { shell = undefined; throw e; })));
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', 'Content-Security-Policy': "frame-ancestors 'none'" };
 /** `no-transform` keeps Cloudflare's visitor counter out (public/_headers says why). */
 const FRESH = 'public, max-age=60, stale-while-revalidate=600, no-transform';
@@ -52,7 +81,7 @@ const OLDHOST = 'focus-island.blurdec.workers.dev';
 /** Every address the site wants found, with both languages of each. */
 export function mapOf(web: Web): { path: string; lang: Lang; day: string; both: boolean }[] {
   const pages = [...PAGES, ...web.posts.map((p) => postPage(p, web))];
-  return pages.flatMap((p) => LANGS.filter((l) => !p.only || p.only === l).filter((l) => !web.tuned.get(at(p.path, l))?.hide).map((lang) => ({ path: at(p.path, lang), lang, day: p.path === '/updates' ? web.news[0]?.day ?? START : p.path === '/blog' ? web.posts.reduce((d, x) => (x.upd > d ? x.upd : d), START) : p.day ?? START, both: !p.only })));
+  return pages.flatMap((p) => LANGS.filter((l) => !p.only || p.only === l).filter((l) => !web.tuned.get(at(p.path, l))?.hide && !thin(p.path, web)).map((lang) => ({ path: at(p.path, lang), lang, day: p.path === '/updates' ? web.news[0]?.day ?? START : p.path === '/blog' ? web.posts.reduce((d, x) => (x.upd > d ? x.upd : d), START) : p.day ?? START, both: !p.only })));
 }
 const sitemap = (web: Web): string => {
   const all = mapOf(web), listed = new Set(all.map((x) => x.path));
@@ -76,6 +105,11 @@ export async function web(request: Request, env: Env): Promise<Response | undefi
   if (path === '/admin') return send('/office', 302, { 'X-Robots-Tag': 'noindex' });
   if ((path === '/' || path === '/en') && GAME.some((k) => url.searchParams.has(k))) return send(`/play${search}`, 302);
   if (/\.html$/.test(path) && !isPrivate(path)) return send(`${path.slice(0, -5)}${search}`, 301);
+  const asked = /^(\/en)?\/([fg])\/([A-Za-z0-9-]{4,16})$/.exec(path);
+  if (asked) {
+    const lang: Lang = asked[1] ? 'en' : 'th', page = invitePage(asked[2] as Way, await guestOf(request, env, asked[2] as Way, codeOf(asked[3]!)), ctxOf(lang, await webOf(env)));
+    return answer(fill(await framed(request, env), lang, page.head, page.body), 'text/html; charset=utf-8', 200, 'no-store', { 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'same-origin' });
+  }
   if (path !== '/shell' && (isPrivate(path) || /\.[a-z0-9]{2,12}$/i.test(path))) return undefined;
   // The first page of the old address stays, because islands that were begun there are still in that browser (src/move.ts).
   if (url.hostname === OLDHOST && path !== '/' && path !== '/en') return send(`${SITE}${path}${search}`, 301);
@@ -84,7 +118,7 @@ export async function web(request: Request, env: Env): Promise<Response | undefi
   if (to) return send(to, 301);
   if (lower !== path && pageOf(langOf(lower)[1], all)) return send(`${lower}${search}`, 301);
   const [lang, base] = langOf(path), page = path === '/shell' ? undefined : pageOf(base, all), c = ctxOf(lang, all);
-  const text = await (import.meta.env.DEV ? shellOf(request, env) : (shell ??= shellOf(request, env).catch((e: unknown) => { shell = undefined; throw e; })));
+  const text = await framed(request, env);
   if (!page) { const none = lost(c); return answer(fill(text, lang, none.head, none.body), 'text/html; charset=utf-8', 404, 'no-store'); }
   // Written in Thai only: the English address has nothing of its own to show.
   if (page.only && page.only !== lang) return send(at(base, page.only), 302);

@@ -33,6 +33,12 @@ export function readMoved(v: unknown): Moved | undefined {
   const o = loose(v);
   return isPath(o.from) && isPath(o.to) && o.from !== o.to && o.from !== '/' && o.id === idOf(o.from) ? { id: o.id, from: o.from, to: o.to } : undefined;
 }
+/** What proves to Google and Bing that the site is ours. Both hand it out as a whole tag, so that can be pasted too. */
+export interface Mark { id: string; google: string; bing: string; off?: true }
+export function readMark(v: unknown): Mark | undefined {
+  const o = loose(v), of = (x: unknown, fits: RegExp): string | undefined => { const s = String(x ?? '').trim(), t = /content=["']([^"']*)["']/i.exec(s)?.[1] ?? s; return !t || fits.test(t) ? t : undefined; }, google = of(o.google, /^[\w-]{20,100}$/), bing = of(o.bing, /^[0-9A-F]{32}$/i);
+  return o.id === 'site' && google !== undefined && bing !== undefined && (google || bing) ? { id: 'site', google, bing } : undefined;
+}
 /** Parts of the site that are never written over and never shown to search engines. */
 export const PRIVATE = ['/play', '/office', '/api', '/c', '/card', '/shell', '/assets', '/i', '/og', '/f', '/g'] as const;
 export const isPrivate = (path: string): boolean => PRIVATE.some((p) => path === p || path.startsWith(`${p}/`));

@@ -16,6 +16,8 @@ export async function serve(): Promise<Site> {
   const google = createServer((req, res) => {
     const u = new URL(req.url!, 'http://x'), who = u.searchParams.get('sub');
     if (who) { void token(who, u.searchParams.get('name') ?? who).then((t) => res.end(t)); return; }
+    // For walks through the office: the account with this id becomes its owner. There is no such way in the real site.
+    const boss = u.searchParams.get('owner'); if (boss) { void (async () => { const { DB } = (await server.getWorker().getEnv()) as { DB: D1Database }; await DB.prepare("UPDATE users SET role = 'owner' WHERE id = ?").bind(boss).run(); res.end('ok'); })(); return; }
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [{ ...jwk, kid: 'k1', use: 'sig' }] }));
   });
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });

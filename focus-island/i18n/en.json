@@ -2807,5 +2807,7 @@
  "คนนี้ปิดรับคำขอเป็นเพื่อนอยู่": "This person isn't accepting requests",
  "ใช้ a-z ตัวเลข และ _ ยาว 3 ถึง 16 ตัว และต้องมีตัวอักษรอย่างน้อย 1 ตัว": "Use a-z, digits and _, 3 to 16 long, with at least 1 letter",
  "มีคนใช้ชื่อนี้แล้ว ลองชื่ออื่นนะ": "That one is taken. Try another",
- "ขอเป็นเพื่อน": "Ask to be friends"
+ "ขอเป็นเพื่อน": "Ask to be friends",
+ "ขึ้นหน้าเกาะน่าแวะ": "Show on Islands to visit",
+ "ทุกคนเปิดเจอบัตรนี้จากหน้าเว็บได้ ปิดได้ทุกเมื่อ": "Anyone can find this card on the website. Switch it off any time"
 }

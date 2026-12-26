@@ -12,7 +12,7 @@ import { minutes, parse, readSubjects, type Entry, type Save, type Subject } fro
 import { dayKey } from './stats';
 import { fits, type Thing } from './things';
 
-export interface Me { id: string; created: number; name: string; card: Card; slug: string | null; /** Someone who looks after the site. */ role?: string }
+export interface Me { id: string; created: number; name: string; card: Card; slug: string | null; /** On the page of islands to visit. */ shown?: true; /** Someone who looks after the site. */ role?: string }
 export interface Prefs { focus: number; short: number; long: number; subjects: readonly Subject[]; pals: Pals }
 /** What is remembered about the account between calls. */
 export interface Account { user: Me; cursor: number; rev: number; /** Rounds of the island it holds. */ isle: number; saved: number; /** The settings both sides agreed on. Nothing before the first call. */ prefs: Prefs | null; /** How far the small things have been read. */ seen?: number }

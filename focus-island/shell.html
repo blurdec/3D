@@ -9,8 +9,8 @@
 <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<!-- Someone who has an island already goes straight to it, unless they came here from it. -->
-<script>(function(){try{var p=location.pathname;if(p!=='/'&&p!=='/en')return;var app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,s=JSON.parse(localStorage.getItem('focus-island')||'null'),mine=!!(s&&(s.rounds>0||(s.log||[]).length||(s.timer||{}).status==='running'));if(app||mine&&document.referrer.indexOf(location.origin+'/')!==0)location.replace('/play'+location.search+location.hash)}catch(e){}})()</script>
+<!-- Someone who has an island already goes straight to it, unless they came here from it. An invitation goes along. -->
+<script>(function(){try{var p=location.pathname,g=/^(?:\/en)?\/([fg])\/([\w-]+)$/.exec(p);if(!g&&p!=='/'&&p!=='/en')return;var app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,s=JSON.parse(localStorage.getItem('focus-island')||'null'),mine=!!(s&&(s.rounds>0||(s.log||[]).length||(s.timer||{}).status==='running'));if(g){if(app||mine)location.replace('/play?'+(g[1]==='f'?'friend=':'join=')+g[2]);return}if(app||mine&&document.referrer.indexOf(location.origin+'/')!==0)location.replace('/play'+location.search+location.hash)}catch(e){}})()</script>
 <link rel="stylesheet" href="/web/site.css">
 <script type="module" src="/web/site.ts"></script>
 </head>

@@ -1,4 +1,4 @@
-import { RULES } from '../tongue';
+import { english, RULES } from '../tongue';
 import type { Friend, Open, Person, Privacy, Social, Stranger } from '../friends';
 import { MOST, SHUT } from '../friends';
 import { ago, codeOf, doingNow, pretty, type Doing } from '../group';
@@ -117,7 +117,7 @@ ${facts.length ? `<dl class="tally">${facts.map(([k, v]) => `<div><dt>${k}</dt><
     const now = `${code} ${h.species()}`; if (drawn === now) return;
     drawn = now; void import('./qr').then(({ qrArt }) => { qr = `<svg viewBox="0 0 200 200" aria-hidden="true">${qrArt(linkTo(code), 200, '#4a3340', { src: PHOTOS[h.species()], back: SHADES[h.species()][0] })}</svg>`; paint(); });
   }
-  const linkTo = (code: string): string => `${location.origin}/play?friend=${code}`;
+  const linkTo = (code: string): string => `${location.origin}${english ? '/en' : ''}/f/${code}`;
   /** A friend's card comes from the server, which knows what may be on it. */
   async function meetCard(id: string): Promise<void> { const r = await us.ask('person', { id }); cards.set(id, r.shown ?? null); if (one === id) paint(); }
   async function search(text: string): Promise<void> {

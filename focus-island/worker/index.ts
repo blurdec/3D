@@ -14,7 +14,7 @@ import { pages } from './pages';
 import { settle } from './shop';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 import { shownOf } from './shown';
-import { web } from './web';
+import { forget, web } from './web';
 
 const COOKIE = '__Host-session', STAY = 90 * DAY, HOUR = DAY / 24;
 /** Rounds taken and given in one call. A longer history goes in several. */
@@ -39,7 +39,7 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
 }
 
 /** What the browser is told about its own account. */
-const view = (u: User) => ({ id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug, ...(u.role && { role: u.role }) });
+const view = (u: User) => ({ id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug, ...(u.shown && { shown: true }), ...(u.role && { role: u.role }) });
 
 async function login(request: Request, env: Env): Promise<Response> {
   if (!env.GOOGLE_CLIENT_ID) throw new Refused(503, 'closed');
@@ -173,9 +173,10 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       answer = { user: view({ ...user, name, card }) };
     } else if (call === 'POST /share') {
       // Turning it off and on again gives a new link, so the old one stays dead.
-      const next = b.on === true ? (user.slug ?? slug()) : null;
-      await db.prepare('UPDATE users SET slug = ? WHERE id = ?').bind(next, user.id).run();
-      answer = { user: view({ ...user, slug: next }) };
+      const next = b.on === true ? (user.slug ?? slug()) : null, shown = Number(!!next && (typeof b.shown === 'boolean' ? b.shown : !!user.shown));
+      await db.prepare('UPDATE users SET slug = ?, shown = ? WHERE id = ?').bind(next, shown, user.id).run();
+      if (shown !== user.shown || (shown && next !== user.slug)) forget();
+      answer = { user: view({ ...user, slug: next, shown }) };
     } else if (call === 'POST /sessions/end') {
       // One of the others, or all of them. The one asking leaves by signing out.
       if (b.id !== undefined && (typeof b.id !== 'string' || !/^[0-9a-f]{16}$/.test(b.id))) throw new Refused(400, 'id');
@@ -186,6 +187,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       set = cookie(COOKIE, '', 0);
     } else {
       await db.batch(['DELETE FROM mates WHERE user = ?', 'DELETE FROM things WHERE user = ?', 'DELETE FROM rounds WHERE user = ?', 'DELETE FROM sessions WHERE user = ?', 'DELETE FROM identities WHERE user = ?', 'DELETE FROM users WHERE id = ?'].map((q) => db.prepare(q).bind(user.id)));
+      if (user.shown) forget();
       set = cookie(COOKIE, '', 0);
     }
   }
@@ -199,10 +201,13 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
   if (u) shown = await shownOf(env.DB, u);
   const page = await env.ASSETS.fetch(new URL('/card', request.url)), title = shown ? `บัตรชาวเกาะของ ${shown.name}` : shut ? 'บัตรปิดปรับปรุงชั่วคราว' : 'ไม่พบบัตรนี้';
   if (!page.ok) throw new Error(`card page: ${page.status}`);
+  // Only what the card itself shows. The picture is of the animal, because a drawing for each person would cost more than a free Worker may use.
+  const says = shown ? [shown.town, `เกาะระดับ ${shown.level}`, shown.rounds ? `โฟกัส ${shown.rounds.toLocaleString('th-TH')} รอบ` : '', shown.stamps ? `แสตมป์ ${shown.stamps} ดวง` : ''].filter(Boolean).join(' · ') : 'อ่านทีละนิด เกาะโตทีละหน่อย';
   const out = new HTMLRewriter()
     .on('title', { element: (e) => { e.setInnerContent(`${title} · Focus Island`); } })
     .on('meta[property="og:title"]', { element: (e) => { e.setAttribute('content', title); } })
-    .on('meta[property="og:image"]', { element: (e) => { e.setAttribute('content', new URL(e.getAttribute('content')!, request.url).href); } })
+    .on('meta[property="og:image"]', { element: (e) => { e.setAttribute('content', new URL(shown ? `/og/card-${shown.card.species}-th.jpg` : e.getAttribute('content')!, request.url).href); } })
+    .on('meta[property="og:description"]', { element: (e) => { e.setAttribute('content', says); } })
     // "<" is written as an escape, so no name can end the script early.
     .on('#shown', { element: (e) => { e.setInnerContent(JSON.stringify(shut ? 'shut' : shown).replace(/</g, '\\u003c'), { html: true }); } })
     .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
