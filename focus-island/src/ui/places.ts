@@ -1,11 +1,15 @@
+import { priceOf } from '../economy';
+import type { GoodId } from '../goods';
+import { goodOf, PLOTS, plotsIn } from '../plots';
 import { nameOfRoom, room$, ROOM_PICTURES, shut, type Door } from '../rooms';
 import type { Save } from '../save';
 import { PLACES, type Place } from '../world/places';
 import { $, esc, icon } from './dom';
+import { shells } from './shop';
 import { roomShot } from './shots';
 
 /** The map window: everything the camera can fly to, every room with a door, and how far away the rest still is. */
-export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void): () => void {
+export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void, sell: (g: GoodId) => void): () => void {
   const list = $('place-list'), box = $('places'), rooms = $('room-list'), sides = [...$('place-sides').querySelectorAll('button')], rounds = (): number => current().rounds;
   let inside = false;
   const side = (): void => { for (const b of sides) b.ariaPressed = String((b.value === 'in') === inside); list.hidden = inside; rooms.hidden = !inside; };
@@ -22,7 +26,9 @@ export function setupPlaces(current: () => Save, go: (place?: Place) => void, na
     button.onclick = () => { if (innerWidth <= 760) box.hidePopover(); run(); };
     return { button, end };
   };
+  /** Land that is still for sale. */
+  const lacks = ({ land }: Place): GoodId | undefined => (land && !(plotsIn(current().things) & land) ? goodOf(PLOTS[Math.log2(land)]!.id) : undefined);
   row('ดูทั้งเกาะ', () => go()).end.innerHTML = `<i>${icon('map')}</i>`;
-  const rows = PLACES.map((place) => ({ place, ...row(place.name, () => go(place)) }));
-  return () => { side(); doors(); for (const { place, button, end } of rows) { const togo = place.at - rounds(); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
+  const rows = PLACES.map((place) => ({ place, ...row(place.name, () => { const g = lacks(place); if (g) { box.hidePopover(); sell(g); } else go(place); }) }));
+  return () => { side(); doors(); for (const { place, button, end } of rows) { const togo = place.at - rounds(), g = lacks(place); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = g ? shells(priceOf(g) ?? 0) : togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
 }

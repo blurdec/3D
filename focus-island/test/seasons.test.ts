@@ -99,13 +99,13 @@ describe('what a festival gives', () => {
 describe('what it puts on the island', () => {
   test('stands on free ground, for every festival and every size of the land', () => {
     for (const id of FEST_IDS) for (const rounds of [0, 45, 300]) {
-      const scene = { stage: stageAt(rounds), items: [], placed: [] as Placed[] }, all = festoon(FESTIVALS[id].show, scene);
+      const scene = { land: stageAt(rounds), items: [], placed: [] as Placed[] }, all = festoon(FESTIVALS[id].show, scene);
       expect(all).toHaveLength(FESTIVALS[id].show.length);
       all.forEach((p, i) => expect(whyNot(p.g, p, { ...scene, placed: all.filter((_, k) => k !== i) })).toBeUndefined());
     }
   });
   test('gives way to what someone put there', () => {
-    const free = festoon(['xmastree'], { stage: 0, items: [], placed: [] })[0]!, mine: Placed = { id: 'a', g: 'cake', x: free.x, z: free.z, r: 0 }, moved = festoon(['xmastree'], { stage: 0, items: [], placed: [mine] })[0]!;
+    const free = festoon(['xmastree'], { land: 0, items: [], placed: [] })[0]!, mine: Placed = { id: 'a', g: 'cake', x: free.x, z: free.z, r: 0 }, moved = festoon(['xmastree'], { land: 0, items: [], placed: [mine] })[0]!;
     expect([moved.x, moved.z]).not.toEqual([free.x, free.z]);
   });
   test('can be turned off, and says hello once', () => {

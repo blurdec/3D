@@ -79,7 +79,7 @@ function told(save: Mine, from: number, to: number, born: string | undefined, no
   if (crops.length) add(42, crops[0]![1].at, `plant:${crops[0]![0]}`, `สวนเก็บ${plant$(crops[0]![0]).name}ได้เป็นครั้งแรก`, crops.length > 1 ? `สัปดาห์นี้มีของใหม่จากสวนทั้งหมด ${crops.length} ชนิด` : 'กระถางแรกตั้งโชว์อยู่ในกระเป๋าของคุณ');
 
   const bought = receipts(save.things).filter((r) => inside(r.at) && !r.g.startsWith('seed_')), wares = [...new Set(bought.map((r) => r.g))];
-  if (wares.length) { const best = wares.find((g) => good$(g).shelf === 'house') ?? wares.find(stands) ?? wares[0]!; add(good$(best).shelf === 'house' ? 65 : 35, bought[0]!.at, `good:${best}`, good$(best).shelf === 'house' ? `${good$(best).name}เปิดใหม่บนเกาะ` : 'ของใหม่จากร้านค้า', good$(best).shelf === 'house' ? good$(best).say : `${list(wares.map((g) => good$(g).name))} มาถึงเกาะแล้ว`); }
+  if (wares.length) { const best = wares.find((g) => good$(g).shelf === 'house') ?? wares.find((g) => good$(g).shelf === 'land') ?? wares.find(stands) ?? wares[0]!; add(good$(best).shelf === 'house' ? 65 : good$(best).shelf === 'land' ? 64 : 35, bought[0]!.at, `good:${best}`, good$(best).shelf === 'land' ? `เกาะมี${good$(best).name}แล้ว` : good$(best).shelf === 'house' ? `${good$(best).name}เปิดใหม่บนเกาะ` : 'ของใหม่จากร้านค้า', ['house', 'land'].includes(good$(best).shelf) ? good$(best).say : `${list(wares.map((g) => good$(g).name))} มาถึงเกาะแล้ว`); }
 
   const before = save.rounds - save.log.length, homes = building().map((r) => save.log[r - 1 - before]?.at).filter(inside);
   if (homes.length) add(30, homes[0]!, 'mark:house', `หมู่บ้านก่อสร้าง ${homes.length} หลัง`, 'ช่างไม้ทำงานกันทุกครั้งที่คุณจบรอบ บางหลังเพิ่งขึ้นใหม่ บางหลังต่อเติมให้ใหญ่กว่าเดิม');

@@ -5,10 +5,11 @@ import { owned } from './purse';
 import type { Item } from './island';
 import { isTheme, THEMES, type ThemeId } from './theme';
 import { get, put, type Things } from './things';
-import { stageAt, townAt } from './world/layout';
+import { inland, townAt } from './world/layout';
+import { landFor } from './plots';
 import { FESTIVALS, type FestId } from './seasons';
 
-export interface Decor { items: readonly Item[]; /** The festival that is on. */ feast?: FestId; /** What someone put there, and then what a festival did. */ placed: readonly Placed[]; town: readonly Standing[]; theme: ThemeId }
+export interface Decor { items: readonly Item[]; /** The festival that is on. */ feast?: FestId; /** What someone put there, and then what a festival did. */ placed: readonly Placed[]; /** The land there is (`landOf` in world/layout.ts). */ land: number; town: readonly Standing[]; theme: ThemeId }
 const PARTS = /^(dream:)?(put|move|site|look|buy|crop|bake|got|gift|town):/;
 export function themesOf(all: Things, dream = false): ThemeId[] { const have = owned(all); return (Object.keys(THEMES) as ThemeId[]).filter((t) => t === 'spring' || dream || have.has(`theme_${t}` as GoodId)); }
 export function themeOf(all: Things, dream = false): ThemeId { const t = get(all, `${dream ? 'dream:' : ''}town:theme`); return isTheme(t) && themesOf(all, dream).includes(t) ? t : 'spring'; }
@@ -25,7 +26,9 @@ export function decorator(): (save: { items: readonly Item[]; rounds: number; th
     const now = `${dream}${bare}${feast ?? ''}${key}`;
     if (last && now === was && items === save.items && rounds === save.rounds) return last;
     was = now; items = save.items; rounds = save.rounds;
-    const own = placed(save.things, dream), kept = arranged(items, save.things, dream);
-    return (last = { items: kept, ...(feast && { feast }), placed: feast && !bare ? [...own, ...festoon(FESTIVALS[feast].show, { stage: stageAt(rounds), items: kept, placed: own })] : own, town: standing(townAt(rounds), save.things, dream), theme: themeOf(save.things, dream) });
+    // Looking back to before some land was there, what stands on it now is not there either.
+    const land = landFor(rounds, save.things, dream), dry = (o: { x: number; z: number }): boolean => inland(land, o.x, o.z) > 0;
+    const own = placed(save.things, dream).filter(dry), kept = arranged(items, save.things, dream).map((it) => (it.size && !dry(it) ? { ...it, size: 0 } : it));
+    return (last = { items: kept, ...(feast && { feast }), placed: feast && !bare ? [...own, ...festoon(FESTIVALS[feast].show, { land, items: kept, placed: own })] : own, land, town: standing(townAt(rounds), save.things, dream), theme: themeOf(save.things, dream) });
   };
 }

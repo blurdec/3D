@@ -79,6 +79,8 @@ async function isle(db: D1Database, host: User, friend: boolean, viewer: string)
   const pals = readPals((JSON.parse(host.prefs) as Loose).pals), who = companion(pals), g = (v: unknown): string => { const x = (v as Loose | null)?.g; return typeof x === 'string' ? x : ''; };
   const looks = all.filter(([n]) => /^(put|move|site|look|wear):/.test(n) || n === 'town:theme' || n === `pal:${who}:temper`), town = all.find(([n]) => n === 'town:name')?.[1];
   const seen = new Set(looks.flatMap(([n, v]) => (n.startsWith('put:') ? [g(v)] : n.startsWith('wear:') ? [`wear_${g(v)}`] : n === 'town:theme' ? [`theme_${String(v)}`] : [])));
+  // Land is seen by everyone who comes, whether anything stands on it or not.
+  for (const [n, v] of all) if (n.startsWith('buy:') && g(v).startsWith('land_')) seen.add(g(v));
   const bought: Record<string, number> = {}, got: Record<string, number> = {}, count = (to: Record<string, number>, good: string, n = 1): void => { if (n > 0 && seen.has(good)) to[good] = (to[good] ?? 0) + n; };
   const beds: Isle['beds'] = [], grow: Readonly<Record<string, number>> = economy.grow;
   for (const [name, v] of all) {

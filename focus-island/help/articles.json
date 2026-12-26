@@ -241,6 +241,20 @@
   "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
  },
  {
+  "id": "land",
+  "topic": "isle",
+  "th": {
+   "title": "ซื้อที่ดินเพิ่ม",
+   "body": "1. เปิดกระเป๋า → ร้านค้า → ที่ดิน\n2. กด “ลองดูบนเกาะ” เพื่อเห็นของจริงก่อน\n3. ซื้อแล้วที่ดินจะขึ้นจากน้ำทันที กด “แต่งที่ดิน” เพื่อวางของต่อได้เลย\n\nมี 3 แปลง ซื้อได้แปลงละครั้งและอยู่กับเกาะตลอดไป ในหน้าแต่งเกาะ ใช้ปุ่มมุมขวาของถาดเพื่อเลื่อนไปทีละส่วนของเกาะ"
+  },
+  "en": {
+   "title": "Buying more land",
+   "body": "1. Open the bag → Shop → Land.\n2. Press “See it on the island” to look at it first.\n3. Once you buy it, the land rises out of the sea. Press “Decorate it” to start right away.\n\nThere are three plots. Each is bought once and stays with your island for good. While decorating, the button at the right of the tray takes you from one part of the island to the next."
+  },
+  "go": "build",
+  "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
+ },
+ {
   "id": "garden",
   "topic": "isle",
   "th": {

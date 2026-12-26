@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Decor } from '../decor';
 import { good$, type GoodId } from '../goods';
 import { KINDS } from '../island';
-import { CAT, BRIDGE, castleAt, fromTown, HOUSE, ISLET, LANES, LANTERNS, LOTS, PATH, PIER, SPECIAL, SQUARE } from './layout';
+import { CAT, BRIDGE, castleAt, fromTown, grown, HOUSE, ISLET, LANES, LANTERNS, LOTS, PATH, PIER, PLOTS, plotsOf, SPECIAL, SQUARE } from './layout';
 import { phone, shared } from './shared';
 import { BOX } from './terrain';
 
@@ -13,7 +13,7 @@ const LIT: Partial<Record<GoodId, number>> = { starlamp: 2.1, moonlamp: 2.2, gar
  * A picture of the ground from above: red is the soft darkness under things, green is bare earth
  * and, at full strength, a cobbled lane, blue is lamplight. The ground reads it, which is far cheaper than working the light out.
  */
-export function buildStains(): { paint(rounds: number, stage: number, decor: Decor): void; again(): void } {
+export function buildStains(): { paint(rounds: number, land: number, decor: Decor): void; again(): void } {
   const W = BOX.x1 - BOX.x0, D = BOX.z1 - BOX.z0, px = phone ? 10 : 18, canvas = document.createElement('canvas');
   canvas.width = Math.round(W * px); canvas.height = Math.round(D * px);
   const c = canvas.getContext('2d')!, t = new THREE.CanvasTexture(canvas);
@@ -27,7 +27,8 @@ export function buildStains(): { paint(rounds: number, stage: number, decor: Dec
   const DARK = '255 0 0', EARTH = '0 255 0', LAMP = '0 0 255';
   return {
     again() { t.needsUpdate = true; },
-    paint(rounds, stage, { items, placed, town }) {
+    paint(rounds, land, { items, placed, town }) {
+      const stage = grown(land);
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.fillRect(0, 0, canvas.width, canvas.height);
       c.globalCompositeOperation = 'lighter'; c.setTransform(px, 0, 0, px, -BOX.x0 * px, -BOX.z0 * px);
       for (const i of items) if (i.size > 0) { const { room, group } = KINDS[i.kind], big = i.size * (1 + Math.min(i.grown, 12) * 0.07); spot(i.x, i.z, room * big * (group === 'tree' ? 1.5 : 1.25), DARK, group === 'tree' ? 0.42 : 0.55); }
@@ -51,6 +52,7 @@ export function buildStains(): { paint(rounds: number, stage: number, decor: Dec
         if (castleAt(rounds)) { const [x, z] = fromTown(SPECIAL.castle.u, SPECIAL.castle.v); spot(x, z, 6.2, EARTH, 1, 0.9); spot(x, z, 5, LAMP, 0.5, 0.2); }
         for (const [name, at] of [['clock', 70], ['library', 85], ['windmill', 120], ['watermill', 150]] as const) if (rounds >= at) { const s = SPECIAL[name], [x, z] = fromTown(s.u, s.v); spot(x, z, s.r * 0.95, DARK, 0.8, 0.45); spot(x, z, s.r * 1.5, LAMP, 0.5, 0.3); }
       }
+      PLOTS.forEach(({ id, mark }, i) => { if (!(plotsOf(land) >> i & 1)) return; spot(mark.x, mark.z, mark.r * 1.25, DARK, 0.7, 0.5); if (id !== 'meadow') spot(mark.x, mark.z + 0.9, 3.1, LAMP, 0.9, 0.05); });
       if (rounds >= 55) spot(PIER.x, PIER.z, 1.8, LAMP, 0.6, 0.05);
       t.needsUpdate = true;
     },

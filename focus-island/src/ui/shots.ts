@@ -3,11 +3,13 @@ import { FLY_IDS, SEA_IDS } from '../finds';
 import { good$, GOODS, type GoodId } from '../goods';
 import { COVER_IDS, INK_IDS, SHEET_IDS, STICKERS, type StickerId } from '../paper';
 import { PLANT_IDS } from '../plants';
+import { goodOf, PLOTS } from '../plots';
 import worn from './clothes.webp';
 import feasts from './festive.webp';
 import found from './finds.webp';
 import sheet from './goods.webp';
 import homes from './homes.webp';
+import lands from './land.webp';
 import landmarks from './marks.webp';
 import stationery from './paper.webp';
 import grown from './plants.webp';
@@ -31,6 +33,8 @@ const MARKS = 'house bridge lighthouse land1 pier clock library land2 windmill w
 const FEASTS = Object.keys(GOODS).filter((g) => good$(g as GoodId).shelf === 'feast');
 /* Covers, inks and sheets of stickers, six to a row (art/stickers.py). */
 const PAPER_GOODS: readonly string[] = [...COVER_IDS, ...INK_IDS, ...SHEET_IDS.slice(1).map((s) => `sticker_${s}`)];
+/* Land from the shop, in one row (art/blender/shopshots.py, mode land). */
+const LANDS: readonly string[] = PLOTS.map((p) => goodOf(p.id));
 /** Packets of seeds go through these colours. */
 const PAPER = ['#fde3a8', '#fbd0da', '#d9d0f5', '#f9c9c9', '#cfe0f8', '#d3ecd6'];
 document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
@@ -39,6 +43,7 @@ document.documentElement.style.setProperty('--homes', `url("${homes}")`);
 document.documentElement.style.setProperty('--feasts', `url("${feasts}")`);
 document.documentElement.style.setProperty('--found', `url("${found}")`);
 document.documentElement.style.setProperty('--marks', `url("${landmarks}")`);
+document.documentElement.style.setProperty('--lands', `url("${lands}")`);
 document.documentElement.style.setProperty('--rooms', `url("${rooms}")`);
 /** The picture of a room, four to a row (art/blender/roomshots.py). */
 export const roomShot = (id: RoomId): string => { const i = ROOM_PICTURES.indexOf(id); return `<i class="shot room" style="--x:${i % 4};--y:${Math.floor(i / 4)}"></i>`; };
@@ -52,6 +57,8 @@ export function shot(name: string): string {
   if (seed) return `<i class="shot packet" style="--c:${PAPER[PLANT_IDS.findIndex((p) => p === seed) % PAPER.length]}"><i>${shot(`${seed}_2`)}</i></i>`;
   const paper = PAPER_GOODS.indexOf(name);
   if (paper >= 0) return `<i class="shot written" style="--x:${paper % 6};--y:${Math.floor(paper / 6)}"></i>`;
+  const land = LANDS.indexOf(name);
+  if (land >= 0) return `<i class="shot plot" style="--x:${land}"></i>`;
   const cloth = WEAR.indexOf(name);
   if (cloth >= 0) return `<i class="shot worn" style="--x:${cloth % 8};--y:${Math.floor(cloth / 8)}"></i>`;
   const feast = FEASTS.indexOf(name);

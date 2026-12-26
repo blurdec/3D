@@ -94,7 +94,7 @@ import { decorator, townName, type Decor } from './decor';
 import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
-import { THEMES, type ThemeId } from './theme';
+import type { ThemeId } from './theme';
 import { get, put } from './things';
 import { broughtBy } from './island';
 import { daysIn, goalOf, reached, SPANS } from './goals';
@@ -109,6 +109,7 @@ import { setupWait } from './ui/wait';
 import phoneIcon from './ui/icons/phone.webp';
 import flaskIcon from './ui/icons/flask.webp';
 import { plant$, type PlantId } from './plants';
+import { plotOf, withPlot, type PlotId } from './plots';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
@@ -303,12 +304,13 @@ let then: Save | undefined;
 /** A friend's island, while I am there. */
 let away: Away | undefined, cards: Cards | undefined;
 const shownIsland = (): Save => away?.guest?.save ?? then ?? save;
-let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
+let trying: GoodId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
   const guest = away?.guest, f = feast(), d = decorate(shownIsland(), builder?.dream, !then && f && decorates(save.things) && !(guest && f.id === 'birthday') ? f.id : undefined, builder?.on);
   feasting = f && f.id + f.year;
   if (!trying || guest) return (tried = undefined, d);
-  return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
+  const plot = plotOf(trying), land = plot ? withPlot(d.land, plot.id) : d.land, theme = plot ? d.theme : trying.slice('theme_'.length) as ThemeId;
+  return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === theme && tried.land === land ? tried : (tried = { ...d, theme, land });
 }
 
 function complete(ended: Timer, now: number): void {
@@ -454,12 +456,23 @@ const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
 const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
-shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false); }, (t) => {
-  if (!(t in THEMES)) return;
+/** Goes with everything said about a piece of land. */
+const dressLand = (at: PlotId): { label: string; run(): void } => ({ label: 'แต่งที่ดิน', run: () => builder!.open(undefined, undefined, at) });
+shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (g) => {
+  const plot = plotOf(g);
+  if (plot) { if (!flat()) { rooms!.out(); world?.visit(PLACES.find((p) => p.id === plot.id)); toast(plot.name, dressLand(plot.id)); } return; }
+  const s = step(save.things, [writeTheme(g.slice('theme_'.length), false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false);
+}, (t) => {
+  const plot = plotOf(t);
   if (flat()) return;
-  rooms!.out(); trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
+  rooms!.out(); trying = t; paint(); if (!builder!.on) { if (plot) world?.visit(PLACES.find((p) => p.id === plot.id)); else world?.settle(false); }
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
-  toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
+  toast(plot ? `ลองมี${plot.name}ดูก่อน` : 'กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(t); } }); window.setTimeout(stop, plot ? 9000 : 7200);
+}, (g) => {
+  const plot = plotOf(g);
+  if (!plot || !world) return false;
+  rooms!.out(); world.visit(PLACES.find((p) => p.id === plot.id)); toast(`ได้${plot.name}แล้ว`, dressLand(plot.id));
+  return true;
 }, (p) => garden!.open(undefined, p), () => closet.open(), (g) => { void rooms!.go({ room: 'home' }, { spot: spotOf(g)! }); }, (g, on) => {
   const now = Date.now();
   if (on) { commit({ things: wrapIn(save.things, on, g as CoverId, now) }); if (on === 'plan') plan.open(); else diary.open(); }
@@ -505,7 +518,7 @@ const scrap = setupCollect({
     else if (to === 'bakery' || to === 'museum') void rooms!.go({ room: to });
     else if (to === 'passport') $('passport').showPopover();
     else if (to === 'pal') $('pal').showPopover();
-    else if (!flat()) { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
+    else if (!flat()) { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? (g && plotOf(g)?.id) ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
   },
 });
 /** New land is seen from its best known corner. */
@@ -726,7 +739,7 @@ let said = -1;
 /** What the companion says after being stroked. */
 const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
+const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); }, (g) => shop!.open(g));
 
 /** Two views are kept: close to the companion, or the whole island. */
 function see(near: boolean): void { commit({ near }); world?.settle(near); }

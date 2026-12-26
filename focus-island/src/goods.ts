@@ -11,7 +11,7 @@ export type Dye = keyof typeof DYES;
 /** The same colours as paint on a wall, over its own cream. In the order of `DYES`. */
 export const PAINT: Readonly<Record<Dye, string>> = { pink: '#ffd3dc', blue: '#cfe3fb', butter: '#ffeab0', mint: '#cdf0dd', lilac: '#e2d6fb', peach: '#ffd9c0', berry: '#ffc6c6', cream: '#ffffff' };
 
-export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', feast: 'เทศกาล', theme: 'ธีมเกาะ' } as const;
+export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', feast: 'เทศกาล', theme: 'ธีมเกาะ', land: 'ที่ดิน' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -132,6 +132,9 @@ const SOLD = {
   theme_sakura: good('theme', 'ซากุระ', 'ต้นไม้ทั้งเกาะกลายเป็นสีชมพู', 0, 0),
   theme_autumn: good('theme', 'ใบไม้ร่วง', 'สีทองกับสีส้มทั้งเกาะ', 0, 0),
   theme_sea: good('theme', 'เมืองริมทะเล', 'หลังคาฟ้าขาวกับหญ้าอมเขียวน้ำทะเล', 0, 0),
+  land_beach: good('land', 'หาดเปลือกหอย', 'ทรายกว้างๆ มีหอยยักษ์กับไข่มุกที่เรืองแสงตอนค่ำ', 0, 0),
+  land_meadow: good('land', 'เนินดอกไม้', 'เนินเตี้ยๆ ดอกไม้เต็มไปหมด บนยอดมีนาฬิกาแดด', 0, 0),
+  land_isle: good('land', 'เกาะจิ๋ว', 'เดินข้ามหินไปได้ ตะเกียงพระจันทร์รออยู่ตรงนั้น', 0, 0),
 } as const satisfies Record<string, Good>;
 /** One of these for each plant: its seeds, bought once for ever, and the plant in a pot, after it was picked. */
 type FromGarden = `seed_${PlantId}` | `pot_${PlantId}`;
@@ -150,7 +153,7 @@ export const isGood = (v: unknown): v is GoodId => typeof v === 'string' && Obje
 export const good$ = (id: GoodId): Good => GOODS[id];
 export const packOf = (id: GoodId): number => good$(id).pack ?? 1;
 /** Shelves of things that are had once and never stand on the island. */
-export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'paper', 'indoor'];
+export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'paper', 'indoor', 'land'];
 /** Is it put somewhere on the island? */
 export const stands = (id: GoodId): boolean => !ONCE.includes(good$(id).shelf);
 /** The plant in this pot or packet. */

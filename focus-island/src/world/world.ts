@@ -24,12 +24,13 @@ import { buildFeast } from './feast';
 import { buildFolk } from './folk';
 import { buildGhost, buildGoods, dyeOf } from './goods';
 import { buildInside, type Inside, type Visit } from './inside';
-import { CAT, castleAt, fromTown, height, inland, KEEP_Y, LOTS, OWN, SPECIAL, stageAt } from './layout';
+import { CAT, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
 import { buildLife } from './life';
 import { buildLighting } from './lighting';
 import { EARNED, type Earned, type Mark } from './marks';
 import { buildOcean } from './ocean';
 import { PLACES, type Place } from './places';
+import { buildPlots } from './plots';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
 import { buildSky } from './sky';
@@ -50,7 +51,7 @@ export interface World {
   /** Show this in hand, or nothing. */
   hold(what: Held | undefined): void;
   /** While arranging: over the village, or back over the green in front. */
-  over(town: boolean): void;
+  over(town: boolean | { x: number; z: number; r: number }): void;
   /** Mark these lots, and the one that is chosen. */
   mark(lots: readonly number[], chosen?: number): void;
   /** What the camera looks at while arranging. */
@@ -147,24 +148,24 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
-  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
+  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
   const pal = (): Buddy => (inside ? rooms!.buddy : buddy);
 
   /* Land and lanes. */
-  let land = stageAt(opening.rounds), rising: gsap.core.Timeline | undefined;
-  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); village.land(from, to, paved); goods.land(); shadows(); }
+  let land = look.land, rising: gsap.core.Timeline | undefined;
+  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); plots.land(from, to, t); village.land(from, to, paved); goods.land(); shadows(); }
   let all: THREE.Vector3[] = [], low = false;
   const AROUND = Array.from({ length: 24 }, (_, i) => new THREE.Vector3(CAT.x + Math.cos(i * Math.PI / 6) * 21, i < 12 ? 0 : 7, CAT.z + Math.sin(i * Math.PI / 6) * 21));
   function frame(rounds: number, smooth: boolean): void {
-    const s = stageAt(rounds), rim = shore(s), up = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z), tops = [up(0, 5, 0)];
+    const s = grownOf(land), rim = shore(land), up = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z), tops = [up(0, 5, 0)];
     if (rounds >= 20) tops.push(up(19.4, 8.4, -9));
     if (s) for (const [u, v] of [[-14, 21], [14, 21], [-14, 8], [14, 8]] as const) { const [x, z] = fromTown(u, v); tops.push(up(x, 5, z)); }
     if (s > 1) { const [x, z] = fromTown(SPECIAL.castle.u, SPECIAL.castle.v); tops.push(up(x, KEEP_Y + 2 + castleAt(rounds) * 0.85, z)); }
@@ -191,7 +192,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     const was = dressed, theme = THEMES[decor.theme];
     dressed = decor;
     if (was?.theme !== decor.theme) { theme.grass.forEach((c, i) => shared.grass.value[i]!.fromArray(c)); stage.touch(); }
-    props.reset(decor.items, decor.placed, theme);
+    props.reset(decor.items, decor.placed, theme); plots.dress(decor.items, decor.placed, theme);
     if (was?.placed !== decor.placed) {
       goods.reset(decor.placed);
       if (was && lively) for (const o of decor.placed) if (!was.placed.some((p) => p.id === o.id)) {
@@ -209,24 +210,33 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     for (const x of blocks) x.b = now.get(x.b.lot) ?? x.b;
     village.buildings(blocks); stains.paint(shown!.rounds, land, decor); shadows();
   }
+  /** Land that was bought comes up out of the sea, or goes back when it was only tried. */
+  function spread(to: number, rounds: number, lively: boolean): void {
+    const from = land, more = plotsOf(to) & ~plotsOf(from), s = { v: 0 };
+    land = to; rising?.kill(); frame(rounds, false);
+    if (!lively || grownOf(from) !== grownOf(to)) { settle(to, to, 1, 1); return; }
+    rising = gsap.timeline({ delay: more ? 0.7 : 0, onUpdate: () => settle(from, to, s.v, 1) }).to(s, { v: 1, duration: more ? 2.8 : 1.4, ease: 'power2.inOut' });
+    settle(from, to, 0, 1);
+    if (more) for (const p of PLACES) if (p.land && p.land & more) gsap.delayedCall(2.9, () => { if (plotsOf(land) & p.land!) burst.at(p.x, p.y - 0.6, p.z); });
+  }
   function sync(): void {
     const next = want, before = shown;
     shown = next;
     const same = before && next.items.length >= before.items.length && before.seed === next.seed && next.rounds >= before.rounds, lively = !!same && !stage.still;
     stand(next.rounds, lively, 0.7);
-    if (before && next.rounds === before.rounds && next.items === before.items) { if (decor !== dressed) redress(); return; }
-    const to = stageAt(next.rounds);
-    let wait = 0; // new land first, then what stands on it
+    const to = decor.land;
+    if (before && next.rounds === before.rounds && next.items === before.items) { if (to !== land) spread(to, next.rounds, lively); if (decor !== dressed) redress(); return; }
+    const was = land; let wait = 0; // new land first, then what stands on it
     if (to !== land || !before) {
       const from = land;
-      land = to; rising?.kill(); frame(next.rounds, lively);
-      if (lively && to > from) {
+      if (!lively || grownOf(to) <= grownOf(from)) spread(to, next.rounds, lively); else {
+        land = to; rising?.kill(); frame(next.rounds, lively);
         const s = { land: 0, paved: 0 }, show = (): void => settle(from, to, s.land, s.paved);
         rising = gsap.timeline({ delay: 0.8, onUpdate: show }).to(s, { land: 1, duration: 4.2, ease: 'power2.inOut' }).to(s, { paved: 1, duration: 2.6, ease: 'power1.inOut' }, '-=0.6');
         show(); wait = 6.4;
         gsap.delayedCall(4.4, () => { if (shown) stains.paint(shown.rounds, land, decor); });
-      } else settle(to, to, 1, 1);
-    } else if (stageAt(before.rounds) && castleAt(before.rounds) !== castleAt(next.rounds)) frame(next.rounds, lively);
+      }
+    } else if (grownOf(land) && castleAt(before.rounds) !== castleAt(next.rounds)) frame(next.rounds, lively);
     dress(false);
     if (next.items !== before?.items) {
       if (lively) decor.items.forEach((item, i) => {
@@ -239,7 +249,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       });
     }
     props.stones(next.rounds >= 10 ? 17 : next.rounds >= 5 ? 9 : 0);
-    stains.paint(next.rounds, wait ? stageAt(before!.rounds) : to, decor);
+    stains.paint(next.rounds, wait ? was : to, decor);
     if (lively && castleAt(next.rounds) > castleAt(before.rounds)) {
       const s = { v: 0 }, show = (): void => { village.castle(next.rounds, s.v); shadows(); };
       show(); gsap.to(s, { v: 1, duration: 2.6, delay: 0.7 + wait, ease: 'power3.out', onUpdate: show });
@@ -310,6 +320,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     for (let i = 0; i < 5; i++) { flat.constant = -y; if (!ray.intersectPlane(flat, point)) return undefined; y = Math.max(terrain.ground(point.x, point.z), 0); }
     return { x: point.x, z: point.z };
   }
+  /** Is this place on the island now? The companion and its tree are not places of the island. */
+  const there = (p: Place): boolean => (p.land ? (plotsOf(land) & p.land) > 0 : p.at > 0 && (shown?.rounds ?? 0) >= p.at);
   /** What can be moved, closest to the eye first. */
   function aimed(ray: THREE.Ray): Target | undefined {
     const best = goods.hit(ray);
@@ -317,7 +329,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     const meets = (x: number, y: number, z: number, r: number, what: Target): void => { if (!ray.intersectSphere(ball.set(above.set(x, y, z), r), point)) return; const d = point.distanceTo(ray.origin); if (d < far) { far = d; on = what; } };
     dressed?.items.forEach((it, i) => { if (!it.size) return; const { group, room } = KINDS[it.kind], tree = group === 'tree'; meets(it.x, terrain.ground(it.x, it.z) + (tree ? 1.15 : 0.25) * it.size, it.z, tree ? 0.85 : room * 0.9, { item: i }); });
     for (const { b } of blocks) { const l = LOTS[b.at]!, [x, z] = fromTown(l.u, l.v); meets(x, l.y + (l.nook ? 0.3 : 1), z, l.nook ? 0.95 : 1.35, { lot: b.lot }); }
-    for (const p of PLACES) if (p.at && shown!.rounds >= p.at) meets(p.x, p.y, p.z, p.r, { fixed: p.name });
+    for (const p of PLACES) if (there(p)) meets(p.x, p.y, p.z, p.r, { fixed: p.name });
     return on;
   }
   const marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false }), LOTS.length);
@@ -358,7 +370,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       const far = point.distanceTo(ray.origin);
       if (!door || far < door.far) door = { to: who ? { room: 'home', who } : { room: own as RoomId }, at: new THREE.Vector3(x, l.y + 1, z), far };
     }
-    const close = PLACES.filter((p) => p.at > 0 && (shown?.rounds ?? 0) >= p.at && ray.intersectsSphere(ball.set(above.set(p.x, p.y, p.z), p.r))).sort((a, b) => ray.origin.distanceTo(above.set(a.x, a.y, a.z)) - ray.origin.distanceTo(ball.center.set(b.x, b.y, b.z)))[0];
+    const close = PLACES.filter((p) => there(p) && ray.intersectsSphere(ball.set(above.set(p.x, p.y, p.z), p.r))).sort((a, b) => ray.origin.distanceTo(above.set(a.x, a.y, a.z)) - ray.origin.distanceTo(ball.center.set(b.x, b.y, b.z)))[0];
     if (door && !(close && ray.origin.distanceTo(above.set(close.x, close.y, close.z)) < door.far)) { stage.visit({ ...door.at, away: 8, tilt: 0.42 }); knock(door.to); return true; }
     if (!close) return false;
     stage.visit(close);
@@ -373,7 +385,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   }
 
   stage.edges = edges;
-  stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.7 + (land ? village.roof(x, z) : 0);
+  stage.floor = (x, z) => Math.max(terrain.ground(x, z), 0) + 0.7 + (grownOf(land) ? village.roof(x, z) : 0);
   let grown = -1, shaded = -1, lit = -1, shade = 0, growing: readonly Growing[] = [], tended = 0;
   /** Look what grows a few times a second. Something picked goes with a burst. */
   function tendAll(): void {
@@ -390,7 +402,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   stage.lost = () => {
     if (posing || ears) return false;
     const seen = (x: number, y: number, z: number): boolean => { above.set(x, y, z).project(camera); return above.z < 1 && Math.abs(above.x) < 0.74 && above.y < 0.62 && above.y > -0.78; }, { x, y, z } = buddy.head(above);
-    return !seen(x, y - 0.4, z) && !(dressed?.placed.some((p) => !good$(p.g).flat && seen(p.x, terrain.ground(p.x, p.z) + 0.4, p.z)) || PLACES.some((p) => p.at > 0 && shown!.rounds >= p.at && seen(p.x, p.y, p.z)) || blocks.some(({ b }) => { const l = LOTS[b.at]!, [a, c] = fromTown(l.u, l.v); return seen(a, l.y + 0.7, c); }));
+    return !seen(x, y - 0.4, z) && !(dressed?.placed.some((p) => !good$(p.g).flat && seen(p.x, terrain.ground(p.x, p.z) + 0.4, p.z)) || PLACES.some((p) => there(p) && seen(p.x, p.y, p.z)) || blocks.some(({ b }) => { const l = LOTS[b.at]!, [a, c] = fromTown(l.u, l.v); return seen(a, l.y + 0.7, c); }));
   };
   /** The weather as it looks now. It follows the real one, which may change at once when someone picks another. */
   const seen: Air = { cloud: 0, rain: 0, snow: 0, bow: 0 }; let looked = 0, early = true;
@@ -425,7 +437,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     if (garden.move(time, dt, stage.still)) shadows();
     if (weather.move(dt, camera, stage.still)) shadows();
     feast.move(time, dt, feel === 'focus', stage.still);
-    village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); goods.watch(eye, scale);
+    village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); plots.watch(eye, scale); goods.watch(eye, scale);
     if (ears) { const { x, z } = held ?? spot(); shared.grid.value.set(x, z, 1); if (ghost.move(dt, stage.still)) shadows(); }
     closer();
     const head = stage.near ? buddy.head(above) : held ? above.set(held.x, terrain.ground(held.x, held.z) + 0.5, held.z) : undefined, step = stage.still ? 1 : dt, a = props.clear(eye, head, step), b = goods.clear(eye, head, step);
@@ -461,7 +473,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       tour?.kill(); bubble.classList.remove('on'); ears = next; grab = undefined; stage.slide(!!next); shared.grid.value.z = 0;
       if (next) me.over(false); else { me.hold(undefined); me.mark([]); stage.visit(); }
     },
-    over(town) { if (!town) stage.visit({ x: 0.6, y: 1.4, z: 1.2, away: 13, tilt: 1.8 }); else { const [x, z] = fromTown(0, 6); stage.visit({ x, y: 2, z, away: 26, tilt: 1.5 }); } },
+    over(town) { if (typeof town === 'object') stage.visit({ x: town.x, y: terrain.ground(town.x, town.z), z: town.z, away: 7 + town.r * 1.9, tilt: 1.5 }); else if (!town) stage.visit({ x: 0.6, y: 1.4, z: 1.2, away: 13, tilt: 1.8 }); else { const [x, z] = fromTown(0, 6); stage.visit({ x, y: 2, z, away: 26, tilt: 1.5 }); } },
     hold(next) {
       const was = held, same = was && next && ('item' in was ? 'item' in next && was.item === next.item : 'g' in next && was.id === next.id && was.g === next.g && was.c === next.c);
       held = next;
