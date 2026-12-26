@@ -12,10 +12,10 @@ export function tabletop(body: HTMLElement): Tabletop {
     stop();
     const mine = wanted;
     /** Without the model there is still its picture. */
-    const plain = (e: unknown): void => { console.error(e); if (canvas.isConnected && good) canvas.parentElement!.innerHTML = shot(good); };
+    const plain = (e: unknown): void => { console.error(e); const c = table?.canvas ?? canvas; if (c.isConnected && good) c.parentElement!.innerHTML = shot(good); };
     try {
-      const made = (await import('./turntable')).buildTurntable(canvas, plain);
-      if (mine !== wanted || !canvas.isConnected) { made.stop(); return; }
+      const { turntable } = await import('./turntable'); if (mine !== wanted || !canvas.isConnected) return;
+      const made = turntable(plain); made.canvas.ariaLabel = canvas.ariaLabel; made.canvas.role = canvas.role; made.canvas.id = canvas.id; canvas.replaceWith(made.canvas);
       table = made; if (good) table.show(good, dye);
     } catch (e) { plain(e); }
   }

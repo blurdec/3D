@@ -6,11 +6,13 @@ import { buildPal, type Pal } from '../world/pals';
 
 /** One of the animals before the mirror, in what it wears. Drag to look around it. */
 export interface Mannequin {
+  readonly canvas: HTMLCanvasElement;
   show(who: Species, outfit: Outfit): void;
   /** Look at the part of it where this is worn. */
   look(slot: Slot): void;
   /** It likes what it sees. */
   glad(): void;
+  /** Off the screen again. It is kept for the next time. */
   stop(): void;
 }
 /** Which way it turns, what the camera looks at and from how far. */
@@ -26,25 +28,30 @@ function backdrop(): THREE.Texture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) => void): Mannequin {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30), still = matchMedia('(prefers-reduced-motion: reduce)');
+let kept: ((failed: (e: unknown) => void) => Mannequin) | undefined;
+/**
+ * There is one mirror for the whole visit. The coats belong to the island as well, and they hold on to every renderer that
+ * ever drew them, so a new one each time the closet opens would never be let go.
+ */
+export const mannequin = (failed: (e: unknown) => void): Mannequin => (kept ??= build())(failed);
+
+function build(): (failed: (e: unknown) => void) => Mannequin {
+  const canvas = document.createElement('canvas'), renderer = new THREE.WebGLRenderer({ canvas, antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30), still = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.toneMapping = THREE.NeutralToneMapping; renderer.shadowMap.enabled = true;
   const sun = new THREE.DirectionalLight('#fff1dc', 2.5); sun.position.set(-2, 4, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.8, bottom: -1, near: 1, far: 9 });
   const rug = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.75, 0.05, 64), new THREE.MeshStandardMaterial({ color: '#fff7ec', roughness: 0.95 })), turning = new THREE.Group();
   rug.position.y = -0.025; rug.receiveShadow = true; turning.add(rug);
   scene.add(new THREE.HemisphereLight('#ffffff', '#f3dcd2', 2.2), sun, turning);
-  const back = (scene.background = backdrop());
-  // Black until something is drawn on it.
-  canvas.style.visibility = 'hidden';
-  let pal: Pal | undefined, want: Species | undefined, wearing: Outfit = {}, on = true, then = performance.now(), W = 0, H = 0, from: number | undefined, own: number | undefined, next = 6;
+  scene.background = backdrop();
+  let pal: Pal | undefined, want: Species | undefined, wearing: Outfit = {}, on = false, tick = 0, failed: (e: unknown) => void = () => {}, then = 0, W = 0, H = 0, from: number | undefined, own: number | undefined, next = 6;
   let [turn, high, far] = VIEWS.head, to = VIEWS.head;
   canvas.onpointerdown = (e) => { from = e.clientX; canvas.setPointerCapture(e.pointerId); };
   canvas.onpointermove = (e) => { if (from === undefined) return; own = (own ?? turn) + (e.clientX - from) * 0.012; turn = own; from = e.clientX; };
   canvas.onpointerup = canvas.onpointercancel = () => { from = undefined; };
   function draw(now: number): void {
     if (!on) return;
-    requestAnimationFrame(draw);
+    tick = requestAnimationFrame(draw);
     const dt = Math.min((now - then) / 1000, 0.1), ease = still.matches ? 1 : 1 - Math.exp(-dt * 7); then = now;
     if (canvas.clientWidth !== W || canvas.clientHeight !== H) { W = canvas.clientWidth; H = canvas.clientHeight; if (W && H) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.setViewOffset(W, H, -ASIDE / 2, 0, W, H); } }
     if (!W || !H) return;
@@ -58,21 +65,28 @@ export function buildMannequin(canvas: HTMLCanvasElement, failed: (e: unknown) =
     }
     renderer.render(scene, camera); canvas.style.visibility = '';
   }
-  requestAnimationFrame(draw);
-  return {
+  const it: Mannequin = {
+    canvas,
     show(who, outfit) {
       wearing = outfit;
       if (want === who) { pal?.dress(outfit); return; }
       want = who;
+      // Nobody has looked at the mirror yet, so the one of last time need not wait in it.
+      if (pal && canvas.style.visibility) { turning.remove(pal.group); pal = undefined; }
       buildPal(who).then((fresh) => {
-        if (!on || want !== who) return;
+        if (want !== who) return;
         // The one before stays until this one is dressed.
-        fresh.dress(wearing, () => { if (!on || want !== who || pal === fresh) return; if (pal) turning.remove(pal.group); pal = fresh; fresh.play('Idle', 0); fresh.move(0.2); turning.add(fresh.group); });
+        fresh.dress(wearing, () => { if (want !== who || pal === fresh) return; if (pal) turning.remove(pal.group); pal = fresh; fresh.play('Idle', 0); fresh.move(0.2); turning.add(fresh.group); });
         if (!pal && !Object.keys(wearing).length) { pal = fresh; fresh.move(0.2); turning.add(fresh.group); }
-      }, failed);
+      }, (e: unknown) => { if (want === who) { want = undefined; if (on) failed(e); } });
     },
     look(slot) { to = VIEWS[slot]; own = undefined; },
     glad() { if (!still.matches) { pal?.bliss(1.4); pal?.play('Celebrating', 0.2); } },
-    stop() { on = false; back.dispose(); rug.geometry.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
+    stop() { on = false; cancelAnimationFrame(tick); canvas.remove(); renderer.setSize(1, 1, false); W = H = 0; },
+  };
+  return (f) => {
+    failed = f; cancelAnimationFrame(tick); own = from = undefined; next = 6; then = performance.now(); on = true;
+    // Black until something is drawn on it.
+    canvas.style.visibility = 'hidden'; tick = requestAnimationFrame(draw); return it;
   };
 }

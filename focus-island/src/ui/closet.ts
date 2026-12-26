@@ -88,11 +88,10 @@ export function setupCloset(current: () => Save, commit: (next: Partial<Save>) =
     }
   };
   async function stand(): Promise<void> {
-    const mine = ++calls, canvas = document.createElement('canvas'), plain = (e: unknown): void => { console.error(e); if (mine === calls) mirror.innerHTML = `<img src="${PHOTOS[who]}" alt="" width="552" height="624">`; };
-    canvas.role = 'img'; canvas.ariaLabel = 'หมุนดูรอบตัวได้'; mirror.replaceChildren(canvas);
+    const mine = ++calls, plain = (e: unknown): void => { console.error(e); if (mine === calls) mirror.innerHTML = `<img src="${PHOTOS[who]}" alt="" width="552" height="624">`; };
     try {
-      const made = (await import('./mannequin')).buildMannequin(canvas, plain);
-      if (mine !== calls) { made.stop(); return; }
+      const { mannequin } = await import('./mannequin'); if (mine !== calls) return;
+      const made = mannequin(plain); made.canvas.role = 'img'; made.canvas.ariaLabel = 'หมุนดูรอบตัวได้'; mirror.replaceChildren(made.canvas);
       doll = made; made.look(slot); made.show(who, seen());
     } catch (e) { plain(e); }
   }
