@@ -1,4 +1,7 @@
-import { goalOf } from "../goals";
+import { goalOf } from '../goals';
+import { lessons, occurs, overlaps, validLesson } from '../classes';
+import { nameOfPal } from '../pal';
+import { put } from '../things';
 import { blank, dayList, doneOn, dropExam, examsOf, groups, GROUPS, isFor, jobOf, jobsOf, keep, keepExam, MOST, noon, plus, RANKS, remove, spentOf, tick, until, weekOf, type Exam, type Job } from '../jobs';
 import { bookOf, workOf } from '../books';
 import { uid } from '../purse';
@@ -55,15 +58,28 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
   const lines = (jobs: readonly Job[], on: string, dated = false): string => `<ul class="jobs">${jobs.map((j) => line(j, on, dated)).join('')}</ul>`;
   const soonest = (exams: readonly Exam[], from: string): Exam | undefined => exams.find((e) => e.day >= from);
 
+  function timetable(s: Save): string {
+    const list = lessons(s.things).filter((x) => occurs(x, day)).sort((a, b) => a.start.localeCompare(b.start));
+    return `<section class="lessons">${list.map((x) => `<div class="lesson"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${esc(x.room)} ${x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''}</small></span><button type="button" class="text" data-remove-class="${x.id}">${x.repeat ? 'ลบทั้งชุด' : 'ลบคาบ'}</button></div>`).join('')}
+<details><summary>เพิ่มคาบเรียน · ${SHORT.format(noon(day))}</summary>
+<form data-lesson>
+<label>ชื่อวิชา<input name="title" required maxlength="80"></label>
+<label>ห้องเรียน<input name="room" maxlength="80"></label>
+<div><label>เริ่ม<input name="start" type="time" required value="09:00"></label><label>สิ้นสุด<input name="end" type="time" required value="10:00"></label></div>
+<select name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7">ทุกสัปดาห์</option><option value="14">สัปดาห์เว้นสัปดาห์</option></select>
+<p role="alert"></p><button class="btn main" type="submit">บันทึกคาบเรียน</button>
+</form></details></section>`;
+  }
   function dayPage(): string {
     const s = h.save(), now = today(), jobs = dayList(s.things, day, now), done = jobs.filter((j) => doneOn(j, day)).length, min = daysOf(s.log)[day]?.minutes ?? 0, exam = soonest(examsOf(s.things), now), some = day === now && !jobs.length ? jobsOf(s.things).filter((j) => !j.day && !j.done && !j.every.length).length : 0;
     const strip = weekOf(day).map((d) => { const n = dayList(s.things, d, now).filter((j) => !doneOn(j, d)).length; return `<button type="button" data-k="d-${d}" data-day="${d}" aria-pressed="${d === day}" aria-label="${WHOLE.format(noon(d))}${n ? ` เหลือ ${n} งาน` : ''}"${d === now ? ' class="now"' : ''}><small>${NARROW.format(noon(d))}</small>${noon(d).getDate()}<i${n ? '' : ' hidden'}></i></button>`; });
     const goal = day === now ? goalOf(s.things, 'day') : 0;
     const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', goal ? `${long(min)} จาก ${long(goal)}` : min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
     return `<div class="strip"><button type="button" data-k="w-" data-week="-7" >สัปดาห์ก่อน</button>${strip.join('')}<button type="button" data-k="w+" data-week="7" >สัปดาห์ถัดไป</button></div>
-<h3 class="day">${day === now ? 'วันนี้' : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
-${day === now ? `<div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button></div>` : ''}
+<h3 class="day">${day === now ? WHOLE.format(noon(day)) : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
+${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? 'เลือกงานสักข้อแล้วเริ่มด้วยกันนะ' : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button></div>` : ''}
 ${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}
+${timetable(s)}
 ${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}
 <form class="new" data-new><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="${day === now ? 'เพิ่มงานของวันนี้' : 'เพิ่มงานของวันนั้น'}"><button class="btn main" type="submit">เพิ่ม</button></form>`;
   }
@@ -135,6 +151,14 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
     if (!b || !d) return;
+    if (d.removeClass) {
+      const key = 'lesson:' + d.removeClass, old = s.things[key]?.v;
+      if (validLesson(old)) {
+        things(put(s.things, key, null, now));
+        h.undo(`ลบ “${old.title}” แล้ว`, () => things(put(h.save().things, key, old, Date.now())));
+      }
+      return;
+    }
     if (dressing && h.desk.pick('plan', d)) return;
     if (d.undress !== undefined) { dressing = false; paint(); body.scrollTop = 0; return; }
     if (d.book) { books.open(d.book); paint(); body.scrollTop = 0; body.querySelector<HTMLElement>('[data-shelf]')?.focus({ preventScroll: true }); return; }
@@ -187,6 +211,17 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement, field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
+    if (form.hasAttribute('data-lesson')) {
+      const data = new FormData(form);
+      const lesson = { day, title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: Number(data.get('repeat')) };
+      const error = form.querySelector('p')!;
+      if (!text) { field.focus(); return; }
+      if (!validLesson(lesson)) { error.textContent = 'เวลาเลิกต้องอยู่หลังเวลาเริ่ม'; return; }
+      const conflict = lessons(s.things).find((x) => overlaps(lesson, x));
+      if (conflict) { error.textContent = `คาบนี้ชนกับ ${conflict.title}`; return; }
+      things(put(s.things, 'lesson:' + uid(), lesson, now));
+      return;
+    }
     if (!text) { field.focus(); return; }
     field.value = '';
     if (form.dataset.newBook !== undefined) books.add(text);
