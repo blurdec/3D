@@ -89,7 +89,7 @@ ${s.requests ? '' : '<p class="hint">ตอนนี้คุณปิดรั�
     const st = stateOf(f, now), facts = [...(f.today === undefined ? [] : [['วันนี้', long(f.today)], ['7 วัน', long(f.week ?? 0)]])] as [string, string][];
     const card = cards.get(f.id);
     return `${back}<div class="door"><span class="mug big ${doingNow(as(f), now)}">${face(f.species)}</span><h3 tabindex="-1">${esc(f.name)}</h3>${st || f.town ? `<p>${[st, f.town].filter(Boolean).map(esc).join(' · ')}</p>` : ''}</div>
-${facts.length ? `<dl class="tally">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+${facts.length ? `<dl class="sums">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
 <div class="row"><button class="btn" type="button" data-write="${f.id}">เขียนโปสการ์ด</button>${f.isle ? `<button class="btn main" type="button" data-visit="${f.id}">ไปเที่ยวเกาะ</button>` : ''}</div><button type="button" class="btn wide" data-act="together">${icon('book')}ชวนมาโฟกัสด้วยกัน</button>${f.isle ? '' : '<p class="hint">เพื่อนยังไม่เปิดเกาะให้เที่ยว</p>'}${problem()}${card ? `<h3 class="part">บัตรของ ${esc(f.name)}</h3><div class="show">${cardSvg(theirs(card))}</div>` : ''}
 <div class="ends"><button type="button" class="text" data-act="remove"${off()}>${sure === 'remove' ? 'แน่ใจ ลบเลย' : 'ลบเพื่อน'}</button><button type="button" class="text" data-act="block"${off()}>${sure === 'block' ? 'แน่ใจ บล็อกเลย' : 'บล็อก'}</button><button type="button" class="text" data-act="report">แจ้งปัญหา</button></div>${sure === 'block' ? '<p class="hint flat">โปสการ์ดกับข้อความของคนนี้จะหายไป และเขาจะหาคุณไม่เจอ</p>' : ''}`;
   }

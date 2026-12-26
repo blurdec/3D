@@ -99,7 +99,7 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
   const cards: { layer: Layer; el: HTMLElement; main: HTMLButtonElement; small: HTMLElement; taste: HTMLButtonElement; mark: HTMLButtonElement }[] = [];
   const card = (layer: Layer): HTMLElement => {
     const [name, about, id] = NAME[layer], el = document.createElement('div');
-    el.className = 'tape';
+    el.className = 'reel';
     el.innerHTML = `<button type="button" class="main"><i class="dot">${icon(id)}</i><span>${name}<small>${about}</small></span></button><button type="button" class="taste" aria-label="ลองฟัง${name}">${icon('play')}</button><button type="button" class="mark" aria-label="ปักดาว${name}">${icon('star')}</button>`;
     const [main, taste, mark] = el.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
     main.onclick = () => { if (one) only(undefined); change({ sound: { ...flip(sound(), layer), hush: false } }); };
