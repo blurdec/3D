@@ -1,7 +1,7 @@
 import { study } from './study';
 import { goalOf } from '../goals';
-import { lessons, occurs, overlaps, validLesson } from '../classes';
-import { nameOfPal } from '../pal';
+import { lessons, occurs, collision, schedule, exceptionKey, holidayKey, validLesson, type Week } from '../classes';
+import { companion, nameOfPal } from '../pal';
 import { put } from '../things';
 import { blank, dayList, doneOn, dropExam, examsOf, groups, GROUPS, isFor, jobOf, jobsOf, keep, keepExam, MOST, noon, plus, RANKS, remove, spentOf, tick, until, weekOf, type Exam, type Job } from '../jobs';
 import { bookOf, workOf } from '../books';
@@ -36,7 +36,7 @@ export interface Plan { paint(): void; /** Open at a flap, at a job or a book, o
 export function setupPlan(h: Hands): Plan {
   const box = $('plan'), body = $('plan-body'), tabs = [...$('plan-tabs').querySelectorAll('button')], chip = $('task');
   let tab: Tab = 'day', day = '', open: string | undefined, only: string | undefined, months = 0, was = '', first: { tab: Tab; job?: string; dress?: true } | undefined, all = false;
-  let editingLesson = '';
+  let editingLesson = '', once = false;
   const today = (): string => dayKey(Date.now());
   const things = (next: Things): void => { if (next !== h.save().things) h.commit({ things: next }); };
   const school = study(() => h.save().things, things, today, () => paint(), h.undo);
@@ -61,16 +61,38 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
   const lines = (jobs: readonly Job[], on: string, dated = false): string => `<ul class="jobs">${jobs.map((j) => line(j, on, dated)).join('')}</ul>`;
   const soonest = (exams: readonly Exam[], from: string): Exam | undefined => exams.find((e) => e.day >= from);
 
+  function weekFor(s: Save): Week {
+    const all = lessons(s.things);
+    return weekOf(day).map((date) => {
+      const holiday = s.things[holidayKey(date)]?.v === true;
+      return { day: date, label: WHOLE.format(noon(date)) + (holiday ? ' · วันหยุด' : ''), holiday, periods: schedule(s.things, date, all) };
+    });
+  }
   function timetable(s: Save): string {
-    const list = lessons(s.things).filter((x) => occurs(x, day)).sort((a, b) => a.start.localeCompare(b.start));
-    const edit = list.find((x) => x.id === editingLesson);
-    return `<section class="lessons">${list.map((x) => `<div class="lesson"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${esc(x.room)} ${x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''}</small></span><div><button type="button" class="text" data-edit-class="${x.id}">แก้ไข</button><button type="button" class="text" data-remove-class="${x.id}">${x.repeat ? 'ลบทั้งชุด' : 'ลบคาบ'}</button></div></div>`).join('')}
-<details${edit ? ' open' : ''}><summary>${edit ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'} · ${SHORT.format(noon(edit?.day ?? day))}</summary>
+    const week = weekFor(s), current = week.find((x) => x.day === day)!;
+    const original = lessons(s.things).filter((x) => occurs(x, day));
+    const edit = (once ? current.periods : original).find((x) => x.id === editingLesson);
+    const changed = original.filter((x) => s.things[exceptionKey(x.id, day)]?.v != null);
+    const overview = `<details class="weekly"><summary>ตารางรายสัปดาห์</summary>
+    ${week.map((x) => `<button type="button" data-day="${x.day}" aria-current="${x.day === day}"><b>${x.label}</b>${x.periods.map((p) => `<span>${p.start}–${p.end} · ${esc(p.title)} ${esc(p.room)}</span>`).join('')}</button>`).join('')}
+    <div class="row"><button type="button" class="btn" data-export-week="png">PNG</button><button type="button" class="btn" data-export-week="ics">ICS</button></div><p role="alert"></p></details>
+    <button class="text" type="button" data-holiday aria-pressed="${current.holiday}">${current.holiday ? 'ยกเลิกวันหยุด' : 'กำหนดเป็นวันหยุด'}</button>`;
+    if (current.holiday) return `<section class="lessons">${overview}<p>วันหยุด ไม่มีคาบเรียน</p></section>`;
+    return `<section class="lessons">${overview}
+    ${current.periods.map((x) => {
+      const recurring = original.find((p) => p.id === x.id)?.repeat;
+      return `<div class="lesson class-row"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${[x.room, x.teacher, x.credits != null ? `${x.credits} หน่วยกิต` : '', x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''].filter(Boolean).map((v) => esc(v!)).join(' · ')}</small></span>
+      <div>${recurring ? `<button type="button" class="text" data-once="${x.id}">แก้เฉพาะวันนี้</button><button type="button" class="text" data-skip="${x.id}">งดคาบนี้</button>` : ''}
+      <button type="button" class="text" data-edit-class="${x.id}">${recurring ? 'แก้ทั้งชุด' : 'แก้ไข'}</button><button type="button" class="text" data-remove-class="${x.id}">${recurring ? 'ลบทั้งชุด' : 'ลบคาบ'}</button></div></div>`;
+    }).join('')}
+    ${changed.map((x) => `<button type="button" class="text" data-revert="${x.id}">คืนคาบเดิม · ${esc(x.title)}</button>`).join('')}
+<details${edit ? ' open' : ''}><summary>${edit ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'} · ${SHORT.format(noon(once ? day : edit?.day ?? day))}</summary>
 <form data-lesson="${edit?.id ?? ''}">
 <label>ชื่อวิชา<input name="title" required maxlength="80" value="${esc(edit?.title ?? '')}"></label>
+<div><label>อาจารย์<input name="teacher" maxlength="80" value="${esc(edit?.teacher ?? '')}"></label><label>หน่วยกิต<input name="credits" type="number" step="0.01" min="0" max="100" value="${edit?.credits ?? ''}"></label></div>
 <label>ห้องเรียน<input name="room" maxlength="80" value="${esc(edit?.room ?? '')}"></label>
 <div><label>เริ่ม<input name="start" type="time" required value="${edit?.start ?? '09:00'}"></label><label>สิ้นสุด<input name="end" type="time" required value="${edit?.end ?? '10:00'}"></label></div>
-<select name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7"${edit?.repeat === 7 ? ' selected' : ''}>ทุกสัปดาห์</option><option value="14"${edit?.repeat === 14 ? ' selected' : ''}>สัปดาห์เว้นสัปดาห์</option></select>
+<select${edit && once ? ' hidden' : ''} name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7"${edit?.repeat === 7 ? ' selected' : ''}>ทุกสัปดาห์</option><option value="14"${edit?.repeat === 14 ? ' selected' : ''}>สัปดาห์เว้นสัปดาห์</option></select>
 <p role="alert"></p><button class="btn main" type="submit">บันทึกคาบเรียน</button>${edit ? '<button class="text" type="button" data-cancel-class>ยกเลิก</button>' : ''}
 </form></details></section>`;
   }
@@ -156,8 +178,20 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
     if (!b || !d) return;
     if (tab === 'study' && !dressing && school.click(d)) return;
-    if (d.editClass || d.cancelClass !== undefined) {
-      editingLesson = d.editClass ?? ''; paint();
+    if (d.exportWeek) {
+      const error = b.closest('details')!.querySelector('p')!;
+      void import('./week').then((m) => m.exportWeek(weekFor(s), companion(s.pals), d.exportWeek!)).catch(() => { error.textContent = 'ส่งออกไม่สำเร็จ ลองอีกครั้ง'; });
+      return;
+    }
+    if (d.holiday !== undefined || d.skip || d.revert) {
+      const key = d.holiday !== undefined ? holidayKey(day) : exceptionKey((d.skip ?? d.revert)!, day);
+      editingLesson = '';
+      things(put(s.things, key, d.skip ? false : d.revert || s.things[key]?.v === true ? null : true, now));
+      return;
+    }
+    if (d.once || d.editClass || d.cancelClass !== undefined) {
+      once = !!d.once;
+      editingLesson = d.once ?? d.editClass ?? ''; paint();
       body.querySelector<HTMLElement>(editingLesson ? '[data-lesson] [name=title]' : 'summary')?.focus();
       return;
     }
@@ -228,14 +262,15 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
       const data = new FormData(form);
       const id = form.dataset.lesson, list = lessons(s.things), edit = list.find((x) => x.id === id);
       if (id && !edit) { editingLesson = ''; paint(); return; }
-      const lesson = { day: edit?.day ?? day, title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: Number(data.get('repeat')) };
+      const single = !!edit && once;
+      const lesson = { day: single ? day : edit?.day ?? day, teacher: String(data.get('teacher')).trim(), ...(data.get('credits') && { credits: Number(data.get('credits')) }), title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: single ? 0 : Number(data.get('repeat')) };
       const error = form.querySelector('p')!;
       if (!text) { field.focus(); return; }
       if (!validLesson(lesson)) { error.textContent = 'เวลาเลิกต้องอยู่หลังเวลาเริ่ม'; return; }
-      const conflict = list.find((x) => x.id !== id && overlaps(lesson, x));
+      const conflict = collision(s.things, lesson, id ?? '');
       if (conflict) { error.textContent = `คาบนี้ชนกับ ${conflict.title}`; return; }
       editingLesson = '';
-      things(put(s.things, 'lesson:' + (id || uid()), lesson, now));
+      things(put(s.things, single ? exceptionKey(edit!.id, day) : 'lesson:' + (id || uid()), lesson, now));
       return;
     }
     if (!text) { field.focus(); return; }

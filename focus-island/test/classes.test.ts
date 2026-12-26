@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { lessons, occurs, overlaps, validLesson, type Lesson } from '../src/classes';
+import { calendar, collision, schedule, holidayKey, exceptionKey, lessons, occurs, overlaps, validLesson, type Lesson } from '../src/classes';
 import { put } from '../src/things';
 const a: Lesson = { title: 'Math', room: '201', start: '09:00', end: '10:00', day: '2026-12-28', repeat: 14 };
 test('biweekly recurrence starts on the chosen date across years', () => {
@@ -18,4 +18,22 @@ test('invalid or deleted lessons never render', () => {
   const saved = put({}, 'lesson:123456789', a, 1);
   expect(lessons(saved)).toHaveLength(1);
   expect(lessons(put(saved, 'lesson:123456789', null, 2))).toEqual([]);
+});
+
+test('a changed occurrence, a cancellation and a holiday leave the series intact', () => {
+  const day = '2027-01-11', id = '123456789';
+  const series = put({}, 'lesson:' + id, a, 1);
+  const changed = put(series, exceptionKey(id, day), { ...a, repeat: 0, day, room: 'Hall' }, 2);
+  expect(schedule(changed, day)[0]?.room).toBe('Hall');
+  expect(schedule(changed, '2027-01-25')[0]?.room).toBe(a.room);
+  expect(schedule(put(changed, holidayKey(day), true, 3), day)).toHaveLength(0);
+  const cancelled = put(changed, exceptionKey(id, day), false, 4);
+  expect(collision(cancelled, { ...a, day, repeat: 0 }, '')).toBeUndefined();
+  expect(schedule(put(cancelled, exceptionKey(id, day), null, 5), day)).toHaveLength(1);
+});
+test('calendar exports local occurrences with UTF-8 line folding and escaped text', () => {
+  const file = calendar([{ day: a.day, label: '', holiday: false, periods: [{ ...a, id: 'abc012345', title: 'คณิต'.repeat(16), room: 'A,B\nEND:VEVENT' }] }], new Date(0));
+  expect(file).toContain('DTSTART:20261228T090000');
+  expect(file).toContain('LOCATION:A\\,B\\nEND:VEVENT');
+  expect(file.split('\r\n').every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
 });

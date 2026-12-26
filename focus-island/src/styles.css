@@ -1471,3 +1471,12 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .flaps button[aria-pressed="true"] { background: var(--paper); }
 .group-clock { margin: 12px 0; padding: 12px; background: #e8f3ef; border-radius: 16px; }
 .group-clock time { display: block; font-size: 27px; font-variant-numeric: tabular-nums; }
+
+.weekly { border-radius: 16px; background: #e9f5ee; padding: 0 12px; }
+.weekly [data-day] { display: grid; text-align: left; width: 100%; padding: 8px; min-height: 44px; border-bottom: 1px dashed #b2cfc6; overflow-wrap: anywhere; }
+.weekly [aria-current=true] { background: #fff0cb; border-radius: 10px; }
+.weekly span { font-size: 14px; }
+.weekly .row { padding-block: 10px; }
+.lessons .class-row { display: block; }
+.class-row div { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.lessons [hidden] { display: none; }
