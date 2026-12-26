@@ -1,3 +1,4 @@
+import { milestones } from './src/scenery';
 import { cloudflare } from '@cloudflare/vite-plugin';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -10,6 +11,7 @@ const worker = (): Plugin => ({
   name: 'offline-worker', apply: 'build', applyToEnvironment: (e) => e.name === 'client',
   generateBundle: { order: 'post', handler(_, bundle) {
     const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map')).map((f) => `/${f}`).sort();
+    files.push(...milestones.map((n) => `/i/grow-${n}-640.webp`));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('self.__ASSETS__', JSON.stringify(files)) });
   } },
 });

@@ -1,3 +1,4 @@
+import { scenery } from './scenery';
 import '@fontsource/mitr/thai-400.css';
 import '@fontsource/mitr/thai-500.css';
 import '@fontsource/mitr/latin-400.css';
@@ -747,6 +748,11 @@ function welcome(): void {
 
 function paintStill(): void {
   if (still.hidden) return;
+  const image = scenery(save.rounds);
+  if (still.dataset.scene !== image) {
+    still.dataset.scene = image;
+    still.style.setProperty("--island", `url("${image}")`);
+  }
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth());
 }

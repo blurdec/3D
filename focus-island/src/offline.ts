@@ -4,7 +4,7 @@ export function offline(): void {
   const told = new Set<string>();
   const tell = async (): Promise<void> => {
     const { active } = await navigator.serviceWorker.ready;
-    const keep = performance.getEntriesByType('resource').flatMap(({ name }) => { const u = new URL(name); return u.origin === location.origin && u.pathname.startsWith('/assets/') && !told.has(u.pathname) ? [u.pathname] : []; });
+    const keep = performance.getEntriesByType('resource').flatMap(({ name }) => { const u = new URL(name); return u.origin === location.origin && (u.pathname.startsWith('/assets/') || u.pathname.startsWith('/i/grow-')) && !told.has(u.pathname) ? [u.pathname] : []; });
     for (const k of keep) told.add(k);
     active?.postMessage({ keep });
   };
