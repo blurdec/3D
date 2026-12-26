@@ -57,3 +57,11 @@ Build ผ่าน 42 tests ผ่าน Chromium ตรวจ GPA 3.50 วั�
 
 อ่าน FEATURE-AUDIT.md, docs/TEST-REPORT.md และ docs/RELEASE-CHECKLIST.md ก่อนทำต่อ หัวข้อด้านบนเป็นงานย่อย ไม่ได้ปิดทั้งหกเฟส รอบสุดท้ายผ่าน build และ 558/558 tests ใน 44 ไฟล์ D1 local ใช้ migrations 0001–0012 แล้ว ตรวจ Preview ส่วนตัวบนพอร์ต 3000 ไม่มีการ deploy Cloudflare Production
 ลำดับที่ยังค้างคือทดสอบบัญชีและอุปกรณ์จริง ปรับ onboarding และเมนูมือถือ เพิ่มปฏิสัมพันธ์คู่หูเฉพาะจุด แก้ไขและส่งออกคาบเรียน ขยายฟีเจอร์สอบและงาน ตรวจสิทธิ์กับต้นทุนก่อนพัฒนานาฬิการ่วมและภาพหมู่ ดูรายการคงเหลือเดิมใน docs/REMAINING.md ด้วย
+
+## ตรวจ Production 26 ธันวาคม 2569 · Worker รุ่น 40
+
+- Cloudflare ส่งทราฟฟิก 100% ไป dd378c66-7f5e-4e5d-8fb5-210a84b9d709 ก่อนการตรวจนี้ SHA-256 ของ index.js จาก Worker ตรงกับไฟล์ที่ build จาก 419f4d4 ทั้งสอง worktree (099063105f07c520ec7d5699e3ee853a62a525a2bf68201e554f1167b73980a4) ไม่ได้อัปโหลด Worker ซ้ำ
+- ดัน main จาก 06107ba เป็น 419f4d4 แบบ fast-forward รวมเคลียร์กล่องแจ้งเตือนและของขวัญต้อนรับ 100 เปลือกหอย ตรวจ D1 จริงพบ 0011_app, 0011_finding, 0012_tally, 0012_showcase แล้ว ไม่ได้เขียนฐานจริง
+- npm run typecheck, npm run build, npm test ผ่าน 625/625 ใน 51 ไฟล์ Chromium จำลองตรวจหน้าแรกและสมุด 8 ความกว้าง เปิดกล่องแจ้งเตือนที่ 375px เห็นของขวัญในระบบทดสอบ
+- Production robots.txt ตอบ 200 มี sitemap หน้าแรก /play และ /study-together ตอบ 403 จากเครือข่ายทดสอบ ยังไม่ยืนยัน static assets ทุกไฟล์บนเว็บจริง
+- ณ เวลาตรวจ focus/island-radio มี 360f128 เพิ่มภายหลัง ปรับ robots, CORP และขอบเขต rate limit ซ้อนกับการแก้ของ main แต่มีค่า header ต่างกัน เก็บแยกเพราะยังมีการพัฒนา ไม่ลบ remote branch ใด
