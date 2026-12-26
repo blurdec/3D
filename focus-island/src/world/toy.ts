@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { early } from '../early';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { PAINT } from '../goods';
@@ -89,7 +90,7 @@ const kept = new Map<string, Promise<GLTF>>();
 /** Fetch a model once. A failed fetch may be tried again. */
 export function fetchModel(url: string): Promise<GLTF> {
   let p = kept.get(url);
-  if (!p) { p = loader.loadAsync(url); kept.set(url, p); p.catch(() => kept.delete(url)); }
+  if (!p) { p = (async () => { const had = await early(url); return had ? loader.parseAsync(had, '') : loader.loadAsync(url); })(); kept.set(url, p); p.catch(() => kept.delete(url)); }
   return p;
 }
 export type Shapes = ReadonlyMap<string, THREE.BufferGeometry>;

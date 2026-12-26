@@ -1,4 +1,4 @@
-import { blocks, wordsIn } from '../help';
+import { blocks, DOORS, wordsIn, type Door } from '../help';
 import { STAGES } from '../ideas';
 import { along, readStop, type Stop } from '../road';
 import { shelf } from '../shelf';
@@ -14,12 +14,12 @@ const FEW = 6;
 export const prose = (body: string): string => blocks(body).map((b) => (b.kind === 'p' ? `<p>${esc(b.lines[0]!)}</p>` : `<${b.kind}>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</${b.kind}>`)).join('');
 
 /** The plan: a path with a stop for each thing we are building, the ones being worked on first. No stop says when it will be there. */
-export function setupRoad(on: { idea(id: string): void }): { paint(): void } {
+export function setupRoad(on: { idea(id: string): void; go(door: Door): void }): { paint(): void } {
   const box = $('road'), body = $('road-body'), pages = shelf('road', () => import('../../help/road.json'), readStop, () => paint());
   let every = false, was = '';
   function stop(s: Stop): string {
     const w = wordsIn(s, english);
-    return `<li>${artOf(s.art)}<div><h4>${esc(w.title)}</h4>${prose(w.body)}${s.part ? `<p class="parts"><progress max="${s.part[1]}" value="${s.part[0]}"></progress><span>เสร็จ ${s.part[0]} จาก ${s.part[1]} ส่วน</span></p>` : ''}${s.day ? `<time datetime="${s.day}">${DAY.format(new Date(`${s.day}T12:00:00`))}</time>` : ''}${s.idea ? `<button type="button" class="text" data-k="i-${s.id}" data-idea="${s.idea}">ดูไอเดียที่เป็นต้นเรื่อง</button>` : ''}</div></li>`;
+    return `<li>${artOf(s.art)}<div><h4>${esc(w.title)}</h4>${prose(w.body)}${s.part ? `<p class="parts"><progress max="${s.part[1]}" value="${s.part[0]}"></progress><span>เสร็จ ${s.part[0]} จาก ${s.part[1]} ส่วน</span></p>` : ''}${s.day ? `<time datetime="${s.day}">${DAY.format(new Date(`${s.day}T12:00:00`))}</time>` : ''}${s.go ? `<button type="button" class="btn" data-k="g-${s.id}" data-go="${s.go}">${s.go === 'tour' ? 'พาเที่ยวเกาะเลย' : `ไปหน้า${DOORS[s.go]}`}</button>` : ''}${s.idea ? `<button type="button" class="text" data-k="i-${s.id}" data-idea="${s.idea}">ดูไอเดียที่เป็นต้นเรื่อง</button>` : ''}</div></li>`;
   }
   function paint(): void {
     if (!box.matches(':popover-open')) return;
@@ -30,7 +30,8 @@ ${all.map(([stage, list]) => `<section class="leg" data-stage="${stage}"><h3>${S
   }
   body.addEventListener('click', (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset; if (!d) return;
-    if (d.idea) { box.hidePopover(); on.idea(d.idea); }
+    if (d.go) { box.hidePopover(); on.go(d.go as Door); }
+    else if (d.idea) { box.hidePopover(); on.idea(d.idea); }
     else if ('every' in d) { every = true; paint(); }
     else if ('again' in d) { void pages.load(); paint(); }
   });

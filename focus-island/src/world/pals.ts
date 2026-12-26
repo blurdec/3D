@@ -1,20 +1,15 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import bear from '../assets/3d/pals/bear.glb?url';
-import cat from '../assets/3d/pals/cat.glb?url';
-import dog from '../assets/3d/pals/dog.glb?url';
-import fox from '../assets/3d/pals/fox.glb?url';
-import panda from '../assets/3d/pals/panda.glb?url';
-import rabbit from '../assets/3d/pals/rabbit.glb?url';
 import type { Species } from '../card';
 import { isCloth, type ClothId, type Slot } from '../clothes';
+import { PALS } from '../early';
 import type { Outfit, Worn } from '../wardrobe';
 import { patternOf, sew, type Pattern } from './sewing';
 import { coat, fillStuff, type Coat } from './stuff';
 import { coatMaterial, fetchModel, plushMaterial, toyMaterial } from './toy';
 
 /* The animals. Blender made the bodies, the bones and every movement (art/blender/pals.py, rig.py, moves.py). */
-const FILES: Record<Species, string> = { cat, dog, rabbit, bear, fox, panda };
+const FILES = PALS;
 export type Clip = 'Idle' | 'Sitting' | 'Reading' | 'Writing' | 'Studying' | 'Walking' | 'Sleeping' | 'Stretching' | 'Drinking' | 'Snacking' | 'Waving' | 'Celebrating' | 'Special';
 /** Small movements laid over whatever else is going on. */
 type Extra = 'Blink' | 'EarTwitch' | 'TailWag';

@@ -1,13 +1,15 @@
 import { blip } from '../chime';
 import { lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
 import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
 import { KINDS } from '../island';
 import { nameOfPal, neighbours } from '../pal';
+import { PLOTS, type PlotId } from '../plots';
 import type { Save } from '../save';
 import type { ThemeId } from '../theme';
-import { fromTown, LOTS, nameOf, OWN, stageAt } from '../world/layout';
+import { fromTown, LOTS, nameOf, OWN, plotsOf, stageAt } from '../world/layout';
 import type { Target, World } from '../world/world';
 import { $, esc, icon, say } from './dom';
 import { shot } from './shots';
@@ -17,8 +19,8 @@ export interface Builder {
   readonly on: boolean;
   /** Is it the dream island that is shown? */
   readonly dream: boolean;
-  /** Start arranging, with one of these in hand if asked. */
-  open(g?: GoodId, c?: Dye): void;
+  /** Start arranging, with one of these in hand if asked, or at a piece of land. */
+  open(g?: GoodId, c?: Dye, at?: PlotId): void;
   paint(): void;
   /** The time that is left, while a round runs. */
   clock(text: string): void;
@@ -26,14 +28,20 @@ export interface Builder {
 interface Hands { world(): World | undefined; /** Says why when there is no scene. */ none(): boolean; save(): Save; decor(): Decor; commit(next: Partial<Save>): void; /** Show the island again: the real one or the dream. */ again(): void; shop(at?: GoodId | Shelf): void }
 const THEME_NAMES: Record<ThemeId, string> = { spring: 'ฤดูใบไม้ผลิ', sakura: 'ซากุระ', autumn: 'ใบไม้ร่วง', sea: 'เมืองริมทะเล' };
 const DATE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** Where the camera looks while arranging. */
+type Where = 'home' | 'town' | PlotId;
 type Hand = { pose: Pose; from: Pose | undefined; no: string | undefined } & ({ g: GoodId; id: string; c?: Dye; was?: Dye } | { item: number });
 
 /** Arranging the island: a tray of things below, the island above it, and whatever is in hand. */
 export function setupBuild({ world, none, save, decor, commit, again, shop }: Hands): Builder {
   const page = $('build'), panel = $('build-panel'), menu = $('build-menu'), menuBody = $('build-menu-body'), why = $('build-why'), sign = $<HTMLButtonElement>('build-name'), field = $<HTMLInputElement>('build-field'), back = $<HTMLButtonElement>('build-undo'), forth = $<HTMLButtonElement>('build-redo');
-  let on = false, dream = false, town = false, hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
+  let on = false, dream = false, where: Where = 'home', hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
 
-  const scene = (): Scene => { const d = decor(); return { stage: stageAt(save().rounds), items: d.items, placed: d.placed }; };
+  const scene = (): Scene => { const d = decor(); return { land: d.land, items: d.items, placed: d.placed }; };
+  /** Every part of the island there is now, in the order the button goes through them. */
+  const parts = (): [Where, string][] => { const { land } = decor(); return [['home', 'หน้าเกาะ'], ...(stageAt(save().rounds) ? [['town', 'หมู่บ้าน'] as [Where, string]] : []), ...PLOTS.flatMap((p, i): [Where, string][] => (plotsOf(land) >> i & 1 ? [[p.id, p.name]] : []))]; };
+  const next = (): [Where, string] => { const all = parts(); return all[(all.findIndex(([w]) => w === where) + 1) % all.length]!; };
+  function look(to: Where): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
   const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.id));
   function hold(): void {
     if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
@@ -108,7 +116,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     const tile = (data: string, pic: string, name: string, n: number): string => `<li><button type="button" ${data} aria-label="วาง${name}${n ? ` เหลือ ${n}` : ''}">${shot(pic)}<span>${name}</span>${n > 1 ? `<i class="count">${n}</i>` : ''}</button></li>`;
     const goods = all.map(([g, n]) => tile(`data-take="${g}"`, g, good$(g).name, n)), mine = [...away].map(([k, list]) => tile(`data-item="${list[0]}"`, k, KINDS[items[list[0]!]!.kind].name, list.length));
     const signs = dream ? `<div class="signs" role="group" aria-label="หมวดของ">${(Object.entries(SHELVES) as [Shelf, string][]).filter(([k]) => !ONCE.includes(k)).map(([k, name]) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${name}</button>`).join('')}</div>` : '';
-    const jump = stageAt(save().rounds) > 0 ? `<button type="button" class="text" data-do="${town ? 'home' : 'town'}">${town ? 'หน้าเกาะ' : 'หมู่บ้าน'}</button>` : '';
+    const jump = parts().length > 1 ? `<button type="button" class="text" data-do="next">${next()[1]}</button>` : '';
     return `<div class="over"><p class="hint">${goods.length + mine.length ? 'แตะของในถาดเพื่อวาง หรือแตะของบนเกาะเพื่อย้าย' : 'กระเป๋าว่างอยู่ แตะต้นไม้ บ้าน หรือของบนเกาะเพื่อย้ายได้เลย'}</p>${jump}</div>${signs}<ul class="tray">${mine.join('')}${goods.join('')}${dream ? '' : `<li><button type="button" class="more" data-do="shop">${icon('plus')}<span>ไปร้านค้า</span></button></li>`}</ul>`;
   }
   function inHand(h: Hand): string {
@@ -164,7 +172,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     // The first dream begins where the real island is.
     const { things } = save();
     if (dream && !Object.keys(things).some((k) => k.startsWith('dream:'))) { const s = layOut(things, lines(things, false), true); if (s) commit({ things: go(things, s, Date.now()) }); }
-    again(); paint();
+    again(); if (!parts().some(([w]) => w === where)) look('home'); paint();
   }
   menuBody.onclick = (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset, { things } = save();
@@ -205,7 +213,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
       case 'store': store(); break;
       case 'cancel': last = undefined; drop(); break;
       case 'shop': shop(); break;
-      case 'town': case 'home': town = d.do === 'town'; world()?.over(town); paint(); break;
+      case 'next': look(next()[0]); paint(); break;
       case 'roof': case 'wall': wall = d.do === 'wall'; paint(); break;
       case 'turnhouse': if (lot !== undefined) { const l = lookOf(save().things, lot, dream); write([writeLook(lot, { ...l, r: ((l.r ?? 0) + 1) % 8 }, dream)]); } break;
       case 'swap': swapping = true; world()?.mark(choices(), sites(save().things, dream)(lot!)); paint(); break;
@@ -254,9 +262,11 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   }
   return {
     get on() { return on; }, get dream() { return dream; },
-    open(g, c) {
+    open(g, c, at) {
       if (none()) return;
-      if (!on) { on = true; town = false; was = ''; page.hidden = false; document.body.classList.add('build'); paint(); world()!.arrange(ears); fit(); $('build-done').focus({ preventScroll: true }); }
+      once('use:build');
+      if (!on) { on = true; where = 'home'; was = ''; page.hidden = false; document.body.classList.add('build'); paint(); world()!.arrange(ears); fit(); $('build-done').focus({ preventScroll: true }); }
+      if (at && parts().some(([w]) => w === at)) { look(at); paint(); }
       if (g) { if (dream) visit(false); last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 }); }
     },
     paint, clock(text) { say($('build-clock'), text); },

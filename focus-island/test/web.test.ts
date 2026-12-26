@@ -41,7 +41,7 @@ describe('every public page', () => {
   test('only leads to pages and pictures that are there', () => {
     for (const { path, body, page, lang } of every) {
       for (const [, to] of body.matchAll(/href="(\/[^"#?]*)/g)) {
-        if (['/play', '/i/icons.svg', '/i/icons'].includes(to!)) continue;
+        if (['/play', '/i/icons.svg', '/i/icons', '/robots.txt', '/status'].includes(to!)) continue;
         const base = to === '/en' ? '/' : to!.replace(/^\/en\//, '/'); expect(pageOf(base, live), `${path} -> ${to}`).toBeDefined();
       }
       for (const [, src] of body.matchAll(/(?:src|srcset)="(\/i\/[^" ]+)/g)) expect(existsSync(`public${src}`), `${path}: ${src}`).toBe(true);

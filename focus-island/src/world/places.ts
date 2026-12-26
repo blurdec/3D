@@ -1,10 +1,12 @@
-import { BRIDGE, CAT, fromTown, HOUSE, ISLET, KEEP_Y, meadow, PIER, SPECIAL, SQUARE, TOWN } from './layout';
+import { BRIDGE, CAT, fromTown, height, HOUSE, ISLET, KEEP_Y, landOf, meadow, PIER, PLOTS, SPECIAL, SQUARE, TOWN } from './layout';
 
 /* Where the camera can go. No Three.js here. */
 export interface Place {
   id: string; name: string;
   /** Rounds it takes to earn. */
   at: number;
+  /** Only there with this piece of land, one bit (plots.ts). */
+  land?: number;
   x: number; y: number; z: number;
   /** How far away the camera stops, and how steeply it looks down (0 level, 1 steep). */
   away: number; tilt: number;
@@ -27,4 +29,5 @@ export const PLACES: readonly Place[] = [
   { id: 'windmill', name: 'กังหันลม', at: 120, ...spot('windmill', 2.8), away: 14, tilt: 0.32, r: 2.6 },
   { id: 'watermill', name: 'โรงสีน้ำ', at: 150, ...spot('watermill', 1.2), away: 11, tilt: 0.4, r: 1.9 },
   { id: 'castle', name: 'ปราสาท', at: 250, ...spot('castle', 3.4), away: 31, tilt: 0.42, r: 6 },
+  ...PLOTS.map(({ id, name, apart, mark: { x, z, r } }, i): Place => ({ id, name, at: 0, land: 1 << i, x, y: height(landOf(0, 0, 1 << i), x, z) + 0.8, z, away: apart ? 11 : 14, tilt: 0.5, r: r + 0.2 })),
 ];

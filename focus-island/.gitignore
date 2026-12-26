@@ -10,3 +10,4 @@ dist
 *.blend1
 art/build/
 __pycache__/
+art/promo/raw/

@@ -46,6 +46,8 @@ export interface Stage {
   readonly near: boolean;
   /** Half the frames are enough while nobody is watching. */
   easy: boolean;
+  /** Draws nothing for as long as nobody can see it. */
+  doze(on: boolean): void;
   /** The colours along the top and the bottom of the picture, told whenever the view has come to rest. */
   edges: (top: Shade, foot: Shade) => void;
   /** The graphics card lost everything and got it back. */
@@ -56,6 +58,10 @@ export interface Stage {
   /** One finger, or the left button, slides along the island instead of turning it. */
   slide(on: boolean): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
+  /** Nobody has moved the view, so it is where the next visit begins. */
+  readonly home: boolean;
+  /** The whole picture as it is on the screen. */
+  picture(wide: number): HTMLCanvasElement;
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** A picture of the whole island, whatever the camera looks at. */
   portrait(wide: number, high: number): HTMLCanvasElement;
@@ -271,9 +277,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
 
   const work: ((f: Frame) => void)[] = [];
-  let time = 0, spare = 0, lull = 0;
+  let time = 0, spare = 0, lull = 0, dozing = false;
   function draw(_: number, ms: number): void {
-    if (document.hidden) return;
+    if (document.hidden || dozing) return;
     // Thirty pictures a second while nobody touches anything: a phone stays cool for a whole round.
     spare += ms; lull = holding || glide?.isActive() ? 0 : lull + ms;
     if (spare < (lull ? Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy) : gear.busy)) return;
@@ -300,7 +306,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
   }
-  const nap = (): void => { if (document.hidden) gsap.ticker.sleep(); else gsap.ticker.wake(); };
+  const nap = (): void => { if (document.hidden || dozing) gsap.ticker.sleep(); else gsap.ticker.wake(); };
   document.addEventListener('visibilitychange', nap);
   const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
   addEventListener('resize', layout);
@@ -310,6 +316,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const me: Stage = {
     scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, lost: () => false,
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
+    doze(on) { dozing = on; nap(); },
     get held() { return held; },
     get idle() { return idle; },
     get view() { return view(); },
@@ -341,6 +348,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     },
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
+    get home() { return !held && !visiting && !inside && !sliding && !glide?.isActive(); },
+    picture(wide) {
+      const out = document.createElement('canvas'), c = renderer.domElement;
+      out.width = wide; out.height = Math.round((c.height / c.width) * wide);
+      renderer.render(scene, view()); out.getContext('2d')!.drawImage(c, 0, 0, out.width, out.height);
+      return out;
+    },
     snap(box, wide) {
       const out = document.createElement('canvas'), ratio = renderer.getPixelRatio();
       out.width = wide; out.height = Math.round((box.height / box.width) * wide);

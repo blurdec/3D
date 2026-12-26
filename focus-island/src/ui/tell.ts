@@ -44,7 +44,7 @@ interface Hooks {
 }
 
 /** The letter box to us: choose a stamp, write, and see what came of it. */
-export function setupTell(post: Letters, on: Hooks): { paint(): void; open(topic?: Topic, page?: Page, score?: number): void; read(id: string): void } {
+export function setupTell(post: Letters, on: Hooks): { paint(): void; open(topic?: Topic, page?: Page, score?: number, title?: string): void; read(id: string): void } {
   const box = $('tell'), body = $('tell-body'), HOME = `${KEY}:draft`;
   let view: 'home' | 'write' | 'sent' | 'one' = 'home', one = '', page: Page = '', trouble: Snag | undefined, was = '', sending = false, sure = false;
   let pictures: { blob: Blob; url: string }[] = [];
@@ -188,7 +188,7 @@ ${s.step === 'shut' ? '' : `<form class="answer"><label class="field">${s.talk.l
   const show = (): void => { if (box.matches(':popover-open')) go(view); else box.showPopover(); };
   return {
     paint,
-    open(topic, where = '', score = 0) { page = where; if (topic) { draft = draft ? { ...draft, topic } : blank(topic); if (score) draft.score = score; view = 'write'; } else view = 'home'; show(); },
+    open(topic, where = '', score = 0, title = '') { page = where; if (topic) { draft = draft ? { ...draft, topic } : blank(topic); if (title && !draft.title) draft.title = title; if (score) draft.score = score; view = 'write'; } else view = 'home'; show(); },
     read(id) { view = 'one'; one = id; show(); },
   };
 }

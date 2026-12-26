@@ -75,7 +75,7 @@ const OLD: Readonly<Record<string, string>> = { '/index.html': '/', '/play.html'
 /** Addresses that open a window of the game. What is in it belongs to whoever is signed in, and the server asks for that itself. */
 const INTO: Readonly<Record<string, string>> = { '/account': 'me', '/settings': 'prefs', '/inventory': 'bag', '/friends': 'friends' };
 /** Words after ? that belong to the game, from links sent while it was still the first page. */
-const GAME = ['friend', 'join', 'debug', 'tour', 'open', 'timer', 'to'];
+const GAME = ['friend', 'join', 'debug', 'tour', 'open', 'timer', 'to', 'go'];
 const OLDHOST = 'focus-island.blurdec.workers.dev';
 
 /** Every address the site wants found, with both languages of each. */

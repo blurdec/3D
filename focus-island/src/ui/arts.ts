@@ -13,6 +13,8 @@ import building from './icons/fb_building.webp';
 import look from './icons/fb_look.webp';
 import bug from './icons/fb_bug.webp';
 import speed from './icons/fb_speed.webp';
+import phone from './icons/phone.webp';
+import flask from './icons/flask.webp';
 import screen from './icons/screen.webp';
 import gear from './icons/gear.webp';
 import alarm from './icons/alarm.webp';
@@ -32,5 +34,5 @@ import present from './icons/present.webp';
 import idcard from './icons/idcard.webp';
 
 /** The picture of each stop on the plan and of each update. */
-export const ART: Record<Art, string> = { board, bell, postbox, paper, mail, friends, flag, kiosk, idea, animal, building, look, bug, speed, screen, gear, alarm, radio, camera, shovel, can, stall, hanger, shell, notebook, diary, passport, scrapbook, years, present, idcard };
+export const ART: Record<Art, string> = { board, bell, postbox, paper, mail, friends, flag, kiosk, idea, animal, building, look, bug, speed, phone, flask, screen, gear, alarm, radio, camera, shovel, can, stall, hanger, shell, notebook, diary, passport, scrapbook, years, present, idcard };
 export const artOf = (a: Art): string => `<img src="${ART[a]}" alt="" width="192" height="192" loading="lazy">`;

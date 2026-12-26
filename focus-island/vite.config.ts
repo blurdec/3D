@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { tongues } from './i18n/plugin.ts';
+import { ROBOTS } from './src/bots.ts';
 
 /** Writes /sw.js, with the names of the files it may keep. */
 const worker = (): Plugin => ({
@@ -15,6 +16,12 @@ const worker = (): Plugin => ({
     files.push(...['bear', 'cat', 'dog', 'fox', 'panda', 'rabbit'].map((pal) => `/i/${pal}-read.webp`));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('self.__ASSETS__', JSON.stringify(files)) });
   } },
+});
+
+/** Writes /robots.txt from the list the Worker uses too. */
+const robots = (): Plugin => ({
+  name: 'robots', apply: 'build', applyToEnvironment: (e) => e.name === 'client',
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'robots.txt', source: ROBOTS }); },
 });
 
 /** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in is let in, and only on the island's own page. */
@@ -42,10 +49,10 @@ const built = (() => { try { return `${new Date().toISOString().slice(0, 10)} ${
 
 export default defineConfig({
   define: { __BUILT__: JSON.stringify(built) },
-  plugins: [tongues(), cloudflare(), worker(), policy()],
+  plugins: [tongues(), cloudflare(), worker(), robots(), policy()],
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },
-  // The app, the shell every public page is written into (web/, worker/web.ts), the page of a shared card, and the office. Only the app has 3D in it.
-  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { play: 'play.html', shell: 'shell.html', card: 'card.html', office: 'office.html' } } } } },
+  // The app, the public page of a shared card, which has no 3D in it, the pages about privacy, terms and rules in both languages, the one that says whether the site works, and the office.
+  environments: { client: { build: { chunkSizeWarningLimit: 800, /* Small pictures written into the code would all have to arrive before the timer does. Only the tiny blurred islands may, for they are what shows until the sharp one comes. */ assetsInlineLimit: (file) => (file.endsWith('.webp') ? file.includes('/first/blur/') : undefined), rollupOptions: { input: { play: 'play.html', shell: 'shell.html', card: 'card.html', office: 'office.html', status: 'status.html' } } } } },
 });

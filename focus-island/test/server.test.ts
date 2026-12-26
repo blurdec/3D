@@ -4,6 +4,7 @@ import { bindings } from 'cf/config';
 import { createTestServer } from '@cloudflare/test-server';
 import { placed } from '../src/build';
 import { guest } from '../src/guest';
+import { plotsIn } from '../src/plots';
 import economy from '../src/economy.json';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
@@ -11,7 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 const CLIENT = 'test-client.apps.googleusercontent.com', DAY = 86_400_000;
 const rsa = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
-let google: Server, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
+let google: Server, knocks: Server, heard: { path: string; auth: string; ttl: string; length: number }[] = [], answer = 201, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
 
 const b64 = (v: string | ArrayBuffer): string => Buffer.from(v as string).toString('base64url');
 async function token(claims: Record<string, unknown> = {}, keys = good, head: Record<string, unknown> = {}): Promise<string> {
@@ -42,7 +43,9 @@ beforeAll(async () => {
   const jwk = await crypto.subtle.exportKey('jwk', good.publicKey);
   google = createServer((_, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [{ ...jwk, kid: 'k1', use: 'sig' }] })); });
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });
-  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }) } }] });
+  knocks = createServer((req, res) => { let n = 0; req.on('data', (d: Buffer) => { n += d.length; }); req.on('end', () => { heard.push({ path: req.url!, auth: req.headers.authorization ?? '', ttl: String(req.headers.ttl), length: n }); res.statusCode = answer; res.end(); }); });
+  await new Promise<void>((done) => { knocks.listen(0, '127.0.0.1', done); });
+  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }), CROWD: bindings.rateLimit({ namespace: '2', simple: { limit: 400, period: 60 } }), PUSH_TO: bindings.text(`http://127.0.0.1:${(knocks.address() as AddressInfo).port} https://web.push.apple.com *.notify.windows.com`) } }] });
   await server.listen();
 }, 60_000);
 beforeEach(async () => {
@@ -50,7 +53,7 @@ beforeEach(async () => {
   base = String((await server.listen()).url);
   await server.getWorker().applyD1Migrations('DB');
 }, 60_000);
-afterAll(async () => { await server.close(); google.close(); });
+afterAll(async () => { await server.close(); google.close(); knocks.close(); });
 
 describe('signing in', () => {
   test('makes an account once, and the cookie opens it', async () => {
@@ -115,7 +118,7 @@ test('a session from before devices were listed says so, and fills in when it is
 
 test('pages say what they may load, and nobody may frame them', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); return { status: r.status, head: r.headers, text: await r.text() }; };
-  for (const path of ['/', '/en', '/play', '/card', '/office', '/pomodoro', '/en/ambient-sounds', '/blog', '/privacy', '/en/privacy', '/terms', '/en/terms', '/rules', '/en/rules', '/c/nobody', '/nothing']) {
+  for (const path of ['/', '/en', '/play', '/card', '/office', '/pomodoro', '/en/ambient-sounds', '/blog', '/privacy', '/en/privacy', '/terms', '/en/terms', '/rules', '/en/rules', '/status', '/c/nobody', '/nothing']) {
     const { status, head, text } = await get(path), policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(text)?.[1] ?? '';
     expect([path, status]).toEqual([path, path === '/c/nobody' || path === '/nothing' ? 404 : 200]);
     expect([path, head.get('Content-Security-Policy')]).toEqual([path, "frame-ancestors 'none'"]);
@@ -129,6 +132,26 @@ test('pages say what they may load, and nobody may frame them', async () => {
     expect([path, scripts.includes('google')]).toEqual([path, path === '/play']);
     expect([path, /no-transform|no-store/.test(head.get('Cache-Control') ?? '')]).toEqual([path, true]);
   }
+});
+
+test('programs that collect for AI get no data, and everyone else still does', async () => {
+  const as = async (agent: string, path: string): Promise<number> => { const r = await fetch(new URL(path, base), { headers: { 'User-Agent': agent } }); await r.text(); return r.status; };
+  for (const agent of ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot', 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'meta-externalagent/1.1', 'Mozilla/5.0 (Linux; Android 5.0) (compatible; Bytespider)', 'CCBot/2.0'])
+    expect([agent, await as(agent, '/api/ideas'), await as(agent, '/c/nobody')]).toEqual([agent, 403, 403]);
+  for (const agent of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'facebookexternalhit/1.1', 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 Safari Line/15.20.0', 'Mozilla/5.0 (Linux; Android 16) Chrome/143.0.0.0 Mobile Safari/537.36 musical_ly BytedanceWebview/d8a21c6', ''])
+    expect([agent, await as(agent, '/api/ideas'), await as(agent, '/c/nobody')]).toEqual([agent, 200, 404]);
+  const robots = await (await fetch(new URL('/robots.txt', base))).text();
+  expect(robots).toMatch(/User-agent: GPTBot\n[\s\S]*User-agent: ClaudeBot\n[\s\S]*\nDisallow: \/\n\nUser-agent: \*\n[^\n]*ai-train=no\nAllow: \/\n$/);
+});
+test('other sites cannot show our files, except the picture for link previews', async () => {
+  const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.arrayBuffer(); return [r.status, r.headers.get('Cross-Origin-Resource-Policy')]; };
+  for (const path of ['/', '/icon-192.png', '/icon.svg']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
+  expect(await get('/og.jpg')).toEqual([200, null]);
+});
+test('too many calls from one place are stopped, and the page itself still opens', async () => {
+  const all = await Promise.all(Array.from({ length: 450 }, () => call('GET', '/me')));
+  expect(all.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(400); expect(all.find((r) => r.status !== 200)).toMatchObject({ status: 429, body: { error: 'slow down' } });
+  expect((await fetch(new URL('/', base))).status).toBe(200);
 });
 
 test('a missing file is never remembered as missing', async () => {
@@ -295,7 +318,7 @@ describe('the card', () => {
     expect(data).toMatchObject({ name: 'มะลิ', rounds: 3, days: { '2026-11-01': [75, 2], '2026-11-02': [25, 1] } });
     expect(Object.keys(data).sort()).toEqual(['card', 'created', 'days', 'level', 'name', 'pal', 'rounds', 'stamps', 'town']);
     expect(p.text).not.toMatch(/secret|ชีวะ|1001/);
-    expect(p.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(p.headers.get('X-Robots-Tag')).toBe('noindex, noai, noimageai');
     await call('POST', '/share', { on: false }, cookie);
     expect((await page(first)).status).toBe(404);
     const second = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;
@@ -617,6 +640,14 @@ describe('friends', () => {
     for (const word of ['ลับ', 'born', 'seed_carrot', '02-14', '"p"', 'rose']) expect([word, text.includes(word)]).toEqual([word, false]);
     // The page can draw it from that alone.
     expect(placed(guest(isle).save.things)).toMatchObject([{ g: 'tub', x: 3, z: 3 }]);
+  });
+  test('a visit shows the land that was bought, and the sea where it was not', async () => {
+    const [a, b] = await pair(), t = Date.now(), land = (id: string, p: number) => [`buy:${id}`, { g: `land_${id}`, p }, t];
+    const r = await call('POST', '/sync', { cursor: 0, seen: 0, saved: 0, rounds: Array.from({ length: 32 }, (_, i) => round(-48 * (i >> 3) - 48 + (i & 7) * 2, 25, '', new Date(Date.UTC(2026, 9, 31 - (i >> 3))).toISOString().slice(0, 10))), island: { seed: 5, rounds: 12, items: [] }, things: [land('isle', economy.prices.land_isle - 1), land('beach', economy.prices.land_beach), land('meadow', economy.prices.land_meadow)] }, a.cookie);
+    // One is paid for in full. The other two are too cheap, or too much.
+    expect(r.body.refused.sort()).toEqual(['buy:isle', 'buy:meadow']);
+    const { isle } = (await b.go('visit', { id: a.id })).body;
+    expect(isle.bought).toEqual({ land_beach: 1 }); expect(plotsIn(guest(isle).save.things)).toBe(1);
   });
   test('hearts, and a book that friends write in', async () => {
     const [a, b] = await pair();
@@ -957,6 +988,117 @@ describe('the idea board', () => {
     for (const c of [a, ed]) { expect((await call('GET', '/office/ideas', undefined, c.cookie)).status).toBe(403); expect((await call('POST', '/office/idea', { id: key(1), do: 'drop' }, c.cookie)).status).toBe(403); }
     await call('PUT', '/office/site', { rev: 0, site: { off: ['ideas'] } }, boss.cookie); expect((await send(a.cookie, 2)).body.error).toBe('closed'); expect((await want(boss.cookie)).body.error).toBe('closed'); expect(await list()).toHaveLength(1);
     expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200);
+  });
+});
+
+describe('a notice when the page is closed', () => {
+  const at_ = (path: string): string => `http://127.0.0.1:${(knocks.address() as AddressInfo).port}${path}`, set = (address: unknown, ms: unknown = 0) => call('POST', '/push/set', { address, in: ms });
+  /** One run of the clock that looks once and does not wait for the next minute. */
+  const minute = () => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Date.now() - 60_000) } as never);
+  const soon = () => run('UPDATE calls SET at = at - 5000'), left = async (): Promise<number> => ((await (((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T> } } }).DB.prepare('SELECT COUNT(*) AS n FROM calls').first<{ n: number }>())).n);
+  beforeEach(() => { heard = []; answer = 201; });
+  test('goes out once at the end of the round, empty, with a signature the browser can check', async () => {
+    const { key: open } = (await call('GET', '/push/key')).body; expect((await call('GET', '/push/key')).body.key).toBe(open);
+    expect((await set(at_('/a'), 60_000)).status).toBe(200); await minute(); expect(heard).toEqual([]);
+    // Another round takes the place of the first.
+    await set(at_('/a')); expect(await left()).toBe(1); await minute(); expect(heard).toEqual([]);
+    await soon(); await minute(); await minute();
+    expect(heard).toMatchObject([{ path: '/a', ttl: '600', length: 0 }]); expect(await left()).toBe(0);
+    const [, token_, k] = /^vapid t=([^,]+), k=(.+)$/.exec(heard[0]!.auth)!, [head, claim, sign] = token_!.split('.');
+    expect(k).toBe(open); expect(JSON.parse(Buffer.from(claim!, 'base64url').toString())).toMatchObject({ aud: at_(''), sub: 'https://island.blurdec.homes' });
+    const key_ = await crypto.subtle.importKey('raw', Buffer.from(open, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key_, Buffer.from(sign!, 'base64url'), new TextEncoder().encode(`${head}.${claim}`))).toBe(true);
+  });
+  test('is taken back when the round stops, and one that is far too late is not sent', async () => {
+    await set(at_('/a')); expect((await call('POST', '/push/drop', { address: at_('/a') })).status).toBe(200);
+    await set(at_('/b')); await run('UPDATE calls SET at = at - 3600000'); await minute(); expect(heard).toEqual([]); expect(await left()).toBe(0);
+  });
+  test('one that is refused does not hold up the others', async () => {
+    answer = 410; for (const p of ['/a', '/b', '/c']) await set(at_(p)); await soon(); await minute(); expect(heard.map((h) => h.path).sort()).toEqual(['/a', '/b', '/c']); expect(await left()).toBe(0);
+  });
+  test('knocks at push services only, and nowhere else', async () => {
+    for (const bad of ['http://127.0.0.1:1/x', 'https://evil.example/x', 'http://web.push.apple.com/x', 'https://web.push.apple.com.evil.example/', 'https://notify.windows.com.evil.example/', 'http://a.notify.windows.com/', 'https://u:p@web.push.apple.com/', 'file:///etc/passwd', '', 5, null, `https://web.push.apple.com/${'x'.repeat(1000)}`]) expect([bad, (await set(bad)).status]).toEqual([bad, 400]);
+    for (const good_ of ['https://web.push.apple.com/abc', 'https://sg2p.notify.windows.com/w/?token=x']) expect((await set(good_, 1000)).status).toBe(200);
+    for (const ms of [-1, 1.5, '5', 7 * 3_600_000, undefined]) expect((await call('POST', '/push/set', { address: at_('/a'), in: ms })).status).toBe(400);
+    expect((await call('POST', '/push/set', { address: at_('/a'), in: 0 }, undefined, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('the secret half never leaves the server', async () => { const r = await call('GET', '/push/key'); expect(Object.keys(r.body)).toEqual(['key']); expect(Buffer.from(r.body.key, 'base64url')).toHaveLength(65); });
+});
+
+describe('the list for an app', () => {
+  const T = (n: number): string => String(n).padStart(32, 'a'), join = (n: number, email: string, more: Body = {}, cookie?: string) => call('POST', '/waiting/join', { ticket: T(n), email, phone: 'ios', beta: true, yes: true, ...more }, cookie), mine = async (n: number, cookie?: string) => (await call('POST', '/waiting/mine', { ticket: T(n) }, cookie)).body.mine;
+  const boss = async (): Promise<string> => { const a = await signIn({ sub: '91' }); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); return a.cookie; };
+  test('takes an address once, and the one who gave it can change it or leave', async () => {
+    expect((await join(1, ' Me@Mail.Example ')).status).toBe(200); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'ios', beta: true });
+    await join(1, 'me@mail.example', { phone: 'both', beta: false }); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'both', beta: false });
+    await join(1, 'new@mail.example'); const owner = await boss(); expect((await call('GET', '/office/waiting', undefined, owner)).body).toMatchObject({ rows: [{ email: 'new@mail.example' }], sums: { n: 1, ios: 1, android: 0, beta: 1 }, more: false });
+    await call('POST', '/waiting/leave', { ticket: T(1) }); expect(await mine(1)).toBeNull();
+  });
+  test('does not say whether an address is there, and leaves the one of someone else alone', async () => {
+    await join(1, 'me@mail.example'); const other = await join(2, 'me@mail.example', { phone: 'android' }), fresh = await join(3, 'you@mail.example');
+    expect([other.status, other.body]).toEqual([fresh.status, fresh.body]); expect(await mine(2)).toBeNull(); expect((await mine(1)).phone).toBe('ios');
+  });
+  test('needs a real address, a kind of phone and a yes', async () => {
+    for (const [email, more, why] of [['nope', {}, 'email'], ['a@b', {}, 'email'], ['a b@c.co', {}, 'email'], ['a@b.co', { phone: 'nokia' }, 'phone'], ['a@b.co', { yes: undefined }, 'yes'], ['a@b.co', { ticket: 'x' }, 'ticket']] as const) expect((await join(1, email, more)).body.error).toBe(why);
+  });
+  test('follows an account, and goes with it', async () => {
+    const a = await signIn(); await join(1, 'me@mail.example', {}, a.cookie); expect((await mine(9, a.cookie)).email).toBe('me@mail.example');
+    await call('DELETE', '/me', {}, a.cookie); expect(await mine(1)).toBeNull();
+  });
+  test('only the owner reads it, and it can be closed while leaving still works', async () => {
+    await join(1, 'me@mail.example'); const owner = await boss(), a = await signIn();
+    for (const role of ['', 'mod', 'editor']) { await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/waiting', undefined, a.cookie)).status).toBe(403); expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, a.cookie)).status).toBe(403); }
+    await call('PUT', '/office/site', { rev: 0, site: { off: ['waiting', 'push'] } }, owner); expect((await join(2, 'you@mail.example')).body.error).toBe('closed'); expect((await call('GET', '/push/key')).body.error).toBe('closed');
+    expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, owner)).status).toBe(200); expect(await mine(1)).toBeNull();
+    const { book } = (await call('GET', '/office', undefined, owner)).body; expect(JSON.stringify(book)).not.toContain('me@mail');
+    expect((await call('POST', '/waiting/leave', { ticket: T(1) })).status).toBe(200);
+  });
+});
+
+describe('counting how the site is used', () => {
+  const today = (): string => new Date().toISOString().slice(0, 10), say = (counts: unknown, day = today()) => call('POST', '/tally', { day, counts });
+  test('adds up what pages say, and only the office reads it', async () => {
+    for (let i = 0; i < 2; i++) expect((await say({ day: 1, 'use:shop': 1, 'round:done': 2, 'round:min': 50, 'use:nothing': 4 })).body).toEqual({});
+    const a = await signIn(); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'mod' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    const { rows, letters, waiting } = (await call('GET', '/office/numbers', undefined, a.cookie)).body;
+    expect(Object.fromEntries(rows.map((r: Body) => [r.name, r.n]))).toEqual({ day: 2, 'use:shop': 2, 'round:done': 4, 'round:min': 100 }); expect([letters, waiting]).toEqual([[], { n: 0, fresh: 0 }]);
+  });
+  test('refuses days that are nobody\'s today, and calls from other sites', async () => {
+    expect((await say({ day: 1 }, '2020-01-01')).status).toBe(400); expect((await say({ day: 1 }, 'x')).status).toBe(400);
+    expect((await call('POST', '/tally', { day: today(), counts: { day: 1 } }, undefined, { Origin: 'https://elsewhere.example' })).status).toBe(403);
+  });
+});
+
+describe('whether the site works', () => {
+  const minute = (n: number) => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + n * 60_000 - 86_400_000) } as never);
+  test('says nothing until it has looked, and then what it found', async () => {
+    expect((await call('GET', '/status')).body).toMatchObject({ parts: [], incidents: [], off: [] });
+    await minute(3); expect((await call('GET', '/status')).body.parts).toEqual([]);
+    await minute(5); await minute(10);
+    const { parts } = (await call('GET', '/status')).body; expect(parts.map((p: Body) => [p.part, p.last, p.days.length, p.days[0].ok + p.days[0].slow]).sort()).toEqual([['bell', 'ok', 1, 2], ['data', 'ok', 1, 2], ['files', 'ok', 1, 2], ['login', 'ok', 1, 2]]);
+  });
+  test('sees a notice that nobody sent', async () => {
+    await run(`INSERT INTO calls (id, address, at) VALUES ('x', 'http://127.0.0.1:1/', ${Date.now() - 300_000})`);
+    await minute(5); const { parts } = (await call('GET', '/status')).body; expect(parts.find((p: Body) => p.part === 'bell').last).toBe('bad');
+  });
+  test('throws away what is too old once a day', async () => {
+    await run("INSERT INTO tally VALUES ('2020-01-01', 'day', 5)"); await run("INSERT INTO health (day, part, at, last) VALUES ('2020-01-01', 'data', 0, 'ok')");
+    await minute(0); const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T | null> } } }).DB;
+    expect(await db.prepare("SELECT (SELECT COUNT(*) FROM tally) AS a, (SELECT COUNT(*) FROM health WHERE day < '2021') AS b").first()).toEqual({ a: 0, b: 0 });
+  });
+  test('the office writes what happened, and everyone can read it', async () => {
+    const a = await signIn(), put = (more: object = {}, id = 'abcdefgh') => call('POST', '/office/incident', { id, do: 'put', incident: { title: 'บันทึกช้า', body: 'กำลังแก้อยู่', part: 'data', began: Date.now() - 60_000, ...more } }, a.cookie);
+    expect((await put()).status).toBe(403); await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    expect((await put()).status).toBe(200); expect((await put({ title: '' })).status).toBe(400); expect((await put({}, 'x')).status).toBe(400);
+    expect((await call('GET', '/status')).body.incidents).toMatchObject([{ id: 'abcdefgh', title: 'บันทึกช้า', part: 'data' }]); expect(JSON.stringify((await call('GET', '/status')).body)).not.toContain(a.user.id);
+    await put({ ended: Date.now() - 1000 }); expect((await call('GET', '/status')).body.incidents[0].ended).toBeGreaterThan(0);
+    await call('POST', '/office/incident', { id: 'abcdefgh', do: 'drop' }, a.cookie); expect((await call('GET', '/status')).body.incidents).toEqual([]);
+  });
+  test('says when something is closed on purpose', async () => {
+    const a = await signIn(); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['push', 'ideas'] } }, a.cookie);
+    expect((await call('GET', '/status')).body.off).toEqual(['bell']);
   });
 });
 

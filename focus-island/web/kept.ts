@@ -40,6 +40,6 @@ export function readMark(v: unknown): Mark | undefined {
   return o.id === 'site' && google !== undefined && bing !== undefined && (google || bing) ? { id: 'site', google, bing } : undefined;
 }
 /** Parts of the site that are never written over and never shown to search engines. */
-export const PRIVATE = ['/play', '/office', '/api', '/c', '/card', '/shell', '/assets', '/i', '/og', '/f', '/g'] as const;
+export const PRIVATE = ['/play', '/office', '/api', '/c', '/card', '/shell', '/status', '/assets', '/i', '/og', '/f', '/g'] as const;
 export const isPrivate = (path: string): boolean => PRIVATE.some((p) => path === p || path.startsWith(`${p}/`));
 export const langOf = (path: string): [Lang, string] => (path === '/en' ? ['en', '/'] : path.startsWith('/en/') ? ['en', path.slice(3)] : ['th', path]);

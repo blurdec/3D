@@ -1,5 +1,6 @@
 /* Tells the office that something broke here: the message, where in our own files, and nothing about who or what is on
  * the island. The server adds only the kind of browser. At most three from one opened page. */
+import { once } from './count';
 import { debug } from './save';
 
 /** What broke on this page since it was opened. */
@@ -15,7 +16,7 @@ export const placeOf = (stack: string): string => [...stack.matchAll(/\/(?:asset
 export function broke(e: unknown): void {
   const err = e instanceof Error ? e : undefined, text = plain(err ? `${err.name}: ${err.message}` : String(e));
   if (debug || !text || NOISE.test(err ? `${err.name}: ${err.message}` : text) || said.size >= 3 || said.has(text) || !/^https:/.test(location.protocol)) return;
-  said.add(text);
+  said.add(text); once('oops');
   void fetch('/api/fault', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, place: placeOf(err?.stack ?? '') }) }).catch(() => {});
 }
 export function watchFaults(): void {

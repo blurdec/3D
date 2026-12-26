@@ -131,15 +131,29 @@
   "topic": "timer",
   "th": {
    "title": "ไม่มีเสียงหรือไม่มีแจ้งเตือน",
-   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า แล้วแตะตั้งค่า ถ้าโทรศัพท์หยุดหน้าเว็บไว้ตอนปิดจอ การแจ้งเตือนอาจไม่เด้ง"
+   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า แล้วแตะตั้งค่า ถ้าอยากให้บอกตอนปิดหน้านี้ไปแล้วด้วย เปิด “บอกแม้ปิดหน้านี้ไปแล้ว”"
   },
   "en": {
    "title": "There is no sound, or no notification",
-   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag, under Settings. If the phone puts the page to sleep while the screen is off, a notification may not appear."
+   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag, under Settings. To be told after you close the page too, turn on “Tell me after I close this page”."
   },
   "go": "sounds",
   "also": "เงียบ เพลง ปิดเสียง mute music alarm",
   "often": true
+ },
+ {
+  "id": "closed",
+  "topic": "timer",
+  "th": {
+   "title": "ให้บอกตอนครบเวลา แม้ปิดหน้านี้ไปแล้ว",
+   "body": "1. เปิดกระเป๋าแล้วแตะตั้งค่า\n2. เปิด “บอกแม้ปิดหน้านี้ไปแล้ว” แล้วกดอนุญาตเมื่อเบราว์เซอร์ถาม\n\nบน iPhone ต้องเพิ่มเว็บไว้ที่หน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้นถึงจะเห็นสวิตช์\n\nเว็บจำแค่เวลาจบรอบกับที่อยู่ส่งของเบราว์เซอร์ ไม่รู้ว่าคุณทำงานอะไร และลบทันทีเมื่อครบรอบ แจ้งเตือนอาจช้าได้ถ้าโทรศัพท์ประหยัดแบตอยู่หรือไม่มีเน็ต"
+  },
+  "en": {
+   "title": "Being told when time is up after you close the page",
+   "body": "1. Open Settings from the bag.\n2. Turn on “Tell me after I close this page” and allow it when the browser asks.\n\nOn an iPhone, add the site to your home screen first. The switch appears when you open the site from that icon.\n\nThe site only remembers when the round ends and your browser’s address for alerts. It never learns what you were working on, and deletes both when the round is over. An alert can be late if the phone is saving battery or is offline."
+  },
+  "go": "prefs",
+  "also": "แจ้งเตือน ปิดจอ ล็อกจอ push notification background closed"
  },
  {
   "id": "choose-pal",
@@ -227,6 +241,20 @@
   "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
  },
  {
+  "id": "land",
+  "topic": "isle",
+  "th": {
+   "title": "ซื้อที่ดินเพิ่ม",
+   "body": "1. เปิดร้านค้าจากกระเป๋า แล้วเลือกที่ดิน\n2. กด “ลองดูบนเกาะ” เพื่อเห็นของจริงก่อน\n3. ซื้อแล้วที่ดินจะขึ้นจากน้ำทันที กด “แต่งที่ดิน” เพื่อวางของต่อได้เลย\n\nมี 3 แปลง ซื้อได้แปลงละครั้งและอยู่กับเกาะตลอดไป ในหน้าแต่งเกาะ ใช้ปุ่มมุมขวาของถาดเพื่อเลื่อนไปทีละส่วนของเกาะ"
+  },
+  "en": {
+   "title": "Buying more land",
+   "body": "1. Open the shop from the bag and choose Land.\n2. Press “See it on the island” to look at it first.\n3. Once you buy it, the land rises out of the sea. Press “Decorate it” to start right away.\n\nThere are three plots. Each is bought once and stays with your island for good. While decorating, the button at the right of the tray takes you from one part of the island to the next."
+  },
+  "go": "build",
+  "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
+ },
+ {
   "id": "garden",
   "topic": "isle",
   "th": {
@@ -274,14 +302,28 @@
   "topic": "phone",
   "th": {
    "title": "มีแอปใน App Store หรือ Play Store ไหม",
-   "body": "ยังไม่มี ตอนนี้ใช้ผ่านเบราว์เซอร์ หรือเพิ่มไว้ที่หน้าจอโฮมแล้วเปิดแบบเต็มจอได้\n\nถ้าเจอแอปชื่อเดียวกันในสโตร์ แอปนั้นไม่ใช่ของเรา"
+   "body": "ยังไม่มี ตอนนี้ใช้ผ่านเบราว์เซอร์ หรือเพิ่มไว้ที่หน้าจอโฮมแล้วเปิดแบบเต็มจอได้\n\nถ้าอยากรู้เมื่อมีแอป เปิดกระเป๋าแล้วเลือกลงชื่อรอแอป\n\nถ้าเจอแอปชื่อเดียวกันในสโตร์ แอปนั้นไม่ใช่ของเรา"
   },
   "en": {
    "title": "Is there an app in the App Store or on Google Play?",
-   "body": "Not yet. Use it in your browser, or add it to your home screen to open it full screen.\n\nIf you find an app with this name in a store, it is not ours."
+   "body": "Not yet. Use it in your browser, or add it to your home screen to open it full screen.\n\nTo hear from us when there is one, open App waitlist from the bag.\n\nIf you find an app with this name in a store, it is not ours."
   },
-  "go": "prefs",
+  "go": "wait",
   "also": "โหลด ดาวน์โหลด download"
+ },
+ {
+  "id": "trials",
+  "topic": "start",
+  "th": {
+   "title": "ของทดลองคืออะไร",
+   "body": "ของที่ทำใช้ได้แล้วแต่ยังไม่เสร็จดี เปิดกระเป๋าแล้วเลือกของทดลอง แล้วกด “ขอลองด้วย” จากนั้นเลือกเปิดทีละอย่าง\n\n- ของทดลองไม่แก้เกาะ รอบโฟกัส หรือเปลือกหอย\n- แต่ละเครื่องเปิดแยกกัน\n- เลิกได้ทุกเมื่อ แล้วทุกอย่างจะปิดให้เอง"
+  },
+  "en": {
+   "title": "What are experiments?",
+   "body": "Things that work but are not finished yet. Open Experiments from the bag, press “Let me try”, and turn on the ones you like.\n\n- They never change your island, your focus rounds or your shells.\n- You turn them on separately on each device.\n- Stop whenever you like, and they all turn off."
+  },
+  "go": "trials",
+  "also": "เบต้า ทดสอบ นักทดลอง beta test early"
  },
  {
   "id": "offline",
@@ -368,6 +410,20 @@
   "also": "ความเป็นส่วนตัว เพื่อน privacy email"
  },
  {
+  "id": "counting",
+  "topic": "safe",
+  "th": {
+   "title": "เว็บนี้นับอะไรบ้าง",
+   "body": "นับแค่ยอดรวมของแต่ละวัน เช่น วันนี้มีกี่คนมา หรือเปิดหน้าต่างไหนบ้าง ไม่รู้ว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน\n\nถ้าไม่อยากให้นับ เข้าไปที่ตั้งค่าแล้วปิด “นับการใช้งานรวม” ทุกอย่างบนเกาะใช้ได้เหมือนเดิม"
+  },
+  "en": {
+   "title": "What does this site count?",
+   "body": "Only totals for each day, such as how many people came or which windows were opened. We don't know who it was, and nothing you wrote is included.\n\nIf you would rather not be counted, open Settings and turn off “Count overall use”. Everything on the island works as before."
+  },
+  "go": "prefs",
+  "also": "ติดตาม สถิติ ข้อมูล analytics tracking"
+ },
+ {
   "id": "spots",
   "topic": "safe",
   "th": {
@@ -394,6 +450,20 @@
   },
   "go": "me",
   "also": "ลบข้อมูล ยกเลิกบัญชี remove"
+ },
+ {
+  "id": "down",
+  "topic": "fix",
+  "th": {
+   "title": "เว็บล่มหรือเป็นที่เน็ตของฉัน",
+   "body": "เปิดหน้า island.blurdec.homes/status หรือกด “เว็บปกติไหม” ในตั้งค่า เซิร์ฟเวอร์ลองทุกส่วนเองทุก 5 นาที แล้วบอกตามที่ลองได้จริง\n\n- ถ้าหน้านั้นบอกว่าปกติ ลองรีเฟรชหรือเปลี่ยนเน็ต\n- ระหว่างเว็บมีปัญหา ตัวจับเวลายังเดินต่อ และรอบโฟกัสเก็บไว้ในเครื่องก่อน"
+  },
+  "en": {
+   "title": "Is the site down, or is it my connection?",
+   "body": "Open island.blurdec.homes/status, or press “Is the site working?” in Settings. The server tries every part by itself every 5 minutes and says what it found.\n\n- If that page says all is well, refresh or try another connection.\n- While the site has trouble, the timer keeps going and your rounds are kept on your device first."
+  },
+  "go": "prefs",
+  "also": "ล่ม ช้า เข้าไม่ได้ status down"
  },
  {
   "id": "lost",

@@ -4,10 +4,13 @@ import { after, BLANK, changes, readSite, type Site } from '../src/site';
 import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
+import { incident } from './health';
 import { tend, tended } from './ideas';
 import { atlas, forget } from './web';
 import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
+import { numbers } from './tally';
+import { beforeOf, waitingDrop, waitingList } from './waiting';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
 const PEOPLE = 30, BOOK = 60, FAULTS = 300, KEPT = 30 * DAY;
@@ -47,6 +50,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
       ...(may(role, 'book') && { book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) }),
     };
   }
+  if (call === 'GET /office/numbers') { only('care'); return numbers(db); }
   if (call === 'GET /office/letters') { only('voice'); return inbox(db, url); }
   if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
   if (call === 'GET /office/ideas') { only('voice'); return tended(db, user, url); }
@@ -61,7 +65,10 @@ export async function office(request: Request, env: Env, call: string, user: Use
     return { people: results.slice(0, PEOPLE), more: results.length > PEOPLE };
   }
 
+  if (call === 'GET /office/waiting') { only('people'); return waitingList(db, beforeOf(url.searchParams.get('before'))); }
+
   const b = await bodyOf(request);
+  if (call === 'POST /office/waiting') { only('people'); return waitingDrop(db, user, b.email); }
   if (call === 'POST /office/letter') { only('voice'); return file(db, user, b, now); }
   if (call === 'POST /office/idea') { only('voice'); return tend(db, user, b, now); }
   if (call === 'PUT /office/site') {
@@ -79,6 +86,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     if (!saved!.meta.changes) throw new Refused(409, 'changed');
     return { site, rev: old.rev + 1 };
   }
+  if (call === 'POST /office/incident') { only('care'); return incident(db, user, b); }
   if (call === 'PUT /office/page') { only('site'); const kept = await write(db, user, b, now); forget(); return kept; }
   if (call === 'POST /office/fixed') {
     only('care');

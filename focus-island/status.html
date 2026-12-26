@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#cfe6fb">
+<title>เกาะเป็นอย่างไรบ้าง · Focus Island</title>
+<meta name="description" content="ดูว่าตอนนี้ Focus Island ใช้งานได้ปกติไหม">
+<link rel="icon" href="/icon.svg">
+</head>
+<body>
+<main>
+  <header class="mood" data-state="wait"><img id="mood" alt="" width="552" height="624"><div role="status"><h1 id="title">กำลังถามเซิร์ฟเวอร์</h1><p id="about">รอสักครู่นะ</p></div></header>
+  <section id="now" hidden><ul id="parts" class="parts"></ul><p id="when"></p></section>
+  <section id="news" hidden aria-labelledby="news-title"><h2 id="news-title">เรื่องที่เกิดขึ้น</h2><ol id="list" class="happened"></ol></section>
+  <button id="again" class="go" type="button" hidden>ลองใหม่</button>
+  <a class="go" href="/">กลับไปที่เกาะ</a>
+</main>
+<script type="module" src="/src/status.ts"></script>
+</body>
+</html>

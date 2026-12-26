@@ -1,4 +1,5 @@
 import { SPECIES, type Species } from '../card';
+import { once } from '../count';
 import { rename, TOWN_NAME, townName } from '../decor';
 import { UNLOCKS } from '../island';
 import { choose, companion, FOLK, NAMES, PAL_NAME } from '../pal';
@@ -99,6 +100,7 @@ export function setupTour(h: Hands): Tour {
   function halt(): void { if (timer) { timer = undefined; h.beat(); } }
   function stop(): void {
     if (!on) return;
+    once(at < STEPS.length - 1 ? 'tour:skip' : 'tour:done');
     named(); halt(); on = false; page.hidden = true; document.body.classList.remove('touring'); light(); h.within(undefined); keep('done');
     if (h.save().near !== back) h.look(back);
   }
@@ -123,7 +125,7 @@ export function setupTour(h: Hands): Tour {
   document.addEventListener('beforetoggle', (e) => { const w = e.target as HTMLElement; if (on && (e as ToggleEvent).newState === 'open' && w.popover === 'auto' && w.id !== 'times') stop(); }, true);
   return {
     get on() { return on; }, get timer() { return timer; }, stop, paint, fit,
-    start(from = 0) { if (on || h.save().timer.status !== 'idle') return; on = true; back = from ? true : h.save().near; page.hidden = false; document.body.classList.add('touring'); go(from); },
+    start(from = 0) { if (on || h.save().timer.status !== 'idle') return; on = true; back = from ? true : h.save().near; page.hidden = false; document.body.classList.add('touring'); once('tour:begin'); go(from); },
     tick(now) { if (!timer || now < timer.endsAt) return; timer = undefined; tried = true; h.beat(); h.rang(); paint(); $('tour-title').focus({ preventScroll: true }); },
   };
 }
