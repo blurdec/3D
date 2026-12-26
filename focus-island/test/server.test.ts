@@ -4,6 +4,7 @@ import { bindings } from 'cf/config';
 import { createTestServer } from '@cloudflare/test-server';
 import { placed } from '../src/build';
 import { guest } from '../src/guest';
+import { plotsIn } from '../src/plots';
 import economy from '../src/economy.json';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 
@@ -572,6 +573,14 @@ describe('friends', () => {
     for (const word of ['ลับ', 'born', 'seed_carrot', '02-14', '"p"', 'rose']) expect([word, text.includes(word)]).toEqual([word, false]);
     // The page can draw it from that alone.
     expect(placed(guest(isle).save.things)).toMatchObject([{ g: 'tub', x: 3, z: 3 }]);
+  });
+  test('a visit shows the land that was bought, and the sea where it was not', async () => {
+    const [a, b] = await pair(), t = Date.now(), land = (id: string, p: number) => [`buy:${id}`, { g: `land_${id}`, p }, t];
+    const r = await call('POST', '/sync', { cursor: 0, seen: 0, saved: 0, rounds: Array.from({ length: 32 }, (_, i) => round(-48 * (i >> 3) - 48 + (i & 7) * 2, 25, '', new Date(Date.UTC(2026, 9, 31 - (i >> 3))).toISOString().slice(0, 10))), island: { seed: 5, rounds: 12, items: [] }, things: [land('isle', economy.prices.land_isle - 1), land('beach', economy.prices.land_beach), land('meadow', economy.prices.land_meadow)] }, a.cookie);
+    // One is paid for in full. The other two are too cheap, or too much.
+    expect(r.body.refused.sort()).toEqual(['buy:isle', 'buy:meadow']);
+    const { isle } = (await b.go('visit', { id: a.id })).body;
+    expect(isle.bought).toEqual({ land_beach: 1 }); expect(plotsIn(guest(isle).save.things)).toBe(1);
   });
   test('hearts, and a book that friends write in', async () => {
     const [a, b] = await pair();

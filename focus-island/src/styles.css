@@ -990,6 +990,7 @@ html[lang="en"] .visa .fresh::before { content: "New"; }
 
 /* ---- the collection book: index tabs over a page of paper, and everything taped to it ---- */
 .shot.found { background: var(--found) calc(var(--x) * 100% / 4) calc(var(--y) * 100% / 3) / 500% 400%; }
+.shot.plot { background: var(--lands) calc(var(--x) * 100% / 2) 0 / 300% 100%; }
 .shot.mark { background: var(--marks) calc(var(--x) * 100% / 4) calc(var(--y) * 100% / 3) / 500% 400%; }
 .shot.inked { background: none; } .shot.inked svg { width: 100%; height: 100%; }
 .scrap { width: 430px; } .scrap:popover-open { height: min(720px, calc(100dvh - 100px)); }

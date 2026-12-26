@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FESTIVALS, type FestId } from '../seasons';
-import { CAT, dice, height, inland } from './layout';
+import { CAT, dice, height, inland, landOf } from './layout';
 import { phone, shared } from './shared';
 import { airShapes, shapesOf } from './shapes';
 import { toyMaterial } from './toy';
@@ -8,6 +8,8 @@ import { toyMaterial } from './toy';
 /* What a festival adds on its evenings: bats, sky lanterns and krathongs, or fireworks far out over the sea. */
 export interface Feast { group: THREE.Group; show(id: FestId | undefined): void; move(time: number, dt: number, quiet: boolean, still: boolean): void }
 
+/** With all the land that can be bought, so no boat ends up on it. */
+const EVERY = landOf(0, 0, 7);
 const BATS = 7, LANTERNS = phone ? 12 : 20, BOATS = 9, SHELLS = 3, SPARKS = phone ? 90 : 150;
 export function buildFeast(changed: () => void): Feast {
   const group = new THREE.Group(), roll = dice(1231), o = new THREE.Object3D(), side = new THREE.Object3D(), m = new THREE.Matrix4(), material = toyMaterial(0, false, false);
@@ -19,7 +21,7 @@ export function buildFeast(changed: () => void): Feast {
   const lamps = Array.from({ length: LANTERNS }, (_, i) => ({ x: (roll() - 0.5) * 46, z: i < 5 ? -7 - roll() * 7 : -16 - roll() * 34, a: roll(), v: 0.012 + roll() * 0.008, s: 1.1 + roll() * 0.8 }));
   /** Places on the water in front of the beach. */
   const boats: { x: number; z: number; a: number }[] = [];
-  for (let tries = 0; boats.length < BOATS && tries < 900; tries++) { const x = (roll() - 0.5) * 34, z = (roll() - 0.5) * 32, d = inland(0, x, z); if (d < -1.6 && d > -6.5 && z > -9 && boats.every((b) => Math.hypot(b.x - x, b.z - z) > 3)) boats.push({ x, z, a: roll() * 6.3 }); }
+  for (let tries = 0; boats.length < BOATS && tries < 900; tries++) { const x = (roll() - 0.5) * 34, z = (roll() - 0.5) * 32, d = inland(EVERY, x, z); if (d < -1.6 && d > -6.5 && z > -9 && boats.every((b) => Math.hypot(b.x - x, b.z - z) > 3)) boats.push({ x, z, a: roll() * 6.3 }); }
 
   /* Fireworks: soft dots that open into a ball, hang for a moment and fade. */
   const shells = Array.from({ length: SHELLS }, () => new THREE.Vector4(0, 0, 0, 9)), tints = Array.from({ length: SHELLS }, () => new THREE.Color());

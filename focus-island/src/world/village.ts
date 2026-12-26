@@ -5,7 +5,7 @@ import type { Species } from '../card';
 import { DYES, type Dye } from '../goods';
 import { THEMES, type Theme } from '../theme';
 import { Crowd } from './crowd';
-import { castleAt, dice, fromTown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SEATS, SPECIAL, SQUARE, TOWN, toTown } from './layout';
+import { castleAt, dice, fromTown, grown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SEATS, SPECIAL, SQUARE, TOWN, toTown } from './layout';
 import { buildCastle, homeOf } from './marks';
 import { phone, shared } from './shared';
 import { fetchShapes, toyMaterial, type Shapes } from './toy';
@@ -151,7 +151,8 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
   }
   const me: Village = {
     group, castleGroup: keepOf.group,
-    land(from, to, t) {
+    land(before, after, t) {
+      const from = grown(before), to = grown(after);
       last = [from, to, t];
       for (const { list, crowd } of layers) {
         let n = 0;

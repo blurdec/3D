@@ -60,7 +60,7 @@ type Point = readonly [x: number, z: number];
 export type Special = 'clock' | 'library' | 'pond' | 'windmill' | 'watermill' | 'castle' | 'giant' | 'wheel' | 'balloon' | 'stars';
 type Kept = Spot & { r: number; turn: number };
 /** Land that can be bought. It lies next to the island, and nothing that is earned ever comes to stand on it. */
-export interface Plot extends Blob { id: 'beach' | 'meadow' | 'isle'; name: string; /** Out in the water, reached over stones. */ apart?: true }
+export interface Plot extends Blob { id: 'beach' | 'meadow' | 'isle'; name: string; /** Out in the water, reached over stones. */ apart?: true; /** The one large thing on it. */ mark: { name: string; x: number; z: number; r: number; turn: number } }
 export interface Lane { points: readonly Spot[]; wide: number; stage: number }
 interface Spec {
   main: Blob; /** A rock beside it. */ islet: Blob; plots: readonly Plot[];
@@ -100,9 +100,9 @@ const lane = (stage: number, wide: number, ...through: readonly (readonly [u: nu
 const FIRST: Spec = {
   main: { x: 0, z: 0, r: 12.6, seed: 1.3 }, islet: { x: 19.2, z: -8.6, r: 3.7, seed: 4.1 },
   plots: [
-    { id: 'beach', name: 'หาดเปลือกหอย', x: 14.6, z: 9.4, r: 6, seed: 2.2 },
-    { id: 'meadow', name: 'เนินดอกไม้', x: -18.6, z: 2.6, r: 6.6, seed: 5.3 },
-    { id: 'isle', name: 'เกาะจิ๋ว', x: 3.6, z: 19.6, r: 4, seed: 0.4, apart: true },
+    { id: 'beach', name: 'หาดเปลือกหอย', x: 14.6, z: 9.4, r: 6, seed: 2.2, mark: { name: 'หอยยักษ์', x: 16.4, z: 10.2, r: 1.15, turn: 0.25 } },
+    { id: 'meadow', name: 'เนินดอกไม้', x: -18.6, z: 2.6, r: 6.6, seed: 5.3, mark: { name: 'นาฬิกาแดด', x: -19, z: 1.8, r: 1, turn: -0.2 } },
+    { id: 'isle', name: 'เกาะจิ๋ว', x: 3.6, z: 19.6, r: 4, seed: 0.4, apart: true, mark: { name: 'ตะเกียงพระจันทร์', x: 5, z: 20, r: 0.7, turn: 0.35 } },
   ],
   town: { x: -13, z: -39, turn: 0.17, y: 1.4 },
   stages: [{ at: 40, u: 17.85, v0: 3.25, v1: 23.45 }, { at: 100, u: 28.95, v0: -5.65, v1: 23.45 }, { at: 180, u: 28.95, v0: -23.45, v1: 23.45 }],
@@ -218,11 +218,20 @@ function build(isle: Isle, spec: Spec) {
   /** The plots that were bought, joined to the shore. */
   const bought = (land: number, d: number, x: number, z: number): number => { PLOTS.forEach((p, i) => { if (land & (4 << i) && hypot(x - p.x, z - p.z) < 30) d = p.apart ? max(d, shoal(p, x, z)) : smax(d, shoal(p, x, z), 5); }); return d; };
   const inland = (land: number, x: number, z: number): number => bought(land, own(land & 3, x, z), x, z);
+  /** How much the shore here belongs to a green plot. Those slope softly and are grassy almost down to the water. */
+  const gentle = (land: number, x: number, z: number): number => PLOTS.reduce((s, p, i) => (p.id !== 'beach' && land & (4 << i) && hypot(x - p.x, z - p.z) < p.r * 1.6 ? max(s, step(-0.5, 1.5, shoal(p, x, z)) * step(5, 3.2, own(land & 3, x, z))) : s), 0);
   /** The same for what grows there: a beach stays sand however wide it is. */
   function turf(land: number, x: number, z: number, d = inland(land, x, z)): number {
     PLOTS.forEach((p, i) => { if (p.id === 'beach' && land & (4 << i) && d > 1.6) { const sandy = step(-1.4, 0.6, shoal(p, x, z)) * step(5, 3.2, own(land & 3, x, z)); d = mix(d, 1.6 + (d - 1.6) * 0.09, sandy); } });
-    return d;
+    return land >> 2 && d > 0.9 ? d + gentle(land, x, z) * 1.3 * step(0.9, 2, d) : d;
   }
+
+  /** Stones through the water to the plots that lie apart, a little to the left and right like steps. */
+  const STONES = PLOTS.filter((p) => p.apart).flatMap((p) => {
+    const long = hypot(p.x - MAIN.x, p.z - MAIN.z), ux = (p.x - MAIN.x) / long, uz = (p.z - MAIN.z) / long, out: { x: number; z: number; turn: number; size: number }[] = [];
+    for (let d = MAIN.r - 3; d < long; d += 0.92) { const side = out.length % 2 ? 0.16 : -0.16, x = MAIN.x + ux * d - uz * side, z = MAIN.z + uz * d + ux * side; if (own(0, x, z) < 0.45 && shoal(p, x, z) < 0.45) out.push({ x, z, turn: d * 2.3, size: 0.92 + 0.12 * sin(d * 5) }); }
+    return out;
+  });
 
   /** Stepping stones from the front door, past the tree, to the bridge. */
   const PATH: readonly { x: number; z: number; r: number }[] = Array.from({ length: 17 }, (_, i) => {
@@ -236,11 +245,11 @@ function build(isle: Isle, spec: Spec) {
     if (sea < 0) return -5 * (1 - exp(sea * 0.1)) + (fbm(x * 0.4, z * 0.4) - 0.5) * 0.35 * step(0, -2, sea);
     const d = turf(land, x, z, sea);
     // Some shores are beaches, others are rock.
-    const isle = step(5, 3, hypot(x - ISLET.x, z - ISLET.z) - 1), rock = max(isle, step(0.52, 0.68, noise(x * 0.11 + 31, z * 0.11 + 4)) * step(3, 6, hypot(x + 2, z - 16)));
-    const sand = mix(2.5, 0.35, rock), rise = step(sand, sand + mix(1.9, 1.05, rock), d);
+    const soft = land >> 2 ? gentle(land, x, z) : 0, isle = step(5, 3, hypot(x - ISLET.x, z - ISLET.z) - 1), rock = (1 - soft) * max(isle, step(0.52, 0.68, noise(x * 0.11 + 31, z * 0.11 + 4)) * step(3, 6, hypot(x + 2, z - 16)));
+    const sand = mix(mix(2.5, 0.35, rock), 1.7, soft), rise = step(sand, sand + mix(mix(1.9, 1.05, rock), 3.4, soft), d);
     const hills = (fbm(x * 0.13 + 2, z * 0.13) - 0.35) * 1.9 * step(3, 8, d), crags = rock * (fbm(x * 0.9, z * 0.9) - 0.5) * 0.9 * step(0.1, 1, d) * step(4.5, 2.2, d);
     let wild = d * mix(0.24, 0.32, rock) * (1 - rise) + rise * (TOWN.y - 0.05 + isle * 0.35) + hills + crags;
-    PLOTS.forEach((p, i) => { if (p.id === 'meadow' && land & (4 << i)) wild += 1.25 * step(0.6, 5.6, shoal(p, x, z)); });
+    PLOTS.forEach((p, i) => { if (p.id === 'meadow' && land & (4 << i)) wild += 1.25 * step(0.6, 5.6, shoal(p, x, z)); else if (p.apart && land & (4 << i)) wild *= 1 - 0.36 * step(-0.5, 1, shoal(p, x, z)); });
     const home = mix(mix(wild, TOWN.y, step(4, 2.1, hypot(x - HOUSE.x, z - HOUSE.z))), SEAT_Y, step(2.1, 1.15, hypot(x - CAT.x, z - CAT.z)));
     if (!stage) return home;
     const [u, v] = toTown(x, z), inner = step(1.8, -1, outside(stage, u, v)) * step(1.5, 5, d);
@@ -335,7 +344,7 @@ function build(isle: Isle, spec: Spec) {
   const TRAIL: readonly Point[] = [lanesEnd.at(-1)!, ...spec.trail, stones[0]!];
   /** The largest thing rises part by part, each at its own round. */
   const PARTS = spec.parts, partsAt = (rounds: number): number => PARTS.filter((at) => rounds >= at).length;
-  return { isle, MAIN, ISLET, PLOTS, TOWN, STAGES, HOUSE, PATH, BRIDGE, PIER, SPECIAL, GRAND, SQUARE, LANES, LOTS, KEEP_Y, LANTERNS, SEATS, WALK, TRAIL, PARTS, FULL, fromTown, toTown, stageAt, outsideTown, inland, turf, height, dry, offLane, inPond, meadow, townAt, partsAt };
+  return { isle, MAIN, ISLET, PLOTS, TOWN, STAGES, HOUSE, PATH, BRIDGE, PIER, SPECIAL, GRAND, SQUARE, STONES, LANES, LOTS, KEEP_Y, LANTERNS, SEATS, WALK, TRAIL, PARTS, FULL, fromTown, toTown, stageAt, outsideTown, inland, shoal, turf, height, dry, offLane, inPond, meadow, townAt, partsAt };
 }
 export type Plan = ReturnType<typeof build>;
 const made: (Plan | undefined)[] = [];
@@ -343,7 +352,7 @@ const made: (Plan | undefined)[] = [];
 export function plan(isle: Isle): Plan { return (made[isle] ??= build(isle, isle ? SECOND : FIRST)); }
 
 /* ---- the first island by itself ---- */
-export const { BRIDGE, HOUSE, ISLET, KEEP_Y, LANES, LANTERNS, LOTS, MAIN, PATH, PIER, SEATS, SQUARE, STAGES, TOWN, WALK, fromTown, inPond, meadow, offLane, outsideTown, stageAt, toTown, townAt } = plan(0);
+export const { PLOTS, turf, BRIDGE, HOUSE, ISLET, KEEP_Y, LANES, LANTERNS, LOTS, MAIN, PATH, PIER, SEATS, SQUARE, STAGES, TOWN, WALK, fromTown, inPond, meadow, offLane, outsideTown, stageAt, toTown, townAt } = plan(0);
 export const SPECIAL = FIRST.special as Record<'clock' | 'library' | 'pond' | 'windmill' | 'watermill' | 'castle', Kept>;
 export const FULL_TOWN = plan(0).FULL;
 /** The castle rises part by part, each at its own round. */

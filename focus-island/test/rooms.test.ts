@@ -126,7 +126,7 @@ describe('a home', () => {
 describe('houses to buy', () => {
   test('there is room for each of them on the island, even the smallest', () => {
     for (const g of (Object.keys(GOODS) as GoodId[]).filter((x) => good$(x).shelf === 'house')) for (const stage of [0, 1, 2, 3]) {
-      const spot = nearest({ x: 0, z: 3, r: 0 }, (p) => !whyNot(g, p, { stage, items: [], placed: [] }));
+      const spot = nearest({ x: 0, z: 3, r: 0 }, (p) => !whyNot(g, p, { land: stage, items: [], placed: [] }));
       expect(spot, `${g} at stage ${stage}`).toBeDefined();
     }
   });

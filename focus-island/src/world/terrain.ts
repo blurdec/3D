@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { height, inland } from './layout';
+import { height, inland, turf } from './layout';
 import { patch, phone, shared } from './shared';
 
 /** The part of the world that has a sea bed, and all the land there will ever be. */
-export const BOX = { x0: -62, x1: 38, z0: -84, z1: 26 };
+export const BOX = { x0: -62, x1: 38, z0: -84, z1: 30 };
 
 /** Rows closer together where people look most, further apart elsewhere. */
 function rows(from: number, to: number, a: number, b: number): number[] {
@@ -21,7 +21,7 @@ export interface Terrain {
 }
 
 export function buildTerrain(): Terrain {
-  const xs = rows(BOX.x0, BOX.x1, -15, 23), zs = rows(BOX.z0, BOX.z1, -13, 15), W = xs.length, D = zs.length, n = W * D;
+  const xs = rows(BOX.x0, BOX.x1, -25, 23), zs = rows(BOX.z0, BOX.z1, -13, 25), W = xs.length, D = zs.length, n = W * D;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), coast = new Float32Array(n);
   for (let k = 0; k < D; k++) for (let i = 0; i < W; i++) { pos[(i + k * W) * 3] = xs[i]!; pos[(i + k * W) * 3 + 2] = zs[k]!; }
   const known = new Map<number, { h: Float32Array; c: Float32Array }>();
@@ -29,7 +29,7 @@ export function buildTerrain(): Terrain {
     let s = known.get(stage);
     if (!s) {
       s = { h: new Float32Array(n), c: new Float32Array(n) };
-      for (let k = 0; k < D; k++) for (let i = 0; i < W; i++) { const p = i + k * W; s.c[p] = inland(stage, xs[i]!, zs[k]!); s.h[p] = s.c[p]! < -16 ? -4 : height(stage, xs[i]!, zs[k]!); }
+      for (let k = 0; k < D; k++) for (let i = 0; i < W; i++) { const p = i + k * W, x = xs[i]!, z = zs[k]!, d = inland(stage, x, z); s.c[p] = d > 1.6 ? turf(stage, x, z, d) : d; s.h[p] = d < -16 ? -4 : height(stage, x, z); }
       known.set(stage, s);
     }
     return s;
