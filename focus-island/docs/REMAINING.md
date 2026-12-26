@@ -27,7 +27,7 @@
 
 ## 3. รายงานที่ยังไม่ได้เขียน
 
-`FEATURE-AUDIT.md` กับ `MOBILE-TEST-REPORT.md` ส่วน BUG-REPORT, UX-IMPROVEMENTS, SECURITY-AUDIT, TEST-REPORT และ RELEASE-CHECKLIST มีฉบับที่มากับ `focus/island-radio` แล้ว ยังไม่ได้เติมผลของรอบนี้
+`MOBILE-TEST-REPORT.md` ส่วน FEATURE-AUDIT, BUG-REPORT, UX-IMPROVEMENTS, SECURITY-AUDIT, TEST-REPORT และ RELEASE-CHECKLIST มีฉบับที่มากับ `focus/island-radio` แล้ว ยังไม่ได้เติมผลของรอบนี้
 
 ภาพก่อนและหลังพร้อมแล้วที่ `docs/shots/phone.webp` และ `docs/shots/desk.webp` (แถวบนคือก่อน แถวล่างคือหลัง)
 รายงานเสียงสองฉบับและ SEO กับ ASO หกฉบับเสร็จแล้ว
