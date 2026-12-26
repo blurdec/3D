@@ -13,7 +13,7 @@ export function gradeAverage(rows: readonly (readonly [number, number])[], scale
 }
 
 export interface Course { term: string; name: string; credits: number; grade: number }
-export interface Flashcard { front: string; back: string; box: number; due: string }
+export interface Flashcard { front: string; back: string; box: number; due: string; deck?: string }
 const words = (v: unknown, max: number): v is string => typeof v === 'string' && !!v.trim() && v.length <= max;
 export function validCourse(value: unknown): value is Course {
   const c = value as Course | null;
@@ -21,16 +21,18 @@ export function validCourse(value: unknown): value is Course {
 }
 export function validCard(value: unknown): value is Flashcard {
   const c = value as Flashcard | null;
-  return !!c && words(c.front, 160) && words(c.back, 280) && Number.isInteger(c.box) && c.box >= 0 && c.box <= 4 &&
+  return !!c && words(c.front, 160) && words(c.back, 280) && (c.deck === undefined || (typeof c.deck === 'string' && /^[a-z0-9]{9}$/.test(c.deck))) && Number.isInteger(c.box) && c.box >= 0 && c.box <= 4 &&
     typeof c.due === 'string' && /^\d{4}-\d\d-\d\d$/.test(c.due) && Number.isFinite(Date.parse(c.due)) && plus(c.due, 0) === c.due;
 }
 const entries = <T extends object>(s: Things, prefix: string, valid: (v: unknown) => v is T) =>
   under(s, prefix).flatMap(([id, v]) => /^[a-z0-9]{9}$/.test(id) && valid(v) ? [{ ...v, id }] : []);
 export const courses = (s: Things) => entries(s, 'course:', validCourse);
 export const cards = (s: Things) => entries(s, 'flash:', validCard);
+export const decks = (s: Things) => under(s,'flashdeck:').flatMap(([id, name]) =>
+  /^[a-z0-9]{9}$/.test(id) && typeof name === 'string' && name.trim() && name.length <= 48 ? [{id,name}] : []);
 export function review(c: Flashcard, day: string, remembered: boolean): Flashcard {
   const box = remembered ? Math.min(c.box + 1, 4) : 0;
-  return { front: c.front, back: c.back, box, due: plus(day, [1, 2, 4, 8, 16][box]!) };
+  return { front: c.front, back: c.back, ...(c.deck && {deck:c.deck}), box, due: plus(day, [1, 2, 4, 8, 16][box]!) };
 }
 
 export function transcript(rows: readonly Course[]) {

@@ -1502,3 +1502,11 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
   body:not(.calm) .still:not(.tight)::after { animation: drift-still 26s ease-in-out infinite alternate; }
   @keyframes drift-still { to { transform: translateX(15vw); } }
 }
+.early-islander { display: grid; justify-items: center; gap: 2px; margin: 8px 0 14px; padding: 8px 12px; border: 1px solid #d8b36f; border-radius: 16px; background: #fff2ce; color: #69441f; }
+.room-rounds { list-style: none; padding: 0; }
+.room-rounds li { padding: 8px; border-bottom: 1px solid #cfdfe1; }
+.room-rounds small { display: block; }
+.today-settings { padding: 8px; border-radius: 12px; background: #e9f2e6; }
+.today-settings > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-block: 3px; }
+.today-settings > div > span { flex: 1 1 120px; }
+.today-settings button { min-height: 44px; }

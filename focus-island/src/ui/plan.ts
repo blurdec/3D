@@ -97,17 +97,38 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
 <p role="alert"></p><button class="btn main" type="submit">บันทึกคาบเรียน</button>${edit ? '<button class="text" type="button" data-cancel-class>ยกเลิก</button>' : ''}
 </form></details></section>`;
   }
+  const TODAY = { tip:'คู่หูและเป้าหมาย', exam:'สอบที่กำลังจะมาถึง', class:'ตารางเรียน', tasks:'รายการงาน' };
+  type Panel = keyof typeof TODAY;
+  const defaultPanels = Object.keys(TODAY) as Panel[];
+  let arranging = false;
+  function todayLayout(state: Things) {
+    const raw = state['planner:today']?.v as { order?: unknown; hidden?: unknown } | undefined;
+    const known = (v: unknown): Panel[] => Array.isArray(v)
+      ? [...new Set(v.filter((x): x is Panel => typeof x==='string' && Object.hasOwn(TODAY,x)))] : [];
+    return { order: [...new Set([...known(raw?.order), ...defaultPanels])], hidden: known(raw?.hidden) };
+  }
   function dayPage(): string {
     const s = h.save(), now = today(), jobs = dayList(s.things, day, now), done = jobs.filter((j) => doneOn(j, day)).length, min = daysOf(s.log)[day]?.minutes ?? 0, exam = soonest(examsOf(s.things), now), some = day === now && !jobs.length ? jobsOf(s.things).filter((j) => !j.day && !j.done && !j.every.length).length : 0;
     const strip = weekOf(day).map((d) => { const n = dayList(s.things, d, now).filter((j) => !doneOn(j, d)).length; return `<button type="button" data-k="d-${d}" data-day="${d}" aria-pressed="${d === day}" aria-label="${WHOLE.format(noon(d))}${n ? ` เหลือ ${n} งาน` : ''}"${d === now ? ' class="now"' : ''}><small>${NARROW.format(noon(d))}</small>${noon(d).getDate()}<i${n ? '' : ' hidden'}></i></button>`; });
     const goal = day === now ? goalOf(s.things, 'day') : 0;
     const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', goal ? `${long(min)} จาก ${long(goal)}` : min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
+    const layout = todayLayout(s.things);
+    const parts: Record<Panel,string> = {
+      tip: `${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? `วันนี้เหลือ ${jobs.length - done} งาน ลองเริ่มจาก “${esc(jobs.find(j => !doneOn(j, day))!.name)}” ไหม` : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button><button type="button" class="text" data-tab="study">แฟลชการ์ดและเกรด</button></div>` : ''}`,
+      exam: `${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}`,
+      class: timetable(s),
+      tasks: `${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}`,
+    };
+    const controls = `<button class="text" type="button" data-today="arrange" aria-expanded="${arranging}">จัดหน้าวันนี้</button>
+    ${arranging ? `<section class="today-settings" aria-label="จัดหน้าวันนี้">${layout.order.map((panel,i) => `<div>
+      <span>${TODAY[panel]}</span><button class="text" type="button" data-panel="${panel}" data-today="up"${i===0?' disabled':''}>ขึ้น</button>
+      <button class="text" type="button" data-panel="${panel}" data-today="down"${i===layout.order.length-1?' disabled':''}>ลง</button>
+      <button class="text" type="button" data-panel="${panel}" data-today="visibility" aria-pressed="${!layout.hidden.includes(panel)}">${layout.hidden.includes(panel)?'แสดง':'ซ่อน'}</button></div>`).join('')}
+      <button class="text" type="button" data-today="reset">คืนรูปแบบเดิม</button></section>` : ''}`;
     return `<div class="strip"><button type="button" data-k="w-" data-week="-7" >สัปดาห์ก่อน</button>${strip.join('')}<button type="button" data-k="w+" data-week="7" >สัปดาห์ถัดไป</button></div>
 <h3 class="day">${day === now ? WHOLE.format(noon(day)) : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
-${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? `วันนี้เหลือ ${jobs.length - done} งาน ลองเริ่มจาก “${esc(jobs.find(j => !doneOn(j, day))!.name)}” ไหม` : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button><button type="button" class="text" data-tab="study">แฟลชการ์ดและเกรด</button></div>` : ''}
-${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}
-${timetable(s)}
-${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}
+${day===now ? controls : ''}
+${(day===now ? layout.order.filter(p=>!layout.hidden.includes(p)) : defaultPanels).map(p=>parts[p]).join('')}
 <form class="new" data-new><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="${day === now ? 'เพิ่มงานของวันนี้' : 'เพิ่มงานของวันนั้น'}"><button class="btn main" type="submit">เพิ่ม</button></form>`;
   }
 
@@ -179,6 +200,20 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
     if (!b || !d) return;
     if (tab === 'study' && !dressing && school.click(d)) return;
+    if (d.today) {
+      if (d.today==='arrange') { arranging = !arranging; paint(); return; }
+      if (d.today==='reset') { things(put(s.things,'planner:today',null,now)); return; }
+      const layout = todayLayout(s.things), panel = layout.order.find(p=>p===d.panel);
+      if (!panel) return;
+      if (d.today==='visibility') layout.hidden = layout.hidden.includes(panel) ? layout.hidden.filter(p=>p!==panel) : [...layout.hidden,panel];
+      else {
+        const i=layout.order.indexOf(panel), j=i+(d.today==='up'?-1:1), other=layout.order[j];
+        if (!other) return;
+        [layout.order[i],layout.order[j]]=[other,panel];
+      }
+      things(put(s.things,'planner:today',layout,now));
+      return;
+    }
     if (d.exportWeek) {
       const error = b.closest('details')!.querySelector('p')!;
       void import('./week').then((m) => m.exportWeek(weekFor(s), companion(s.pals), d.exportWeek!)).catch(() => { error.textContent = 'ส่งออกไม่สำเร็จ ลองอีกครั้ง'; });
@@ -257,7 +292,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('submit', (e) => {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
-    if (tab === 'study' && !dressing && school.submit(form)) return;
+    if (tab === 'study' && !dressing && school.submit(form, (e as SubmitEvent).submitter)) return;
     const field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
     if (form.hasAttribute('data-lesson')) {
       const data = new FormData(form);
