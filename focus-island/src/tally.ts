@@ -2,7 +2,7 @@
  * The browser remembers by itself what it has said today, so the server never needs to know who is asking. No page here. */
 
 /** Windows and places worth knowing about. The name is the id of the window in the page. */
-export const USES = ['stats', 'plan', 'diary', 'sounds', 'times', 'subjects', 'shop', 'closet', 'garden', 'build', 'photo', 'places', 'pal', 'letters', 'feast', 'me', 'group', 'friends', 'collect', 'passport', 'paper', 'capsule', 'moving', 'album', 'recap', 'board', 'road', 'help', 'tell', 'bell', 'prefs', 'wait', 'trials'] as const;
+export const USES = ['stats', 'plan', 'diary', 'sounds', 'times', 'subjects', 'shop', 'closet', 'garden', 'build', 'photo', 'places', 'pal', 'letters', 'feast', 'me', 'group', 'friends', 'collect', 'passport', 'paper', 'capsule', 'moving', 'album', 'recap', 'board', 'road', 'help', 'tell', 'bell', 'prefs', 'wait', 'trials', 'daily'] as const;
 export type Use = (typeof USES)[number];
 export const isUse = (v: string): v is Use => (USES as readonly string[]).includes(v);
 

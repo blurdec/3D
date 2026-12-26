@@ -295,6 +295,15 @@ describe('buying things', () => {
     expect(all.filter((r) => !r.body.refused).length).toBe(2);
     expect((await things(cookie)).length).toBe(2);
   });
+  test('coming by pays once a day, whatever a device says', async () => {
+    const { cookie } = await signIn(), day = (n: number): string => `came:${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}`;
+    // Ten minutes and the first round make 50. The tub costs 60.
+    const sync = (...more: unknown[][]) => call('POST', '/sync', { seen: 0, rounds: [round(1, 10)], things: [...more, ['buy:a', tub, 5]] }, cookie);
+    expect((await sync([day(3), 1, 1], ['came:2026-12-01', 1, 1], ['came:x', 1, 1], [day(0), null, 1])).body.refused).toEqual(['buy:a']);
+    expect((await sync([day(0), 1, 2])).body.refused).toBeUndefined();
+    const again = await call('POST', '/sync', { seen: 0, things: [[day(0), 1, 9], [day(0), 1, 10], ['buy:b', tub, 6]] }, cookie);
+    expect(again.body.refused).toEqual(['buy:b']);
+  });
   test('a goal pays once its minutes are there', async () => {
     const { cookie } = await signIn(), week = [['won:day:2026-11-01', 60, 1], ['won:week:2026-10-26', 100, 1], ['won:day:2026-11-02', 60, 1]];
     // 140 and 20 for the day and 80 for the week make 240, which is four tubs.

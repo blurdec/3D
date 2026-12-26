@@ -33,6 +33,8 @@ import { good$, type GoodId } from './goods';
 import { find$, findsOf, FLY_IDS, freshFinds, note as noteFinds } from './finds';
 import { setupCollect } from './ui/collect';
 import { slotOf } from './wardrobe';
+import { setupDaily } from './ui/daily';
+import { mark, streak } from './daily';
 import { setupFeast } from './ui/feast';
 import { $, say } from './ui/dom';
 import type { TaleId } from './ui/tales';
@@ -94,6 +96,7 @@ import radioIcon from './ui/icons/radio.webp';
 import scrapIcon from './ui/icons/scrapbook.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
+import shellIcon from './ui/icons/shell.webp';
 import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
 import { outfit, type Outfit } from './wardrobe';
@@ -265,7 +268,7 @@ function paint(): void {
   paintPal();
   paintAccountLink();
   paintMe();
-  paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
+  paintBag(); post.paint(); paintPrefs(); paintDaily(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();
   world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
@@ -571,6 +574,7 @@ const scrap = setupCollect({
 });
 /** New land is seen from its best known corner. */
 const VIEW: Readonly<Record<string, string>> = { land1: 'square', land2: 'pond', land3: 'watermill' };
+const paintDaily = setupDaily({ save: () => save, guest: () => !!account && !signedIn() });
 const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
 /** What changed on the site: a page of the newspaper, and the notification box. */
 const updates = shelf('news', () => import('../help/news.json'), readUpdate, () => { paper.paint(); paintBag(); });
@@ -639,6 +643,7 @@ const paintBag = setupBag([
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
   ['เกาะของเรา', [
+    { picture: shellIcon, name: 'รางวัลรายวัน', go: 'daily' },
     { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
@@ -815,12 +820,30 @@ $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near);
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; b.hidden = !still.hidden; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
 /** What is new comes first, so the greeting and the box by the door can tell it. */
+const payday = (): void => { const { days, pay } = streak(save.things, Date.now()); toast(`มาต่อเนื่องวันที่ ${days} ได้ ${pay} เปลือกหอย`, { label: 'ดูรางวัล', run: () => $('daily').showPopover() }, 9000); };
+/** Marks today for whoever is on the island, also when it was left open past midnight. */
+function attend(say = true): void {
+  if (document.hidden || tour.on || door?.on) return;
+  const things = mark(save.things, Date.now()); if (!things) return;
+  commit({ things });
+  if (say && save.timer.status === 'idle' && !document.querySelector(':popover-open')) { commit({ things: put(save.things, 'daily:seen', dayKey(Date.now()), Date.now()) }); payday(); }
+}
+// Once whoever is new stands at the door, or has begun the walk.
+setTimeout(() => { attend(false); setInterval(attend, 20_000); }, 1500);
 const greeting = (): void => { void updates.load().then(() => { const t = firstTime(save, ringing(), Date.now()); if (t) commit({ things: t }); paintBag(); welcome(); }); };
 /** Says once what the office announced, what is new on the site, or that a festival has begun. Never during a round. */
 function welcome(): void {
   if (tour.on || door?.on) return;
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
+  attend(false);
+  const now = Date.now(), came = streak(save.things, now);
+  if (came.pay && get(save.things, 'daily:seen') !== dayKey(now)) {
+    commit({ things: put(save.things, 'daily:seen', dayKey(now), now) });
+    // The very first visit has enough to look at already.
+    if (save.rounds || came.days > 1) $('daily').showPopover(); else payday();
+    return;
+  }
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
   if (news && get(save.things, 'note:seen') !== news.id) { const { title, body } = wordsOf(news); commit({ things: put(save.things, 'note:seen', news.id, Date.now()) }); toast(`${title} · ${body}`, undefined, 10_000); return; }
   // Only the large ones, only once, and only while they are new. Whoever turned these off in the box hears nothing.

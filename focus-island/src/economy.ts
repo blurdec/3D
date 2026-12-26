@@ -8,7 +8,7 @@ import type { GoodId } from './goods';
 import { costs, live, takes, type Site } from './site';
 import type { Things } from './things';
 
-export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>>; /** Stamps that pay: hours read in all, and days with a round, which need not be in a row. */ hours: Readonly<Record<string, number>>; days: Readonly<Record<string, number>> }
+export interface Rates { minute: number; longest: number; day: number; goal: { day: number; week: number }; least: { day: number; week: number }; milestones: Readonly<Record<string, number>>; /** Stamps that pay: hours read in all, and days with a round, which need not be in a row. */ hours: Readonly<Record<string, number>>; days: Readonly<Record<string, number>>; /** Coming by day after day: a card of 28 days, an ordinary day in each of its weeks, and the days that pay more. Nothing before `from` counts. */ visit: { from: string; card: number; weeks: readonly number[]; big: Readonly<Record<string, number>> } }
 export const RATES: Rates = config.rates;
 const PRICES: Readonly<Record<string, number>> = config.prices;
 /** Nothing when it is not for sale. */
@@ -20,7 +20,7 @@ export const FOR_SALE = Object.keys(PRICES) as GoodId[];
 export interface Round { at: number; day: string; min: number; vague?: boolean }
 /** Goals that were reached: `day:2026-12-24` or `week:2026-12-21` (a Monday), and how many minutes the goal was. */
 export type Won = readonly (readonly [name: string, goal: unknown])[];
-export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'hours' | 'days' | 'buy' | 'gift'; shells: number; /** Rounds for a milestone, or how many hours or days. */ n?: number; good?: GoodId }
+export interface Line { at: number; what: 'round' | 'day' | 'week' | 'milestone' | 'hours' | 'days' | 'visit' | 'buy' | 'gift'; shells: number; /** Rounds for a milestone, how many hours or days, or how many days in a row. */ n?: number; good?: GoodId }
 
 const MINUTE = 60_000, DAY = 86_400_000;
 const from = (day: string): number => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10));
@@ -53,6 +53,15 @@ export function income(rounds: readonly Round[], won: Won, now: number, rates: R
   }
   return out.sort((a, b) => a.at - b.at);
 }
+export const dayAfter = plus;
+/** What the nth day in a row pays. After the last day of a card a new card begins. */
+export const visitPay = (n: number, { visit: v }: Rates = RATES): number => { const on = ((n - 1) % v.card) + 1; return v.big[String(on)] ?? v.weeks[Math.floor((on - 1) / 7)] ?? 0; };
+/** Shells for coming by, a line for each day. A day counts once, not before it has begun somewhere on earth, and a gap begins a new card. */
+export function visits(came: readonly (readonly [day: string, at: number])[], now: number, rates: Rates = RATES): Line[] {
+  const days = new Map(came.filter(([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && !Number.isNaN(from(d)) && plus(d, 0) === d && d >= rates.visit.from && from(d) <= now + 14 * 60 * MINUTE));
+  let n = 0, last = '';
+  return [...days].sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, at]) => { n = last && plus(last, 1) === d ? n + 1 : 1; last = d; return { at, what: 'visit' as const, shells: visitPay(n, rates), n }; });
+}
 export const sum = (lines: readonly Line[]): number => lines.reduce((s, l) => s + l.shells, 0);
 
 /** A receipt. `p` is what was paid, so an old purchase keeps its price. */
@@ -60,5 +69,5 @@ export interface Bought { g: GoodId; p: number }
 export const readBought = (v: unknown): Bought | undefined => { const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>; return typeof b.g === 'string' && Object.hasOwn(PRICES, b.g) && typeof b.p === 'number' && Number.isInteger(b.p) && b.p >= 0 ? { g: b.g as GoodId, p: b.p } : undefined; };
 /** A receipt the server can take now: a thing that is for sale, at the price it has there. */
 export const fair = (v: unknown, site: Site = live.site, now = Date.now()): Bought | undefined => { const b = readBought(v); return b && takes(site, b.g, b.p, now) && Object.keys(v as object).length === 2 ? b : undefined; };
-export const BUY = 'buy:', WON = 'won:';
+export const BUY = 'buy:', WON = 'won:', CAME = 'came:';
 export const receipts = (all: Things): (Bought & { id: string; at: number })[] => Object.entries(all).flatMap(([k, x]) => { const b = k.startsWith(BUY) ? readBought(x.v) : undefined; return b ? [{ ...b, id: k.slice(BUY.length), at: x.t }] : []; });

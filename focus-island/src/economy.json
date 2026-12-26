@@ -7,7 +7,8 @@
     "least": { "day": 15, "week": 60 },
     "milestones": { "1": 40, "5": 60, "10": 80, "20": 120, "40": 200, "70": 250, "100": 400, "150": 400, "180": 500, "250": 800, "350": 1000, "500": 1500 },
     "hours": { "10": 60, "50": 150, "100": 300, "250": 600, "500": 1000, "1000": 2000 },
-    "days": { "7": 60, "30": 150, "100": 400, "200": 600, "365": 1000 }
+    "days": { "7": 60, "30": 150, "100": 400, "200": 600, "365": 1000 },
+    "visit": { "from": "2026-12-26", "card": 28, "weeks": [10, 10, 15, 15], "big": { "7": 40, "14": 60, "21": 80, "28": 100 } }
   },
   "gifts": {
     "goods": ["heartseat", "swing", "hammock", "teaset", "lounger", "campfire", "piano", "starlamp", "moonlamp", "garland", "jars", "toro", "glowcaps", "bloomarch", "bloomcart", "topcat", "birdbath", "tub", "hedge", "picket", "sunflowers", "studydesk", "bookcase", "globe", "easel", "telescope", "mailbox", "signpost", "pinwheels", "balloons", "sandcastle", "rowboat", "tent", "frogpool", "cake", "donut", "xmastree", "presents", "candycane", "snowman", "lanternrow", "popper", "heartarch", "chocobox", "bouquet", "hanami", "paperlamp", "parasol", "melon", "waterbowl", "duckring", "basket", "leafpile", "scarecrow", "jackos", "ghost", "cauldron", "krathong", "skylantern", "bunting", "pinata"],

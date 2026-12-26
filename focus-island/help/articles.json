@@ -213,15 +213,29 @@
   "often": true
  },
  {
+  "id": "daily",
+  "topic": "isle",
+  "th": {
+   "title": "รางวัลรายวันได้อะไรบ้าง",
+   "body": "เปิดเกาะวันละครั้งก็ได้เปลือกหอยของวันนั้นเลย ไม่ต้องกดรับ\n\n- วันธรรมดาได้ 10 ถึง 15\n- มาต่อเนื่องครบ 7 วันได้ 40 ครบ 14 วันได้ 60 ครบ 21 วันได้ 80 และครบ 28 วันได้ 100\n- ครบ 28 วันแล้วเริ่มใบใหม่\n\nถ้าขาดไปหนึ่งวันจะนับวันที่ 1 อีกครั้ง เปลือกหอยที่ได้แล้วไม่หาย ถ้าเข้าสู่ระบบไว้ วันที่มาจะนับรวมกันทุกเครื่อง"
+  },
+  "en": {
+   "title": "What is the daily reward?",
+   "body": "Open your island once a day and that day’s shells are yours. There is nothing to press.\n\n- 10 to 15 on an ordinary day\n- 40 on day 7 in a row, 60 on day 14, 80 on day 21 and 100 on day 28\n- After day 28 a new card begins\n\nIf you miss a day, the count starts again at day 1. The shells you have stay yours. When you are signed in, all your devices share one count."
+  },
+  "go": "daily",
+  "also": "ล็อกอิน ล็อคอิน เช็คอิน ต่อเนื่อง เปลือกหอย daily login check in streak"
+ },
+ {
   "id": "shells",
   "topic": "isle",
   "th": {
    "title": "เปลือกหอยใช้ทำอะไร",
-   "body": "ใช้ซื้อของแต่งเกาะ อาคาร เฟอร์นิเจอร์ เมล็ดพันธุ์ และเสื้อผ้าในร้านค้า\n\nได้จากการโฟกัสเท่านั้น ไม่มีขายด้วยเงินจริง และไม่มีวันหมดอายุ"
+   "body": "ใช้ซื้อของแต่งเกาะ อาคาร เฟอร์นิเจอร์ เมล็ดพันธุ์ และเสื้อผ้าในร้านค้า\n\nได้จากการโฟกัสและรางวัลรายวัน ไม่มีขายด้วยเงินจริง และไม่มีวันหมดอายุ"
   },
   "en": {
    "title": "What are shells for?",
-   "body": "You spend them in the shop on decorations, buildings, furniture, seeds and clothes.\n\nThey come only from focusing. They are not sold for real money, and they never expire."
+   "body": "You spend them in the shop on decorations, buildings, furniture, seeds and clothes.\n\nThey come from focusing and from the daily reward. They are not sold for real money, and they never expire."
   },
   "go": "shop",
   "also": "เงิน เหรียญ ซื้อ ร้านค้า coins money price"

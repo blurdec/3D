@@ -1,5 +1,6 @@
 /* The shells of this save: what came in, what went out, and what is left. */
 import { BUY, income, priceOf, readBought, receipts, sum, WON, type Line } from './economy';
+import { came as visited } from './daily';
 import { GAVE, GIFT } from './friends';
 import { good$, isGood, packOf, type GoodId } from './goods';
 import { gotten } from './seasons';
@@ -16,7 +17,7 @@ export function purse({ log, things }: Pick<Save, 'log' | 'things'>, now: number
   if (last && last.log === log && last.things === things && last.loose === loose && last.day === day) return last.purse;
   const came = income(log.map((e) => ({ at: e.at, day: dayKey(e.at), min: Math.round(e.min), vague: !!e.vague })), under(things, WON), now, undefined, loose);
   const went = receipts(things).map((b): Line => ({ at: b.at, what: 'buy', shells: -b.p, good: b.g }));
-  const lines = [...came, ...went, ...gave(things)].sort((a, b) => a.at - b.at), result = { lines, left: Math.max(0, sum(lines)) };
+  const lines = [...came, ...visited(things, now), ...went, ...gave(things)].sort((a, b) => a.at - b.at), result = { lines, left: Math.max(0, sum(lines)) };
   last = { log, things, loose, day, purse: result };
   return result;
 }

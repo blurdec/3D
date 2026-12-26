@@ -20,7 +20,7 @@ export interface Shop {
   open(at?: GoodId | Shelf): void;
 }
 export const shells = (n: number): string => `<span class="shells"><img src="${shell}" alt="เปลือกหอย" width="192" height="192">${n.toLocaleString('th-TH')}</span>`;
-const WHAT: Record<Line['what'], (l: Line) => string> = { round: () => 'เวลาโฟกัส', day: () => 'ครบเป้าหมายรายวัน', week: () => 'ครบเป้าหมายรายสัปดาห์', milestone: (l) => (l.n === 1 ? 'โฟกัสรอบแรก' : `โฟกัสครบ ${l.n!.toLocaleString('th-TH')} รอบ`), hours: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} ชั่วโมง`, days: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} วัน`, buy: (l) => good$(l.good!).name, gift: (l) => `ส่ง${good$(l.good!).name}ให้เพื่อน` };
+const WHAT: Record<Line['what'], (l: Line) => string> = { round: () => 'เวลาโฟกัส', day: () => 'ครบเป้าหมายรายวัน', week: () => 'ครบเป้าหมายรายสัปดาห์', milestone: (l) => (l.n === 1 ? 'โฟกัสรอบแรก' : `โฟกัสครบ ${l.n!.toLocaleString('th-TH')} รอบ`), hours: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} ชั่วโมง`, visit: (l) => `มาต่อเนื่องวันที่ ${l.n!.toLocaleString('th-TH')}`, days: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} วัน`, buy: (l) => good$(l.good!).name, gift: (l) => `ส่ง${good$(l.good!).name}ให้เพื่อน` };
 const MONTH = new Intl.DateTimeFormat('th-TH', { month: 'short' });
 /** The months a plant can be sown in, if not all. */
 export const months = (p: PlantId): string => { const { season } = plant$(p); return season ? season.map((m) => MONTH.format(new Date(2026, m - 1, 1))).join('–') : ''; };
