@@ -1,7 +1,7 @@
 /* What is on someone's own card and stories: always read from their save, never written down a second time. */
-import { line, NAME_LONG, readCard, type Card } from '../card';
+import { line, NAME_LONG, readCard, type Card, type Shown } from '../card';
 import { townName } from '../decor';
-import { levelAt, rankAt } from '../island';
+import { levelAt, rankAt, RANKS } from '../island';
 import { companion, nameOfPal } from '../pal';
 import { KEY, type Save } from '../save';
 import { marks } from '../stamps';
@@ -33,3 +33,5 @@ export function whose(save: Save, user: Me | undefined): { name: string; card: C
   return { name: kept?.name || YOU, card: kept?.card ?? own, created: save.log[0]?.at ?? Date.now() };
 }
 export const cardOf = (save: Save, user: Me | undefined, known: { handle?: string; code?: string }): Holder => { const { name, card, created } = whose(save, user); return holderOf(save, { name, card, created, ...known }); };
+/** Someone else's card, as the server tells it. */
+export const theirs = (s: Shown, streak = 0): Holder => ({ ...s, town: townOf(s.town, s.name), rank: RANKS[s.level - 1]?.[1] ?? '', rounds: s.rounds ?? 0, minutes: s.minutes ?? 0, stamps: s.stamps ?? 0, streak });

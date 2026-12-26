@@ -11,7 +11,7 @@ const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' }), hours = (g:
 const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
 
 /** The window of the groups: who is reading now, who read most, and who came each day. */
-export function setupGroup(us: Together, me: () => { name: string; species: Species }, named: (name: string) => void, tell: (text: string, undo?: { label: string; run: () => void }) => void, /** How many others are at it now. */ reading: (others: number) => void): () => void {
+export function setupGroup(us: Together, me: () => { name: string; species: Species }, named: (name: string) => void, tell: (text: string, undo?: { label: string; run: () => void }) => void, /** How many others are at it now. */ reading: (others: number) => void): { paint(): void; /** Ask to join whoever has this code. */ join(code: string): void } {
   const box = $('group'), body = $('group-body');
   let view: View = 'room', which = '', span: 'day' | 'week' = 'day', was = '', busy = false, wrong = '', invited = '', tried = '', guest: { name: string; count: number; goal: number } | undefined, sure = '', beat = 0;
 
@@ -151,5 +151,5 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
   // Someone came in by an invitation. The link is used up, so refreshing does not ask again.
   const link = new URLSearchParams(location.search).get('join');
   if (link !== null) { const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u); box.showPopover(); void invite(link); }
-  return paint;
+  return { paint, join(code) { box.showPopover(); void invite(code); } };
 }

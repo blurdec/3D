@@ -31,6 +31,8 @@ import { slotOf } from './wardrobe';
 import { setupFeast } from './ui/feast';
 import { $, say } from './ui/dom';
 import type { TaleId } from './ui/tales';
+import { cardOf } from './ui/holder';
+import { pretty } from './group';
 import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
 import { bookOf, workOf } from './books';
 import { wrapIn, write } from './desk';
@@ -212,8 +214,7 @@ const known = (): { code?: string } => { const code = signedIn() ? social.social
 /** Making a picture to share. Its parts come when it is first asked for. */
 let studio: Promise<(tale?: TaleId, day?: Date) => void> | undefined;
 function story(tale?: TaleId, day?: Date): void {
-  studio ??= import('./ui/studio').then(async ({ setupStudio }) => {
-    const { cardOf } = await import('./ui/holder');
+  studio ??= import('./ui/studio').then(({ setupStudio }) => {
     return setupStudio({
       save: () => save, holder: () => cardOf(save, account?.user, known()), outfit: () => outfit(save, cardOf(save, account?.user, {}).card.species), solid: () => !!world,
       isle: () => (world && !rooms?.at && !away?.guest && !past.on ? world.portrait(1200, 900) : undefined),
@@ -593,7 +594,7 @@ const paintBag = setupBag([
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ], { picture: bellIcon, ...bell }, kept);
-paintGroup = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } });
+const circle = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } }); paintGroup = circle.paint;
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
 const report = setupReport(async (kind, ref, why) => {
@@ -601,7 +602,7 @@ const report = setupReport(async (kind, ref, why) => {
   const { error } = await social.ask('report', { kind, ref, why }); return error && SNAGS[error];
 }, toast), book = setupGuestbook(social, { tell: toast, report: (ref, words) => report('note', ref, words), changed: (notes) => away?.notes(notes) });
 const writing = setupPostcard(social, { save: () => save, friends: () => social.social?.friends ?? [], sync: matched, tell: toast });
-cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), report: (ref, words) => report('post', ref, words), place: (g) => { away!.home(true); rooms!.out(); builder!.open(g); }, tell: toast, again: () => post.paint() });
+cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), report: (ref, words) => report('post', ref, words), place: (g) => { away!.home(true); rooms!.out(); builder!.open(g); }, tell: toast, again: () => post.paint(), join: (code) => { hide(); circle.join(code); } });
 away = setupAway(social, {
   ready: () => !flat(), signedIn,
   async show(guest) {
@@ -615,7 +616,12 @@ away = setupAway(social, {
   add(code) { away!.home(true); friends.invite(code); },
 });
 const friends = setupFriends(social, {
-  signedIn, alone: debug, species: () => companion(save.pals), login: () => $('me').showPopover(), visit: (to) => { void away!.go(to); }, write: (to) => writing.open(to), book: () => book.open(),
+  signedIn, alone: debug, species: () => companion(save.pals), login: () => $('me').showPopover(), visit: (to) => { void away!.go(to); }, write: (to) => writing.open(to), book: () => book.open(), holder: () => cardOf(save, account?.user, known()),
+  together(who) {
+    const c = groups.room?.circles[0];
+    if (c) { writing.open(who, `มาอ่านด้วยกันในกลุ่ม ${c.name} ไหม รหัสกลุ่ม ${pretty(c.code)}`); return; }
+    $('group').showPopover(); toast('สร้างกลุ่มอ่านก่อน แล้วค่อยกลับมาชวนเพื่อน');
+  },
   report: (kind, who) => report(kind, who.id, who.name), tell: toast,
 });
 paintFriends = () => { friends.paint(); post.paint(); writing.paint(); away!.paint(); rooms?.paint(); paintTool(); paintBag(); };

@@ -1,4 +1,5 @@
 /* Pictures to keep or send, with their own fonts and photos inside: the card, a page of the scrapbook, and what the months and years are drawn with. */
+import { doodle, HOME, label, LOVES, sheet, sprinkle, tape, TONES, wavy } from './craft';
 import { cardArt, HIGH, WIDE, type Holder } from './idcard';
 import { fontCss, inline } from './cardfonts';
 import type { Species } from '../card';
@@ -42,4 +43,13 @@ export async function cardPicture(h: Holder, shot?: string): Promise<Blob> {
 export async function talePicture(t: Told, s: Style, art: Pictures): Promise<Blob> {
   const data = async (url: string): Promise<string> => (url.startsWith('data:') ? url : inline(url)), [css, pal, marks, plants, isle] = await Promise.all([fontCss(), data(art.pal), data(art.marks), data(art.plants), art.isle && data(art.isle)]), h = SIZES[s.size][1];
   return paint(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><style>${css}</style>${taleArt(t, s, { pal, marks, plants, isle })}</svg>`, h);
+}
+/** A little poster that asks someone to be friends. Whoever points a camera at it gets to the island. */
+export async function invitePicture(h: Holder, link: string, code: string): Promise<Blob> {
+  const [css, photo, { qrArt }] = await Promise.all([fontCss(), inline(photoOf(h.card.species, 'wave')), import('./qr')]), c = TONES[HOME[h.card.species]], love = LOVES[h.card.species];
+  return paint(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="1350" viewBox="0 0 ${W} 1350"><style>${css}</style><rect width="${W}" height="1350" fill="${c.bg}"/>${sprinkle(h.card.species, W, 1350, 1.8, 0.4, 190)}
+${sheet(110, 330, 860, 900, '#fffdf6', 40, c.ink)}${tape(540, 334, 240, 58, -2, c.b, 'dots')}<image href="${photo}" x="370" y="40" width="340" height="340" preserveAspectRatio="xMidYMax meet"/>
+${label(540, 460, 760, 76, h.town, { fill: c.ink, at: 'middle', weight: 700 })}${wavy(400, 488, 280, c.a, 7)}${label(540, 548, 740, 38, 'มาเป็นเพื่อนกันบนเกาะนะ', { fill: c.ink, at: 'middle' })}
+<g transform="translate(320 590)">${qrArt(link, 440, '#4a3340', { src: photo, back: c.deep })}</g>${label(540, 1100, 700, 52, code, { fill: c.ink, at: 'middle', weight: 700, more: 'letter-spacing="4"' })}${label(540, 1168, 700, 34, h.name, { fill: c.ink, at: 'middle' })}
+${doodle(love[0]![0], 176, 1160, 3, love[0]![1], -14)}${doodle(love[1]![0], 904, 1150, 3, love[1]![1], 14)}${label(540, 1300, 800, 32, 'by Focus Island · island.blurdec.homes', { fill: c.on, at: 'middle' })}</svg>`, 1350);
 }

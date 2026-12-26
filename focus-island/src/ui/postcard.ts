@@ -26,7 +26,7 @@ export function giftable(all: Things): { good: GoodId; n: number }[] {
 
 interface Hands { save(): Save; friends(): readonly Friend[]; /** Both sides know the same again. */ sync(): Promise<boolean>; tell(text: string): void }
 /** Writing a card: a picture, some words, and something nice tied to it. */
-export function setupPostcard(us: Befriend, h: Hands): { open(to?: Person): void; paint(): void } {
+export function setupPostcard(us: Befriend, h: Hands): { open(to?: Person, words?: string): void; paint(): void } {
   const box = $('postcard'), body = $('postcard-body');
   let to: Person | undefined, art: Art = 'morning', text = '', gift: GoodId | undefined, view: 'card' | 'gift' = 'card', id = '', was = '', busy = false, wrong = '';
 
@@ -95,9 +95,10 @@ ${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}<button type="button
   reset();
   return {
     paint,
-    open(who) {
+    open(who, words) {
       // Words that were not sent yet stay for the same friend.
       if (who && who.id !== to?.id) { reset(); to = who; }
+      if (words) text = words;
       view = 'card'; was = ''; us.watch('postcard', true); box.showPopover(); paint(); body.scrollTop = 0;
     },
   };

@@ -525,6 +525,39 @@ describe('friends', () => {
   const things = async (who: One): Promise<Record<string, unknown>> => Object.fromEntries((await call('POST', '/sync', { cursor: 0, seen: 0 }, who.cookie)).body.things.map((t: unknown[]) => [t[0], t[1]]));
   const rich = (who: One, more: unknown[] = []): Promise<Told> => call('POST', '/sync', { cursor: 0, seen: 0, rounds: Array.from({ length: 10 }, (_, i) => round(i * 2, 25)), things: more }, who.cookie);
 
+  test('someone can be found by a handle or an island only after they allow it', async () => {
+    const a = await someone('1', 'ฟ้า', { island: 0 }), b = await someone('2', 'ปอ'), find = async (q: string): Promise<Body[]> => (await b.go('find', { q })).body.found, t = Date.now();
+    await call('POST', '/sync', { cursor: 0, seen: 0, things: [['town:name', 'Peachy "50%" Island', t]] }, a.cookie);
+    for (const bad of ['ab', 'a'.repeat(17), '12345', 'ฟ้าใส', 'admin', 'support2', 'a b']) expect((await a.go('handle', { handle: bad })).body).toEqual({ error: 'handle' });
+    expect((await a.go('handle', { handle: '@Peachy_Fa' })).body.social).toMatchObject({ handle: 'peachy_fa', find: false, requests: true });
+    expect((await b.go('handle', { handle: 'peachy_fa' })).body).toEqual({ error: 'taken' });
+    expect(await find('peachy_fa')).toEqual([]); expect(await find('Peachy')).toEqual([]); expect((await b.go('look', { code: '@peachy_fa' })).status).toBe(404); expect((await b.go('add', { id: a.id })).status).toBe(404);
+    await a.go('privacy', { island: 0, find: true });
+    expect(await find('@PEACHY_fa')).toEqual([{ id: a.id, name: 'ฟ้า', species: 'cat', town: 'Peachy "50%" Island', handle: 'peachy_fa', is: '' }]);
+    expect(names(await find('peachy "50%'))).toEqual(['ฟ้า']); expect(await find('%')).toEqual([]); expect(await find('%%')).toEqual([]); expect(await find('__')).toEqual([]);
+    // Nobody without an account can search, and blocked people do not find each other.
+    expect((await call('POST', '/friends/find', { q: 'peachy' })).status).toBe(401);
+    expect((await b.go('add', { id: a.id })).body.social.sent[0]).toMatchObject({ name: 'ฟ้า', handle: 'peachy_fa' });
+    expect((await a.go('now')).body.social.asks[0]).toMatchObject({ name: 'ปอ', town: '' });
+    await a.go('block', { id: b.id }); expect(await find('peachy')).toEqual([]); expect((await b.go('look', { code: '@peachy_fa' })).status).toBe(404);
+    // An older page sends three choices, and the others stay.
+    expect((await a.go('privacy', { island: 1, stats: false, status: false })).body.social).toMatchObject({ island: 1, find: true, requests: true });
+  });
+  test('whoever takes no requests gets none, by code or by search, but may still ask', async () => {
+    const a = await someone('1', 'ฟ้า', { island: 1, find: true, requests: false }), b = await someone('2', 'ปอ');
+    expect((await b.go('look', { code: a.code })).body).toMatchObject({ is: '', shut: true });
+    expect((await b.go('add', { code: a.code })).body).toEqual({ error: 'closed to requests' }); expect((await b.go('add', { id: a.id })).status).toBe(403);
+    expect((await a.go('now')).body.social.asks).toEqual([]);
+    await a.go('add', { code: b.code }); expect(names((await b.go('add', { code: a.code })).body.social.friends)).toEqual(['ฟ้า']);
+  });
+  test('a friend sees my card, and only what I show', async () => {
+    const [a, b] = await pair({ island: 0, stats: false, status: false }), z = await someone('3', 'คนนอก'), t = Date.now(), see = async (): Promise<Body> => (await b.go('person', { id: a.id })).body.shown;
+    await rich(a, [['town:name', 'Peachy Island', t], ['stamp:first', 1, t]]);
+    expect(await see()).toMatchObject({ name: 'ฟ้า', town: '', stamps: 1 }); for (const k of ['rounds', 'minutes', 'days', 'code']) expect(await see()).not.toHaveProperty(k);
+    await a.go('privacy', { island: 1, stats: true }); expect(await see()).toMatchObject({ town: 'Peachy Island', rounds: 10, minutes: 250 }); expect(await see()).not.toHaveProperty('days');
+    await call('PUT', '/me', { name: 'ฟ้า', card: { hide: ['time', 'stamps', 'code'] } }, a.cookie); for (const k of ['rounds', 'minutes', 'stamps', 'code']) expect(await see()).not.toHaveProperty(k);
+    expect((await z.go('person', { id: a.id })).status).toBe(404); expect((await call('POST', '/friends/person', { id: a.id })).status).toBe(401);
+  });
   test('nobody is part of it before they open it, and then nothing shows until they say so', async () => {
     const a = await signIn();
     expect((await call('POST', '/friends/now', { day: today }, a.cookie)).body.social).toMatchObject({ code: '', friends: [], island: 0, stats: false, status: false });

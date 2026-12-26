@@ -1,5 +1,6 @@
 import type { Person } from '../friends';
 import { good$, stands, type GoodId } from '../goods';
+import { codeOf } from '../group';
 import type { Befriend } from '../social';
 import { esc, icon } from './dom';
 import { face } from './friends';
@@ -8,8 +9,10 @@ import { shot } from './shots';
 import { SNAGS } from './snags';
 
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
-export interface CardHands { sync(): Promise<boolean>; write(to?: Person): void; report(ref: string, words: string): void; place(g: GoodId): void; tell(text: string, undo?: { label: string; run: () => void }): void; /** Draw the window again. */ again(): void }
+export interface CardHands { sync(): Promise<boolean>; write(to?: Person): void; report(ref: string, words: string): void; place(g: GoodId): void; /** Go into a reading group. */ join(code: string): void; tell(text: string, undo?: { label: string; run: () => void }): void; /** Draw the window again. */ again(): void }
 
+/** A card can ask someone into a reading group. Its code stands in the words themselves, so any card can carry one. */
+const invited = (text: string): string => codeOf(/(?:^|\s)([A-Z0-9]{4}-[A-Z0-9]{4})(?=\s|$)/.exec(text)?.[1] ?? '');
 /** The cards friends sent, as they are shown in the letter box. */
 export function setupCards(us: Befriend, h: CardHands) {
   let sure = '', busy = false, wrong = '';
@@ -30,7 +33,7 @@ export function setupCards(us: Befriend, h: CardHands) {
       return `<button type="button" class="text back" data-back>${icon('left')}โปสการ์ดทั้งหมด</button>
 <figure class="postcard-front"><img src="${artOf(m.art)}" alt="${ART_NAMES[m.art]}" width="720" height="480"></figure>
 <article class="postcard-back read"><h3 tabindex="-1">จาก ${esc(m.from.name)}</h3>${m.text ? `<p>${esc(m.text)}</p>` : '<p class="soft">ส่งของขวัญมาให้</p>'}<span class="gummed">${face(m.from.species)}</span><time datetime="${new Date(m.at).toISOString()}">${DAY.format(m.at)}</time></article>
-${gift}${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}${isFriend(m.from) ? '<button type="button" class="btn wide" data-card-do="reply">เขียนตอบ</button>' : ''}
+${invited(m.text) ? `<button type="button" class="btn main wide" data-card-do="join">${icon('book')}เข้ากลุ่มอ่าน</button>` : ''}${gift}${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}${isFriend(m.from) ? '<button type="button" class="btn wide" data-card-do="reply">เขียนตอบ</button>' : ''}
 <div class="ends"><button type="button" class="text" data-card-do="toss">${sure === m.id ? (m.good && !m.taken ? 'แน่ใจ ทิ้งพร้อมของขวัญ' : 'แน่ใจ ทิ้งเลย') : 'ทิ้งโปสการ์ด'}</button><button type="button" class="text" data-card-do="report">แจ้งปัญหา</button></div>`;
     },
     /** A button inside a card or the pile. Tells whether the card is gone now. */
@@ -40,6 +43,7 @@ ${gift}${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}${isFriend(m.
       if (what === 'write') { h.write(); return false; }
       if (!m || busy) return false;
       if (what === 'reply') { h.write(m.from); return false; }
+      if (what === 'join') { h.join(invited(m.text)); return false; }
       if (what === 'report') { h.report(m.id, m.text || m.from.name); return false; }
       if (what === 'toss') {
         if (once !== m.id) { sure = m.id; h.again(); return false; }

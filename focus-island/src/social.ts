@@ -1,17 +1,17 @@
 /* Keeping up with friends. The server is asked now and then once someone opened this part, and never for a guest. */
-import type { Species } from './card';
-import type { Isle, Mail, Note, Social } from './friends';
+import type { Shown, Species } from './card';
+import type { Isle, Mail, Note, Social, Stranger } from './friends';
 import { KEY, type Save } from './save';
 import { dayKey } from './stats';
 import { telling } from './together';
 
 const HOME = `${KEY}:friends`, OPEN = 20_000, SHUT = 300_000;
-const KNOWN = ['code', 'self', 'friends', 'friend', 'gone', 'shut', 'muted', 'enough', 'full', 'price', 'poor', 'again', 'start', 'slow down', 'closed', 'signed out'] as const;
+const KNOWN = ['code', 'self', 'friends', 'friend', 'gone', 'shut', 'muted', 'enough', 'full', 'price', 'poor', 'again', 'start', 'slow down', 'closed', 'closed to requests', 'handle', 'taken', 'signed out'] as const;
 export type Snag = (typeof KNOWN)[number] | 'offline' | 'server';
-export type Ask = 'now' | 'start' | 'stop' | 'privacy' | 'renew' | 'look' | 'visit' | 'add' | 'yes' | 'no' | 'remove' | 'block' | 'unblock' | 'like' | 'book' | 'write' | 'erase' | 'mail' | 'send' | 'open' | 'take' | 'toss' | 'report';
+export type Ask = 'now' | 'start' | 'stop' | 'privacy' | 'renew' | 'look' | 'find' | 'handle' | 'person' | 'visit' | 'add' | 'yes' | 'no' | 'remove' | 'block' | 'unblock' | 'like' | 'book' | 'write' | 'erase' | 'mail' | 'send' | 'open' | 'take' | 'toss' | 'report';
 /** Whose code this is. */
-export interface Found { name: string; species: Species; is: '' | 'me' | 'friend' | 'blocked' | 'sent' | 'asks'; /** May I visit? */ isle: boolean }
-export type Answer = Partial<{ social: Social; notes: Note[]; mail: Mail[]; isle: Isle; likes: number; liked: boolean } & Found> & { error?: Snag };
+export interface Found { name: string; species: Species; is: '' | 'me' | 'friend' | 'blocked' | 'sent' | 'asks'; /** May I visit? */ isle: boolean; /** Takes no requests. */ shut?: true }
+export type Answer = Partial<{ social: Social; notes: Note[]; mail: Mail[]; isle: Isle; likes: number; liked: boolean; found: Stranger[]; shown: Shown } & Found> & { error?: Snag };
 
 export interface Befriend {
   /** Nothing until the server has answered once. */

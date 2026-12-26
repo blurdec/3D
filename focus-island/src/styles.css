@@ -1136,6 +1136,15 @@ html[lang="en"] .visa .fresh::before { content: "New"; }
 
 /* ---- friends ---- */
 .duo { flex: none; margin: 12px 20px 0; } .swapped { transition: none !important; }
+/* Five drawers of the friends window, on paper slips that can be pushed aside. */
+.slips { display: flex; gap: 6px; margin: 0 calc(var(--pad, 20px) * -1) 14px; padding: 2px var(--pad, 20px); overflow-x: auto; scrollbar-width: none; } .slips::-webkit-scrollbar { display: none; }
+.slips button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 15px; border-radius: 22px; background: #f6f0e8; font-size: 15px; font-weight: 500; white-space: nowrap; color: var(--soft); } .slips [aria-pressed="true"] { background: var(--bar); color: var(--deep); box-shadow: inset 0 0 0 2px var(--deep); }
+.slips .many { font-style: normal; font-size: 13px; font-weight: 400; opacity: .8; } .slips .count { position: static; }
+#friends-body .row + .wide, #letters-body .wide + .wide { margin-top: 8px; }
+.slip { width: 100%; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 10px 12px; border-radius: 16px; background: #fff3d6; text-align: left; } .slip svg { flex: none; width: 18px; height: 18px; } .slip small { display: block; font-size: 13px; color: var(--soft); } .slip .says { flex: 1; min-width: 0; }
+.kin .is { flex: none; font-size: 13px; color: var(--soft); } .hits { margin: 6px 0 4px; }
+.poster { display: grid; justify-items: center; gap: 4px; margin: 18px 0 6px; padding: 18px 18px 16px; border-radius: 20px; background: #eaf3fb; text-align: center; } .poster .qr { width: 216px; height: 216px; padding: 22px; border-radius: 18px; background: #fff; box-shadow: 0 2px 8px rgb(60 90 120 / .14); } .poster .qr svg { display: block; width: 100%; height: 100%; stroke: none; fill: #000; }
+.poster p { margin-top: 8px; font-size: 14px; color: var(--soft); } .poster .code { font: 500 22px/1.3 Digits, Mitr, sans-serif; letter-spacing: .06em; user-select: all; } .poster small { font-size: 14px; color: var(--soft); } .poster .row, .poster .wide { width: 100%; margin-top: 8px; } .poster .row .btn { padding: 0 10px; font-size: 15px; }
 .mug { display: block; flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; }
 .mug img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; }
 .mug.big { width: 104px; height: 104px; margin: 4px 0; }

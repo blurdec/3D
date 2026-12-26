@@ -7,6 +7,7 @@ import type { GoodId } from './goods';
 export const MOST = {
   friends: 100, /** Letters of a postcard. */ text: 160, /** Letters of a line in a guestbook. */ note: 100,
   /** Lines and cards that are shown at once. */ notes: 40, mail: 60,
+  /** How many a search shows, and how many letters it needs. */ found: 8, find: 2,
   /** In one day: cards to one person, cards in all, gifts among them, and lines in one guestbook. */ pair: 5, cards: 30, gifts: 10, lines: 3,
   /** Cards that wait unopened with one person. */ waiting: 80,
 } as const;
@@ -14,18 +15,32 @@ export const MOST = {
 /** Who may visit an island. */
 export const OPEN = [0, 1, 2] as const;
 export type Open = (typeof OPEN)[number];
-export interface Privacy { island: Open; stats: boolean; status: boolean }
-export const SHUT: Privacy = { island: 0, stats: false, status: false };
+export interface Privacy {
+  island: Open; stats: boolean; status: boolean;
+  /** Can be found by handle and by the name of the island. */ find: boolean;
+  /** Takes new requests. */ requests: boolean;
+}
+export const SHUT: Privacy = { island: 0, stats: false, status: false, find: false, requests: true };
+
+/** A short name that only one person has: small letters, digits and _, with a letter in it. Nothing when it cannot be one. */
+export function handleOf(text: string): string {
+  const h = text.trim().replace(/^@/, '').toLowerCase();
+  return /^(?=.*[a-z])[a-z0-9_]{3,16}$/.test(h) && !KEPT.test(h) ? h : '';
+}
+/** Names that would pass for the people behind the island. */
+const KEPT = /^(admin|administrator|official|support|staff|help|moderator|mod|root|system|security|focus_?island|blurdec)\d*_?$/;
 
 export interface Person { id: string; name: string; species: Species }
+/** Someone who asked, or who was found: enough to know who it is. */
+export interface Stranger extends Person { town: string; handle?: string; /** When they asked. */ at?: number; is?: '' | 'me' | 'friend' | 'blocked' | 'sent' | 'asks'; /** Takes no requests. */ shut?: true }
 export interface Friend extends Person {
   /** May I visit? */ isle: boolean; town: string;
   /** Only when they show it. */ doing?: Doing; since?: number; until?: number; seen?: number;
   /** Minutes today and in seven days, only when they show it. */ today?: number; week?: number;
 }
 export interface Social extends Privacy {
-  /** Nothing while friends are not opened. */ code: string;
-  friends: Friend[]; /** They asked me. */ asks: Person[]; /** I asked them. */ sent: Person[]; blocked: Person[];
+  /** Nothing while friends are not opened. */ code: string; /** Empty until chosen. */ handle: string;
+  friends: Friend[]; /** They asked me. */ asks: Stranger[]; /** I asked them. */ sent: Stranger[]; blocked: Person[];
   /** Cards nobody opened yet, hearts of the island, and new lines in the guestbook. */ mail: number; likes: number; notes: number;
   /** The office stopped me from writing. */ muted?: true;
 }

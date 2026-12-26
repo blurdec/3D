@@ -45,5 +45,6 @@ export function readCard(v: unknown): Card {
 export interface Shown {
   name: string; card: Card; created: number; town: string; pal: string;
   /** Left out, like `days`, when their owner does not show how long they focused. */ rounds?: number; /** Minutes and rounds by local date. */ days?: Record<string, readonly [minutes: number, rounds: number]>;
+  /** In all, where the days are not told. */ minutes?: number;
   level: number; stamps?: number; handle?: string; code?: string;
 }
