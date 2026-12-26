@@ -33,6 +33,10 @@ describe('a month or a year in short', () => {
     expect(year(daysOf(s.log), now)).toHaveLength(12);
     expect(recap(s, 'year', 1, now)).toMatchObject({ minutes: 0, rounds: 0, usual: 0, read: 0, pals: [], plants: [] });
   });
+  test('a custom term spans the year boundary and excludes the gap', () => {
+    const r = recap(save([e(10, 31, 20), e(11, 1, 35)]), 'semester', 0, now, { start: 10, months: 4 });
+    expect([r.from.getMonth(), r.to.getFullYear(), r.to.getMonth(), r.minutes]).toEqual([10, 2027, 1, 35]);
+  });
   test('weekly and half-year stories use their own boundaries', () => {
     const study = save([e(6, 30, 20), e(7, 1, 30), e(12, 18, 25), e(12, 19, 45), e(12, 25, 50)]);
     const week = recap(study, 'week', 0, now), term = recap(study, 'semester', 0, now);

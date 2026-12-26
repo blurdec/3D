@@ -484,9 +484,9 @@ function playSounds(): void {
 $('sounds').addEventListener('toggle', playSounds);
 $('radio').addEventListener('toggle', playSounds);
 
-const paintStats = setupStats(() => save, (span, ago) => {
+const paintStats = setupStats(() => save, (span, ago, term) => {
   if (span === 'day') { story('today', back(Date.now(), ago)); return; }
-  import('./ui/recap').then(({ openRecap }) => openRecap(save, span, ago, townName(save.things) || 'Focus Island'), (e: unknown) => { console.error(e); toast('เปิดสรุปไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+  import('./ui/recap').then(({ openRecap }) => openRecap(save, span, ago, townName(save.things) || 'Focus Island', term), (e: unknown) => { console.error(e); toast('เปิดสรุปไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
 });
 const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Focus Island' }));
 const closet = setupCloset(() => save, commit);

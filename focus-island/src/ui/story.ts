@@ -28,8 +28,8 @@ export const titleOf = (r: Recap): string => {
   if (r.span === 'semester') return `${SHORT.format(r.from)} – ${MONTH.format(r.to)}`;
   return `ปี ${YEAR.format(r.from).replace(/\D+/g, '')}`;
 };
-const SPAN_LABEL: Record<Recap['span'], string> = { week: 'สรุปสัปดาห์', month: 'สรุปเดือน', semester: 'สรุปครึ่งปี', year: 'สรุปทั้งปี' };
-const SPAN_BEFORE: Record<Recap['span'], string> = { week: 'สัปดาห์ก่อน', month: 'เดือนก่อน', semester: 'ครึ่งปีก่อน', year: 'ปีก่อน' };
+const SPAN_LABEL: Record<Recap['span'], string> = { week: 'สรุปสัปดาห์', month: 'สรุปเดือน', semester: 'สรุปเทอม', year: 'สรุปทั้งปี' };
+const SPAN_BEFORE: Record<Recap['span'], string> = { week: 'สัปดาห์ก่อน', month: 'เดือนก่อน', semester: 'เทอมก่อน', year: 'ปีก่อน' };
 /** Cut to what fits, with a mark that something is missing. */
 const cut = (text: string, room: number, size: number): string => { if (wide(text) * size <= room) return text; let t = [...text]; while (t.length && wide(t.join('')) * size > room - size * 0.6) t = t.slice(0, -1); return `${t.join('')}…`; };
 const card = (y: number, h: number): string => `<rect x="80" y="${y}" width="920" height="${h}" rx="56" fill="#fffdf7"/>`;

@@ -1,6 +1,6 @@
 import { broughtBy } from '../island';
 import { companion } from '../pal';
-import { recap, type Recap } from '../recap';
+import { recap, type Recap, type Term } from '../recap';
 import type { Save } from '../save';
 import { dayKey, within } from '../stats';
 import { $ } from './dom';
@@ -22,8 +22,8 @@ function show(n: number): void {
   $<HTMLButtonElement>('recap-prev').disabled = !n;
 }
 /** Open a month or a year as a story. Nothing plays by itself: a tap on the right goes on, on the left goes back. */
-export function openRecap(save: Save, span: Recap['span'], ago: number, town: string): void {
-  const r = recap(save, span, ago, Date.now()), { log, rounds } = save, first = rounds - log.length;
+export function openRecap(save: Save, span: Recap['span'], ago: number, town: string, term?: Term): void {
+  const r = recap(save, span, ago, Date.now(), term), { log, rounds } = save, first = rounds - log.length;
   told = { recap: r, who: r.pals[0]?.[0] ?? companion(save.pals), pals: save.pals, town, subjects: save.subjects, log: within(log, r.from, r.to), kindOf: (e) => broughtBy(save, first + log.indexOf(e)), plants: garden };
   list = pages(told);
   if (!ready) {

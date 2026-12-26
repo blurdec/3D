@@ -97,3 +97,6 @@ RoomLive uses a hibernating Cloudflare SQLite Durable Object for refresh signals
 
 ### Phase 4 – Story
 Group Story exports 1080×1920 without room or member names. Shared focus uses reading poses without altering individual timers. Rechecked with two Chromium mobile contexts at 375px. Ready propagated in 0.20s and shared start in 0.50s. Both reading poses and both downloads verified (Story 1080×1920, regular 1080×520 for two members). Native share sheet still needs physical device verification.
+
+### Semester Wrapped
+Added selectable start month and duration (1–6 months) to statistics and recap images. Previous period starts six months earlier. Selection is transient, not an institutional calendar. Build, typecheck and 19 recap/English tests passed, including a term crossing New Year. Chromium 320 TH and 390 EN both showed four months from August with no horizontal overflow. Export with a populated real account remains unverified.
