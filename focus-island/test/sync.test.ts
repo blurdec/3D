@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { earn } from '../src/island';
+import { readCard } from '../src/card';
 import { moveIn, pack, unpackLink } from '../src/move';
 import { empty, parse, type Save } from '../src/save';
 import { note } from '../src/stats';
@@ -8,7 +9,7 @@ import { ask, behind, joined, take, type Account, type Ask, type Me, type Reply 
 
 /* The browser's half against a small stand-in for the server that follows the same rules (test/server.test.ts checks the real one). */
 
-const me: Me = { id: 'u', created: 1, name: 'มะลิ', card: { species: 'cat', month: 0, color: 'pink', sign: '' }, slug: null };
+const me: Me = { id: 'u', created: 1, name: 'มะลิ', card: readCard({}), slug: null };
 function store() {
   const rounds: { id: number; row: [number, number, string, number] }[] = [];
   let island: { rounds: number } | undefined, rev = 0, prefs: unknown = {}, saved = 0;

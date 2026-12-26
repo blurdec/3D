@@ -7,7 +7,17 @@ export const STONES = ['โกเมน', 'อเมทิสต์', 'อะค
 export const COLORS = ['pink', 'mint', 'sky', 'lemon', 'lilac'] as const;
 export type Color = (typeof COLORS)[number];
 
-export interface Card { species: Species; /** 0 when not told. */ month: number; color: Color; /** Written as a signature. Empty means the name. */ sign: string }
+/** The papers a card can be drawn on. */
+export const LOOKS = ['resident', 'passport', 'member', 'journal', 'collector', 'ticket', 'polaroid', 'postcard'] as const;
+export type Look = (typeof LOOKS)[number];
+/** What the animal does on a picture. */
+export const POSES = ['smile', 'wave', 'read', 'write', 'sleep', 'cheer', 'snack'] as const;
+export type Pose = (typeof POSES)[number];
+/** What someone may leave out. `code` is how friends find them, so it is left out until they say otherwise. */
+export const HIDES = ['time', 'stamps', 'joined', 'code'] as const;
+export type Hide = (typeof HIDES)[number];
+
+export interface Card { species: Species; /** 0 when not told. */ month: number; color: Color; /** Written as a signature. Empty means the name. */ sign: string; look: Look; pose: Pose; hide: readonly Hide[] }
 
 /** One line of text without control or direction characters, cut to whole letters. */
 export function line(v: unknown, most: number): string {
@@ -16,6 +26,8 @@ export function line(v: unknown, most: number): string {
   return [...new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(clean)].slice(0, most).map((s) => s.segment).join('').slice(0, most * 4).trim();
 }
 export const NAME_LONG = 20;
+/** The longest name of an island. */
+export const TOWN_NAME = 24;
 
 export function readCard(v: unknown): Card {
   const c = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
@@ -24,8 +36,14 @@ export function readCard(v: unknown): Card {
     month: typeof c.month === 'number' && Number.isInteger(c.month) && c.month >= 1 && c.month <= 12 ? c.month : 0,
     color: COLORS.find((x) => x === c.color) ?? 'pink',
     sign: line(c.sign, NAME_LONG),
+    look: LOOKS.find((x) => x === c.look) ?? 'resident', pose: POSES.find((x) => x === c.pose) ?? 'smile',
+    hide: Array.isArray(c.hide) ? HIDES.filter((x) => (c.hide as unknown[]).includes(x)) : ['code'],
   };
 }
 
 /** What the public page of a card may show. */
-export interface Shown { name: string; card: Card; created: number; rounds: number; /** Minutes and rounds by local date. */ days: Record<string, readonly [minutes: number, rounds: number]> }
+export interface Shown {
+  name: string; card: Card; created: number; town: string; pal: string;
+  /** Left out, like `days`, when their owner does not show how long they focused. */ rounds?: number; /** Minutes and rounds by local date. */ days?: Record<string, readonly [minutes: number, rounds: number]>;
+  level: number; stamps?: number; handle?: string; code?: string;
+}

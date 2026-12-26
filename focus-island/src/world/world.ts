@@ -70,6 +70,8 @@ export interface World {
   treat(words: string): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
+  /** A picture of the whole island, whatever the camera looks at. */
+  portrait(wide: number, high: number): HTMLCanvasElement;
   /** Get a room ready behind the curtain, and then show it instead of the island. */
   enter(v: Visit): Promise<void>;
   /** The same room, with something in it changed. */
@@ -483,7 +485,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     settle(on) { if (inside) { rooms!.near(on); return; } tour?.kill(); stage.settle(on, true); },
     pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); pal().pose(clip, stage.view.position); },
     within: (box) => stage.within(box),
-    snap: (box, wide) => stage.snap(box, wide),
+    snap: (box, wide) => stage.snap(box, wide), portrait: (wide, high) => stage.portrait(wide, high),
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
     gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },
     cheer() {

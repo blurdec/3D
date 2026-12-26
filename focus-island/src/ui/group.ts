@@ -11,8 +11,8 @@ const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' }), hours = (g:
 const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
 
 /** The window of the groups: who is reading now, who read most, and who came each day. */
-export function setupGroup(us: Together, me: () => { name: string; species: Species }, named: (name: string) => void, tell: (text: string, undo?: { label: string; run: () => void }) => void): () => void {
-  const box = $('group'), body = $('group-body'), badge = $('group-count');
+export function setupGroup(us: Together, me: () => { name: string; species: Species }, named: (name: string) => void, tell: (text: string, undo?: { label: string; run: () => void }) => void, /** How many others are at it now. */ reading: (others: number) => void): () => void {
+  const box = $('group'), body = $('group-body');
   let view: View = 'room', which = '', span: 'day' | 'week' = 'day', was = '', busy = false, wrong = '', invited = '', tried = '', guest: { name: string; count: number; goal: number } | undefined, sure = '', beat = 0;
 
   const week = (now: number): string[] => [6, 5, 4, 3, 2, 1, 0].map((n) => dayKey(back(now, n).getTime()));
@@ -64,7 +64,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
 
   function paint(): void {
     const now = Date.now(), room = us.room, others = new Set((room?.circles ?? []).flatMap((c) => c.mates).filter((m) => m.id !== room!.me && doingNow(m, now) === 'focus').map((m) => m.id)).size;
-    badge.hidden = !others; say(badge, String(others)); box.parentElement!.querySelector('[popovertarget="group"]')!.ariaLabel = others ? `กลุ่ม มี ${others} คนกำลังโฟกัส` : 'กลุ่ม';
+    reading(others);
     if (!box.matches(':popover-open')) return;
     const c = circle();
     if (c && !which) which = c.id;

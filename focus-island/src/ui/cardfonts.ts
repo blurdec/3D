@@ -1,15 +1,18 @@
-/* The card's letters: Mitr like the rest of the app, and pixels for the name on top. The pixels load only when a card is
- * shown, and everything goes inside the picture when one is saved. */
+/* The card's letters: Mitr like the rest of the app, and Mali, which looks written by hand. Mali loads only when a card or
+ * a story is shown, and everything goes inside the picture when one is saved. */
 import digits from '@fontsource/fredoka/files/fredoka-latin-500-normal.woff2?url';
 import mitrLatinThin from '@fontsource/mitr/files/mitr-latin-400-normal.woff2?url';
 import mitrLatin from '@fontsource/mitr/files/mitr-latin-500-normal.woff2?url';
 import mitrThaiThin from '@fontsource/mitr/files/mitr-thai-400-normal.woff2?url';
 import mitrThai from '@fontsource/mitr/files/mitr-thai-500-normal.woff2?url';
-import pixel from '@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2?url';
+import maliLatin from '@fontsource/mali/files/mali-latin-600-normal.woff2?url';
+import maliLatinBold from '@fontsource/mali/files/mali-latin-700-normal.woff2?url';
+import maliThai from '@fontsource/mali/files/mali-thai-600-normal.woff2?url';
+import maliThaiBold from '@fontsource/mali/files/mali-thai-700-normal.woff2?url';
 
 const LATIN = 'U+0-FF,U+2000-206F,U+2122', THAI = 'U+E01-E5B,U+200C-200D,U+25CC';
 type Face = readonly [family: string, weight: string, range: string, url: string];
-const FACES: readonly Face[] = [['Pixelify Sans', '700', LATIN, pixel]];
+const FACES: readonly Face[] = [['Mali', '600', LATIN, maliLatin], ['Mali', '600', THAI, maliThai], ['Mali', '700', LATIN, maliLatinBold], ['Mali', '700', THAI, maliThaiBold]];
 /** Already on the page through styles.css, but a picture has to bring its own. */
 const MORE: readonly Face[] = [['Mitr', '400', LATIN, mitrLatinThin], ['Mitr', '400', THAI, mitrThaiThin], ['Mitr', '500', LATIN, mitrLatin], ['Mitr', '500', THAI, mitrThai], ['Digits', '400 500', 'U+30-3A', digits]];
 

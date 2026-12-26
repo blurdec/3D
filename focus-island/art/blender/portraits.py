@@ -1,6 +1,7 @@
 """Pictures of the same animals that live on the island.
 
     python art/blender/portraits.py photo cat out/ [samples]   the photo for the card, 552 x 624, clear background
+    python art/blender/portraits.py poses cat out/ [samples] [poses]   what each of them does, for stories and pages of the site: cut to what is there
     python art/blender/portraits.py sheet out.png              all six from the front, the side, the back and between
 """
 import os
@@ -45,6 +46,23 @@ def photo(name, out, samples):
     toy.shoot(os.path.join(out, f'{name}.png'), (0, -5.2, .95 + tall), (0, 0, .66 + tall * .9), lens=146 - tall * 150)
 
 
+# Movement, when in it, and which way they turn.
+POSES = {'wave': ('Waving', .45, -8), 'read': ('Reading', .3, 16), 'write': ('Writing', .24, 20), 'sleep': ('Sleeping', .2, 28), 'cheer': ('Celebrating', .4, 8), 'snack': ('Snacking', .12, -12)}
+# The moment of a jump or a turn that shows the face.
+GLAD = {'cat': .4, 'dog': .2, 'rabbit': .3, 'bear': .35, 'fox': .25, 'panda': .62}
+
+
+def poses(name, out, samples, only=None):
+    for key, (clip, t, turn) in POSES.items():
+        if only and key not in only:
+            continue
+        toy.reset()
+        pose(name, clip, GLAD[name] if key == 'cheer' else t, None, turn)
+        toy.studio(960, 960, samples)
+        bpy.data.objects['Key'].data.size = 3.4
+        toy.shoot(os.path.join(out, f'{name}-{key}.png'), (0, -7, 1.9), (0, -.05, .74), ortho=1.72)
+
+
 def sheet(path, px=260, samples=32):
     toy.reset()
     hide, names, views = {'shut', 'joy', 'yum'}, list(pals.PALS), (0, 45, 90, 180)
@@ -71,5 +89,8 @@ def sheet(path, px=260, samples=32):
 if sys.argv[1] == 'photo':
     os.makedirs(sys.argv[3], exist_ok=True)
     photo(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 64)
+elif sys.argv[1] == 'poses':
+    os.makedirs(sys.argv[3], exist_ok=True)
+    poses(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 64, sys.argv[5].split(',') if len(sys.argv) > 5 else None)
 else:
     sheet(sys.argv[2])

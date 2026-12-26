@@ -10,15 +10,17 @@ import { dayKey, long, month, streak, total, week, type Days } from './stats';
 import { cardFonts } from './ui/cardfonts';
 import { monthView, weekView } from './ui/charts';
 import { $, say } from './ui/dom';
-import { cardSvg } from './ui/idcard';
+import { RANKS } from './island';
+import { cardSvg, townOf } from './ui/idcard';
 import { tips } from './ui/tips';
 
 const shown = JSON.parse($('shown').textContent) as Shown | 'shut' | null;
 if (shown === 'shut') { $('card').hidden = true; $('shut').hidden = false; } else if (shown) {
-  const now = Date.now(), days: Days = Object.fromEntries(Object.entries(shown.days).map(([k, [minutes, rounds]]) => [k, { minutes, rounds }])), first = Object.keys(days).sort()[0];
-  void cardFonts();
-  $('card').innerHTML = cardSvg({ ...shown, streak: streak(days, now), minutes: total(Object.values(days)).minutes });
-  say($('title'), `บัตรชาวเกาะของ ${shown.name}`);
+  const now = Date.now(), days: Days = Object.fromEntries(Object.entries(shown.days ?? {}).map(([k, [minutes, rounds]]) => [k, { minutes, rounds }])), first = Object.keys(days).sort()[0];
+  const draw = (): void => { $('card').innerHTML = cardSvg({ ...shown, town: townOf(shown.town, shown.name), rank: RANKS[shown.level - 1]?.[1] ?? '', rounds: shown.rounds ?? 0, stamps: shown.stamps ?? 0, streak: streak(days, now), minutes: total(Object.values(days)).minutes }); };
+  // Drawn again once the letters are here, because how wide they are decides how large they can be.
+  draw(); void cardFonts().then(draw);
+  say($('title'), `${townOf(shown.town, shown.name)} บัตรของ ${shown.name}`);
 
   const SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), MONTH = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
   const page = $('page'), tabs = [...$('tabs').querySelectorAll('button')];
@@ -38,5 +40,5 @@ if (shown === 'shut') { $('card').hidden = true; $('shut').hidden = false; } els
   $('next').onclick = () => go(view, steps - 1);
   tips(page, $('tip'));
   go('week', 0);
-  $('times').hidden = false;
+  $('times').hidden = !shown.days;
 } else { $('card').hidden = true; $('gone').hidden = false; }

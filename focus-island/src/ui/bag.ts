@@ -1,6 +1,6 @@
 import { $, icon } from './dom';
 
-export interface Tile { picture: string; name: string; /** Opens this window, or does something else. */ go: string | (() => void); /** Left out when it cannot work here. */ here?: () => boolean; /** How many new things are inside. */ news?: () => number }
+export interface Tile { picture: string; name: string; /** Opens this window, or does something else. */ go: string | (() => void); /** Left out when it cannot work here. */ here?: () => boolean; /** How many new things are inside. */ news?: () => number; /** Shown on its tile, but told elsewhere already. */ told?: true }
 
 /** The bag: everything that is not needed every minute, as small toys, sorted into pockets. */
 export function setupBag(pockets: readonly (readonly [name: string, tiles: readonly Tile[]])[], bell: { picture: string; news(): number; first(): { title: string; count: number } | undefined }, kept: () => readonly [icon: string, words: string, fine: boolean]): () => void {
@@ -23,7 +23,7 @@ export function setupBag(pockets: readonly (readonly [name: string, tiles: reado
   const paint = (): void => {
     let sum = bell.news();
     const top = bell.first(); many.hidden = !top; many.textContent = String(top?.count ?? 0); text.replaceChildren(Object.assign(document.createElement('b'), { textContent: 'กล่องแจ้งเตือน' }), Object.assign(document.createElement('small'), { textContent: top?.title ?? 'อ่านครบทุกเรื่องแล้ว' }));
-    for (const { t, li, b, dot } of all) { const n = t.news?.() ?? 0; sum += n; li.hidden = t.here ? !t.here() : false; dot.hidden = !n; dot.textContent = String(n); b.ariaLabel = n ? `${t.name} ใหม่ ${n}` : t.name; }
+    for (const { t, li, b, dot } of all) { const n = t.news?.() ?? 0; if (!t.told) sum += n; li.hidden = t.here ? !t.here() : false; dot.hidden = !n; dot.textContent = String(n); b.ariaLabel = n ? `${t.name} ใหม่ ${n}` : t.name; }
     const [sign, words, fine] = kept(), line = $('kept'); if (line.dataset.of !== words) { line.dataset.of = words; line.classList.toggle('not', !fine); line.innerHTML = `${icon(sign)}<span>${words}</span>`; }
     badge.hidden = !sum; badge.textContent = String(sum);
   };

@@ -57,6 +57,8 @@ export interface Stage {
   slide(on: boolean): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
+  /** A picture of the whole island, whatever the camera looks at. */
+  portrait(wide: number, high: number): HTMLCanvasElement;
   /** The camera that is looking now. */
   readonly view: THREE.PerspectiveCamera;
   /** Show this instead of the island, or the island again. */
@@ -349,6 +351,27 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       renderer.render(all, c); out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height);
       c.setViewOffset(W, H, left, top, W, H); c.updateProjectionMatrix();
       renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(all, c);
+      return out;
+    },
+    portrait(wide, high) {
+      const out = document.createElement('canvas'), ratio = renderer.getPixelRatio(), c = new THREE.PerspectiveCamera(30, wide / high, camera.near, camera.far), box = new THREE.Box3().setFromPoints(fit as THREE.Vector3[]), at = box.getCenter(new THREE.Vector3()).setY(1), p = new THREE.Vector3();
+      out.width = wide; out.height = high;
+      // From a little higher than the usual view, as close as the land allows, and shifted until it is in the middle.
+      const dir = new THREE.Vector3(way.x, 0.52, way.z).normalize(), tan = Math.tan(THREE.MathUtils.degToRad(15));
+      let d = 60;
+      for (let i = 0; i < 12; i++) {
+        c.position.copy(at).addScaledVector(dir, d); c.lookAt(at); c.updateMatrixWorld(); c.updateProjectionMatrix();
+        let l = 9, r = -9, low = 9, top = -9;
+        for (const q of fit) { p.copy(q).project(c); l = Math.min(l, p.x); r = Math.max(r, p.x); low = Math.min(low, p.y); top = Math.max(top, p.y); }
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(c.quaternion), up = new THREE.Vector3(0, 1, 0).applyQuaternion(c.quaternion);
+        at.addScaledVector(right, ((l + r) / 2) * d * tan * c.aspect).addScaledVector(up, ((low + top) / 2) * d * tan);
+        d *= Math.max((r - l) / 2 / 0.92, (top - low) / 2 / 0.84);
+      }
+      // Near enough that the houses can be told apart. The far shores may be cut off.
+      c.position.copy(at).addScaledVector(dir, d * 0.7); c.lookAt(at);
+      renderer.setPixelRatio(1); renderer.setSize(wide, high, false); renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, c); out.getContext('2d')!.drawImage(canvas, 0, 0, wide, high);
+      renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(inside?.scene ?? scene, view());
       return out;
     },
     gear(l) { dress(l); setRatio(); }, get work() { return gear; }, lively() { lull = 0; },

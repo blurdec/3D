@@ -292,7 +292,7 @@ describe('the card', () => {
     const p = await page(first), data = shown(p.text)!;
     expect(p.status).toBe(200);
     expect(data).toMatchObject({ name: 'มะลิ', rounds: 3, days: { '2026-11-01': [75, 2], '2026-11-02': [25, 1] } });
-    expect(Object.keys(data).sort()).toEqual(['card', 'created', 'days', 'name', 'rounds']);
+    expect(Object.keys(data).sort()).toEqual(['card', 'created', 'days', 'level', 'name', 'pal', 'rounds', 'stamps', 'town']);
     expect(p.text).not.toMatch(/secret|ชีวะ|1001/);
     expect(p.headers.get('X-Robots-Tag')).toBe('noindex');
     await call('POST', '/share', { on: false }, cookie);
@@ -300,6 +300,19 @@ describe('the card', () => {
     const second = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;
     expect(second).not.toBe(first);
     expect([(await page(first)).status, (await page(second)).status, (await page('x')).status]).toEqual([404, 200, 404]);
+  });
+  test('shows the island as it is called now, and nothing that is hidden', async () => {
+    const { cookie } = await signIn(), t = Date.now();
+    await call('POST', '/sync', { rounds: [round(1), round(2)], prefs: { pals: { log: [], names: { fox: 'ส้ม' } } }, saved: 0, things: [['town:name', 'Peachy Island', t], ['stamp:first', 1, t]], seen: 0 }, cookie);
+    await call('PUT', '/me', { name: 'มะลิ', card: { species: 'fox', look: 'passport', pose: 'read', hide: [] } }, cookie);
+    const slug = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string, all = shown((await page(slug)).text)!;
+    expect(all).toMatchObject({ town: 'Peachy Island', rounds: 2, card: { look: 'passport', pose: 'read', hide: [] } }); expect(all.created).toBeGreaterThan(0);
+    await call('POST', '/sync', { things: [['town:name', 'Mochi Town', t + 5]], seen: 0 }, cookie);
+    await call('PUT', '/me', { name: 'มะลิ', card: { species: 'fox', look: 'passport', hide: ['time', 'stamps', 'joined', 'code'] } }, cookie);
+    const p = await page(slug), less = shown(p.text)!;
+    expect(less.town).toBe('Mochi Town'); expect(p.text).not.toContain('Peachy');
+    for (const k of ['rounds', 'days', 'stamps', 'code']) expect(less).not.toHaveProperty(k);
+    expect(less.created).toBe(0);
   });
   test('a name can never become markup', async () => {
     const { cookie } = await signIn(), name = '</script><b>"&';

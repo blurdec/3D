@@ -7,11 +7,9 @@ import { table } from '../backup';
 import { growth, records, year, type Recap } from '../recap';
 import { allView, dayView, factsView, FULL, gardenView, monthView, subjectView, weekView, yearView } from './charts';
 import { $, say } from './dom';
-import { companion, nameOfPal } from '../pal';
 import { icon } from './dom';
-import { hand, keep } from './keep';
+import { hand } from './keep';
 import { tips } from './tips';
-import { toast } from './toast';
 
 const SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), MONTH = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
 const NAME = new Intl.DateTimeFormat('th-TH', { month: 'long' });
@@ -19,8 +17,8 @@ const count = (n: number): string => n.toLocaleString('th-TH');
 type View = 'day' | 'week' | 'month' | 'year' | 'all';
 const YEAR = new Intl.DateTimeFormat('th-TH', { year: 'numeric' }), SINCE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 
-/** The statistics window: one day, seven days, a month or a year, any of them earlier, and the whole time. `tell` opens a month or a year as a story. */
-export function setupStats(current: () => Save, tell: (span: Recap['span'], ago: number) => void): () => void {
+/** The statistics window: one day, seven days, a month or a year, any of them earlier, and the whole time. `tell` opens a day, a month or a year as a story. */
+export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'day', ago: number) => void): () => void {
   const box = $('stats'), page = $('stats-page'), tip = $('tip'), tabs = [...$('stats-tabs').querySelectorAll('button')];
   let view: View = 'month', steps = 0, wanted = '';
   const go = (v: View, n: number): void => { view = v; steps = n; tip.hidden = true; paint(); };
@@ -30,7 +28,7 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'], ago:
   // A day in the week or the month opens that day.
   page.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-act=share]');
-    if (b) { void share(b); return; }
+    if (b) { tell('day', steps); return; }
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
     if (act === 'recap') { tell(view as Recap['span'], steps); return; }
     if (act === 'table') { void hand(new File([table(current())], `focus-island-${dayKey(Date.now())}.csv`, { type: 'text/csv' })); return; }
@@ -42,16 +40,6 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'], ago:
     go('day', Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y!, m! - 1, d!)) / 86_400_000));
   };
   tips(page, tip);
-  /** The day that is open, as a picture for a story. */
-  async function share(b: HTMLButtonElement): Promise<void> {
-    const save = current(), { log, subjects, rounds, pals } = save, date = back(Date.now(), steps), some = within(log, date, date), days = daysOf(log), min = some.reduce((n, e) => n + e.min, 0), run = steps ? 0 : streak(days, Date.now());
-    b.disabled = true;
-    try {
-      const { dayPicture } = await import('./picture'), who = companion(pals);
-      await keep(await dayPicture({ who, name: nameOfPal(pals), date: `โฟกัส${FULL.format(date)}`, time: long(min), facts: [`${count(some.length)} รอบ ได้ของใหม่ ${count(some.length)} ชิ้น`, ...(run > 1 ? [`ต่อเนื่อง ${count(run)} วัน`] : []), `อ่านกับ${nameOfPal(pals)}`], garden: (plants) => gardenView(some, subjects, (e) => broughtBy(save, rounds - log.length + log.indexOf(e)), plants) }, garden), `focus-island-${dayKey(date.getTime())}.png`);
-    } catch (e) { console.error(e); toast('ทำรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { b.disabled = false; }
-  }
-
   function paint(): void {
     const save = current(), { log, subjects, rounds } = save, now = Date.now(), today = dayKey(now), days = daysOf(log);
     say($('s-today'), long(days[today]?.minutes ?? 0));

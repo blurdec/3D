@@ -537,7 +537,36 @@ def fb_other(k):
             k.ball(-.17 + i * .17, -.165, .42, (.05, .035, .05), (BERRY, BUTTER, MINT)[i])
 
 
-ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea,
+def chart(k):
+    """What was read each day: four round bars on a little easel board."""
+    k.box(0, .03, .12, 1., .09, .8, WOOD, r=.05)
+    with k.at(0, -.02):
+        k.plate(soft(.88, .68, .06, z=.52), .03, '#fffaf0', soft=.012)
+        for i, (h, c) in enumerate(((.18, BLUE), (.3, MINT), (.24, BUTTER), (.46, BERRY))):
+            k.plate(soft(.13, h, .055, x=-.29 + i * .19, z=.26 + h / 2), .07, c, soft=.025)
+        k.rod([(-.38, -.03, .245), (.38, -.03, .245)], .012, '#d8ccbe', ends=1)
+        k.plate(star(.075, .28, .81), .06, GOLD, soft=.015)
+    for s in (1, -1):
+        k.rod([(s * .3, .02, .16), (s * .4, -.04, 0)], .035, OAK)
+
+
+def reading(k):
+    """Reading together: a round table with cushions around it, a lamp and open books."""
+    for a, c in ((.25, BLUE), (1.45, PINK), (2.9, MINT), (4.05, BUTTER), (5.35, LAV)):
+        k.ball(.4 * math.cos(a), .34 * math.sin(a), .1, (.17, .15, .09), c, seg=20)
+    k.turned(0, 0, .02, [(0, 0), (.13, 0), (.07, .05), (.06, .24), (0, .24)], OAK, seg=24)
+    k.turned(0, 0, .26, [(0, 0), (.33, 0), (.36, .025), (.36, .05), (.33, .075), (0, .075)], WOOD, seg=36)
+    k.turned(0, .08, .335, [(0, 0), (.08, 0), (.08, .02), (.022, .035), (.02, .24), (0, .24)], CREAM, seg=20)
+    k.turned(0, .08, .54, [(.2, 0), (.205, .02), (.11, .21), (.1, .22), (0, .22)], '#ffd98a', seg=28, glow=.2)
+    k.ball(0, .08, .785, .032, BERRY)
+    for x, y, t, c in ((-.15, -.17, .35, BERRY), (.17, -.13, -.4, BLUE)):
+        with k.at(x, y, .34, turn=t):
+            k.box(0, 0, 0, .23, .16, .02, c, r=.008)
+            for s in (1, -1):
+                k.box(s * .054, 0, .012, .098, .14, .03, '#fffdf6', r=.012)
+
+
+ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea, chart, reading,
          fb_bug, fb_look, fb_animal, fb_building, fb_speed, fb_account, fb_other)
 
 if __name__ == '__main__':

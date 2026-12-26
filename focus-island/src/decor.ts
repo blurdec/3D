@@ -1,4 +1,5 @@
 /* What someone changed about the island, ready for the scene. Nothing here changes identity unless it really changed. */
+import { TOWN_NAME } from './card';
 import { arranged, festoon, placed, standing, type Placed, type Standing } from './build';
 import { DYES, type Dye, type GoodId } from './goods';
 import { owned } from './purse';
@@ -12,7 +13,7 @@ export interface Decor { items: readonly Item[]; /** The festival that is on. */
 const PARTS = /^(dream:)?(put|move|site|look|buy|crop|bake|got|gift|town):/;
 export function themesOf(all: Things, dream = false): ThemeId[] { const have = owned(all); return (Object.keys(THEMES) as ThemeId[]).filter((t) => t === 'spring' || dream || have.has(`theme_${t}` as GoodId)); }
 export function themeOf(all: Things, dream = false): ThemeId { const t = get(all, `${dream ? 'dream:' : ''}town:theme`); return isTheme(t) && themesOf(all, dream).includes(t) ? t : 'spring'; }
-export const TOWN_NAME = 24;
+export { TOWN_NAME };
 export const townName = (all: Things): string => { const n = get(all, 'town:name'); return typeof n === 'string' ? n.trim().slice(0, TOWN_NAME) : ''; };
 export const rename = (all: Things, name: string, now: number): Things => put(all, 'town:name', name.trim().slice(0, TOWN_NAME) || null, now);
 export const colorOf = (d: Dye): string => DYES[d][1];

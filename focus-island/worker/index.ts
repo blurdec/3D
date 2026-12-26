@@ -1,5 +1,7 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
-import { line, NAME_LONG, readCard, type Shown } from '../src/card';
+import { line, NAME_LONG, readCard, type Shown, TOWN_NAME } from '../src/card';
+import { levelAt } from '../src/island';
+import { nameOfPal, readPals } from '../src/pal';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
 import { GAVE, GIFT } from '../src/friends';
@@ -195,8 +197,17 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
   const shut = (await siteOf(env)).site.off.includes('cards'), u = !shut && /^[A-Za-z0-9]{11}$/.test(end) ? await env.DB.prepare('SELECT * FROM users WHERE slug = ?').bind(end).first<User>() : null;
   let shown: Shown | null = null;
   if (u) {
-    const { results } = await env.DB.prepare('SELECT day, SUM(min) AS min, COUNT(*) AS n FROM rounds WHERE user = ? GROUP BY day').bind(u.id).all<{ day: string; min: number; n: number }>();
-    shown = { name: u.name, card: readCard(JSON.parse(u.card)), created: u.created, rounds: Math.max(u.island_rounds, results.reduce((s, r) => s + r.n, 0)), days: Object.fromEntries(results.map((r) => [r.day, [r.min, r.n] as const])) };
+    // What its owner hides is not sent at all: hiding it on the page only would still give it away.
+    const look = readCard(JSON.parse(u.card)), hidden = new Set(look.hide), [days, things, host] = await env.DB.batch<Record<string, unknown>>([
+      env.DB.prepare('SELECT day, SUM(min) AS min, COUNT(*) AS n FROM rounds WHERE user = ? GROUP BY day').bind(u.id),
+      env.DB.prepare("SELECT (SELECT value FROM things WHERE user = ?1 AND name = 'town:name') AS town, (SELECT COUNT(*) FROM things WHERE user = ?1 AND name >= 'stamp:' AND name < 'stamp:~' AND value <> 'null') AS stamps").bind(u.id),
+      env.DB.prepare('SELECT code FROM hosts WHERE user = ? AND muted = 0').bind(u.id),
+    ]);
+    const list = days!.results as { day: string; min: number; n: number }[], rounds = Math.max(u.island_rounds, list.reduce((s, r) => s + r.n, 0)), { town, stamps } = things!.results[0] as { town: string | null; stamps: number }, code = (host!.results[0] as { code: string } | undefined)?.code;
+    shown = {
+      name: u.name, card: look, created: hidden.has('joined') ? 0 : u.created, town: town ? line(JSON.parse(town), TOWN_NAME) : '', pal: nameOfPal(readPals((JSON.parse(u.prefs) as { pals?: unknown }).pals), look.species), level: levelAt(rounds),
+      ...(!hidden.has('time') && { rounds, days: Object.fromEntries(list.map((r) => [r.day, [r.min, r.n] as const])) }), ...(!hidden.has('stamps') && { stamps }), ...(!hidden.has('code') && code && { code }),
+    };
   }
   const page = await env.ASSETS.fetch(new URL('/card', request.url)), title = shown ? `บัตรชาวเกาะของ ${shown.name}` : shut ? 'บัตรปิดปรับปรุงชั่วคราว' : 'ไม่พบบัตรนี้';
   if (!page.ok) throw new Error(`card page: ${page.status}`);

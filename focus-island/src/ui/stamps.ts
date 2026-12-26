@@ -50,3 +50,5 @@ export function stampSvg(id: StampId, at?: number): string {
   const { page } = stamp$(id), i = STAMP_IDS.indexOf(id) % 6;
   return `<svg class="stamp${at === undefined ? ' blank' : ''}" viewBox="0 0 120 120" aria-hidden="true" style="--ink:${INKED[page]};--lean:${lean(id)}deg"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${FRAMES[i]}<g transform="translate(0 ${(at === undefined ? 5 : -2) + (i === 5 ? 4 : 0)})">${ART[id]}</g>${at === undefined ? '' : `<text x="60" y="${i === 5 ? 93 : 90}" font-size="11.500" text-anchor="middle" stroke="none" fill="currentColor">${DATE.format(at)}</text>`}</g></svg>`;
 }
+/** The same inside another picture, where no stylesheet reaches: its lines only, in a box of 120 × 120. */
+export const stampArt = (id: StampId): string => `<g transform="rotate(${lean(id)} 60 60)" fill="none" stroke="${INKED[stamp$(id).page]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${FRAMES[STAMP_IDS.indexOf(id) % 6]}<g transform="translate(0 ${5 + (STAMP_IDS.indexOf(id) % 6 === 5 ? 4 : 0)})">${ART[id]}</g></g>`;

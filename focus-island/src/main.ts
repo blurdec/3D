@@ -19,7 +19,7 @@ import { bondOf, companion, FOLK, nameOfPal, neighbours, sizeOf, together, WEARS
 import type { Species } from './card';
 import { holdOn, offline } from './offline';
 import { debug, empty, KEY, lately, load, setAside, store, type Save } from './save';
-import { dayKey, daysOf, note } from './stats';
+import { back, dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
 import { bornOf, lines, PURRS, temperOf } from './temper';
 import { capOf, collect, current, decorates, FESTIVALS, greet, greeted, oddsFor, path, type Fest } from './seasons';
@@ -29,7 +29,8 @@ import { find$, findsOf, FLY_IDS, freshFinds, note as noteFinds } from './finds'
 import { setupCollect } from './ui/collect';
 import { slotOf } from './wardrobe';
 import { setupFeast } from './ui/feast';
-import { $ } from './ui/dom';
+import { $, say } from './ui/dom';
+import type { TaleId } from './ui/tales';
 import { adopt, jobOf, doneOn, spentOf, tick as tickOff, keep } from './jobs';
 import { bookOf, workOf } from './books';
 import { wrapIn, write } from './desk';
@@ -61,6 +62,8 @@ import type { ClothId } from './clothes';
 import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
+import chartIcon from './ui/icons/chart.webp';
+import readingIcon from './ui/icons/reading.webp';
 import alarmIcon from './ui/icons/alarm.webp';
 import albumIcon from './ui/icons/album.webp';
 import jarIcon from './ui/icons/jar.webp';
@@ -204,10 +207,24 @@ const signedIn = (): boolean => !!account?.user && account.state !== 'closed';
 const social = befriend(() => save, me, signedIn, () => !!groups.room?.circles.length, () => paintFriends());
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
 function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); }
+/** How friends find this person: the server is the only one who knows. */
+const known = (): { code?: string } => { const code = signedIn() ? social.social?.code : ''; return code ? { code } : {}; };
+/** Making a picture to share. Its parts come when it is first asked for. */
+let studio: Promise<(tale?: TaleId, day?: Date) => void> | undefined;
+function story(tale?: TaleId, day?: Date): void {
+  studio ??= import('./ui/studio').then(async ({ setupStudio }) => {
+    const { cardOf } = await import('./ui/holder');
+    return setupStudio({
+      save: () => save, holder: () => cardOf(save, account?.user, known()), outfit: () => outfit(save, cardOf(save, account?.user, {}).card.species), solid: () => !!world,
+      isle: () => (world && !rooms?.at && !away?.guest && !past.on ? world.portrait(1200, 900) : undefined),
+    });
+  });
+  studio.then((open) => open(tale, day), (e: unknown) => { studio = undefined; console.error(e); toast('เปิดห้องทำ Story ไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+}
 let card: Promise<void> | undefined;
 $('me').addEventListener('beforetoggle', () => {
   // This fails after a new version came out while the page was open: the old file is gone.
-  card ??= import('./ui/me').then(({ setupMe }) => { paintMe = setupMe(() => save, account); }, (e: unknown) => { card = undefined; console.error(e); toast('เปิดบัตรไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+  card ??= import('./ui/me').then(({ setupMe }) => { paintMe = setupMe({ save: () => save, things: (things) => commit({ things }), story: () => story('passport'), known, wears: (who) => (world ? outfit(save, who) : {}) }, account); }, (e: unknown) => { card = undefined; console.error(e); toast('เปิดบัตรไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
 });
 
 function paint(): void {
@@ -324,14 +341,14 @@ function complete(ended: Timer, now: number): void {
   ].filter(Boolean) : [];
   const words = focus ? [late || !stood ? `ครบรอบ${at} ${gift}` : gift, ...got.slice(1), ...(paid > 0 ? [`+${paid} เปลือกหอย`] : [])].join(' · ') : `หมดเวลาพัก${at}`;
   const act = grown.length ? { label: 'ไปเก็บ', run: () => garden!.open() } : full ? { label: 'เสร็จแล้ว', run: () => { const j = jobOf(save.things, job.id); if (j && !doneOn(j, today)) commit({ things: keep(save.things, tickOff(j, today, Date.now()), Date.now()), ...(save.job === j.id && { job: '' }) }); } } : !focus ? undefined : reading ? { label: 'ถึงหน้าไหน', run: () => plan.open('books', reading.id) } : undefined;
-  const write = { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) };
+  const tell = { label: 'แชร์ Story', run: () => story(stamps.length ? 'stamp' : 'today', new Date(ended.endsAt)) }, write = { label: 'จดบันทึก', run: () => diary.open({ day: dayKey(ended.endsAt), round: ended.endsAt }) };
   // A ticket when the island is all there is to see, and a line when something else is open or the next round runs already.
   if (focus && !auto && !document.querySelector(':popover-open:not(#toast)') && !rooms?.at && !document.body.matches('.build, .photo, .bygone, .away, .touring')) {
     const day = daysOf(save.log)[dayKey(ended.endsAt)] ?? { minutes: 0, rounds: 0 }, mark = UNLOCKS.find((u) => u.at === save.rounds);
     hide();
     ticket.show({
       picture: shot(mark ? `mark_${mark.id}` : broughtBy(save, save.rounds - 1)), title: late ? `ครบรอบตอน ${new Date(ended.endsAt).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.` : `โฟกัสครบ ${ended.minutes} นาที##แล้ว`, got, shells: paid,
-      today: [day.minutes, day.rounds], goal: goalOf(save.things, 'day'), acts: [...(act ? [act] : []), write],
+      today: [day.minutes, day.rounds], goal: goalOf(save.things, 'day'), acts: [...(act ? [act] : []), tell, write],
       // Seldom, and only where an answer reaches someone.
       ...(!debug && !shown.site.off.includes('feedback') && save.rounds % 50 === 12 && { ask: (score: number) => tellUs.open('other', '', score) }),
     });
@@ -417,6 +434,7 @@ function playSounds(): void {
 $('sounds').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save, (span, ago) => {
+  if (span === 'day') { story('today', back(Date.now(), ago)); return; }
   import('./ui/recap').then(({ openRecap }) => openRecap(save, span, ago, townName(save.things) || 'Focus Island'), (e: unknown) => { console.error(e); toast('เปิดสรุปไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
 });
 const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Focus Island' }));
@@ -531,12 +549,21 @@ const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { 
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
 const help = setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
+let reading = 0;
+/** On the button for friends: what waits for an answer, or else how many are reading now. */
+function paintTool(): void {
+  const s = social.social, news = s ? s.asks.length + s.notes : 0, red = $('friends-count'), green = $('group-count');
+  red.hidden = !news; say(red, String(news)); green.hidden = !!news || !reading; say(green, String(reading));
+  $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : reading ? `เพื่อน มี ${reading} คนกำลังโฟกัส` : 'เพื่อน';
+}
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
     { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
     { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
     { picture: radioIcon, name: 'เสียง', go: 'sounds' },
+    { picture: chartIcon, name: 'สถิติ', go: 'stats' },
+    { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
   ['เกาะของเรา', [
     { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
@@ -545,7 +572,7 @@ const paintBag = setupBag([
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
     { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
     { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) + (social.social?.mail ?? 0) },
-    { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0) },
+    { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0), told: true },
     { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
   ]],
   ['ความทรงจำ', [
@@ -566,7 +593,7 @@ const paintBag = setupBag([
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ], { picture: bellIcon, ...bell }, kept);
-paintGroup = setupGroup(groups, me, name, toast);
+paintGroup = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } });
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
 const report = setupReport(async (kind, ref, why) => {
@@ -591,7 +618,7 @@ const friends = setupFriends(social, {
   signedIn, alone: debug, species: () => companion(save.pals), login: () => $('me').showPopover(), visit: (to) => { void away!.go(to); }, write: (to) => writing.open(to), book: () => book.open(),
   report: (kind, who) => report(kind, who.id, who.name), tell: toast,
 });
-paintFriends = () => { friends.paint(); post.paint(); writing.paint(); away!.paint(); rooms?.paint(); paintBag(); };
+paintFriends = () => { friends.paint(); post.paint(); writing.paint(); away!.paint(); rooms?.paint(); paintTool(); paintBag(); };
 // Friends and groups are two pages of the same book.
 document.addEventListener('click', (e) => { const to = (e.target as Element).closest<HTMLElement>('[data-swap]')?.dataset.swap; if (!to || $(to).matches(':popover-open')) return; const box = $(to), from = (e.target as Element).closest<HTMLElement>('.sheet')!; box.classList.add('swapped'); from.classList.add('swapped'); from.hidePopover(); box.showPopover(); box.querySelector<HTMLElement>(`[data-swap="${to}"]`)?.focus({ preventScroll: true }); setTimeout(() => { box.classList.remove('swapped'); from.classList.remove('swapped'); }, 60); });
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
