@@ -4,14 +4,13 @@
 
 ## 1. เว็บจริง
 
-**งานรอบนี้ถูก deploy ทับออกจากเว็บแล้ว ต้อง deploy ใหม่** version 35 ขึ้นตอน 07:54 UTC แล้ว branch `claude/optimistic-clarke-2zghu1` ขึ้น version 37 (commit `77d18bf`) ทับตอน 08:04 UTC โดยยังไม่ได้รวมงานนี้ บนเว็บจึงไม่มี Island Radio, `/play`, หน้า SEO, sitemap, ค้นหาเพื่อน และสตอรี่ ฐานข้อมูลไม่กระทบ
+**ทุก branch รวมเข้า `main` แล้ว และเว็บจริงมาจาก `main`** Worker version 38 (`da996eec-967c-4016-a33a-d5d261356451`) ขึ้น 26 ธันวาคม 08:20 UTC จาก commit `82778ec`
 
-branch `claude/lucid-mccarthy-pawhjv` รวมทุก branch ครบแล้ว รวมถึงของสอง branch ที่ deploy ทีหลัง เทสต์และ build ผ่าน พร้อม deploy
-
-- Worker version 35 (`f89386c6-e9e2-4ece-a14c-1d2081e6609a`) ขึ้น 26 ธันวาคม 07:54 UTC จาก commit `9e7b207` รวม `focus/island-radio` แล้ว ถ้าต้องถอยกลับใช้ version 34 (`5aed6b83-9953-4db4-a2ec-70e25c3c9f32`)
+- ก่อน deploy ทุกครั้งให้ดึง `main` ล่าสุดมารวม แล้ว push เข้า `main` ก่อน รอบนี้ version 35 เคยถูก version 37 จาก branch ที่ยังไม่ได้รวมทับไปราว 16 นาที
+- หลัง deploy ไม่ถึงนาทีแรก บางไฟล์อาจตอบ 404 เพราะ Cloudflare สลับเวอร์ชันไม่พร้อมกันทุกเครื่อง ให้รอแล้วตรวจซ้ำ
+- ถ้าต้องถอยกลับ: version 35 (`f89386c6-e9e2-4ece-a14c-1d2081e6609a`) มีฟีเจอร์ครบเหมือนกัน ขาดแค่ข่าวเรื่องข้อกำหนด
 - ฐานข้อมูลจริงใช้ migration ครบทุกไฟล์แล้ว จำนวนแถวเท่าเดิม จุดย้อนกลับก่อนแก้คือ bookmark `00000047-000000e2-0000514d-404f5fa5c92845fe3677d0750df19e03` (Time Travel เก็บไว้ในเวลาจำกัด)
 - สามข้อที่ต้องแก้ก่อนขึ้น (Sitemap ใน robots.txt, header CORP, หน้าเว็บตอบ 429) แก้แล้วใน `9e7b207`
-- **branch อื่นที่จะ deploy ต้องรวม branch นี้ก่อน** ไม่อย่างนั้นของใหม่บนเว็บจะหาย
 - CLI ปิดที่อยู่เดิม `focus-island.blurdec.workers.dev` ตอน deploy รอบนี้ราวครึ่งนาที เปิดกลับแล้ว และใส่ `workersDev: true` ใน `cloudflare.config.ts` แล้ว branch ที่ไม่มีบรรทัดนี้จะปิดมันอีก
 - deploy จากเครื่องของ Claude บนคลาวด์: proxy เขียนทับ Authorization จน CLI ส่งไฟล์เว็บไม่ได้ (401) รอบนี้จึงส่งไฟล์ผ่าน Cloudflare connector แล้วให้ CLI ทำส่วนที่เหลือ deploy จากเครื่องตัวเองด้วย `npm run deploy` ไม่น่าเจอปัญหานี้
 
