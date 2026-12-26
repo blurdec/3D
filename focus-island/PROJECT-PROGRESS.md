@@ -52,3 +52,8 @@ play.html, src/main.ts, src/ui/me.ts, src/ui/still.ts, help/articles.json, i18n/
 
 แก้ 404 ด้วย /study-together ตรวจรหัสแล้วใช้หน้าเชิญเดิม /exam-countdown คำนวณบทต่อวัน /gpa-calculator คำนวณถ่วงหน่วยกิตและปรับสเกลได้ /login และ /class-schedule พาเข้าบัตรและสมุดเดิม รองรับ /en เพิ่ม OG 1200×630 และลิงก์ท้ายเว็บ
 Build ผ่าน 42 tests ผ่าน Chromium ตรวจ GPA 3.50 วันสอบอนาคตและรหัสผิดผ่าน ยังไม่เก็บเกรดรายเทอมหรือปรับสูตรปัดเศษตามสถาบัน
+
+## จุดส่งต่อหลัง Master Prompt
+
+อ่าน FEATURE-AUDIT.md, docs/TEST-REPORT.md และ docs/RELEASE-CHECKLIST.md ก่อนทำต่อ หัวข้อด้านบนเป็นงานย่อย ไม่ได้ปิดทั้งหกเฟส รอบสุดท้ายผ่าน build และ 558/558 tests ใน 44 ไฟล์ D1 local ใช้ migrations 0001–0012 แล้ว ตรวจ Preview ส่วนตัวบนพอร์ต 3000 ไม่มีการ deploy Cloudflare Production
+ลำดับที่ยังค้างคือทดสอบบัญชีและอุปกรณ์จริง ปรับ onboarding และเมนูมือถือ เพิ่มปฏิสัมพันธ์คู่หูเฉพาะจุด แก้ไขและส่งออกคาบเรียน ขยายฟีเจอร์สอบและงาน ตรวจสิทธิ์กับต้นทุนก่อนพัฒนานาฬิการ่วมและภาพหมู่ ดูรายการคงเหลือเดิมใน docs/REMAINING.md ด้วย
