@@ -27,7 +27,7 @@ const robots = (): Plugin => ({
 /** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in is let in, and only on the island's own page. */
 const policy = (): Plugin => ({
   name: 'page-policy', apply: 'build', enforce: 'post',
-  transformIndexHtml: { order: 'post', handler(html, { path }) {
+  transformIndexHtml: { order: 'post', handler(html, { path, bundle }) {
     const island = path === '/play.html', own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
     const rules = {
       'media-src': island ? ["'self'", 'blob:'] : ["'self'"],
@@ -40,7 +40,9 @@ const policy = (): Plugin => ({
     // After the line with the letters used, which has to come early, and before the first script.
     const [charset] = /<meta charset="utf-8">/i.exec(html) ?? []; if (!charset) throw new Error(`${path} does not say its charset`);
     const meta = `${charset}\n<meta http-equiv="Content-Security-Policy" content="${Object.entries(rules).map(([k, v]) => `${k} ${v.join(' ')}`).join('; ')}">`;
-    return html.replace(charset, '').replace(/<head>/i, (head) => `${head}\n${meta}`);
+    // The public pages are words first, so the Thai letters come with the page and the lines do not wrap twice.
+    const early = path === '/shell.html' ? Object.keys(bundle ?? {}).filter((f) => /mitr-thai-(400|500)-normal.*\.woff2$/.test(f)).map((f) => `\n<link rel="preload" href="/${f}" as="font" type="font/woff2" crossorigin>`).join('') : '';
+    return html.replace(charset, '').replace(/<head>/i, (head) => `${head}\n${meta}${early}`);
   } },
 });
 

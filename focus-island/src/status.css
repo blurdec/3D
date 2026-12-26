@@ -20,4 +20,6 @@ h1 { margin: 0; font-size: 26px; text-wrap: balance; } h2 { margin: 0 0 6px; fon
 #when { margin-top: 14px; }
 .happened li { padding: 12px 0; border-bottom: 1.5px dashed #e9e0d6; } .happened li:last-child { border: 0; padding-bottom: 0; } .happened b { font-weight: 500; }
 .go { justify-self: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 26px; display: grid; place-items: center; background: #fffdf6; color: inherit; font: inherit; font-size: 18px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: 0 8px 24px rgb(40 90 140 / .2); transition: transform 140ms cubic-bezier(.23, 1, .32, 1); } .go:active { transform: scale(.97); }
+/* The way home shows once the answer is in, so it does not jump from under a finger. */
+.mood[data-state="wait"] ~ .go { visibility: hidden; }
 :focus-visible { outline: 3px solid #4d8fc4; outline-offset: 2px; }
