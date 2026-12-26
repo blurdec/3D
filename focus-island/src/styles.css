@@ -516,7 +516,7 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
   *, ::before, ::after { transition-duration: 0s !important; }
 }
 @media (max-width: 379px) { .tool { width: 45px; } .tool span { font-size: 11px; } }
-@media (max-width: 349px) { .tool { width: 38px; } .tool span { font-size: 10px; } }
+@media (max-width: 349px) { .tool { width: 38px; } .tool span { font-size: 10px; } html[lang="en"] .tool span { font-size: 9.5px; letter-spacing: -.2px; } }
 
 /* ---- companion: stroking and birthday ---- */
 .love { position: fixed; left: 0; top: 0; width: 20px; height: 18px; pointer-events: none; background: #f58fa8; clip-path: path("M10 18C4 13 0 9.500 0 5.500 0 2.500 2.300 0 5.200 0 7.200 0 9 1 10 2.800 11 1 12.800 0 14.800 0 17.700 0 20 2.500 20 5.500 20 9.500 16 13 10 18Z"); animation: love 1300ms var(--out) forwards; }
@@ -600,7 +600,7 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .signs [aria-pressed="true"] { background: #a97443; color: #fff; }
 .plank { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 0 6px; margin: 0 0 14px; list-style: none; }
 .plank::before { content: ""; position: absolute; inset: 88px -8px auto; height: 13px; border-radius: 4px; background: linear-gradient(#dcae78 0 4px, #c08f58 4px); box-shadow: 0 5px 7px -2px rgb(120 80 40 / .28); }
-.plank button { position: relative; width: 100%; padding: 0 2px; display: grid; justify-items: center; font-size: 14px; line-height: 1.3; }
+.plank button { position: relative; width: 100%; padding: 0 2px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; font-size: 14px; line-height: 1.3; }
 .plank button > .shot { width: 94px; max-width: 100%; transition: transform 160ms var(--out); }
 .plank button:active .shot { transform: scale(.95); }
 .plank .tag { margin-top: -1px; padding: 2px 9px 2px 5px; border-radius: 4px 4px 9px 9px; background: #fffdf6; font-size: 14px; box-shadow: 0 2px 4px rgb(120 80 40 / .22); }
@@ -766,16 +766,19 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 .fitting { display: flex; align-items: center; gap: 8px; min-height: 48px; } .fitting > div { flex: 1; min-width: 0; } .fitting h3 { font-size: 17px; font-weight: 500; line-height: 1.3; } .fitting p { color: var(--soft); font-size: 14px; line-height: 1.35; } .fitting .btn { flex: none; min-height: 46px; padding: 0 16px; border-radius: 23px; } .fitting .btn .shells { color: inherit; }
 #closet-foot .dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; margin: 4px -6px -4px; } #closet-foot .dots button { width: 100%; min-width: 0; }
 .racks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 0 6px; list-style: none; }
-.racks button { width: 100%; height: 100%; padding: 6px 4px 10px; display: grid; justify-items: center; align-content: start; border-radius: 18px; background: #f3f6fa; font-size: 14px; line-height: 1.35; text-align: center; transition: transform 140ms var(--out); }
+.racks button { width: 100%; height: 100%; padding: 6px 4px 10px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; border-radius: 18px; background: #f3f6fa; font-size: 14px; line-height: 1.35; text-align: center; transition: transform 140ms var(--out); }
 .racks button:active:not(:disabled) { transform: scale(.96); }
 .racks .shot { width: 78px; max-width: 100%; } .racks .bare { display: grid; place-items: center; background: none; } .racks .bare svg { width: 30px; height: 30px; color: #9fb0c0; }
-.racks b { font-weight: 500; text-wrap: balance; } .racks small { font-size: 13px; color: var(--soft); display: inline-flex; align-items: center; gap: 3px; } .racks small svg { width: 14px; height: 14px; } .racks .on { color: var(--deep); font-weight: 500; }
+.racks b { font-weight: 500; text-wrap: balance; } .racks small { font-size: 13px; color: var(--soft); } .racks small svg { display: inline; width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; } .racks .on { color: var(--deep); font-weight: 500; }
 .racks [aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2.5px var(--deep) inset; }
 .racks button:disabled { cursor: default; } .racks button:disabled .shot { filter: saturate(.3); opacity: .55; }
 .dressed { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-weight: 400; } .dressed b { font-weight: 500; color: var(--deep); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .racks button:hover:not(:disabled) .shot { transform: translateY(-2px); } .racks .shot { transition: transform 160ms var(--out); } }
-@media (max-height: 620px) { .mirror { height: 34dvh; } #closet-folk button { height: 5.4dvh; } .fitting p { display: none; } .fitting { min-height: 46px; } #closet-foot { padding: 8px 20px 10px; } #closet .signs { padding: 10px 20px 6px; } }
-@media (max-height: 480px) { #closet { flex-direction: row; flex-wrap: wrap; width: min(640px, calc(100vw - 2 * var(--side))); } #closet:not(:popover-open) { display: none; } #closet .bar { width: 100%; } #closet .mirror { width: 42%; height: calc(100% - 58px); } #closet .body { width: 58%; flex: none; height: calc(100% - 58px); padding-bottom: 106px; } #closet-foot { position: absolute; inset: auto 0 0 42%; background: var(--paper); } #closet-folk { grid-template-columns: auto auto; } #closet-folk button { height: 44px; } #closet-folk img { width: 36px; height: 36px; } #closet-mirror { left: 84px; } #closet-purse { inset: 6px 8px auto auto; } }
+/* Six in one column would be too low to tap here, so they stand two by two. */
+@media (max-height: 760px) { #closet-folk { grid-template-columns: auto auto; left: 4px; } #closet-folk button { height: 44px; } #closet-folk img { width: 36px; height: 36px; } #closet-mirror img { margin-left: 72px; } }
+@media (max-width: 359px) { .plank b, .racks b { font-size: 13px; } #closet .signs { gap: 4px; } #closet .signs button { padding: 0 4px; font-size: 14px; } }
+@media (max-height: 620px) { .mirror { height: 34dvh; } .fitting p { display: none; } .fitting { min-height: 46px; } #closet-foot { padding: 8px 20px 10px; } #closet .signs { padding: 10px 20px 6px; } }
+@media (max-height: 480px) { #closet { flex-direction: row; flex-wrap: wrap; width: min(640px, calc(100vw - 2 * var(--side))); } #closet:not(:popover-open) { display: none; } #closet .bar { width: 100%; } #closet .mirror { width: 42%; height: calc(100% - 58px); } #closet .body { width: 58%; flex: none; height: calc(100% - 58px); padding-bottom: 106px; } #closet-foot { position: absolute; inset: auto 0 0 42%; background: var(--paper); } #closet-purse { inset: 6px 8px auto auto; } }
 
 /* ---- inside a building ---- */
 .inside-page { position: fixed; inset: 0; pointer-events: none; }

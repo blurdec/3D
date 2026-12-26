@@ -18,8 +18,8 @@ export interface Mannequin {
 /** Which way it turns, what the camera looks at and from how far. */
 const VIEWS: Readonly<Record<Slot, readonly [turn: number, high: number, far: number]>> = { head: [0.3, 0.76, 3.3], face: [0.12, 0.7, 2.75], neck: [0.18, 0.56, 2.75], body: [0.34, 0.5, 3.3], back: [2.7, 0.52, 3.5] };
 
-/** Room for the row of faces at the left edge. */
-const ASIDE = 40;
+/** Room for the faces at the left edge: one column, or two on a low screen, as #closet-folk in styles.css has them. */
+const low = matchMedia('(max-height: 760px)');
 /** The light behind it, as .mirror in styles.css has it. It is part of the picture: a coat only looks right on a canvas one cannot see through. */
 function backdrop(): THREE.Texture {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, n = (c.width = c.height = 256);
@@ -53,7 +53,7 @@ function build(): (failed: (e: unknown) => void) => Mannequin {
     if (!on) return;
     tick = requestAnimationFrame(draw);
     const dt = Math.min((now - then) / 1000, 0.1), ease = still.matches ? 1 : 1 - Math.exp(-dt * 7); then = now;
-    if (canvas.clientWidth !== W || canvas.clientHeight !== H) { W = canvas.clientWidth; H = canvas.clientHeight; if (W && H) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.setViewOffset(W, H, -ASIDE / 2, 0, W, H); } }
+    if (canvas.clientWidth !== W || canvas.clientHeight !== H) { W = canvas.clientWidth; H = canvas.clientHeight; if (W && H) { renderer.setSize(W, H, false); camera.aspect = W / H; camera.setViewOffset(W, H, low.matches ? -36 : -20, 0, W, H); } }
     if (!W || !H) return;
     turn += ((own ?? to[0]) - turn) * ease; high += (to[1] - high) * ease; far += (to[2] - far) * ease;
     // Tall hats and long ears stay in the picture.
