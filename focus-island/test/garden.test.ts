@@ -50,7 +50,7 @@ describe('planters', () => {
     expect(bedsOf({ things: have('planter', 2), log: [] }).length).toBe(3);
     expect(bedsOf({ things: have('planter', 20), log: [] }).length).toBe(8);
   });
-  const stand = (all: Things, id = fresh(all, '', 'planter'), x = 3): Things => go(all, step(all, [writePut({ id, g: 'planter', x, z: 3, r: 0 }, '')])!, 2);
+  const stand = (all: Things, id = fresh(all, false, 'planter'), x = 3): Things => go(all, step(all, [writePut({ id, g: 'planter', x, z: 3, r: 0 }, false)])!, 2);
   test('go by their number', () => {
     const one = stand({});
     expect(placed(one).map((p) => p.id)).toEqual(['bed1']);
@@ -62,21 +62,21 @@ describe('planters', () => {
   test('one that was put away keeps growing, and comes out first', () => {
     let all = stand(stand(have('planter', 1)), undefined, 6);
     all = sow(all, 2, 'daisy', T);
-    all = go(all, step(all, [writeAway('bed1', ''), writeAway('bed2', '')])!, 3);
+    all = go(all, step(all, [writeAway('bed1', false), writeAway('bed2', false)])!, 3);
     expect(bedsOf({ things: all, log: [round(25)] })[1]).toMatchObject({ out: false, ripe: true });
-    expect(fresh(all, '', 'planter')).toBe('bed2');
-    expect(fresh(have('tub', 1, all), '', 'tub')).not.toMatch(/^bed/);
+    expect(fresh(all, false, 'planter')).toBe('bed2');
+    expect(fresh(have('tub', 1, all), false, 'tub')).not.toMatch(/^bed/);
   });
   test('a saved arrangement brings each back with its number', () => {
     let all = stand(stand(have('planter', 2)), undefined, 6);
-    all = go(all, step(all, [writeAway('bed1', '')])!, 3);
-    const plan = lines(all, '');
+    all = go(all, step(all, [writeAway('bed1', false)])!, 3);
+    const plan = lines(all, false);
     expect(plan).toEqual(['b 2 12 6 0']);
-    const bare = go(all, step(all, [writeAway('bed2', '')])!, 4), again = go(bare, layOut(bare, plan, '')!, 5);
+    const bare = go(all, step(all, [writeAway('bed2', false)])!, 4), again = go(bare, layOut(bare, plan, false)!, 5);
     expect(placed(again)).toEqual(placed(all));
-    const dream = go(all, layOut(all, plan, 'dream:')!, 5);
-    expect(placed(dream, 'dream:').map((p) => [p.g, p.x])).toEqual([['planter', 6]]);
-    const home = go(bare, layOut(bare, lines(dream, 'dream:'), '')!, 6);
+    const dream = go(all, layOut(all, plan, true)!, 5);
+    expect(placed(dream, true).map((p) => [p.g, p.x])).toEqual([['planter', 6]]);
+    const home = go(bare, layOut(bare, lines(dream, true), false)!, 6);
     expect(placed(home).map((p) => p.id)).toEqual(['bed1']);
   });
 });

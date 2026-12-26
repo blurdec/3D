@@ -3,8 +3,7 @@ import { boxOf, roundMeets, type Placed } from '../build';
 import { KINDS, MOST, type Item, type Kind } from '../island';
 import { THEMES, toneOf, type Theme } from '../theme';
 import { Crowd } from './crowd';
-import { HOUSE, MAIN, outsideTown, PATH, seabed } from './here';
-import { CAT, dice, inland, noise, step } from './layout';
+import { CAT, dice, HOUSE, inland, MAIN, noise, outsideTown, PATH, step } from './layout';
 import { phone } from './shared';
 import { toyMaterial, type Shapes } from './toy';
 
@@ -57,7 +56,7 @@ export function buildProps(ground: (x: number, z: number) => number, shapes: Sha
   const busy = (x: number, z: number, r: number): boolean => Math.hypot(x, z) < 0.7 + r || Math.hypot(x - CAT.x, z - CAT.z) < 0.95 + r || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 2.6 + r || PATH.some((a) => Math.hypot(x - a.x, z - a.z) < 0.42 + r) || outsideTown(1, x, z) < 0.3 + r;
   const sow = (kind: (typeof SMALL)[number], count: number, r: number, d0: number, d1: number, size: () => number, tone: (x: number, z: number) => string, ok: (x: number, z: number) => boolean = () => true): void => {
     for (let tries = 0; bits[kind].length < count && tries < count * 12; tries++) {
-      const x = (roll() * 2 - 1) * MAIN.r * 1.1, z = (roll() * 2 - 1) * MAIN.r * 1.1, d = inland(seabed(), x, z);
+      const x = (roll() * 2 - 1) * MAIN.r * 1.1, z = (roll() * 2 - 1) * MAIN.r * 1.1, d = inland(0, x, z);
       if (d > d0 && d < d1 && !busy(x, z, r) && ok(x, z)) bits[kind].push({ x, z, turn: roll() * 6.3, size: size(), tone: tone(x, z), room: r });
     }
   };

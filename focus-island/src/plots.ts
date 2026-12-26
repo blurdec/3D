@@ -2,7 +2,6 @@
 import type { GoodId } from './goods';
 import { owned } from './purse';
 import type { Things } from './things';
-import { dreamy, isleAt, type Where } from './where';
 import { landOf, PLOTS, type Plot } from './world/layout';
 
 export { PLOTS };
@@ -19,5 +18,5 @@ export function plotsIn(all: Things, dream = false): number {
 }
 /** The same land with one more plot, for someone who only tries it. */
 export const withPlot = (land: number, id: PlotId): number => land | landOf(0, 0, bitOf(id));
-/** All the land of an island someone has: what grew with the rounds, and what they bought. Plots are only for sale next to the first one. */
-export const landFor = (rounds: number, all: Things, where: Where = ''): number => (isleAt(where) ? landOf(1, rounds) : landOf(0, rounds, plotsIn(all, dreamy(where))));
+/** All of the first island someone has: what grew with the rounds, and what they bought. */
+export const landFor = (rounds: number, all: Things, dream = false): number => landOf(0, rounds, plotsIn(all, dream));

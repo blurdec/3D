@@ -37,7 +37,7 @@ type Mine = Pick<Save, 'things' | 'log'>;
 /** Every planter someone has, in order. */
 export function bedsOf({ things, log }: Mine, live?: Live, loose = false): Bed[] {
   return Array.from({ length: Math.min(BEDS, owned(things).get('planter') ?? 0) }, (_, i): Bed => {
-    const n = i + 1, id = `bed${n}`, b = (get(things, `bed:${n}`) ?? {}) as { s?: unknown; at?: unknown }, out = !!(get(things, `put:${id}`) ?? get(things, `two:put:${id}`));
+    const n = i + 1, id = `bed${n}`, b = (get(things, `bed:${n}`) ?? {}) as { s?: unknown; at?: unknown }, out = !!get(things, `put:${id}`);
     if (!isPlant(b.s) || typeof b.at !== 'number') return { n, id, out, togo: 0, v: 0, ripe: false };
     const need = minutesOf(b.s), done = since(log, b.at, loose), more = live ? (loose ? live.minutes : Math.min(live.minutes, Math.max(0, live.now - b.at) / 60_000)) : 0, togo = Math.max(0, Math.ceil(need - done - 1e-6));
     return { n, id, out, plant: b.s, togo, v: togo ? Math.min(0.999, (done + more) / need) : 1, ripe: !togo };

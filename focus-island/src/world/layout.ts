@@ -372,8 +372,6 @@ export const OWN: ReadonlyMap<number, Shop | number> = (() => {
   townAt(FULL_TOWN).filter((b) => !LOTS[b.lot]!.nook).forEach(({ lot }, i) => { const what = ORDER[i]; if (what !== undefined) out.set(lot, what); });
   return out;
 })();
-/** Whose lot this is on that island. All of them live on the first one. */
-export const ownerOf = (isle: Isle, lot: number): Shop | number | undefined => (isle ? undefined : OWN.get(lot));
 /** How many homes of neighbours stand. */
 export const settled = (town: readonly Built[]): number => town.filter((b) => typeof OWN.get(b.lot) === 'number').length;
 /** Rounds it takes until neighbour `n` has a home. */

@@ -73,7 +73,7 @@ describe('what stands', () => {
   test('nobody can put more than they have, and the dream island needs nothing', () => {
     const puts = ['a', 'b', 'c'].reduce<Things>((t, id, i) => put(put(t, `put:${id}`, { g: 'tub', x: i, z: 0, r: 0 }, 1), `dream:put:${id}`, { g: 'tub', x: i, z: 0, r: 0 }, 1), have('tub', 2));
     expect(placed(puts).map((p) => p.id)).toEqual(['a', 'b']);
-    expect(placed(puts, 'dream:').length).toBe(3);
+    expect(placed(puts, true).length).toBe(3);
     expect(spare(puts).get('tub')).toBe(0);
     expect(spare(put(puts, 'put:a', null, 2)).get('tub')).toBe(0);
     expect(spare(have('tilestone', 2)).get('tilestone')).toBe(8);
@@ -95,7 +95,7 @@ describe('what stands', () => {
   test('new rewards keep clear of what someone put there', () => {
     const start = grow(3), t = [[4, 6], [5, 6], [6, 5], [-4, 6], [-6, 4]].reduce<Things>((a, [x, z], i) => put(a, `put:${i}`, { g: 'cake', x, z, r: 0 }, 1), have('cake', 5));
     let i = start;
-    while (i.rounds < 40) i = earn(i, settledOn(t, i)).island;
+    while (i.rounds < 40) i = earn(i, settledOn(t, i.items)).island;
     for (const it of i.items.slice(3)) for (const p of placed(t)) expect(Math.hypot(it.x - p.x, it.z - p.z)).toBeGreaterThan(KINDS[it.kind].room + 0.6);
   });
 });

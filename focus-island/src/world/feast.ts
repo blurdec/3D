@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { FESTIVALS, type FestId } from '../seasons';
-import { isle, seabed } from './here';
-import { CAT, dice, height, inland, landOf, OPENS } from './layout';
+import { CAT, dice, height, inland, landOf } from './layout';
 import { phone, shared } from './shared';
 import { airShapes, shapesOf } from './shapes';
 import { toyMaterial } from './toy';
@@ -10,6 +9,7 @@ import { toyMaterial } from './toy';
 export interface Feast { group: THREE.Group; show(id: FestId | undefined): void; move(time: number, dt: number, quiet: boolean, still: boolean): void }
 
 /** With all the land that can be bought, so no boat ends up on it. */
+const EVERY = landOf(0, 0, 7);
 const BATS = 7, LANTERNS = phone ? 12 : 20, BOATS = 9, SHELLS = 3, SPARKS = phone ? 90 : 150;
 export function buildFeast(changed: () => void): Feast {
   const group = new THREE.Group(), roll = dice(1231), o = new THREE.Object3D(), side = new THREE.Object3D(), m = new THREE.Matrix4(), material = toyMaterial(0, false, false);
@@ -21,8 +21,6 @@ export function buildFeast(changed: () => void): Feast {
   const lamps = Array.from({ length: LANTERNS }, (_, i) => ({ x: (roll() - 0.5) * 46, z: i < 5 ? -7 - roll() * 7 : -16 - roll() * 34, a: roll(), v: 0.012 + roll() * 0.008, s: 1.1 + roll() * 0.8 }));
   /** Places on the water in front of the beach. */
   const boats: { x: number; z: number; a: number }[] = [];
-  /** All the land there can be here, so no boat ends up on it. */
-  const EVERY = landOf(isle, OPENS, isle ? 0 : 7);
   for (let tries = 0; boats.length < BOATS && tries < 900; tries++) { const x = (roll() - 0.5) * 34, z = (roll() - 0.5) * 32, d = inland(EVERY, x, z); if (d < -1.6 && d > -6.5 && z > -9 && boats.every((b) => Math.hypot(b.x - x, b.z - z) > 3)) boats.push({ x, z, a: roll() * 6.3 }); }
 
   /* Fireworks: soft dots that open into a ball, hang for a moment and fade. */
@@ -73,7 +71,7 @@ export function buildFeast(changed: () => void): Feast {
         if (night) {
           flock.forEach((b, i) => {
             const t = b.a + time * b.v, flap = Math.sin(time * 11 + b.a * 9) * 0.62;
-            o.position.set(CAT.x + Math.cos(t) * b.r, height(seabed(), CAT.x, CAT.z) + b.h + Math.sin(t * 2.7) * 0.35, CAT.z + b.z + Math.sin(t) * b.r * 0.55);
+            o.position.set(CAT.x + Math.cos(t) * b.r, height(0, CAT.x, CAT.z) + b.h + Math.sin(t * 2.7) * 0.35, CAT.z + b.z + Math.sin(t) * b.r * 0.55);
             o.rotation.set(0.1, Math.atan2(-Math.sin(t) * b.v, Math.cos(t) * 0.55 * b.v), 0, 'YXZ'); o.scale.setScalar(1.55); o.updateMatrix(); bats.setMatrixAt(i, o.matrix);
             for (const g of [1, -1]) { side.position.set(g * 0.05, 0.02, 0); side.rotation.set(0, 0, g * flap); side.scale.set(g, 1, 1); side.updateMatrix(); wings.setMatrixAt(i * 2 + (g > 0 ? 0 : 1), m.multiplyMatrices(o.matrix, side.matrix)); }
           });

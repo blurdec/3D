@@ -6,13 +6,12 @@
  *   move:<n>    the nth thing the island earned, moved or away { x, z, r } or { off: 1 }
  *   site:<lot>  a village building that stands on another lot  <lot>
  *   look:<lot>  its roof, its walls and which way it faces     { c?, w?, r? }
- * The other islands keep the same names after "dream:", "two:" or "two:dream:" (where.ts). No page and no Three.js here.
+ * The dream island keeps the same names after "dream:". No page and no Three.js here.
  */
 import { DYES, good$, GOODS, isGood, stands, type Dye, type GoodId } from './goods';
 import { owned } from './purse';
 import { KINDS, type Item } from './island';
-import { dreamy, isleAt, isleFor, type Where } from './where';
-import { CAT, GUEST, inland, isleOf, plan, type Built, type Isle } from './world/layout';
+import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, offLane, outsideTown, PATH, PIER, PLOTS, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
 import { get, under, type Things } from './things';
 
 /** One step of the grid, and one step of turning. */
@@ -31,13 +30,11 @@ const isDye = (v: unknown): v is Dye => typeof v === 'string' && Object.hasOwn(D
 export const readPut = (id: string, v: unknown): Placed | undefined => { const p = obj(v); return isGood(p.g) && stands(p.g) && num(p.x) && num(p.z) && num(p.r, 7) ? { id, g: p.g, x: p.x, z: p.z, r: Math.abs(Math.round(p.r)) % 8, ...(isDye(p.c) && { c: p.c }) } : undefined; };
 
 /** Everything that was put somewhere. More of one thing than there are of it cannot stand, whatever another device says. */
-export function placed(all: Things, where: Where = ''): Placed[] {
-  const have = dreamy(where) ? undefined : owned(all), used = new Map<GoodId, number>(), beds = new Set<string>();
-  // What stands on the first island cannot stand on the second as well.
-  if (where === 'two:') for (const p of placed(all)) { used.set(p.g, (used.get(p.g) ?? 0) + 1); if (bedOf(p.id)) beds.add(p.id); }
-  return under(all, `${where}put:`).flatMap(([id, v]) => readPut(id, v) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1)).filter((p) => {
-    // On a real island a planter goes by its number, and nothing else may take that name.
-    if (have && (p.g === 'planter' || bedOf(p.id))) return p.g === 'planter' && (bedOf(p.id) ?? Infinity) <= (have.get('planter') ?? 0) && !beds.has(p.id);
+export function placed(all: Things, dream = false): Placed[] {
+  const have = dream ? undefined : owned(all), used = new Map<GoodId, number>();
+  return under(all, dream ? 'dream:put:' : 'put:').flatMap(([id, v]) => readPut(id, v) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1)).filter((p) => {
+    // On the real island a planter goes by its number, and nothing else may take that name.
+    if (have && (p.g === 'planter' || bedOf(p.id))) return p.g === 'planter' && (bedOf(p.id) ?? Infinity) <= (have.get('planter') ?? 0);
     const n = (used.get(p.g) ?? 0) + 1; used.set(p.g, n);
     return !have || n <= (have.get(p.g) ?? 0);
   }).slice(0, MOST_PLACED);
@@ -45,16 +42,15 @@ export function placed(all: Things, where: Where = ''): Placed[] {
 /** How many of each are left in the bag. */
 export function spare(all: Things): Map<GoodId, number> {
   const out = new Map([...owned(all)].filter(([g]) => stands(g)));
-  for (const p of [...placed(all), ...placed(all, 'two:')]) out.set(p.g, out.get(p.g)! - 1);
+  for (const p of placed(all)) out.set(p.g, out.get(p.g)! - 1);
   return out;
 }
 
-/** What this island earned, where someone moved it to. One that was put away, or grows on the other island, has no size. The order never changes. */
-export function arranged(items: readonly Item[], all: Things, where: Where = ''): Item[] {
-  const moves = new Map(under(all, `${where}move:`)), isle = isleAt(where);
-  if (!moves.size && items.every((i) => (i.isle ?? 0) === isle)) return items as Item[];
+/** What the island earned, where someone moved it to. One that was put away has no size. The order never changes. */
+export function arranged(items: readonly Item[], all: Things, dream = false): Item[] {
+  const moves = new Map(under(all, dream ? 'dream:move:' : 'move:'));
+  if (!moves.size) return items as Item[];
   return items.map((it, i) => {
-    if ((it.isle ?? 0) !== isle) return { ...it, size: 0 };
     const m = obj(moves.get(String(i)));
     if (m.off === 1) return { ...it, size: 0 };
     return num(m.x) && num(m.z) && num(m.r, 7) ? { ...it, x: m.x, z: m.z, turn: m.r * TURN } : it;
@@ -62,8 +58,8 @@ export function arranged(items: readonly Item[], all: Things, where: Where = '')
 }
 
 /** Which lot each building of the village stands on. A lot holds one building, so two that want the same are sorted out in the same way everywhere. */
-export function sites(all: Things, where: Where = ''): (lot: number) => number {
-  const { LOTS } = plan(isleAt(where)), want = new Map(under(all, `${where}site:`).flatMap(([k, v]) => { const a = Number(k); return Number.isInteger(a) && LOTS[a] && typeof v === 'number' && LOTS[v] && LOTS[a].nook === LOTS[v].nook && a !== v ? [[a, v] as const] : []; }));
+export function sites(all: Things, dream = false): (lot: number) => number {
+  const want = new Map(under(all, dream ? 'dream:site:' : 'site:').flatMap(([k, v]) => { const a = Number(k); return Number.isInteger(a) && LOTS[a] && typeof v === 'number' && LOTS[v] && LOTS[a].nook === LOTS[v].nook && a !== v ? [[a, v] as const] : []; }));
   if (!want.size) return (lot) => lot;
   const at = new Map<number, number>(), taken = new Set<number>();
   for (const [a, b] of [...want].sort((x, y) => x[0] - y[0])) if (!taken.has(b)) { at.set(a, b); taken.add(b); }
@@ -73,10 +69,10 @@ export function sites(all: Things, where: Where = ''): (lot: number) => number {
   return (lot) => at.get(lot) ?? lot;
 }
 export interface Look { /** Roof. */ c?: Dye; /** Walls. */ w?: Dye; r?: number }
-export const lookOf = (all: Things, lot: number, where: Where = ''): Look => { const l = obj(get(all, `${where}look:${lot}`)); return { ...(isDye(l.c) && { c: l.c }), ...(isDye(l.w) && { w: l.w }), ...(num(l.r, 7) && { r: Math.abs(Math.round(l.r)) % 8 }) }; };
+export const lookOf = (all: Things, lot: number, dream = false): Look => { const l = obj(get(all, `${dream ? 'dream:' : ''}look:${lot}`)); return { ...(isDye(l.c) && { c: l.c }), ...(isDye(l.w) && { w: l.w }), ...(num(l.r, 7) && { r: Math.abs(Math.round(l.r)) % 8 }) }; };
 /** A building as it is shown: its own lot says what it is, `at` says where it stands. */
 export interface Standing extends Built { at: number; look: Look }
-export function standing(town: readonly Built[], all: Things, where: Where = ''): Standing[] { const to = sites(all, where); return town.map((b) => ({ ...b, at: to(b.lot), look: lookOf(all, b.lot, where) })); }
+export function standing(town: readonly Built[], all: Things, dream = false): Standing[] { const to = sites(all, dream); return town.map((b) => ({ ...b, at: to(b.lot), look: lookOf(all, b.lot, dream) })); }
 
 /* ---- room ---- */
 /** A box on the ground, turned. */
@@ -101,35 +97,29 @@ export function roundMeets(b: Box, o: Round): boolean {
 
 /** Why something cannot stand here, in words for whoever is trying. */
 export type No = 'ตรงนี้เป็นทะเล' | 'ตรงนี้มีของอยู่แล้ว' | `ตรงนี้เว้นไว้ให้${string}`;
-interface Fixed { kept: readonly (Round & { for: string })[]; /** The part of the neighbours' walk that is neither a lane nor paved, in small steps. */ trail: readonly (readonly [number, number])[]; large: readonly { u: number; v: number; r: number }[] }
-const fixed: (Fixed | undefined)[] = [];
-/** What always stands on an island, or will. */
-function fixedOn(isle: Isle): Fixed {
-  const { PLOTS, HOUSE, BRIDGE, PIER, ISLET, SPECIAL, TRAIL, GRAND } = plan(isle);
-  return (fixed[isle] ??= {
-    kept: [
-      ...PLOTS.map(({ mark }) => ({ x: mark.x, z: mark.z, r: mark.r, for: mark.name })),
-      { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
-      { ...BRIDGE.from, r: 1.1, for: 'สะพาน' }, { ...BRIDGE.to, r: 1.1, for: 'สะพาน' }, { x: PIER.x, z: PIER.z, r: 1.2, for: 'ท่าเรือ' }, { x: ISLET.x, z: ISLET.z, r: isle ? 2.6 : 1.9, for: isle ? 'บ่อน้ำพุร้อน' : 'ประภาคาร' },
-    ],
-    trail: TRAIL.slice(0, -1).flatMap((a, i) => { const b = TRAIL[i + 1]!, n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as const); }),
-    large: Object.values(SPECIAL).map((s) => ({ ...s, r: s === GRAND && !isle ? 6.3 : s.r })),
-  });
-}
+const KEPT: readonly (Round & { for: string })[] = [
+  ...PLOTS.map(({ mark }) => ({ x: mark.x, z: mark.z, r: mark.r, for: mark.name })),
+  { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
+  { ...BRIDGE.from, r: 1.1, for: 'สะพาน' }, { ...BRIDGE.to, r: 1.1, for: 'สะพาน' }, { x: PIER.x, z: PIER.z, r: 1.2, for: 'ท่าเรือ' }, { x: ISLET.x, z: ISLET.z, r: 1.9, for: 'ประภาคาร' },
+];
+/** The part of the neighbours' walk that is neither a lane nor paved, in small steps. */
+const TRAIL = WALK.flatMap((a, i) => { const b = WALK[i + 1]; if (!b || i < WALK.length - 12 || i > WALK.length - 10) return []; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as const); });
+const LARGE = Object.entries(SPECIAL).map(([k, s]) => ({ ...s, r: k === 'castle' ? 6.3 : s.r }));
 /** The land and what always stands on it. */
 function land(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean, ground: number): No | undefined {
   if (points.some(([x, z]) => inland(ground, x, z) < 0.7)) return 'ตรงนี้เป็นทะเล';
-  const isle = isleOf(ground), { PATH, LOTS, SQUARE, LANTERNS, outsideTown, toTown, fromTown, offLane } = plan(isle), always = fixedOn(isle), kept = always.kept.find(meets);
+  const kept = KEPT.find(meets);
   if (kept) return `ตรงนี้เว้นไว้ให้${kept.for}`;
-  if (PATH.some((p) => meets({ ...p, r: 0.3 })) || always.trail.some(([x, z]) => meets({ x, z, r: 0.25 }))) return 'ตรงนี้เว้นไว้ให้ทางเดิน';
+  if (PATH.some((p) => meets({ ...p, r: 0.3 })) || TRAIL.some(([x, z]) => meets({ x, z, r: 0.25 }))) return 'ตรงนี้เว้นไว้ให้ทางเดิน';
   if (points.some(([x, z]) => outsideTown(3, x, z) < 2)) {
     const near = (u: number, v: number, r: number): boolean => { const [x, z] = points[points.length - 1]!, [a, b] = toTown(x, z); return Math.abs(a - u) < r + 3 && Math.abs(b - v) < r + 3; };
-    const on = (s: { u: number; v: number }, r: number): boolean => { if (!near(s.u, s.v, r)) return false; const [x, z] = fromTown(s.u, s.v); return meets({ x, z, r }); };
+    const on = (s: { u: number; v: number }, r: number): boolean => near(s.u, s.v, r) && meets({ ...at(s.u, s.v), r });
     if (points.some(([x, z]) => offLane(3, ...toTown(x, z)) < 0)) return 'ตรงนี้เว้นไว้ให้ถนน';
-    if (LOTS.some((l) => on(l, l.nook ? 1.1 : 1.45)) || always.large.some((s) => on(s, s.r)) || on(SQUARE, SQUARE.r) || LANTERNS.some((l) => on(l, 0.14))) return 'ตรงนี้เว้นไว้ให้หมู่บ้าน';
+    if (LOTS.some((l) => on(l, l.nook ? 1.1 : 1.45)) || LARGE.some((s) => on(s, s.r)) || on(SQUARE, SQUARE.r) || LANTERNS.some((l) => on(l, 0.14))) return 'ตรงนี้เว้นไว้ให้หมู่บ้าน';
   }
   return undefined;
 }
+const at = (u: number, v: number): { x: number; z: number } => { const [x, z] = fromTown(u, v); return { x, z }; };
 
 /** Everything on the island that something new must keep clear of. */
 export interface Scene { /** `landOf` in world/layout.ts. */ land: number; items: readonly Item[]; placed: readonly Placed[] }
@@ -177,11 +167,8 @@ export function festoon(show: readonly GoodId[], scene: Scene): Placed[] {
   return out;
 }
 
-/** What someone put or moved on the island where the next round goes, as places where nothing new may grow. */
-export function settledOn(all: Things, { items, rounds }: { items: readonly Item[]; rounds: number }): Round[] {
-  const isle = isleFor(rounds), where: Where = isle ? 'two:' : '';
-  return [
-    ...placed(all, where).map((p) => { const [w, d] = GOODS[p.g].size; return { x: p.x, z: p.z, r: Math.hypot(w, d) / 2 * 0.85 }; }),
-    ...arranged(items, all, where).flatMap((it, i) => (it !== items[i] && it.size > 0 ? [{ x: it.x, z: it.z, r: KINDS[it.kind].room }] : [])),
-  ];
-}
+/** What someone put or moved, as places where nothing new may grow. */
+export const settledOn = (all: Things, items: readonly Item[]): Round[] => [
+  ...placed(all).map((p) => { const [w, d] = GOODS[p.g].size; return { x: p.x, z: p.z, r: Math.hypot(w, d) / 2 * 0.85 }; }),
+  ...arranged(items, all).flatMap((it, i) => (it !== items[i] && it.size > 0 ? [{ x: it.x, z: it.z, r: KINDS[it.kind].room }] : [])),
+];

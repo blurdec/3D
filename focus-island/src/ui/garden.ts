@@ -129,7 +129,7 @@ ${b.ripe ? '' : '<p class="soft mid">โตเฉพาะตอนโฟกั�
   /** Put a planter down beside the companion, or as near as there is room. */
   function lay(n: number): boolean {
     const d = h.decor(), scene = { land: d.land, items: d.items, placed: d.placed }, spot = nearest({ x: CAT.x + (n === 2 ? 1.4 : -1.1), z: CAT.z - (n === 2 ? 1.5 : 2), r: 0 }, (p) => !whyNot('planter', p, scene));
-    const s = spot && step(h.save().things, [writePut({ id: `bed${n}`, g: 'planter', ...spot }, d.where)]);
+    const s = spot && step(h.save().things, [writePut({ id: `bed${n}`, g: 'planter', ...spot }, false)]);
     if (!s) { toast('รอบๆ ไม่มีที่ว่างพอ ลองเลือกที่เอง'); return false; }
     write(go(h.save().things, s, Date.now()));
     return true;

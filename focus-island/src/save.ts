@@ -51,7 +51,7 @@ function readItem(v: unknown): Item[] {
   const i = obj(v), ok = [i.x, i.z].every((n) => typeof n === 'number' && Number.isFinite(n));
   if (!ok || typeof i.kind !== 'string' || !Object.hasOwn(KINDS, i.kind)) return [];
   const kind = i.kind as Kind;
-  return [{ kind, x: i.x as number, z: i.z as number, turn: num(i.turn, 0, 7, 0), size: num(i.size, 0.5, 1.5, 1), tone: Math.floor(num(i.tone, 0, KINDS[kind].tones.length - 1, 0)), grown: Math.floor(num(i.grown, 0, 1e4, 0)), ...(i.isle === 1 && { isle: 1 as const }) }];
+  return [{ kind, x: i.x as number, z: i.z as number, turn: num(i.turn, 0, 7, 0), size: num(i.size, 0.5, 1.5, 1), tone: Math.floor(num(i.tone, 0, KINDS[kind].tones.length - 1, 0)), grown: Math.floor(num(i.grown, 0, 1e4, 0)) }];
 }
 function readSound(v: unknown): Sound {
   const s = obj(v), loud = obj(s.loud);
@@ -94,7 +94,7 @@ export function parse(raw: string | null): Save {
   const s = obj(v.settings);
   const subjects = readSubjects(v.subjects);
   const things = readThings(v.things);
-  const items = list(v.items).flatMap(readItem).slice(0, MOST * 2);
+  const items = list(v.items).flatMap(readItem).slice(0, MOST);
   return {
     seed: Math.floor(num(v.seed, 1, 2 ** 31, 1 + Math.random() * 1e9)),
     rounds: Math.floor(num(v.rounds, 0, 1e6, items.length)),

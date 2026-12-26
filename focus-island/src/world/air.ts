@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Air } from '../weather';
-import { seabed } from './here';
 import { CAT, dice, height } from './layout';
 import { phone, shared } from './shared';
 import { airShapes } from './shapes';
@@ -15,7 +14,7 @@ const BOX = 'const vec3 BOX = vec3(12., 8., 12.); vec3 around(vec3 p, vec3 mid) 
 const POLE = { x: CAT.x + 0.1, z: CAT.z - 0.66 };
 
 export function buildAir(ground: (x: number, z: number) => number): Weather {
-  const group = new THREE.Group(), roll = dice(404), RAIN = phone ? 760 : 1500, SNOW = phone ? 620 : 1200, RINGS = phone ? 22 : 40, low = height(seabed(), POLE.x, POLE.z);
+  const group = new THREE.Group(), roll = dice(404), RAIN = phone ? 760 : 1500, SNOW = phone ? 620 : 1200, RINGS = phone ? 22 : 40, low = height(0, POLE.x, POLE.z);
   const seeds = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => roll()), 4);
   const uniforms = { time: shared.time, much: { value: 0 }, wide: { value: 1 }, eye: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, low: shared.low, dry: { value: new THREE.Vector4(POLE.x, low + 1.7, POLE.z, 0) }, dots: { value: 900 } };
   const soft = { transparent: true, depthWrite: false, fog: false, toneMapped: false } as const;

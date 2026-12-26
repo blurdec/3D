@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { lightAt, lightFrom } from '../daylight';
-import { seabed } from './here';
 import { CAT, height } from './layout';
 import type { Ocean } from './ocean';
 import { phone, shared } from './shared';
@@ -27,7 +26,7 @@ export function buildLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
 
   /** The lantern on the rug. At night it is what lights the companion's face. */
   const lantern = new THREE.PointLight('#ffbe78', 0, 9, 1.5);
-  lantern.position.set(CAT.x + 0.62, height(seabed(), CAT.x, CAT.z) + 1.05, CAT.z + 1.25); scene.add(lantern);
+  lantern.position.set(CAT.x + 0.62, height(0, CAT.x, CAT.z) + 1.05, CAT.z + 1.25); scene.add(lantern);
 
   let points: readonly THREE.Vector3[] = [], baked = -9, bakedOver = 0, bakedSnow = 0;
   const grey = new THREE.Color();
