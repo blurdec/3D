@@ -13,6 +13,8 @@ export default defineConfig({
     triggers: [triggers.scheduled({ schedule: '* * * * *' })],
     // The old address, focus-island.blurdec.workers.dev, stays open and sends people here (src/move.ts).
     domains: ['island.blurdec.homes'],
+    workersDev: true,
+    previewUrls: false,
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ id: 'fad09877-ce8b-46ff-97a2-4faf7f980d64', name: 'focus-island' }),
