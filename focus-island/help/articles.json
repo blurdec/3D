@@ -1,0 +1,495 @@
+[
+ {
+  "id": "first-round",
+  "topic": "start",
+  "th": {
+   "title": "เริ่มรอบแรกยังไง",
+   "body": "1. พิมพ์หรือเลือกงานที่จะทำ ข้ามไปก่อนก็ได้\n2. กด “เริ่มโฟกัส” แล้วทำงานไปจนครบเวลา\n3. ครบรอบแล้วเกาะจะได้ของใหม่ 1 ชิ้น จากนั้นกด “เริ่มพัก”\n\nครบ 4 รอบจะได้พักยาวหนึ่งครั้ง แล้วเริ่มนับใหม่"
+  },
+  "en": {
+   "title": "How do I start my first round?",
+   "body": "1. Pick or type what you will work on. You can also skip this.\n2. Press “Start focus” and work until the time is up.\n3. The island gets one new thing. Then press “Start break”.\n\nAfter 4 rounds you get one long break, and the count starts again."
+  },
+  "go": "tour",
+  "also": "วิธีใช้ เริ่มต้น มือใหม่ how to begin pomodoro",
+  "often": true
+ },
+ {
+  "id": "no-account",
+  "topic": "start",
+  "th": {
+   "title": "ไม่ล็อกอินใช้ได้ไหม",
+   "body": "ใช้ได้เกือบทุกอย่าง ทั้งจับเวลา เกาะ ร้านค้า สวน และสถิติ ข้อมูลจะเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้\n\nต้องล็อกอินเมื่ออยากทำสิ่งเหล่านี้\n- เปิดเกาะเดิมในเครื่องอื่น\n- เพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ด\n- แชร์บัตรด้วยลิงก์"
+  },
+  "en": {
+   "title": "Can I use it without an account?",
+   "body": "Yes, nearly all of it: the timer, the island, the shop, the garden and your statistics. Everything is kept in this browser, on this device.\n\nYou need to sign in to\n- open the same island on another device\n- add friends, visit islands and send postcards\n- share your card with a link"
+  },
+  "go": "me",
+  "also": "สมัคร บัญชี ฟรี login sign in guest",
+  "often": true
+ },
+ {
+  "id": "language",
+  "topic": "start",
+  "th": {
+   "title": "เปลี่ยนภาษาได้ที่ไหน",
+   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนลงไปที่ “ภาษา” เลือกไทยหรือ English ได้เลย หน้าเว็บจะโหลดใหม่หนึ่งครั้ง รอบที่จับเวลาอยู่ไม่หาย"
+  },
+  "en": {
+   "title": "Where do I change the language?",
+   "body": "Open the bag → Settings and scroll down to “Language”. The page loads once more. A round that is running goes on."
+  },
+  "go": "prefs",
+  "also": "ภาษาอังกฤษ english thai ไทย"
+ },
+ {
+  "id": "ideas",
+  "topic": "start",
+  "th": {
+   "title": "อยากให้เกาะมีอะไรเพิ่ม บอกที่ไหน",
+   "body": "กระเป๋า → กระดานไอเดีย อ่านได้ทุกคน ส่วนการปักไอเดีย กดหัวใจ และคุยใต้ไอเดียต้องล็อกอินก่อน\n\n- กดหัวใจให้เรื่องที่อยากได้เหมือนกัน เรื่องที่คนอยากได้มากอยู่บนสุด\n- เปิด “บอกฉันเมื่อเรื่องนี้ขยับ” แล้วจะรู้เมื่อเรากำลังทำหรือทำเสร็จ\n- หน้า “แผนของเรา” บอกว่ากำลังทำอะไรอยู่\n\nทุกคนอ่านกระดานได้ เรื่องส่วนตัวหรือปัญหาการใช้งาน ส่งที่กระเป๋า → ส่งความเห็น"
+  },
+  "en": {
+   "title": "Where can I ask for something new?",
+   "body": "Open the bag → Idea board. Anyone can read it. To pin up an idea, give a heart or comment, sign in first.\n\n- Give a heart to what you want too. The ideas most people want are at the top.\n- Turn on “Tell me when this moves” to hear when we start on it and when it is done.\n- “Our plan” shows what we are working on.\n\nEveryone can read the board. For something private, or a problem, use the bag → Feedback."
+  },
+  "go": "board",
+  "also": "เสนอ ขอเพิ่ม ฟีเจอร์ โหวต แผน request feature vote roadmap"
+ },
+ {
+  "id": "bell",
+  "topic": "start",
+  "th": {
+   "title": "ตัวเลขสีแดงที่กระเป๋าคืออะไร",
+   "body": "จำนวนเรื่องใหม่ที่ยังไม่ได้เปิดดู เปิดกระเป๋าแล้วแตะ “กล่องแจ้งเตือน” ด้านบนสุด จะเห็นทุกเรื่องรวมกัน\n\n- กด “อ่านทั้งหมดแล้ว” เพื่อล้างทีเดียว\n- กด “เลือกเรื่องที่อยากรู้” ด้านล่าง เพื่อปิดเรื่องที่ไม่สนใจ\n\nกล่องนี้ไม่เด้งขึ้นมาระหว่างโฟกัส"
+  },
+  "en": {
+   "title": "What is the red number on my bag?",
+   "body": "It counts new things you have not opened yet. Open your bag and tap “Notifications” at the top to see them all in one place.\n\n- “Mark all as read” clears them at once.\n- “Choose what you hear about” at the bottom turns off what you don't need.\n\nNothing in it pops up while you focus."
+  },
+  "go": "bell",
+  "also": "แจ้งเตือน ใหม่ จุดแดง notification badge"
+ },
+ {
+  "id": "change-times",
+  "topic": "timer",
+  "th": {
+   "title": "เปลี่ยนเวลาโฟกัสและพัก",
+   "body": "แตะที่ตัวเลขเวลา หรือเปิดกระเป๋า → ตั้งเวลา แล้วปรับเวลาโฟกัส พักสั้น และพักยาว\n\nรอบที่กำลังเดินอยู่ใช้เวลาเดิมจนจบ เวลาใหม่เริ่มใช้ในรอบถัดไป"
+  },
+  "en": {
+   "title": "Changing how long you focus and rest",
+   "body": "Tap the numbers of the clock, or open the bag → Timer. There you can set the focus time, the short break and the long break.\n\nA round that is already running keeps its time. The new one counts from the next round."
+  },
+  "go": "times",
+  "also": "นาที 25 50 ปรับเวลา ตั้งเวลา minutes length"
+ },
+ {
+  "id": "ways",
+  "topic": "timer",
+  "th": {
+   "title": "จับเวลาได้กี่แบบ",
+   "body": "- โพโมโดโร: โฟกัสสลับกับพัก ครบ 4 รอบได้พักยาว\n- นับถอยหลัง: หนึ่งรอบแล้วจบ ไม่มีพักต่อท้าย\n- นับขึ้น: เริ่มจากศูนย์ แล้วกดจบเองเมื่อทำเสร็จ ตั้งแต่ 5 นาทีขึ้นไปได้ของ 1 ชิ้น นานสุด 3 ชั่วโมง\n\nเลือกแบบได้ในหน้าตั้งเวลา"
+  },
+  "en": {
+   "title": "Which ways of timing are there?",
+   "body": "- Pomodoro: focus and breaks in turn, with a long break after 4 rounds\n- Countdown: one round, with no break after it\n- Stopwatch: starts at zero, and you end it when you are done. From 5 minutes on it brings one thing. The longest is 3 hours.\n\nYou choose in the timer window."
+  },
+  "go": "times",
+  "also": "นับขึ้น นับถอยหลัง stopwatch countdown จับเวลา"
+ },
+ {
+  "id": "refresh",
+  "topic": "timer",
+  "th": {
+   "title": "ปิดแท็บหรือรีเฟรช เวลาหายไหม",
+   "body": "ไม่หาย เว็บจำเวลาที่รอบจะจบไว้ จึงตรงเสมอแม้สลับแท็บ ปิดจอ หรือรีเฟรช\n\nถ้ารอบจบไปตอนปิดหน้าอยู่ พอเปิดกลับมาจะนับให้และได้ของตามปกติ แค่ไม่มีเสียงเตือนย้อนหลัง"
+  },
+  "en": {
+   "title": "Does closing the tab or refreshing stop the timer?",
+   "body": "No. The site remembers the moment the round ends, so it stays exact when you switch tabs, turn off the screen or refresh.\n\nA round that ended while the page was closed is counted when you come back, and the island gets its thing. Only the chime is not played afterwards."
+  },
+  "also": "รีเฟรช ปิดเว็บ สลับแอป เวลาไม่ตรง close background",
+  "often": true
+ },
+ {
+  "id": "cancel",
+  "topic": "timer",
+  "th": {
+   "title": "ยกเลิกรอบแล้วเสียอะไรไหม",
+   "body": "รอบที่ยกเลิกจะไม่ได้ของ แต่ของเดิมบนเกาะอยู่ครบ\n\nถ้ากดพลาด แตะ “ทำต่อ” ในข้อความที่เด้งขึ้นมาภายใน 7 วินาที รอบจะเดินต่อจากเดิม"
+  },
+  "en": {
+   "title": "What do I lose when I cancel a round?",
+   "body": "The round you cancel brings nothing. What is on the island stays.\n\nIf it was a slip, tap “Keep going” in the message within 7 seconds and the round goes on as before."
+  },
+  "also": "เลิก หยุด stop undo"
+ },
+ {
+  "id": "chime",
+  "topic": "timer",
+  "th": {
+   "title": "ไม่มีเสียงหรือไม่มีแจ้งเตือน",
+   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า → ตั้งค่า ถ้าอยากให้บอกตอนปิดหน้านี้ไปแล้วด้วย เปิด “บอกแม้ปิดหน้านี้ไปแล้ว”"
+  },
+  "en": {
+   "title": "There is no sound, or no notification",
+   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag → Settings. To be told after you close the page too, turn on “Tell me after I close this page”."
+  },
+  "go": "sounds",
+  "also": "เงียบ เพลง ปิดเสียง mute music alarm",
+  "often": true
+ },
+ {
+  "id": "closed",
+  "topic": "timer",
+  "th": {
+   "title": "ให้บอกตอนครบเวลา แม้ปิดหน้านี้ไปแล้ว",
+   "body": "1. เปิดกระเป๋า → ตั้งค่า\n2. เปิด “บอกแม้ปิดหน้านี้ไปแล้ว” แล้วกดอนุญาตเมื่อเบราว์เซอร์ถาม\n\nบน iPhone ต้องเพิ่มเว็บไว้ที่หน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้นถึงจะเห็นสวิตช์\n\nเว็บจำแค่เวลาจบรอบกับที่อยู่ส่งของเบราว์เซอร์ ไม่รู้ว่าคุณทำงานอะไร และลบทันทีเมื่อครบรอบ แจ้งเตือนอาจช้าได้ถ้าโทรศัพท์ประหยัดแบตอยู่หรือไม่มีเน็ต"
+  },
+  "en": {
+   "title": "Being told when time is up after you close the page",
+   "body": "1. Open the bag → Settings.\n2. Turn on “Tell me after I close this page” and allow it when the browser asks.\n\nOn an iPhone, add the site to your home screen first. The switch appears when you open the site from that icon.\n\nThe site only remembers when the round ends and your browser’s address for alerts. It never learns what you were working on, and deletes both when the round is over. An alert can be late if the phone is saving battery or is offline."
+  },
+  "go": "prefs",
+  "also": "แจ้งเตือน ปิดจอ ล็อกจอ push notification background closed"
+ },
+ {
+  "id": "choose-pal",
+  "topic": "pal",
+  "th": {
+   "title": "เปลี่ยนสัตว์คู่หู",
+   "body": "แตะรูปสัตว์ที่มุมซ้ายบน แล้วเลือกตัวที่ชอบ มีแมว สุนัข กระต่าย หมี จิ้งจอก และแพนด้า\n\nเปลี่ยนกลับไปมาได้ ตัวเดิมยังจำชื่อ ชุด และความสนิทไว้ครบ"
+  },
+  "en": {
+   "title": "Choosing another companion",
+   "body": "Tap the animal at the top left and pick the one you like: cat, dog, rabbit, bear, fox or panda.\n\nYou can change back and forth. Each one keeps its name, its clothes and your friendship."
+  },
+  "go": "pal",
+  "also": "แมว หมา กระต่าย หมี จิ้งจอก แพนด้า animal pet"
+ },
+ {
+  "id": "bond",
+  "topic": "pal",
+  "th": {
+   "title": "ความสนิทเพิ่มยังไง",
+   "body": "นับจากนาทีที่โฟกัสด้วยกัน ยิ่งนานยิ่งสนิท ครบ 1 ชั่วโมงได้ผ้าพันคอ 4 ชั่วโมงได้กระเป๋า 10 ชั่วโมงได้หมวก และ 25 ชั่วโมงได้แว่น\n\nหายไปหลายวันก็ไม่ลด น้องไม่ป่วยและไม่โกรธ"
+  },
+  "en": {
+   "title": "How do we become closer friends?",
+   "body": "It grows with the minutes you focus together. One hour brings a scarf, 4 hours a bag, 10 hours a hat, and 25 hours a pair of glasses.\n\nIt never goes down when you are away. Your companion does not get ill or angry."
+  },
+  "go": "pal",
+  "also": "ความผูกพัน มิตรภาพ level friendship"
+ },
+ {
+  "id": "dress",
+  "topic": "pal",
+  "th": {
+   "title": "แต่งตัวให้น้อง",
+   "body": "เปิดกระเป๋า → ตู้เสื้อผ้า ลองได้ก่อนซื้อ ซื้อหนึ่งครั้งใส่ได้ทุกตัว และเปลี่ยนสีได้"
+  },
+  "en": {
+   "title": "Dressing up your companion",
+   "body": "Open the bag → Wardrobe. You can try things on before you buy. What you buy once fits every animal, and you can change its colour."
+  },
+  "go": "closet",
+  "also": "เสื้อผ้า หมวก ชุด clothes outfit"
+ },
+ {
+  "id": "rewards",
+  "topic": "isle",
+  "th": {
+   "title": "แต่ละรอบได้อะไรบ้าง",
+   "body": "- ต้นไม้ ดอกไม้ หรือหิน 1 ชิ้น สุ่มให้ทุกรอบ\n- เปลือกหอยนาทีละ 1 อัน และมีเพิ่มเมื่อครบเป้าหมาย\n- ของชิ้นใหญ่เมื่อสะสมรอบครบ: 5 รอบได้บ้าน 10 รอบได้สะพานไม้ 20 รอบได้ประภาคาร 40 รอบเกาะขยาย แล้วค่อยๆ เป็นหมู่บ้านจนถึงปราสาท\n\nถ้าพื้นที่เต็ม ของเดิมจะโตขึ้นแทน"
+  },
+  "en": {
+   "title": "What does each round bring?",
+   "body": "- One tree, flower or rock, picked by chance\n- One shell for each minute, and more when you reach a goal\n- Something large at set numbers of rounds: a house at 5, a wooden bridge at 10, a lighthouse at 20 and more land at 40. Then a village grows, up to a castle.\n\nWhen there is no room left, what is there grows taller instead."
+  },
+  "go": "stats",
+  "also": "ของรางวัล ปลดล็อก สะสม unlock reward house castle",
+  "often": true
+ },
+ {
+  "id": "shells",
+  "topic": "isle",
+  "th": {
+   "title": "เปลือกหอยใช้ทำอะไร",
+   "body": "ใช้ซื้อของแต่งเกาะ อาคาร เฟอร์นิเจอร์ เมล็ดพันธุ์ และเสื้อผ้าในร้านค้า\n\nได้จากการโฟกัสเท่านั้น ไม่มีขายด้วยเงินจริง และไม่มีวันหมดอายุ"
+  },
+  "en": {
+   "title": "What are shells for?",
+   "body": "You spend them in the shop on decorations, buildings, furniture, seeds and clothes.\n\nThey come only from focusing. They are not sold for real money, and they never expire."
+  },
+  "go": "shop",
+  "also": "เงิน เหรียญ ซื้อ ร้านค้า coins money price"
+ },
+ {
+  "id": "build",
+  "topic": "isle",
+  "th": {
+   "title": "จัดเกาะ ย้ายและหมุนของ",
+   "body": "1. เปิดกระเป๋า → แต่งเกาะ\n2. เลือกของแล้วลากไปวาง ถ้าวางตรงนั้นไม่ได้จะมีข้อความบอก\n3. ใช้ปุ่มหมุน เปลี่ยนสี หรือเก็บเข้ากระเป๋า กดย้อนกลับได้\n\nอยากลองก่อน ให้เปิด “เกาะฝัน” ที่มีของให้ครบทุกชิ้น และไม่กระทบเกาะจริง"
+  },
+  "en": {
+   "title": "Arranging, moving and turning things",
+   "body": "1. Open the bag → Decorate.\n2. Pick something and drag it to its place. A note tells you when it does not fit there.\n3. Turn it, change its colour or put it away with the buttons. You can undo each step.\n\nTo try things first, open the “Dream island”. It has every piece, and your real island stays as it is."
+  },
+  "go": "build",
+  "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
+ },
+ {
+  "id": "garden",
+  "topic": "isle",
+  "th": {
+   "title": "ปลูกดอกไม้ในสวน",
+   "body": "เลือกเมล็ดก่อนเริ่มรอบ แล้วต้นไม้จะโตตามนาทีที่โฟกัส โตเต็มที่แล้วกดเก็บได้กระถางไปวางบนเกาะ\n\nต้นไม้ไม่เหี่ยวแม้หยุดไปหลายวัน"
+  },
+  "en": {
+   "title": "Growing flowers in the garden",
+   "body": "Plant a seed before a round, and it grows with the minutes you focus. When it is grown, pick it and put the pot on your island.\n\nNothing wilts, however long you are away."
+  },
+  "go": "garden",
+  "also": "เมล็ด ต้นไม้ สวน plant seed flower"
+ },
+ {
+  "id": "inside",
+  "topic": "isle",
+  "th": {
+   "title": "เข้าไปในบ้านและอาคาร",
+   "body": "แตะอาคารบนเกาะ หรือเปิดแผนที่แล้วเลือก “เข้าไปข้างใน” บางหลังเปิดเมื่อสะสมรอบครบ บางหลังซื้อได้ที่ร้านค้า\n\nในบ้านกับคาเฟ่มีปุ่ม “โฟกัสที่นี่” ให้จับเวลาในห้องนั้นได้"
+  },
+  "en": {
+   "title": "Going inside houses and shops",
+   "body": "Tap a building on the island, or open the map and choose “Go inside”. Some open at a number of rounds, others are sold in the shop.\n\nIn your house or the café you can press “Focus here” to run the timer in that room."
+  },
+  "go": "places",
+  "also": "ห้อง บ้าน คาเฟ่ หอสมุด room cafe library"
+ },
+ {
+  "id": "home-screen",
+  "topic": "phone",
+  "th": {
+   "title": "ติดตั้งบนหน้าจอโฮม",
+   "body": "iPhone และ iPad\n1. เปิดเว็บนี้ใน Safari\n2. กดปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”\n\nAndroid\n1. เปิดเว็บนี้ใน Chrome\n2. กดเมนูสามจุด แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”\n\nบน iPhone เกาะในไอคอนหน้าจอโฮมแยกจากเกาะใน Safari ถ้ามีเกาะอยู่แล้ว ให้ล็อกอินทั้งสองที่ หรือย้ายด้วยไฟล์สำรอง"
+  },
+  "en": {
+   "title": "Putting it on your home screen",
+   "body": "iPhone and iPad\n1. Open this site in Safari.\n2. Tap Share, then “Add to Home Screen”.\n\nAndroid\n1. Open this site in Chrome.\n2. Tap the three dots, then “Install app” or “Add to Home screen”.\n\nOn an iPhone, the island behind the home screen icon is kept apart from the one in Safari. If you have an island already, sign in on both, or move it with a backup file."
+  },
+  "go": "prefs",
+  "also": "ติดตั้ง แอป ดาวน์โหลด pwa install app store ios android",
+  "often": true
+ },
+ {
+  "id": "store",
+  "topic": "phone",
+  "th": {
+   "title": "มีแอปใน App Store หรือ Play Store ไหม",
+   "body": "ยังไม่มี ตอนนี้ใช้ผ่านเบราว์เซอร์ หรือเพิ่มไว้ที่หน้าจอโฮมแล้วเปิดแบบเต็มจอได้\n\nถ้าอยากรู้เมื่อมีแอป เปิดกระเป๋า → ลงชื่อรอแอป\n\nถ้าเจอแอปชื่อเดียวกันในสโตร์ แอปนั้นไม่ใช่ของเรา"
+  },
+  "en": {
+   "title": "Is there an app in the App Store or on Google Play?",
+   "body": "Not yet. Use it in your browser, or add it to your home screen to open it full screen.\n\nTo hear from us when there is one, open the bag → App waitlist.\n\nIf you find an app with this name in a store, it is not ours."
+  },
+  "go": "wait",
+  "also": "โหลด ดาวน์โหลด download"
+ },
+ {
+  "id": "trials",
+  "topic": "start",
+  "th": {
+   "title": "ของทดลองคืออะไร",
+   "body": "ของที่ทำใช้ได้แล้วแต่ยังไม่เสร็จดี เปิดกระเป๋า → ของทดลอง แล้วกด “ขอลองด้วย” จากนั้นเลือกเปิดทีละอย่าง\n\n- ของทดลองไม่แก้เกาะ รอบโฟกัส หรือเปลือกหอย\n- แต่ละเครื่องเปิดแยกกัน\n- เลิกได้ทุกเมื่อ แล้วทุกอย่างจะปิดให้เอง"
+  },
+  "en": {
+   "title": "What are experiments?",
+   "body": "Things that work but are not finished yet. Open the bag → Experiments, press “Let me try”, and turn on the ones you like.\n\n- They never change your island, your focus rounds or your shells.\n- You turn them on separately on each device.\n- Stop whenever you like, and they all turn off."
+  },
+  "go": "trials",
+  "also": "เบต้า ทดสอบ นักทดลอง beta test early"
+ },
+ {
+  "id": "offline",
+  "topic": "phone",
+  "th": {
+   "title": "ใช้ตอนไม่มีเน็ตได้ไหม",
+   "body": "ได้ ถ้าเคยเปิดเว็บนี้ในเครื่องแล้ว จับเวลาและรับของได้ตามปกติ ถ้าล็อกอินไว้ ข้อมูลจะส่งขึ้นบัญชีเองเมื่อต่อเน็ต\n\nกลุ่ม เพื่อน และโปสการ์ดต้องใช้เน็ต"
+  },
+  "en": {
+   "title": "Does it work without internet?",
+   "body": "Yes, once you have opened the site on that device. The timer and the rewards work as usual. If you are signed in, everything is sent to your account when you are online again.\n\nGroups, friends and postcards need a connection."
+  },
+  "also": "ออฟไลน์ เน็ตหลุด offline"
+ },
+ {
+  "id": "slow",
+  "topic": "phone",
+  "th": {
+   "title": "เครื่องร้อนหรือภาพกระตุก",
+   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนไปที่ “ภาพบนเกาะ”\n- เลือก “เบา” ถ้าภาพกระตุก\n- เลือก “ประหยัดแบต” ถ้าเครื่องร้อนหรือแบตหมดเร็ว\n- เลือก “ปิด 3D” ถ้ายังช้าอยู่ จะเหลือตัวจับเวลากับคู่หู รอบและของรางวัลนับตามปกติ\n\nปิดแท็บอื่นที่เปิดค้างไว้ก็ช่วยได้ ฉากบนเกาะหยุดวาดเองเมื่อสลับไปแท็บอื่น"
+  },
+  "en": {
+   "title": "My device gets warm, or the picture is not smooth",
+   "body": "Open the bag → Settings and scroll to “How the island looks”.\n- Choose “Light” if the picture is not smooth.\n- Choose “Battery saver” if the device gets warm or the battery drains fast.\n- Choose “No 3D” if it is still slow. The timer and your companion stay, and rounds and rewards count as usual.\n\nClosing other tabs helps too. The island is not drawn while you are in another tab."
+  },
+  "go": "prefs",
+  "also": "ช้า แลค กระตุก แบต ร้อน lag battery slow"
+ },
+ {
+  "id": "sign-in",
+  "topic": "safe",
+  "th": {
+   "title": "ล็อกอินแล้วเกาะเดิมไปไหน",
+   "body": "ล็อกอินครั้งแรก เกาะในเครื่องนี้จะย้ายเข้าบัญชีให้เอง\n\nถ้าบัญชีมีเกาะอยู่แล้ว รอบโฟกัสของทั้งสองเกาะจะรวมกัน และใช้หน้าตาของเกาะที่มีรอบมากกว่า"
+  },
+  "en": {
+   "title": "What happens to my island when I sign in?",
+   "body": "The first time, the island on this device moves into your account.\n\nIf the account has an island already, the rounds of both are added up, and you keep the look of the one with more rounds."
+  },
+  "go": "me",
+  "also": "ย้าย รวม บัญชี google account merge"
+ },
+ {
+  "id": "sign-in-fails",
+  "topic": "safe",
+  "th": {
+   "title": "ล็อกอินไม่ได้",
+   "body": "- ถ้าเปิดลิงก์จาก LINE, Facebook หรือ Instagram ให้เปิดใน Safari หรือ Chrome แทน เพราะ Google ไม่ให้ล็อกอินในแอปเหล่านั้น\n- อนุญาตหน้าต่างป๊อปอัปของเว็บนี้\n- ปิดส่วนเสริมบล็อกโฆษณาชั่วคราว แล้วรีเฟรช"
+  },
+  "en": {
+   "title": "I cannot sign in",
+   "body": "- If you opened the link in LINE, Facebook or Instagram, open it in Safari or Chrome instead. Google does not allow signing in inside those apps.\n- Allow pop-ups for this site.\n- Turn off your ad blocker for a moment and refresh."
+  },
+  "go": "me",
+  "also": "เข้าสู่ระบบ google line facebook popup login",
+  "often": true
+ },
+ {
+  "id": "backup",
+  "topic": "safe",
+  "th": {
+   "title": "สำรองและกู้คืนข้อมูล",
+   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนไปที่ “ข้อมูลของคุณ”\n- สำรองลงไฟล์: เก็บไฟล์นี้ไว้ในที่ปลอดภัย\n- กู้คืนจากไฟล์: รอบในไฟล์จะรวมกับที่มีอยู่ ไม่มีอะไรหาย\n\nรูปในอัลบั้มอยู่ในเครื่องนี้เท่านั้น ไม่รวมในไฟล์สำรอง ให้บันทึกรูปที่ชอบแยกไว้"
+  },
+  "en": {
+   "title": "Backing up and restoring",
+   "body": "Open the bag → Settings and scroll to “Your data”.\n- Back up to a file: keep the file somewhere safe.\n- Restore from a file: its rounds are added to what you have. Nothing is lost.\n\nPictures in the album stay on this device and are not in the file. Save the ones you like separately."
+  },
+  "go": "prefs",
+  "also": "แบ็กอัป ไฟล์ ย้ายเครื่อง export import restore"
+ },
+ {
+  "id": "privacy",
+  "topic": "safe",
+  "th": {
+   "title": "ใครเห็นข้อมูลของฉันบ้าง",
+   "body": "เริ่มต้นไม่มีใครเห็น คุณเลือกเปิดเองได้ว่าจะให้เพื่อนเยี่ยมเกาะ เห็นเวลาโฟกัส หรือดูบัตรผ่านลิงก์\n\nถ้าเข้ากลุ่มอ่านด้วยกัน คนในกลุ่มจะเห็นชื่อ สัตว์คู่หู และเวลาโฟกัสของคุณ\n\nสิ่งที่เขียนบนกระดานไอเดียทุกคนอ่านได้ แต่ไม่เห็นว่าเป็นคุณ เว้นแต่ติ๊ก “บอกชื่อของฉันด้วย”\n\nวิชา งาน โน้ต และไดอารี่ไม่แสดงให้ใครเห็น เราไม่เก็บอีเมลหรือรูปจากบัญชี Google"
+  },
+  "en": {
+   "title": "Who can see my data?",
+   "body": "At first nobody. You choose whether friends may visit your island or see your focus time, and whether your card has a link.\n\nIn a study group, the other members see your name, your companion and your focus time.\n\nEveryone can read what you write on the idea board, but not that it was you, unless you tick “Show my name”.\n\nSubjects, tasks, notes and your diary are never shown to anyone. We do not keep the email or the picture of your Google account."
+  },
+  "go": "friends",
+  "also": "ความเป็นส่วนตัว เพื่อน privacy email"
+ },
+ {
+  "id": "counting",
+  "topic": "safe",
+  "th": {
+   "title": "เว็บนี้นับอะไรบ้าง",
+   "body": "นับแค่ยอดรวมของแต่ละวัน เช่น วันนี้มีกี่คนมา หรือเปิดหน้าต่างไหนบ้าง ไม่รู้ว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน\n\nถ้าไม่อยากให้นับ เข้าไปที่ตั้งค่าแล้วปิด “นับการใช้งานรวม” ทุกอย่างบนเกาะใช้ได้เหมือนเดิม"
+  },
+  "en": {
+   "title": "What does this site count?",
+   "body": "Only totals for each day, such as how many people came or which windows were opened. We don't know who it was, and nothing you wrote is included.\n\nIf you would rather not be counted, open Settings and turn off “Count overall use”. Everything on the island works as before."
+  },
+  "go": "prefs",
+  "also": "ติดตาม สถิติ ข้อมูล analytics tracking"
+ },
+ {
+  "id": "spots",
+  "topic": "safe",
+  "th": {
+   "title": "ดูว่าล็อกอินค้างที่เครื่องไหน",
+   "body": "เปิดกระเป๋า → บัตรของฉัน แล้วแตะ “เครื่องที่ล็อกอินอยู่”\n- เห็นชนิดของเครื่องและเวลาที่ใช้ล่าสุด\n- แตะ “ให้ออก” ที่เครื่องไหน เครื่องนั้นจะหลุดจากบัญชีทันที\n- ถ้าทำมือถือหาย ให้เปลี่ยนรหัสผ่านบัญชี Google ด้วย\n\nเกาะที่เก็บอยู่ในเครื่องนั้นไม่ถูกลบ แต่จะไม่ส่งและไม่รับข้อมูลกับบัญชีอีก"
+  },
+  "en": {
+   "title": "See where you are signed in",
+   "body": "Open the bag → My card and tap “Where you’re signed in”.\n- You see the kind of device and when it was last used.\n- Tap “Sign out” next to a device, and it leaves your account at once.\n- If you lost your phone, change the password of your Google account too.\n\nThe island stored on that device is not deleted, but it no longer sends anything to your account or gets anything from it."
+  },
+  "go": "me",
+  "also": "มือถือหาย ออกจากระบบ อุปกรณ์ devices lost phone"
+ },
+ {
+  "id": "delete",
+  "topic": "safe",
+  "th": {
+   "title": "ลบบัญชี",
+   "body": "เปิดบัตรของฉัน แล้วแตะ “ลบบัญชี” ด้านล่าง ข้อมูลบนเซิร์ฟเวอร์และลิงก์บัตรจะหายถาวร กู้คืนไม่ได้\n\nเกาะในเครื่องนี้ยังอยู่ ถ้าอยากเก็บไว้ ให้สำรองลงไฟล์ก่อน"
+  },
+  "en": {
+   "title": "Deleting your account",
+   "body": "Open My card and tap “Delete account” at the bottom. What is on the server and the link of your card are gone for good.\n\nThe island on this device stays. If you want to keep it, back it up to a file first."
+  },
+  "go": "me",
+  "also": "ลบข้อมูล ยกเลิกบัญชี remove"
+ },
+ {
+  "id": "down",
+  "topic": "fix",
+  "th": {
+   "title": "เว็บล่มหรือเป็นที่เน็ตของฉัน",
+   "body": "เปิดหน้า island.blurdec.homes/status หรือกด “เว็บปกติไหม” ในตั้งค่า เซิร์ฟเวอร์ลองทุกส่วนเองทุก 5 นาที แล้วบอกตามที่ลองได้จริง\n\n- ถ้าหน้านั้นบอกว่าปกติ ลองรีเฟรชหรือเปลี่ยนเน็ต\n- ระหว่างเว็บมีปัญหา ตัวจับเวลายังเดินต่อ และรอบโฟกัสเก็บไว้ในเครื่องก่อน"
+  },
+  "en": {
+   "title": "Is the site down, or is it my connection?",
+   "body": "Open island.blurdec.homes/status, or press “Is the site working?” in Settings. The server tries every part by itself every 5 minutes and says what it found.\n\n- If that page says all is well, refresh or try another connection.\n- While the site has trouble, the timer keeps going and your rounds are kept on your device first."
+  },
+  "go": "prefs",
+  "also": "ล่ม ช้า เข้าไม่ได้ status down"
+ },
+ {
+  "id": "lost",
+  "topic": "fix",
+  "th": {
+   "title": "เกาะหายไป",
+   "body": "ลองเช็กทีละข้อ\n- เปิดเบราว์เซอร์เดิมในเครื่องเดิมหรือเปล่า เกาะที่ไม่ได้ล็อกอินอยู่เฉพาะที่นั่น\n- เปิดโหมดไม่ระบุตัวตนอยู่หรือเปล่า\n- ล็อกอินบัญชี Google เดิมหรือเปล่า\n- มีไฟล์สำรองไหม กู้คืนได้ในตั้งค่า\n\nการล้างข้อมูลเว็บไซต์จะลบเกาะที่ไม่ได้ล็อกอิน และ Safari อาจลบข้อมูลของเว็บที่ไม่ได้เปิดนาน ล็อกอินไว้จะปลอดภัยที่สุด"
+  },
+  "en": {
+   "title": "My island is gone",
+   "body": "Please check\n- Is it the same browser on the same device? An island without an account lives only there.\n- Is this a private window?\n- Is it the same Google account?\n- Do you have a backup file? You can restore it in Settings.\n\nClearing website data removes an island that has no account, and Safari may remove the data of sites you have not opened for a while. Signing in is the safest."
+  },
+  "go": "me",
+  "also": "ข้อมูลหาย เริ่มใหม่ lost reset disappeared",
+  "often": true
+ },
+ {
+  "id": "no-3d",
+  "topic": "fix",
+  "th": {
+   "title": "เห็นแต่ตัวจับเวลา ไม่เห็นเกาะ",
+   "body": "ตัวจับเวลายังใช้ได้และนับรอบให้ตามปกติ\n- ถ้าเลือก “ปิด 3D” ไว้ ให้แตะ “เปิดภาพเกาะ” ใต้รูปคู่หู\n- รีเฟรชหน้าเว็บหนึ่งครั้ง\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- บนคอม เปิด “การเร่งด้วยฮาร์ดแวร์” ในการตั้งค่าเบราว์เซอร์"
+  },
+  "en": {
+   "title": "I see the timer but no island",
+   "body": "The timer still works, and your rounds count.\n- If you chose “No 3D”, tap “Show the island” under your companion.\n- Refresh the page once.\n- Update your browser.\n- On a computer, turn on “hardware acceleration” in the settings of your browser."
+  },
+  "also": "จอดำ จอว่าง 3d webgl blank black"
+ },
+ {
+  "id": "not-saved",
+  "topic": "fix",
+  "th": {
+   "title": "ขึ้นว่าบันทึกไม่ได้",
+   "body": "เบราว์เซอร์ไม่ให้เว็บนี้เก็บข้อมูล มักเกิดจากโหมดไม่ระบุตัวตน พื้นที่ในเครื่องเต็ม หรือตั้งค่าบล็อกคุกกี้ไว้\n\nเปิดในหน้าต่างปกติ หรือลบไฟล์ที่ไม่ใช้ แล้วรีเฟรช"
+  },
+  "en": {
+   "title": "It says my progress cannot be saved",
+   "body": "The browser does not let this site keep data. This happens in a private window, when the device is full, or when cookies are blocked.\n\nOpen the site in a normal window or free some space, then refresh."
+  },
+  "also": "เซฟ บันทึก เต็ม storage save"
+ }
+]

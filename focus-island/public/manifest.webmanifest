@@ -10,8 +10,95 @@
   "background_color": "#a9d4e4",
   "theme_color": "#8fc4e6",
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "dir": "ltr",
+  "categories": [
+    "productivity",
+    "education",
+    "lifestyle"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "shortcuts": [
+    {
+      "name": "เริ่มโฟกัส",
+      "url": "/?go=start",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "สมุดงาน",
+      "url": "/?go=plan",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "สถิติ",
+      "url": "/?go=stats",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/shots/phone-1.jpg",
+      "sizes": "1080x2160",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "เกาะกับเพื่อนคู่หู"
+    },
+    {
+      "src": "/shots/phone-2.jpg",
+      "sizes": "1080x2160",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "ทั้งเกาะตอนเย็น"
+    },
+    {
+      "src": "/shots/phone-3.jpg",
+      "sizes": "1080x2160",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "โฟกัสตอนกลางคืน"
+    },
+    {
+      "src": "/shots/wide.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "บนคอมพิวเตอร์"
+    }
   ]
 }

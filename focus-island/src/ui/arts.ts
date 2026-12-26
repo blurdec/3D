@@ -1,0 +1,38 @@
+import type { Art } from '../road';
+import board from './icons/board.webp';
+import bell from './icons/doorbell.webp';
+import postbox from './icons/postbox.webp';
+import paper from './icons/paper.webp';
+import mail from './icons/mail.webp';
+import friends from './icons/friends.webp';
+import flag from './icons/flag.webp';
+import kiosk from './icons/kiosk.webp';
+import idea from './icons/lamp_idea.webp';
+import animal from './icons/fb_animal.webp';
+import building from './icons/fb_building.webp';
+import look from './icons/fb_look.webp';
+import bug from './icons/fb_bug.webp';
+import speed from './icons/fb_speed.webp';
+import phone from './icons/phone.webp';
+import flask from './icons/flask.webp';
+import screen from './icons/screen.webp';
+import gear from './icons/gear.webp';
+import alarm from './icons/alarm.webp';
+import radio from './icons/radio.webp';
+import camera from './icons/camera.webp';
+import shovel from './icons/shovel.webp';
+import can from './icons/can.webp';
+import stall from './icons/stall.webp';
+import hanger from './icons/hanger.webp';
+import shell from './icons/shell.webp';
+import notebook from './icons/notebook.webp';
+import diary from './icons/diary.webp';
+import passport from './icons/passport.webp';
+import scrapbook from './icons/scrapbook.webp';
+import years from './icons/years.webp';
+import present from './icons/present.webp';
+import idcard from './icons/idcard.webp';
+
+/** The picture of each stop on the plan and of each update. */
+export const ART: Record<Art, string> = { board, bell, postbox, paper, mail, friends, flag, kiosk, idea, animal, building, look, bug, speed, phone, flask, screen, gear, alarm, radio, camera, shovel, can, stall, hanger, shell, notebook, diary, passport, scrapbook, years, present, idcard };
+export const artOf = (a: Art): string => `<img src="${ART[a]}" alt="" width="192" height="192" loading="lazy">`;

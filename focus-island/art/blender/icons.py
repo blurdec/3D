@@ -360,7 +360,214 @@ def friends(k):
         k.plate(heart(.15, 0, .86), .09, BERRY, soft=.03)
 
 
-ICONS = (years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver)
+def postbox(k):
+    """The town's letter box: a round pillar with a hat, a slot, and a letter on its way in."""
+    k.turned(0, 0, 0, [(0, 0), (.33, 0), (.35, .03), (.35, .08), (.3, .11), (.285, .12), (.285, .66), (.3, .67), (.34, .69), (.35, .74), (.32, .8), (.2, .9), (.07, .95), (0, .955)], BERRY, seg=36)
+    k.turned(0, 0, 0, [(.288, .2), (.297, .21), (.297, .25), (.288, .26)], CREAM, seg=36)
+    with k.at(0, -.27, .55):
+        k.plate(soft(.36, .1, .045), .05, CREAM, soft=.02)
+        k.plate(soft(.28, .035, .016), .062, INK, soft=.005)
+    with k.at(0, -.33, .545, tip=.32):
+        k.box(0, 0, 0, .3, .02, .25, '#fffdf6', r=.012)
+        k.rod([(-.13, -.012, .235), (0, -.014, .11), (.13, -.012, .235)], .009, PEACH)
+        with k.at(0, -.01):
+            k.plate(heart(.045, 0, .115), .02, BERRY, soft=.006)
+    with k.at(0, -.28):
+        k.plate(heart(.1, 0, .37), .05, CREAM, soft=.01)
+
+
+def kiosk(k):
+    """Where visitors ask: a little round hut with a striped roof, a counter and a question on its board."""
+    k.turned(0, 0, 0, [(0, 0), (.36, 0), (.38, .03), (.38, .3), (.36, .33), (0, .33)], CREAM, seg=36)
+    k.turned(0, 0, 0, [(.36, .32), (.43, .33), (.44, .36), (.43, .39), (0, .39)], WOOD, seg=36)
+    for a in (.7, 2.44, 3.84, 5.58):
+        k.rod([(.32 * math.cos(a), .32 * math.sin(a), .36), (.32 * math.cos(a), .32 * math.sin(a), .72)], .028, WOOD)
+    for i in range(12):
+        a, b = i / 12 * TAU, (i + 1) / 12 * TAU
+        k.rod([(.06 * math.cos((a + b) / 2), .06 * math.sin((a + b) / 2), .97), (.3 * math.cos((a + b) / 2), .3 * math.sin((a + b) / 2), .84), (.46 * math.cos((a + b) / 2), .46 * math.sin((a + b) / 2), .71)], [.03, .085, .12], MINT if i % 2 else '#fffaf0')
+    k.ball(0, 0, 1., .055, BUTTER)
+    with k.at(0, -.36, .03):
+        k.plate(circle(.13, x=0, z=.14), .06, MINT, soft=.025)
+        k.rod([(-.05, -.066, .18), (-.032, -.066, .222), (.01, -.066, .23), (.048, -.066, .2), (.036, -.066, .158), (0, -.066, .138), (0, -.066, .112)], .019, '#fffdf6')
+        k.ball(0, -.066, .072, .022, '#fffdf6')
+    k.ball(-.17, -.24, .44, (.07, .05, .03), PINK)
+    k.ball(.12, -.2, .45, .06, BUTTER)
+
+
+def flag(k):
+    """The tour: a guide's flag with a paw on it, on a mound of grass."""
+    k.ball(0, 0, .04, (.4, .32, .13), LEAF, seg=22)
+    k.rod([(-.2, 0, .1), (-.2, 0, .98)], .026, WOOD)
+    k.ball(-.2, 0, 1., .045, BUTTER)
+    n = 14
+    top = [(-.19 + i / n * .62, .93 + .025 * math.sin(i / n * TAU)) for i in range(n + 1)]
+    with k.at(0, 0, 0):
+        k.plate(top + [(x, z - .4) for x, z in reversed(top)], .04, BERRY, soft=.012)
+    k.paw(.12, .72, .12, CREAM, y=-.055)
+    for x, y, c in ((.16, -.22, PINK), (.3, -.1, BUTTER), (-.05, -.27, '#ffffff')):
+        k.ball(x, y, .15, .042, c)
+
+
+def board(k):
+    # The notice board of the village: a little roof over cork, and what people pinned to it.
+    for x in (-.46, .46):
+        k.box(x, .02, 0, .09, .1, .8, WOOD, r=.03)
+    k.box(0, 0, .24, .96, .09, .56, WOOD, r=.03)
+    k.box(0, -.035, .29, .84, .05, .46, '#dcae76', r=.02)
+    k.gable(0, .01, .78, 1.02, .24, .2, c=PINK, over=.05, rows=3, wall=OAK, trim=CREAM, size=.17)
+    for x, z, w, h, c, turn in ((-.25, .54, .25, .3, '#fffaf0', .07), (.05, .57, .24, .24, '#d8eee0', -.05), (.28, .5, .21, .28, '#fde1e6', .06)):
+        with k.at(x, -.065, z, lean=turn):
+            k.plate(soft(w, h, .02), .014, c, soft=.004)
+            k.ball(0, -.02, h / 2 - .035, .024, BERRY)
+    with k.at(-.25, -.08):
+        k.plate(heart(.075, 0, .52), .02, BERRY, soft=.006)
+    with k.at(.05, -.08):
+        k.rod([(0, 0, .5), (0, 0, .56)], .012, LEAF, ends=1)
+        k.ball(-.035, 0, .575, .03, LEAF)
+        k.ball(.035, 0, .585, .034, LEAF)
+    with k.at(.28, -.08):
+        k.plate(star(.07, 0, .49), .02, GOLD, soft=.006)
+    k.bush(-.42, -.08, .12, LEAF, n=4, flowers=PINK)
+    k.bush(.44, -.06, .1, LEAF, n=3, flowers='#ffffff')
+
+
+def doorbell(k):
+    # A brass bell on a bracket by the front door, with a ribbon to pull.
+    k.box(-.36, .06, .06, .16, .1, .86, OAK, r=.04)
+    k.rod([(-.34, 0, .84), (-.1, 0, .9), (.1, 0, .88), (.14, 0, .82)], .04, WOOD, ends=1)
+    k.rod([(-.34, 0, .6), (-.2, 0, .74), (-.1, 0, .88)], .028, WOOD, ends=1)
+    k.turned(.14, 0, .3, [(.3, 0), (.31, .03), (.27, .07), (.21, .2), (.19, .32), (.12, .42), (.05, .46), (0, .47)], GOLD, seg=32, gloss=.5)
+    k.turned(.14, 0, .33, [(0, 0), (.26, 0), (.27, .02)], '#a8792f', seg=28)
+    k.ball(.14, -.01, .27, .062, '#c98f3a', gloss=.4)
+    k.ball(.14, 0, .79, .045, GOLD, gloss=.5)
+    k.rod([(.14, -.01, .22), (.16, -.02, .12), (.13, -.03, .03)], .02, BERRY, ends=1)
+    with k.at(.14, -.24):
+        k.plate(heart(.1, 0, .47), .03, BERRY, soft=.01)
+
+
+def lamp_idea(k):
+    """A light bulb with a leaf growing in it."""
+    k.turned(0, 0, 0, [(0, 0), (.09, 0), (.13, .03), (.14, .08), (.14, .12), (.15, .13), (.15, .17), (.14, .18), (.15, .19), (.15, .23), (.14, .25), (0, .25)], OAK, seg=28)
+    k.turned(0, 0, .25, [(.13, 0), (.15, .06), (.25, .2), (.32, .36), (.31, .5), (.22, .64), (.1, .7), (0, .71)], '#ffe48f', seg=36, glow=.25)
+    k.rod([(-.03, -.27, .42), (0, -.33, .56), (0, -.33, .7)], .02, LEAF)
+    for t in (1, -1):
+        k.ball(t * .085, -.31, .72 + t * .02, (.09, .035, .055), LEAF)
+    for a in (.5, 1.2, 1.94, 2.64):
+        k.rod([(.42 * math.cos(a), 0, .6 + .42 * math.sin(a)), (.5 * math.cos(a), 0, .6 + .5 * math.sin(a))], .026, BUTTER)
+
+
+def fb_bug(k):
+    with k.at(0, 0, .12):
+        k.ball(0, 0, .16, (.42, .4, .3), BERRY, seg=26)
+        k.ball(0, -.33, .17, (.2, .17, .18), INK, seg=20)
+        k.rod([(0, -.2, .37), (0, .05, .468), (0, .34, .3)], .014, INK)
+        for x, y, z in ((.2, -.12, .38), (.25, .15, .33), (.1, .24, .37)):
+            for t in (1, -1):
+                k.ball(t * x, y, z, (.065, .065, .04), INK, seg=14)
+        for t in (1, -1):
+            k.ball(t * .085, -.475, .22, (.045, .03, .05), '#ffffff')
+            k.ball(t * .085, -.5, .22, (.022, .015, .028), INK)
+            k.rod([(t * .07, -.38, .32), (t * .13, -.44, .46)], .012, INK)
+            k.ball(t * .13, -.44, .47, .028, INK)
+
+
+def fb_look(k):
+    """A palette and a brush."""
+    with k.at(0, 0, .5, lean=.12):
+        out = [(.47 * math.cos(a) * (1 - .16 * math.exp(-((a - 5.3) / .4) ** 2)), .38 * math.sin(a)) for a in (i / 40 * TAU for i in range(40))]
+        k.plate(out, .1, '#e9c79b', soft=.03)
+        for (x, z), c in zip(((-.28, .08), (-.13, .22), (.08, .23), (.26, .1), (-.24, -.13)), (BERRY, BUTTER, MINT, BLUE, LAV)):
+            k.ball(x, -.11, z, (.078, .04, .07), c)
+    with k.at(.14, -.16, .16, lean=.62):
+        k.rod([(0, 0, .16), (0, 0, .78)], [.034, .024], PINK)
+        k.rod([(0, 0, .08), (0, 0, .2)], .042, STONE)
+        k.turned(0, 0, -.12, [(0, 0), (.022, .03), (.05, .12), (.042, .2), (0, .21)], INK, seg=14)
+
+
+def fb_animal(k):
+    """A paw print puffed up like a cushion."""
+    k.ball(0, 0, .33, (.3, .14, .25), PEACH, seg=26)
+    k.ball(0, -.11, .31, (.17, .06, .14), PINK, seg=20)
+    for x, z in ((-.33, .57), (-.12, .77), (.12, .77), (.33, .57)):
+        k.ball(x, 0, z, (.115, .1, .135), PEACH, seg=18)
+        k.ball(x, -.075, z, (.06, .04, .075), PINK, seg=14)
+
+
+def fb_building(k):
+    k.box(0, 0, 0, .74, .58, .46, CREAM, r=.05)
+    k.gable(0, 0, .44, .74, .58, .42, BLUE, over=.1, rows=4)
+    with k.at(0, -.29):
+        k.plate(soft(.2, .3, .09, x=-.12, z=.15), .04, BERRY, soft=.012)
+        k.ball(-.06, -.03, .15, .016, BUTTER)
+        k.plate(soft(.17, .17, .05, x=.18, z=.25), .035, '#ffe9a8', soft=.012, glow=.2)
+    k.box(.22, .1, .66, .13, .13, .26, WOOD, r=.02)
+
+
+def fb_speed(k):
+    """A snail in no hurry."""
+    k.rod([(-.42, 0, .07), (-.1, 0, .06), (.22, 0, .08), (.36, 0, .2), (.38, 0, .4)], [.05, .09, .1, .1, .1], '#f3d9b6')
+    with k.at(-.07, -.13, .36, tip=TAU / 4):
+        k.turned(0, 0, -.26, [(0, 0), (.2, .01), (.29, .08), (.31, .14), (.29, .2), (.2, .27), (0, .28)], LAV, seg=32)
+    spiral = [((.26 - .025 * t) * math.cos(t), -.155, (.26 - .025 * t) * math.sin(t)) for t in np.linspace(0, 9.6, 46)]
+    k.rod([(x - .07, y, z + .36) for x, y, z in spiral], .022, '#fffaf0')
+    for t in (1, -1):
+        k.rod([(.39, t * .05, .46), (.44, t * .08, .62)], .018, '#f3d9b6')
+        k.ball(.44, t * .08, .64, .036, INK)
+    k.ball(.44, -.07, .37, (.02, .03, .02), PINK)
+
+
+def fb_account(k):
+    """A key with a heart for its bow."""
+    with k.at(0, 0, .52, lean=.62):
+        for a, b in (((0, .02), (0, -.42)), ((0, -.4), (.15, -.4)), ((0, -.27), (.12, -.27))):
+            k.rod([(a[0], 0, a[1]), (b[0], 0, b[1])], .05, GOLD)
+        k.plate(heart(.27, 0, .24), .13, GOLD, soft=.05)
+        k.plate(heart(.12, 0, .245), .16, CREAM, soft=.01)
+
+
+def fb_other(k):
+    """Two speech bubbles."""
+    with k.at(.1, .1, 0):
+        k.plate(soft(.66, .42, .19, x=.03, z=.68), .16, BLUE, soft=.05)
+        k.plate([(.2, .5), (.36, .36), (.33, .56)], .12, BLUE, soft=.02)
+    with k.at(-.1, -.12, 0):
+        k.plate(soft(.72, .44, .2, x=0, z=.42), .16, '#fffaf0', soft=.05)
+        k.plate([(-.22, .26), (-.36, .08), (-.06, .22)], .12, '#fffaf0', soft=.02)
+        for i in range(3):
+            k.ball(-.17 + i * .17, -.165, .42, (.05, .035, .05), (BERRY, BUTTER, MINT)[i])
+
+
+def phone(k):
+    """A phone that is still being made: the island on its screen, and a stamp in the corner."""
+    with k.at(0, 0, 0, lean=.06):
+        k.box(0, 0, .04, .6, .11, 1.0, PINK, r=.1)
+        with k.at(0, -.055):
+            k.plate(soft(.49, .84, .06, z=.54), .015, '#cfeaf7', soft=.006)
+            k.plate([(-.235, .16), (.235, .16), (.235, .36), (.1, .39), (-.08, .35), (-.235, .39)], .025, '#8fd0dd', soft=.008)
+            k.plate([(-.17, .36), (.17, .36), (.14, .43), (.04, .47), (-.1, .45)], .04, '#a9d483', soft=.014)
+            k.plate(circle(.055, x=.11, z=.8), .03, BUTTER, soft=.018)
+        k.box(.0, -.085, .45, .12, .06, .1, CREAM, r=.02)
+        with k.at(0, -.085):
+            k.plate([(-.09, .545), (.09, .545), (0, .64)], .06, BERRY, soft=.012)
+        k.box(0, -.055, .985, .14, .015, .02, INK, r=.007)
+    with k.at(.3, -.13, 0):
+        k.plate(star(.17, 0, .17), .07, GOLD, soft=.03)
+
+
+def flask(k):
+    """A round flask with a seedling in it, for what is still being tried."""
+    k.turned(0, 0, .02, [(0, 0), (.2, 0), (.33, .08), (.385, .22), (.36, .36), (.26, .47), (.13, .55), (.115, .62), (.115, .76), (.15, .79), (.15, .83), (0, .83)], '#d4eef6', seg=34, gloss=.95)
+    k.turned(0, 0, .015, [(0, 0), (.21, 0), (.34, .08), (.395, .2), (.392, .25), (0, .25)], '#f3b6cf', seg=34, gloss=.6)
+    for x, y, z, r in ((-.17, -.36, .3, .032), (.12, -.375, .2, .026), (.22, -.3, .33, .02)):
+        k.ball(x, y, z, r, '#ffffff')
+    k.rod([(0, 0, .8), (.01, 0, .92), (0, 0, 1.0)], .024, LEAF)
+    for t in (1, -1):
+        k.ball(t * .1, 0, 1.0 + t * .015, (.11, .045, .06), LEAF)
+    k.rod([(math.cos(i / 24 * TAU) * .125, math.sin(i / 24 * TAU) * .125, .62) for i in range(25)], .02, BERRY, ends=1)
+
+
+ICONS = (phone, flask, board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea,
+         fb_bug, fb_look, fb_animal, fb_building, fb_speed, fb_account, fb_other)
 
 if __name__ == '__main__':
     out, samples = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 40

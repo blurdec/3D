@@ -1,7 +1,7 @@
 /* What every part of the server needs: safe answers, safe bodies and cookies. */
 
 export interface User { id: string; created: number; name: string; card: string; prefs: string; saved: number; island: string | null; island_rounds: number; rev: number; slug: string | null; /** What they may do in the office. */ role: string }
-export interface Env { ASSETS: Fetcher; DB: D1Database; /** Counts tries at a code, and how fast someone writes to others. */ DOOR: RateLimit; GOOGLE_CLIENT_ID: string; GOOGLE_KEYS: string }
+export interface Env { ASSETS: Fetcher; DB: D1Database; /** Counts tries at a code, and how fast someone writes to others. */ DOOR: RateLimit; GOOGLE_CLIENT_ID: string; GOOGLE_KEYS: string; /** Where a notice may be sent: the push services of browsers. */ PUSH_TO: string }
 
 export const DAY = 86_400_000;
 const BIG = 1_500_000;

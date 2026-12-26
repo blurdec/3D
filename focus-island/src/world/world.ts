@@ -1,6 +1,8 @@
+import type { Level } from '../gear';
 import gsap from 'gsap';
 import * as THREE from 'three';
-import natureFile from '../assets/3d/nature.glb?url';
+import { NATURE as natureFile } from '../early';
+import { feastsWait } from './shapes';
 import type { Species } from '../card';
 import { TURN, type Pose, type Standing } from '../build';
 import type { Decor } from '../decor';
@@ -57,6 +59,10 @@ export interface World {
   visit(place?: Place): void;
   /** Stay close to the companion, or see the whole island. */
   settle(near: boolean): void;
+  /** How much the picture may ask of the device. */
+  gear(l: Level): void;
+  /** Stop drawing while something covers the whole island. */
+  doze(on: boolean): void;
   /** The companion jumps for joy, and then the camera shows what the round brought. */
   cheer(): void;
   /** The companion holds this pose for a photo. Without one, everything goes on. */
@@ -66,6 +72,10 @@ export interface World {
   /** The companion got something nice, and says so. */
   treat(words: string): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
+  /** Nobody has moved the view. */
+  readonly home: boolean;
+  /** The whole picture as it is on the screen. */
+  picture(wide: number): HTMLCanvasElement;
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** Get a room ready behind the curtain, and then show it instead of the island. */
   enter(v: Visit): Promise<void>;
@@ -84,6 +94,8 @@ export type Target = { put: string } | { item: number } | { lot: number } | { fi
 export interface Ears { tap(on: Target | undefined, x: number, z: number): void; drag(x: number, z: number, over: boolean): void }
 export type Held = Pose & { ok: boolean } & ({ g: GoodId; c?: Dye; id?: string } | { item: number });
 export interface Ways {
+  /** Nobody has seen this island before. */
+  fresh: boolean;
   /** How far the current focus round has come, 0 to 1. */
   growth(): number;
   /** The time of day, 0 to 24. */
@@ -129,7 +141,8 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, air, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+  const enter = feastsWait();
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
@@ -137,6 +150,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
+  lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -247,6 +261,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     }
     const place = lively ? PLACES.findLast((p) => p.at > before.rounds && p.at <= next.rounds) : undefined;
     if (place) news = place;
+    if (lively) stage.lively();
     ready = true; shadows();
   }
   /** Put up what this many rounds have earned. A different companion has a different house. */
@@ -265,8 +280,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       }, (x: unknown) => { built.delete(e); console.error(x); });
     }
   }
-  function meet(next: Company, rounds: number): void {
-    company = next; buddy.invite(next.who, next.outfits[next.who], next.size, next.temper); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds, next.outfits); life.flutter((next.flies ?? []).map((id) => FLIES[id].tone));
+  function meet(next: Company, rounds: number): Promise<void> {
+    company = next; const came = buddy.invite(next.who, next.outfits[next.who], next.size, next.temper); village.neighbours(next.neighbours); folk.come(next.neighbours, rounds, next.outfits); life.flutter((next.flies ?? []).map((id) => FLIES[id].tone)); return came;
   }
 
   /* What can be tapped. */
@@ -368,9 +383,15 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   }
   const eye = new THREE.Vector3(), ground = height(0, CAT.x, CAT.z);
   stage.hero = { x: CAT.x - 0.22, y: ground + 0.72, z: CAT.z, tilt: 0.24, turn: -0.12, high: 2.15, wide: 2.05 };
-  sync(); meet(first, opening.rounds);
-  // Open on the whole island, then come down to the companion.
-  if (near) { if (!stage.still) gsap.delayedCall(0.9, () => { if (!stage.held) stage.settle(true, true); }); else stage.settle(true, false); }
+  sync(); const here = meet(first, opening.rounds);
+  // The first time ever it opens on the whole island and comes down to the companion. After that, whoever comes to focus is there at once.
+  if (near) { if (fresh && !stage.still) gsap.delayedCall(0.9, () => stage.settle(true, true)); else stage.settle(true, false); }
+  /** Neither an animal nor anything that was built is on the open part of the picture. */
+  stage.lost = () => {
+    if (posing || ears) return false;
+    const seen = (x: number, y: number, z: number): boolean => { above.set(x, y, z).project(camera); return above.z < 1 && Math.abs(above.x) < 0.74 && above.y < 0.62 && above.y > -0.78; }, { x, y, z } = buddy.head(above);
+    return !seen(x, y - 0.4, z) && !(dressed?.placed.some((p) => !good$(p.g).flat && seen(p.x, terrain.ground(p.x, p.z) + 0.4, p.z)) || PLACES.some((p) => p.at > 0 && shown!.rounds >= p.at && seen(p.x, p.y, p.z)) || blocks.some(({ b }) => { const l = LOTS[b.at]!, [a, c] = fromTown(l.u, l.v); return seen(a, l.y + 0.7, c); }));
+  };
   /** The weather as it looks now. It follows the real one, which may change at once when someone picks another. */
   const seen: Air = { cloud: 0, rain: 0, snow: 0, bow: 0 }; let looked = 0, early = true;
   function clouds(dt: number): void {
@@ -389,7 +410,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       shared.time.value = time; stage.easy = calm();
       if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); rooms!.light(); }
       rooms!.move(dt, mood()); follow();
-      if (!stage.still && (shade += dt) > 0.1) { shade = 0; shadows(); }
+      if (!stage.still && (shade += dt) > stage.work.shade) { shade = 0; shadows(); }
       return;
     }
     // Frames stop while the page is hidden, so whatever was earned then springs up when you come back.
@@ -410,7 +431,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     const head = stage.near ? buddy.head(above) : held ? above.set(held.x, terrain.ground(held.x, held.z) + 0.5, held.z) : undefined, step = stage.still ? 1 : dt, a = props.clear(eye, head, step), b = goods.clear(eye, head, step);
     if (a || b) shadows();
     // The animals carry their shadows with them. Ten times a second is enough for soft ones.
-    if (!stage.still && (shade += dt) > 0.1) { shade = 0; shadows(); }
+    if (!stage.still && (shade += dt) > stage.work.shade) { shade = 0; shadows(); }
     // The sun moves slowly: once every half minute is plenty.
     if (Math.abs(hour() - lit) > 0.008) { lit = hour(); lighting.set(lit); shadows(); }
     sky.mesh.position.copy(camera.position);
@@ -472,16 +493,28 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     settle(on) { if (inside) { rooms!.near(on); return; } tour?.kill(); stage.settle(on, true); },
     pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); pal().pose(clip, stage.view.position); },
     within: (box) => stage.within(box),
+    doze: (on) => stage.doze(on),
+    get home() { return stage.home; },
+    picture: (wide) => stage.picture(wide),
     snap: (box, wide) => stage.snap(box, wide),
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
+    gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },
     cheer() {
+      stage.lively();
       pal().cheer();
       if (inside) return;
       // The round is over, so a short look at what it brought does not disturb anyone.
       if (stage.still || stage.held) return;
       tour?.kill();
-      tour = gsap.delayedCall(2.7, () => { if (!news || stage.held) return; stage.visit(news); news = undefined; tour = gsap.delayedCall(5, () => { if (!stage.held) stage.visit(); }); });
+      tour = gsap.delayedCall(2.7, () => { if (!news || stage.held) return; stage.visit(news); news = undefined;
+        // Whoever turns the view meanwhile may look a little longer, but the camera always comes back.
+        const back = (): void => { if (stage.held && stage.idle < 4) tour = gsap.delayedCall(1, back); else stage.visit(); };
+        tour = gsap.delayedCall(5, back);
+      });
     },
   };
+  // Close to the companion there is little to see without it, but a slow line must not hide the island.
+  if (near && !fresh) await Promise.race([here, new Promise((go) => { setTimeout(go, 4000); })]);
+  setTimeout(enter, 1500);
   return me;
 }

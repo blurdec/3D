@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 const CLIENT = 'test-client.apps.googleusercontent.com', DAY = 86_400_000;
 const rsa = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
-let google: Server, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
+let google: Server, knocks: Server, heard: { path: string; auth: string; ttl: string; length: number }[] = [], answer = 201, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
 
 const b64 = (v: string | ArrayBuffer): string => Buffer.from(v as string).toString('base64url');
 async function token(claims: Record<string, unknown> = {}, keys = good, head: Record<string, unknown> = {}): Promise<string> {
@@ -42,7 +42,9 @@ beforeAll(async () => {
   const jwk = await crypto.subtle.exportKey('jwk', good.publicKey);
   google = createServer((_, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [{ ...jwk, kid: 'k1', use: 'sig' }] })); });
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });
-  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }) } }] });
+  knocks = createServer((req, res) => { let n = 0; req.on('data', (d: Buffer) => { n += d.length; }); req.on('end', () => { heard.push({ path: req.url!, auth: req.headers.authorization ?? '', ttl: String(req.headers.ttl), length: n }); res.statusCode = answer; res.end(); }); });
+  await new Promise<void>((done) => { knocks.listen(0, '127.0.0.1', done); });
+  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }), PUSH_TO: bindings.text(`http://127.0.0.1:${(knocks.address() as AddressInfo).port} https://web.push.apple.com *.notify.windows.com`) } }] });
   await server.listen();
 }, 60_000);
 beforeEach(async () => {
@@ -50,7 +52,7 @@ beforeEach(async () => {
   base = String((await server.listen()).url);
   await server.getWorker().applyD1Migrations('DB');
 }, 60_000);
-afterAll(async () => { await server.close(); google.close(); });
+afterAll(async () => { await server.close(); google.close(); knocks.close(); });
 
 describe('signing in', () => {
   test('makes an account once, and the cookie opens it', async () => {
@@ -79,6 +81,55 @@ describe('signing in', () => {
     };
     for (const [why, credential] of Object.entries(bad)) expect([why, (await call('POST', '/login', { credential })).status]).toEqual([why, 401]);
   });
+});
+
+test('someone sees where they are signed in, and signs the others out', async () => {
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.2 Mobile/15E148 Safari/604.1';
+  const on = async (ua: string, sub = '1001') => (await call('POST', '/login', { credential: await token({ sub }) }, undefined, { 'User-Agent': ua })).cookie!;
+  const a = await on('Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36'), b = await on(phone), c = await on(phone), z = await on(phone, '2002');
+  const list = async (cookie: string) => (await call('GET', '/sessions', undefined, cookie)).body.sessions as Body[];
+  const seen = await list(a);
+  expect(seen.map((s) => [s.kind, !!s.here])).toEqual([['Windows · Chrome', true], ['iPhone · Safari', false], ['iPhone · Safari', false]]);
+  expect(Object.keys(seen[1]!).sort()).toEqual(['id', 'kind', 'made', 'seen']); expect(Date.now() - (seen[1]!.seen as number)).toBeLessThan(60_000);
+  // Someone else's session is not theirs to end, and neither is the one that asks.
+  const other = (await list(z))[0]!.id as string;
+  expect((await call('POST', '/sessions/end', { id: other }, a)).body).toEqual({ ended: 0 });
+  expect((await call('POST', '/sessions/end', { id: seen[0]!.id }, a)).body).toEqual({ ended: 0 });
+  for (const id of ['%', '', 5, 'g'.repeat(16)]) expect((await call('POST', '/sessions/end', { id }, a)).status).toBe(400);
+  expect((await call('POST', '/sessions/end', {}, a, { Origin: 'https://evil.example' })).status).toBe(403);
+  expect((await call('POST', '/sessions/end', { id: seen[1]!.id }, a)).body).toEqual({ ended: 1 });
+  expect((await Promise.all([b, c].map((x) => call('POST', '/sync', {}, x)))).map((r) => r.status).sort()).toEqual([200, 401]);
+  expect((await call('POST', '/sessions/end', {}, a)).body).toEqual({ ended: 1 });
+  expect(await list(a)).toHaveLength(1); expect(await list(z)).toHaveLength(1);
+  expect((await call('GET', '/sessions')).status).toBe(401);
+});
+
+test('a session from before devices were listed says so, and fills in when it is used', async () => {
+  const { cookie } = await signIn(), db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { run(): Promise<unknown>; first<T>(): Promise<T | null> } } }).DB, hour = 3_600_000;
+  await db.prepare("UPDATE sessions SET seen = 0, made = 0, kind = ''").run();
+  await call('POST', '/sync', {}, cookie, { 'User-Agent': 'Mozilla/5.0 (Macintosh) Version/19.0 Safari/605' });
+  const one = async () => (await db.prepare('SELECT seen, kind FROM sessions').first<{ seen: number; kind: string }>())!, first = await one();
+  expect(first.kind).toBe('Mac · Safari'); expect(first.seen).toBeGreaterThan(Date.now() - hour);
+  // Within the hour nothing is written.
+  await call('POST', '/sync', {}, cookie, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0' });
+  expect(await one()).toEqual(first);
+});
+
+test('pages say what they may load, and nobody may frame them', async () => {
+  const get = async (path: string) => { const r = await fetch(new URL(path, base)); return { status: r.status, head: r.headers, text: await r.text() }; };
+  for (const path of ['/', '/card', '/office', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en', '/status', '/c/nobody']) {
+    const { status, head, text } = await get(path), policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(text)?.[1] ?? '';
+    expect([path, status]).toEqual([path, path === '/c/nobody' ? 404 : 200]);
+    expect([path, head.get('Content-Security-Policy')]).toEqual([path, "frame-ancestors 'none'"]);
+    expect([path, head.get('X-Content-Type-Options')]).toEqual([path, 'nosniff']);
+    const scripts = /script-src ([^;]*)/.exec(policy)?.[1] ?? "'unsafe-inline'";
+    expect([path, /unsafe-inline|unsafe-eval'|\*/.test(scripts.replace("'wasm-unsafe-eval'", ''))]).toEqual([path, false]);
+    // Every script in the page is one the policy knows, and the policy comes before all of them.
+    for (const [, code] of text.matchAll(/<script>([\s\S]*?)<\/script>/g)) expect(scripts).toContain(Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code))).toString('base64'));
+    expect(text.indexOf('http-equiv')).toBeLessThan(text.includes('<script') ? text.indexOf('<script') : Infinity);
+    expect(text.indexOf('charset')).toBeLessThan(200);
+    expect([path, scripts.includes('google')]).toEqual([path, path === '/']);
+  }
 });
 
 test('a missing file is never remembered as missing', async () => {
@@ -394,7 +445,7 @@ describe('the office', () => {
 
   test('is closed to everybody else, whatever they ask', async () => {
     const guest = await signIn();
-    for (const [method, path] of [['GET', '/office'], ['GET', '/office/people'], ['PUT', '/office/site'], ['POST', '/office/person'], ['POST', '/office/fixed']] as const) {
+    for (const [method, path] of [['GET', '/office'], ['GET', '/office/people'], ['PUT', '/office/site'], ['GET', '/office/pages?kind=help'], ['PUT', '/office/page'], ['POST', '/office/person'], ['POST', '/office/fixed']] as const) {
       expect([path, (await call(method, path)).status]).toEqual([path, 401]);
       expect([path, (await call(method, path, { rev: 0, site: {}, id: guest.user.id, do: 'role', role: 'owner' }, guest.cookie)).status]).toEqual([path, 403]);
     }
@@ -585,7 +636,7 @@ describe('friends', () => {
     const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T | null> } } }).DB; for (const t of ['bonds', 'likes', 'notes', 'post', 'reports']) expect([t, (await db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).first<{ n: number }>())!.n]).toEqual([t, 0]);
   });
   test('a report brings the words to the office, which can take them away', async () => {
-    const [a, b] = await pair(), z = await someone('3', 'คนนอก'), ed = await signIn({ sub: '9' }); await run(`UPDATE users SET role = 'editor' WHERE id = '${ed.user.id}'`);
+    const [a, b] = await pair(), z = await someone('3', 'คนนอก'), ed = await signIn({ sub: '9' }); await run(`UPDATE users SET role = 'mod' WHERE id = '${ed.user.id}'`);
     await b.go('write', { id: a.id, text: 'คำหยาบ' }); await b.go('send', { card: uid(1), id: a.id, art: 'night', text: 'คำหยาบสอง' }); const note = (await a.go('book')).body.notes[0].id;
     for (const [kind, ref] of [['note', note], ['post', uid(1)], ['name', b.id], ['name', b.id]] as const) expect((await a.go('report', { kind, ref, why: 'rude' })).status).toBe(200);
     // Only about something they were shown.
@@ -600,6 +651,307 @@ describe('friends', () => {
   test('the office can close it', async () => {
     const a = await someone('1', 'ฟ้า'); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['friends'] } }, a.cookie);
     expect((await a.go('now')).body).toEqual({ error: 'closed' });
+  });
+});
+
+describe('the help the office writes', () => {
+  const page = { id: 'slow', topic: 'fix', th: { title: 'ภาพช้า', body: 'ปิดแท็บอื่น' }, en: { title: 'Slow', body: 'Close other tabs' } };
+  async function staff(role: string, sub: string): Promise<(rev: number, p: unknown, more?: Body) => Promise<Told>> {
+    const a = await signIn({ sub, given_name: 'คนดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return (rev, p, more = {}) => call('PUT', '/office/page', { kind: 'help', id: 'slow', rev, page: p, ...more }, a.cookie);
+  }
+  const shown = async (): Promise<Body> => (await call('GET', '/pages/help')).body;
+  const book = async (): Promise<unknown[]> => (await ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { all<T>(): Promise<{ results: T[] }> } } }).DB.prepare("SELECT detail FROM audit WHERE what = 'page' ORDER BY id").all<{ detail: string }>()).results.map((r) => JSON.parse(r.detail) as unknown);
+  test('is there for everyone at once, hidden without its words, and gone when it is dropped', async () => {
+    const put = await staff('editor', '95'); expect(await shown()).toEqual({ pages: [], off: [] });
+    expect((await put(0, { ...page, extra: 'x' })).body.pages).toMatchObject([{ rev: 1, page }]); expect(await shown()).toEqual({ pages: [page], off: [] });
+    expect((await put(1, { ...page, off: true })).body.pages[0].rev).toBe(2); expect(await shown()).toEqual({ pages: [], off: ['slow'] });
+    expect((await put(2, null)).body.pages).toEqual([]); expect(await shown()).toEqual({ pages: [], off: [] });
+    expect(await book()).toEqual([['help', 'slow', 'write', 'ภาพช้า'], ['help', 'slow', 'hide', 'ภาพช้า'], ['help', 'slow', 'drop', '']]);
+  });
+  test('is never written over unseen, and only taken whole', async () => {
+    const put = await staff('owner', '96'); expect((await put(0, page)).status).toBe(200);
+    for (const [rev, p, more, status] of [[0, page, {}, 409], [7, page, {}, 409], [7, null, {}, 409], [1, { ...page, id: 'fast' }, {}, 400], [1, { ...page, th: { title: 'ก' } }, {}, 400], [1, undefined, {}, 400], [1, page, { kind: 'constructor' }, 404], [-1, page, {}, 400], ['1', page, {}, 400]] as const) expect([rev, status, (await put(rev as number, p, more)).status]).toEqual([rev, status, status]);
+    expect((await shown()).pages).toEqual([page]); expect(await book()).toHaveLength(1);
+    expect((await call('GET', '/pages/constructor')).status).toBe(404);
+  });
+  test('goes for the plan and the updates too, each with a shelf of its own', async () => {
+    const put = await staff('editor', '98'), words = { th: { title: 'ที่ดินเพิ่ม', body: 'กำลังปั้น' }, art: 'shovel' };
+    const stop = { id: 'slow', ...words, stage: 'doing', part: [1, 5] }, update = { id: 'slow', ...words, day: '2026-12-26', sort: 'new', loud: true };
+    // A day that nobody can be sure of is not kept.
+    expect((await put(0, { ...stop, day: '2027-05-01' }, { kind: 'road' })).body.pages[0].page).toEqual(stop); expect((await put(0, update, { kind: 'news' })).status).toBe(200);
+    expect((await call('GET', '/pages/road')).body.pages).toEqual([stop]); expect((await call('GET', '/pages/news')).body.pages).toEqual([update]); expect((await shown()).pages).toEqual([]);
+    for (const [kind, p] of [['road', update], ['news', stop], ['road', { ...stop, stage: 'soon' }], ['news', { ...update, day: '2026-02-30' }]] as const) expect([kind, (await put(1, p, { kind })).status]).toEqual([kind, 400]);
+  });
+  test('is not for those who only look after the community', async () => { expect((await (await staff('mod', '97'))(0, page)).status).toBe(403); });
+});
+
+describe('the letter box', () => {
+  const secret = (n: number): string => n.toString(16).padStart(32, 'a'), WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(40, 7)]).toString('base64');
+  const letter = (n: number, more: Body = {}): Body => ({ ticket: secret(n), topic: 'bug', title: 'ปุ่มหายไป', text: 'กดเริ่มแล้ว\n\n\n\nไม่มีอะไรเกิดขึ้น', score: 4, page: 'timer', ...more });
+  const send = (body: Body, cookie?: string): Promise<Told> => call('POST', '/feedback/send', body, cookie);
+  const mine = async (tickets: string[], cookie?: string): Promise<Body[]> => (await call('POST', '/feedback/mine', { tickets }, cookie)).body.sent;
+  async function desk(role = 'mod', sub = '90'): Promise<{ cookie: string; id: string; list(q?: string): Promise<Body>; act(body: Body): Promise<Told> }> {
+    const a = await signIn({ sub, given_name: 'พี่ดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return { cookie: a.cookie, id: a.user.id, list: async (q = '') => (await call('GET', `/office/letters?${q}`, undefined, a.cookie)).body, act: (body) => call('POST', '/office/letter', body, a.cookie) };
+  }
+  test('a guest sends one, and only their secret opens it', async () => {
+    const r = await send(letter(1, { pictures: [WEBP], email: 'a@b.co', about: 'จอ 390×844' })); expect(r.status).toBe(200);
+    expect(r.body.sent).toMatchObject({ kind: 'bug', title: 'ปุ่มหายไป', text: 'กดเริ่มแล้ว\n\nไม่มีอะไรเกิดขึ้น', score: 4, page: 'timer', email: 'a@b.co', about: 'จอ 390×844', step: 'got', fresh: false, pictures: 1, talk: [] });
+    // Neither the secret nor who sent it comes back.
+    expect(JSON.stringify(r.body)).not.toContain(secret(1)); expect(Object.keys(r.body.sent)).not.toContain('ticket');
+    const { id } = r.body.sent; expect(await mine([secret(1)])).toHaveLength(1); expect(await mine([secret(2)])).toEqual([]); expect(await mine([])).toEqual([]);
+    for (const what of ['picture', 'seen', 'say', 'gone']) expect([what, (await call('POST', `/feedback/${what}`, { id, ticket: secret(2), text: 'x', n: 0 })).status]).toEqual([what, 404]);
+    const p = await fetch(new URL('/api/feedback/picture', base), { method: 'POST', headers: { Origin: new URL(base).origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ticket: secret(1), n: 0 }) });
+    expect([p.status, p.headers.get('Content-Type'), p.headers.get('X-Content-Type-Options')]).toEqual([200, 'image/webp', 'nosniff']); expect(Buffer.from(await p.arrayBuffer()).toString('base64')).toBe(WEBP);
+    // Sent again because the answer got lost.
+    expect((await send(letter(1))).body.sent.id).toBe(id); expect(await mine([secret(1)])).toHaveLength(1);
+    expect((await call('POST', '/feedback/gone', { id, ticket: secret(1) })).status).toBe(200); expect(await mine([secret(1)])).toEqual([]);
+  });
+  test('refuses what does not fit', async () => {
+    for (const [more, status, error] of [[{ topic: 'spam' }, 400, 'topic'], [{ title: ' a ' }, 400, 'title'], [{ text: '' }, 400, 'text'], [{ email: 'no' }, 400, 'email'], [{ ticket: 'x' }, 400, 'ticket'], [{ pictures: [Buffer.from('<svg onload=alert(1)>').toString('base64')] }, 400, 'pictures'], [{ pictures: ['!!'] }, 400, 'pictures'], [{ pictures: [WEBP, WEBP, WEBP, WEBP] }, 400, 'pictures']] as const) {
+      const r = await send(letter(3, more)); expect([JSON.stringify(more).slice(0, 30), r.status, r.body.error]).toEqual([JSON.stringify(more).slice(0, 30), status, error]);
+    }
+    expect((await call('POST', '/feedback/send', letter(3), undefined, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('an account sees its own everywhere, and a quiet one is nobody\'s', async () => {
+    const a = await signIn(), other = await signIn({ sub: '2' }), d = await desk();
+    await send(letter(1), a.cookie); await send(letter(2, { quiet: true, title: 'ไม่บอกชื่อ' }), a.cookie);
+    expect((await mine([], a.cookie)).map((s) => s.title)).toEqual(['ปุ่มหายไป']); expect(await mine([], other.cookie)).toEqual([]);
+    expect((await d.list()).letters.map((l: Body) => [l.title, l.name, l.user]).sort()).toEqual([['ปุ่มหายไป', 'มะลิ', a.user.id], ['ไม่บอกชื่อ', null, null]]);
+    // Deleting the account takes its letters along.
+    await call('DELETE', '/me', {}, a.cookie); expect((await d.list()).letters.map((l: Body) => l.title)).toEqual(['ไม่บอกชื่อ']);
+    for (let n = 10; n < 22; n++) await run(`INSERT INTO feedback (id, at, user, ticket, kind, title, text) VALUES ('${n}', ${Date.now()}, '${other.user.id}', '${n}', 'bug', 'x', 'x')`);
+    expect((await send(letter(30), other.cookie)).body.error).toBe('enough');
+  });
+  test('the office answers, and the sender sees that without who it was', async () => {
+    const d = await desk(), { id } = (await send(letter(1))).body.sent, me = { id, ticket: secret(1) };
+    expect((await d.act({ id, do: 'note', text: 'น่าจะเป็นที่ iOS' })).status).toBe(200); expect((await mine([secret(1)]))[0]).toMatchObject({ fresh: false, step: 'got', talk: [] });
+    await d.act({ id, do: 'say', text: 'ขอบคุณที่บอกนะ' }); await d.act({ id, do: 'keep', who: d.id }); await d.act({ id, do: 'step', step: 'doing' });
+    const [s] = await mine([secret(1)]); expect(s).toMatchObject({ fresh: true, step: 'doing', talk: [{ side: 'us', text: 'ขอบคุณที่บอกนะ' }] }); expect(JSON.stringify(s)).not.toMatch(/พี่ดูแล|iOS|keeper/);
+    await call('POST', '/feedback/seen', me); expect((await mine([secret(1)]))[0]!.fresh).toBe(false);
+    await d.act({ id, do: 'step', step: 'done' }); expect((await call('POST', '/feedback/say', { ...me, text: 'ยังเป็นอยู่' })).body.sent).toMatchObject({ step: 'look', talk: [{}, { side: 'them', text: 'ยังเป็นอยู่' }] });
+    const { letters, steps } = await d.list('step=open'); expect(letters).toMatchObject([{ id, keeper: d.id, talk: [{ side: 'desk', name: 'พี่ดูแล' }, { side: 'us' }, { side: 'them' }] }]); expect(steps).toEqual({ look: 1 });
+    expect((await d.list('kind=idea')).letters).toEqual([]); expect((await d.list('q=%25')).letters).toEqual([]); expect((await d.list(`q=${encodeURIComponent('หายไป')}`)).letters).toHaveLength(1);
+    await d.act({ id, do: 'step', step: 'shut' }); expect((await call('POST', '/feedback/say', { ...me, text: 'x' })).status).toBe(409);
+    for (const bad of [{ do: 'step', step: 'x' }, { do: 'say', text: '' }, { do: 'x' }]) expect((await d.act({ id, ...bad })).status).toBe(400); expect((await d.act({ id, do: 'keep', who: 'x' })).status).toBe(404);
+    // What it was about is not in the book.
+    const boss = await desk('owner', '91'), { book } = (await call('GET', '/office', undefined, boss.cookie)).body; expect(book.map((b: Body) => b.detail[2])).toEqual(['step', 'step', 'step', 'keep', 'say']); expect(JSON.stringify(book)).not.toContain('ปุ่ม');
+    await d.act({ id, do: 'drop' }); expect(await mine([secret(1)])).toEqual([]);
+  });
+  test('each role opens its own part of the office only', async () => {
+    const mod = await desk(), ed = await desk('editor', '92'), who = (await send(letter(1))).body.sent.id;
+    const view = async (c: string): Promise<string[]> => Object.keys((await call('GET', '/office', undefined, c)).body).sort(); expect(await view(mod.cookie)).toEqual(['letters', 'me', 'reports', 'rev', 'site', 'staff']); expect(await view(ed.cookie)).toEqual(['book', 'faults', 'me', 'numbers', 'rev', 'site']);
+    for (const [method, path, body] of [['PUT', '/office/site', { rev: 0, site: {} }], ['POST', '/office/fixed', { id: 'x' }], ['GET', '/office/people', undefined], ['POST', '/office/person', { id: ed.id, do: 'role', role: 'owner' }]] as const) expect([path, (await call(method, path, body, mod.cookie)).status]).toEqual([path, 403]);
+    for (const [method, path, body] of [['GET', '/office/letters', undefined], ['GET', `/office/picture?id=${who}&n=0`, undefined], ['POST', '/office/letter', { id: who, do: 'drop' }], ['POST', '/office/report', { id: 1, do: 'fine' }]] as const) expect([path, (await call(method, path, body, ed.cookie)).status]).toEqual([path, 403]);
+    const anyone = await signIn({ sub: '5' }); expect((await call('GET', '/office/letters', undefined, anyone.cookie)).status).toBe(403); expect((await call('GET', '/office/letters')).status).toBe(401);
+  });
+  test('it can be closed, and what was sent stays readable', async () => {
+    const boss = await desk('owner'); await send(letter(1)); await call('PUT', '/office/site', { rev: 0, site: { off: ['feedback'] } }, boss.cookie);
+    expect((await send(letter(2))).body.error).toBe('closed'); expect(await mine([secret(1)])).toHaveLength(1);
+  });
+});
+
+describe('the idea board', () => {
+  const key = (n: number): string => `idea${String(n).padStart(8, '0')}`;
+  const idea = (n: number, more: Body = {}): Body => ({ id: key(n), kind: 'idea', title: 'อยากได้โหมดมืด', text: 'ตอนกลางคืนจอสว่างไป', named: false, ...more });
+  const send = (cookie: string, n = 1, more: Body = {}): Promise<Told> => call('POST', '/ideas/send', idea(n, more), cookie);
+  const list = async (q = '', cookie?: string): Promise<Body[]> => (await call('GET', `/ideas?${q}`, undefined, cookie)).body.ideas;
+  const one = async (n = 1, cookie?: string): Promise<Body> => (await call('GET', `/ideas/one?id=${key(n)}`, undefined, cookie)).body;
+  const want = (cookie: string, on = true, n = 1): Promise<Told> => call('POST', '/ideas/want', { id: key(n), on }, cookie);
+  async function desk(role = 'mod', sub = '90'): Promise<{ cookie: string; id: string; act(body: Body): Promise<Told>; list(q?: string): Promise<Body> }> {
+    const a = await signIn({ sub, given_name: 'พี่ดูแล' }); await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`);
+    return { cookie: a.cookie, id: a.user.id, act: (body) => call('POST', '/office/idea', body, a.cookie), list: async (q = '') => (await call('GET', `/office/ideas?${q}`, undefined, a.cookie)).body };
+  }
+  test('everyone reads it, and only someone signed in writes on it', async () => {
+    const a = await signIn(); expect(await list()).toEqual([]);
+    for (const what of ['send', 'want', 'say', 'follow', 'report', 'seen', 'erase']) expect([what, (await call('POST', `/ideas/${what}`, idea(1))).status]).toEqual([what, 401]);
+    const r = await send(a.cookie); expect(r.status).toBe(200); expect(r.body).toMatchObject({ idea: { id: key(1), votes: 1, words: 0, step: 'open', own: true, want: true, follow: true }, talk: [] });
+    // Whose it is shows to nobody, unless they want that.
+    const [seen] = await list(); expect(Object.keys(seen!).sort()).toEqual(['at', 'id', 'kind', 'moved', 'step', 'text', 'title', 'votes', 'words']);
+    await send(a.cookie, 2, { named: true, title: 'อยากได้นกฮูก', kind: 'animal' }); expect((await one(2)).idea.name).toBe('มะลิ'); expect(JSON.stringify(await list())).not.toContain(a.user.id);
+    // Sent again because the answer got lost: still one, with one vote.
+    expect((await send(a.cookie)).body.idea.votes).toBe(1); expect(await list()).toHaveLength(2);
+    const other = await signIn({ sub: '2' }); expect((await send(other.cookie)).status).toBe(409);
+  });
+  test('each person counts once, and can take it back', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }); await send(a.cookie);
+    await Promise.all([want(b.cookie), want(b.cookie), want(b.cookie)]); expect((await one(1, b.cookie)).idea).toMatchObject({ votes: 2, want: true, follow: true }); expect((await one()).idea).not.toHaveProperty('want');
+    expect((await want(b.cookie, false)).body.idea).toMatchObject({ votes: 1, follow: true }); await want(b.cookie, false); expect((await one()).idea.votes).toBe(1);
+    await want(b.cookie); await call('DELETE', '/me', {}, b.cookie); expect((await one()).idea.votes).toBe(1);
+    expect((await want(a.cookie, true, 9)).status).toBe(404);
+  });
+  test('refuses what does not fit, and what is private', async () => {
+    const a = await signIn();
+    for (const [more, error] of [[{ kind: 'bug' }, 'kind'], [{ kind: 'team' }, 'kind'], [{ title: 'ab' }, 'title'], [{ text: '' }, 'text'], [{ text: 'เขียนมาที่ me@example.com นะ' }, 'private'], [{ text: 'โทร 081-234-5678' }, 'private']] as const) expect([error, (await send(a.cookie, 1, more)).body.error]).toEqual([error, error]);
+    expect((await send(a.cookie, 1, { id: 'x' })).status).toBe(404); expect(await list()).toEqual([]);
+    for (let n = 1; n <= 5; n++) expect((await send(a.cookie, n)).status).toBe(200); expect((await send(a.cookie, 6)).body.error).toBe('enough');
+    expect((await call('POST', '/ideas/send', idea(7), a.cookie, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('it can be searched, sorted, and the same idea is found before it is written twice', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' });
+    await send(a.cookie, 1); await send(a.cookie, 2, { title: 'เพิ่มนกฮูกบนเกาะ', kind: 'animal' }); await send(a.cookie, 3, { title: '100% มืด', kind: 'look' }); await want(b.cookie, true, 2);
+    const ids = async (q: string): Promise<string[]> => (await list(q)).map((i) => i.id); expect((await ids(''))[0]).toBe(key(2)); expect((await ids('sort=new')).sort()).toEqual([key(1), key(2), key(3)]);
+    expect(await ids('kind=animal')).toEqual([key(2)]); expect(await ids(`q=${encodeURIComponent('นกฮูก')}`)).toEqual([key(2)]); expect(await ids('q=%25')).toEqual([key(3)]); expect(await ids('step=done')).toEqual([]); expect(await ids('step=on')).toHaveLength(3); expect(await ids("sort=x'&kind=x&from=x")).toHaveLength(3);
+    const near = async (q: string): Promise<string[]> => (await call('GET', `/ideas/near?q=${encodeURIComponent(q)}`)).body.ideas.map((i: Body) => i.id); expect(await near('นกฮูก')).toEqual([key(2)]); expect(await near('โหมดมืด กลางคืน')).toEqual([key(1)]); expect(await near('')).toEqual([]); expect(await near('% _')).toEqual([]);
+    await run(`INSERT INTO ideas (id, at, user, kind, title, text, moved) SELECT 'many' || value || '00000000', value, '${a.user.id}', 'other', 'x', 'x', value FROM json_each('[${Array.from({ length: 25 }, (_, i) => i + 10).join()}]')`);
+    const first = (await call('GET', '/ideas')).body, next = (await call('GET', '/ideas?from=20')).body; expect([first.ideas.length, first.more, next.ideas.length, next.more]).toEqual([20, true, 8, false]);
+  });
+  test('people talk under it, and hear when it moves', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2', given_name: 'ส้ม' }), d = await desk(); await send(a.cookie);
+    const say = (cookie: string, text: string, named = false): Promise<Told> => call('POST', '/ideas/say', { id: key(1), text, named }, cookie);
+    expect((await say(b.cookie, 'เอาด้วย', true)).body).toMatchObject({ idea: { words: 1, votes: 1, follow: true }, talk: [{ text: 'เอาด้วย', name: 'ส้ม', own: true }] }); await say(a.cookie, 'ขอบคุณ');
+    expect((await one()).talk.map((w: Body) => w.name)).toEqual(['ส้ม', undefined]); expect((await say(b.cookie, 'ทักมา me@example.com')).body.error).toBe('private');
+    const mine = async (c: string): Promise<Body[]> => (await call('GET', '/ideas/mine', undefined, c)).body.ideas; expect((await mine(b.cookie)).map((i) => !!i.fresh)).toEqual([false]);
+    await new Promise((r) => setTimeout(r, 5)); await d.act({ id: key(1), do: 'step', step: 'plan' }); await d.act({ id: key(1), do: 'say', text: 'จะทำในรอบหน้า' });
+    expect(await mine(b.cookie)).toMatchObject([{ step: 'plan', fresh: true }]); expect((await one()).talk.at(-1)).toMatchObject({ team: true, text: 'จะทำในรอบหน้า' }); expect(JSON.stringify(await one())).not.toContain('พี่ดูแล');
+    await call('POST', '/ideas/seen', { id: key(1) }, b.cookie); expect((await mine(b.cookie))[0]).not.toHaveProperty('fresh'); expect((await mine(a.cookie))[0]!.fresh).toBe(true);
+    await call('POST', '/ideas/follow', { id: key(1), on: false }, b.cookie); expect(await mine(b.cookie)).toEqual([]);
+    // One's own words can go, someone else's and the team's cannot.
+    const { talk } = await one(), wipe = (c: string, word: number): Promise<Told> => call('POST', '/ideas/erase', { word }, c); expect((await wipe(a.cookie, talk[0].id)).status).toBe(404); expect((await wipe(d.cookie, talk[2].id)).status).toBe(404); expect((await wipe(b.cookie, talk[0].id)).status).toBe(200);
+    expect((await call('POST', '/ideas/erase', { id: key(1) }, b.cookie)).status).toBe(404); expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200); expect(await list()).toEqual([]);
+    expect((await call('GET', `/ideas/one?id=${key(1)}`)).status).toBe(404);
+  });
+  test('two that ask for the same become one, and nobody counts twice', async () => {
+    const [a, b, c] = [await signIn(), await signIn({ sub: '2' }), await signIn({ sub: '3' })], d = await desk();
+    await send(a.cookie, 1); await send(b.cookie, 2, { title: 'ธีมกลางคืน' }); await want(c.cookie, true, 1); await want(c.cookie, true, 2); await call('POST', '/ideas/say', { id: key(2), text: 'ช่วยหน่อย' }, c.cookie);
+    expect((await d.act({ id: key(2), do: 'join', to: key(2) })).status).toBe(409); expect((await d.act({ id: key(2), do: 'join', to: key(1) })).status).toBe(200);
+    expect(await list()).toMatchObject([{ id: key(1), votes: 3, words: 1 }]); expect((await one(2)).idea.id).toBe(key(1)); expect((await call('GET', '/ideas/mine', undefined, b.cookie)).body.ideas).toMatchObject([{ id: key(1), fresh: true }]);
+    expect((await d.act({ id: key(1), do: 'join', to: key(2) })).status).toBe(409); expect((await want(b.cookie, true, 2)).status).toBe(200); expect((await list())[0]!.votes).toBe(3);
+    // When the one it went to is gone, it is there on its own again.
+    await d.act({ id: key(1), do: 'drop' }); expect(await list()).toMatchObject([{ id: key(2), votes: 0 }]);
+  });
+  test('what is done takes no more votes, and a note from the team none at all', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }), d = await desk(); await send(a.cookie); await d.act({ id: key(1), do: 'step', step: 'done' });
+    expect((await want(b.cookie)).body.idea.votes).toBe(1);
+    const { id } = (await d.act({ do: 'post', title: 'เขียนกันได้เลย', text: 'ทุกคนอ่านได้นะ' })).body; expect(await list()).toMatchObject([{ id, kind: 'team', pinned: true }, { id: key(1) }]); expect((await list())[0]).not.toHaveProperty('name');
+    expect((await call('POST', '/ideas/want', { id }, b.cookie)).body.idea.votes).toBe(0); expect((await call('POST', '/ideas/say', { id, text: 'เย้เย้' }, b.cookie)).status).toBe(404);
+    for (const bad of [{ do: 'step', step: 'x' }, { do: 'say', text: '' }, { do: 'x' }, { do: 'wipe' }]) expect((await d.act({ id: key(1), ...bad })).status).toBe(400);
+  });
+  test('a report reaches the office, which can take it down and stop who wrote it', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2' }), d = await desk(); await send(a.cookie); await call('POST', '/ideas/say', { id: key(1), text: 'คำหยาบ' }, a.cookie);
+    const word = (await one()).talk[0].id; expect((await call('POST', '/ideas/report', { id: key(1), why: 'x' }, b.cookie)).status).toBe(400); expect((await call('POST', '/ideas/report', { word, why: 'rude' }, a.cookie)).status).toBe(404);
+    for (let n = 0; n < 2; n++) expect((await call('POST', '/ideas/report', { word, why: 'rude' }, b.cookie)).status).toBe(200); await call('POST', '/ideas/report', { id: key(1), why: 'spam' }, b.cookie);
+    const { reports } = (await call('GET', '/office', undefined, d.cookie)).body; expect(reports.map((r: Body) => [r.kind, r.text]).sort()).toEqual([['idea', 'อยากได้โหมดมืด\nตอนกลางคืนจอสว่างไป'], ['word', 'คำหยาบ']]);
+    const w = reports.find((r: Body) => r.kind === 'word'); expect((await call('POST', '/office/report', { id: w.id, do: 'mute' }, d.cookie)).status).toBe(200);
+    expect((await one()).talk).toEqual([]); expect((await send(a.cookie, 2)).body.error).toBe('muted'); expect((await d.list()).ideas[0]).toMatchObject({ who: 'มะลิ', muted: true });
+  });
+  test('only those who look after people tend it, and it can be closed', async () => {
+    const a = await signIn(), ed = await desk('editor', '92'), boss = await desk('owner', '91'); await send(a.cookie);
+    for (const c of [a, ed]) { expect((await call('GET', '/office/ideas', undefined, c.cookie)).status).toBe(403); expect((await call('POST', '/office/idea', { id: key(1), do: 'drop' }, c.cookie)).status).toBe(403); }
+    await call('PUT', '/office/site', { rev: 0, site: { off: ['ideas'] } }, boss.cookie); expect((await send(a.cookie, 2)).body.error).toBe('closed'); expect((await want(boss.cookie)).body.error).toBe('closed'); expect(await list()).toHaveLength(1);
+    expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200);
+  });
+});
+
+describe('a notice when the page is closed', () => {
+  const at_ = (path: string): string => `http://127.0.0.1:${(knocks.address() as AddressInfo).port}${path}`, set = (address: unknown, ms: unknown = 0) => call('POST', '/push/set', { address, in: ms });
+  /** One run of the clock that looks once and does not wait for the next minute. */
+  const minute = () => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Date.now() - 60_000) } as never);
+  const soon = () => run('UPDATE calls SET at = at - 5000'), left = async (): Promise<number> => ((await (((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T> } } }).DB.prepare('SELECT COUNT(*) AS n FROM calls').first<{ n: number }>())).n);
+  beforeEach(() => { heard = []; answer = 201; });
+  test('goes out once at the end of the round, empty, with a signature the browser can check', async () => {
+    const { key: open } = (await call('GET', '/push/key')).body; expect((await call('GET', '/push/key')).body.key).toBe(open);
+    expect((await set(at_('/a'), 60_000)).status).toBe(200); await minute(); expect(heard).toEqual([]);
+    // Another round takes the place of the first.
+    await set(at_('/a')); expect(await left()).toBe(1); await minute(); expect(heard).toEqual([]);
+    await soon(); await minute(); await minute();
+    expect(heard).toMatchObject([{ path: '/a', ttl: '600', length: 0 }]); expect(await left()).toBe(0);
+    const [, token_, k] = /^vapid t=([^,]+), k=(.+)$/.exec(heard[0]!.auth)!, [head, claim, sign] = token_!.split('.');
+    expect(k).toBe(open); expect(JSON.parse(Buffer.from(claim!, 'base64url').toString())).toMatchObject({ aud: at_(''), sub: 'https://island.blurdec.homes' });
+    const key_ = await crypto.subtle.importKey('raw', Buffer.from(open, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key_, Buffer.from(sign!, 'base64url'), new TextEncoder().encode(`${head}.${claim}`))).toBe(true);
+  });
+  test('is taken back when the round stops, and one that is far too late is not sent', async () => {
+    await set(at_('/a')); expect((await call('POST', '/push/drop', { address: at_('/a') })).status).toBe(200);
+    await set(at_('/b')); await run('UPDATE calls SET at = at - 3600000'); await minute(); expect(heard).toEqual([]); expect(await left()).toBe(0);
+  });
+  test('one that is refused does not hold up the others', async () => {
+    answer = 410; for (const p of ['/a', '/b', '/c']) await set(at_(p)); await soon(); await minute(); expect(heard.map((h) => h.path).sort()).toEqual(['/a', '/b', '/c']); expect(await left()).toBe(0);
+  });
+  test('knocks at push services only, and nowhere else', async () => {
+    for (const bad of ['http://127.0.0.1:1/x', 'https://evil.example/x', 'http://web.push.apple.com/x', 'https://web.push.apple.com.evil.example/', 'https://notify.windows.com.evil.example/', 'http://a.notify.windows.com/', 'https://u:p@web.push.apple.com/', 'file:///etc/passwd', '', 5, null, `https://web.push.apple.com/${'x'.repeat(1000)}`]) expect([bad, (await set(bad)).status]).toEqual([bad, 400]);
+    for (const good_ of ['https://web.push.apple.com/abc', 'https://sg2p.notify.windows.com/w/?token=x']) expect((await set(good_, 1000)).status).toBe(200);
+    for (const ms of [-1, 1.5, '5', 7 * 3_600_000, undefined]) expect((await call('POST', '/push/set', { address: at_('/a'), in: ms })).status).toBe(400);
+    expect((await call('POST', '/push/set', { address: at_('/a'), in: 0 }, undefined, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('the secret half never leaves the server', async () => { const r = await call('GET', '/push/key'); expect(Object.keys(r.body)).toEqual(['key']); expect(Buffer.from(r.body.key, 'base64url')).toHaveLength(65); });
+});
+
+describe('the list for an app', () => {
+  const T = (n: number): string => String(n).padStart(32, 'a'), join = (n: number, email: string, more: Body = {}, cookie?: string) => call('POST', '/waiting/join', { ticket: T(n), email, phone: 'ios', beta: true, yes: true, ...more }, cookie), mine = async (n: number, cookie?: string) => (await call('POST', '/waiting/mine', { ticket: T(n) }, cookie)).body.mine;
+  const boss = async (): Promise<string> => { const a = await signIn({ sub: '91' }); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); return a.cookie; };
+  test('takes an address once, and the one who gave it can change it or leave', async () => {
+    expect((await join(1, ' Me@Mail.Example ')).status).toBe(200); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'ios', beta: true });
+    await join(1, 'me@mail.example', { phone: 'both', beta: false }); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'both', beta: false });
+    await join(1, 'new@mail.example'); const owner = await boss(); expect((await call('GET', '/office/waiting', undefined, owner)).body).toMatchObject({ rows: [{ email: 'new@mail.example' }], sums: { n: 1, ios: 1, android: 0, beta: 1 }, more: false });
+    await call('POST', '/waiting/leave', { ticket: T(1) }); expect(await mine(1)).toBeNull();
+  });
+  test('does not say whether an address is there, and leaves the one of someone else alone', async () => {
+    await join(1, 'me@mail.example'); const other = await join(2, 'me@mail.example', { phone: 'android' }), fresh = await join(3, 'you@mail.example');
+    expect([other.status, other.body]).toEqual([fresh.status, fresh.body]); expect(await mine(2)).toBeNull(); expect((await mine(1)).phone).toBe('ios');
+  });
+  test('needs a real address, a kind of phone and a yes', async () => {
+    for (const [email, more, why] of [['nope', {}, 'email'], ['a@b', {}, 'email'], ['a b@c.co', {}, 'email'], ['a@b.co', { phone: 'nokia' }, 'phone'], ['a@b.co', { yes: undefined }, 'yes'], ['a@b.co', { ticket: 'x' }, 'ticket']] as const) expect((await join(1, email, more)).body.error).toBe(why);
+  });
+  test('follows an account, and goes with it', async () => {
+    const a = await signIn(); await join(1, 'me@mail.example', {}, a.cookie); expect((await mine(9, a.cookie)).email).toBe('me@mail.example');
+    await call('DELETE', '/me', {}, a.cookie); expect(await mine(1)).toBeNull();
+  });
+  test('only the owner reads it, and it can be closed while leaving still works', async () => {
+    await join(1, 'me@mail.example'); const owner = await boss(), a = await signIn();
+    for (const role of ['', 'mod', 'editor']) { await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/waiting', undefined, a.cookie)).status).toBe(403); expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, a.cookie)).status).toBe(403); }
+    await call('PUT', '/office/site', { rev: 0, site: { off: ['waiting', 'push'] } }, owner); expect((await join(2, 'you@mail.example')).body.error).toBe('closed'); expect((await call('GET', '/push/key')).body.error).toBe('closed');
+    expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, owner)).status).toBe(200); expect(await mine(1)).toBeNull();
+    const { book } = (await call('GET', '/office', undefined, owner)).body; expect(JSON.stringify(book)).not.toContain('me@mail');
+    expect((await call('POST', '/waiting/leave', { ticket: T(1) })).status).toBe(200);
+  });
+});
+
+describe('counting how the site is used', () => {
+  const today = (): string => new Date().toISOString().slice(0, 10), say = (counts: unknown, day = today()) => call('POST', '/tally', { day, counts });
+  test('adds up what pages say, and only the office reads it', async () => {
+    for (let i = 0; i < 2; i++) expect((await say({ day: 1, 'use:shop': 1, 'round:done': 2, 'round:min': 50, 'use:nothing': 4 })).body).toEqual({});
+    const a = await signIn(); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'mod' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    const { rows, letters, waiting } = (await call('GET', '/office/numbers', undefined, a.cookie)).body;
+    expect(Object.fromEntries(rows.map((r: Body) => [r.name, r.n]))).toEqual({ day: 2, 'use:shop': 2, 'round:done': 4, 'round:min': 100 }); expect([letters, waiting]).toEqual([[], { n: 0, fresh: 0 }]);
+  });
+  test('refuses days that are nobody\'s today, and calls from other sites', async () => {
+    expect((await say({ day: 1 }, '2020-01-01')).status).toBe(400); expect((await say({ day: 1 }, 'x')).status).toBe(400);
+    expect((await call('POST', '/tally', { day: today(), counts: { day: 1 } }, undefined, { Origin: 'https://elsewhere.example' })).status).toBe(403);
+  });
+});
+
+describe('whether the site works', () => {
+  const minute = (n: number) => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + n * 60_000 - 86_400_000) } as never);
+  test('says nothing until it has looked, and then what it found', async () => {
+    expect((await call('GET', '/status')).body).toMatchObject({ parts: [], incidents: [], off: [] });
+    await minute(3); expect((await call('GET', '/status')).body.parts).toEqual([]);
+    await minute(5); await minute(10);
+    const { parts } = (await call('GET', '/status')).body; expect(parts.map((p: Body) => [p.part, p.last, p.days.length, p.days[0].ok + p.days[0].slow]).sort()).toEqual([['bell', 'ok', 1, 2], ['data', 'ok', 1, 2], ['files', 'ok', 1, 2], ['login', 'ok', 1, 2]]);
+  });
+  test('sees a notice that nobody sent', async () => {
+    await run(`INSERT INTO calls (id, address, at) VALUES ('x', 'http://127.0.0.1:1/', ${Date.now() - 300_000})`);
+    await minute(5); const { parts } = (await call('GET', '/status')).body; expect(parts.find((p: Body) => p.part === 'bell').last).toBe('bad');
+  });
+  test('throws away what is too old once a day', async () => {
+    await run("INSERT INTO tally VALUES ('2020-01-01', 'day', 5)"); await run("INSERT INTO health (day, part, at, last) VALUES ('2020-01-01', 'data', 0, 'ok')");
+    await minute(0); const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T | null> } } }).DB;
+    expect(await db.prepare("SELECT (SELECT COUNT(*) FROM tally) AS a, (SELECT COUNT(*) FROM health WHERE day < '2021') AS b").first()).toEqual({ a: 0, b: 0 });
+  });
+  test('the office writes what happened, and everyone can read it', async () => {
+    const a = await signIn(), put = (more: object = {}, id = 'abcdefgh') => call('POST', '/office/incident', { id, do: 'put', incident: { title: 'บันทึกช้า', body: 'กำลังแก้อยู่', part: 'data', began: Date.now() - 60_000, ...more } }, a.cookie);
+    expect((await put()).status).toBe(403); await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    expect((await put()).status).toBe(200); expect((await put({ title: '' })).status).toBe(400); expect((await put({}, 'x')).status).toBe(400);
+    expect((await call('GET', '/status')).body.incidents).toMatchObject([{ id: 'abcdefgh', title: 'บันทึกช้า', part: 'data' }]); expect(JSON.stringify((await call('GET', '/status')).body)).not.toContain(a.user.id);
+    await put({ ended: Date.now() - 1000 }); expect((await call('GET', '/status')).body.incidents[0].ended).toBeGreaterThan(0);
+    await call('POST', '/office/incident', { id: 'abcdefgh', do: 'drop' }, a.cookie); expect((await call('GET', '/status')).body.incidents).toEqual([]);
+  });
+  test('says when something is closed on purpose', async () => {
+    const a = await signIn(); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['push', 'ideas'] } }, a.cookie);
+    expect((await call('GET', '/status')).body.off).toEqual(['bell']);
   });
 });
 

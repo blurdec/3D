@@ -9,6 +9,8 @@ export interface Lighting {
   /** Everything that must cast and catch shadows. */
   cover(points: readonly THREE.Vector3[]): void;
   set(hour: number): void;
+  /** How fine the shadows are, of the usual. */
+  fine(part: number): void;
   /** Make the light again after the graphics card lost it. */
   forget(): void;
 }
@@ -45,6 +47,7 @@ export function buildLighting(scene: THREE.Scene, renderer: THREE.WebGLRenderer,
   }
   return {
     forget() { baked = -9; sky.forget(); },
+    fine(part) { const n = (phone ? 2048 : 4096) * part; if (n === sun.shadow.mapSize.x) return; sun.shadow.mapSize.setScalar(n); sun.shadow.map?.dispose(); sun.shadow.map = null; fit(); },
     cover(next) { points = next; fit(); },
     set(hour) {
       const l = lightAt(hour), put = (to: THREE.Color, [r, g, b]: readonly [number, number, number]): THREE.Color => to.setRGB(r, g, b, THREE.SRGBColorSpace);

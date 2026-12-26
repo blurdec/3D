@@ -1,16 +1,25 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
+import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
+import { EVERY } from '../src/health';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
+import { feedback } from './feedback';
 import { friendly } from './friends';
 import { verify } from './google';
+import { examine, health, sweep } from './health';
+import { ideas } from './ideas';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
+import { pages } from './pages';
+import { knock, push } from './push';
 import { settle } from './shop';
+import { tally } from './tally';
+import { waiting } from './waiting';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
-const COOKIE = '__Host-session', STAY = 90 * DAY;
+const COOKIE = '__Host-session', STAY = 90 * DAY, HOUR = DAY / 24;
 /** Rounds taken and given in one call. A longer history goes in several. */
 const PAGE = 3000;
 /** Small things taken and given in one call. */
@@ -22,8 +31,10 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
   const token = cookieOf(request, COOKIE);
   if (!token || token.length > 100) throw new Refused(401, 'signed out');
   const h = await hash(token), now = Date.now();
-  const row = await env.DB.prepare('SELECT u.*, s.expires FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number }>();
+  const row = await env.DB.prepare('SELECT u.*, s.expires, s.seen AS used FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number; used: number }>();
   if (!row) throw new Refused(401, 'signed out');
+  // Often enough to tell people where they are signed in, and seldom enough to cost nothing.
+  if (now - row.used > HOUR) await env.DB.prepare('UPDATE sessions SET seen = ?, kind = ? WHERE hash = ?').bind(now, kindOf(request.headers.get('User-Agent') ?? ''), h).run();
   // Someone who keeps coming back stays signed in.
   let renew: string | undefined;
   if (row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(COOKIE, token, STAY / 1000); }
@@ -56,7 +67,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   const token = random(32);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE user = ? AND expires <= ?').bind(user.id, now),
-    env.DB.prepare('INSERT INTO sessions (hash, user, expires) VALUES (?, ?, ?)').bind(await hash(token), user.id, now + STAY),
+    env.DB.prepare('INSERT INTO sessions (hash, user, expires, made, seen, kind) VALUES (?, ?, ?, ?, ?, ?)').bind(await hash(token), user.id, now + STAY, now, now, kindOf(request.headers.get('User-Agent') ?? '')),
   ]);
   return json({ user: view(user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
 }
@@ -114,7 +125,10 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   const call = `${request.method} ${path}`;
   if (call === 'POST /login') return login(request, env);
   if (call === 'GET /site') return site(env);
+  if (path.startsWith('/pages/') && request.method === 'GET') return pages(env.DB, path.slice(7));
   if (call === 'POST /fault') return json(await fault(request, env));
+  if (call === 'POST /tally') return json(await tally(request, env));
+  if (call === 'GET /status') return json(await health(env));
   if (call === 'GET /me') {
     // A visitor who is not signed in is no error, so the page can ask this first.
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
@@ -131,14 +145,41 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return json(await friendly(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
-  if (path === '/office' || path.startsWith('/office/')) {
-    const { user, renew } = await userOf(request, env);
-    return json(await office(request, env, call, user), renew ? { headers: { 'Set-Cookie': renew } } : {});
+  if (path.startsWith('/feedback/')) {
+    // What was sent already stays readable while nothing new is taken.
+    if (path === '/feedback/send' || path === '/feedback/say') await open(env, 'feedback');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined, answer = await feedback(request, env, call, found?.user);
+    return answer instanceof Response ? answer : json(answer);
   }
-  if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout'].includes(call)) throw new Refused(404, 'path');
+  if (path.startsWith('/ideas/') || path === '/ideas') {
+    // Everyone may read the board, also while nothing new goes up.
+    if (request.method !== 'GET' && path !== '/ideas/erase' && path !== '/ideas/seen') await open(env, 'ideas');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return json(await ideas(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
+  }
+  if (path.startsWith('/push/')) {
+    if (path !== '/push/drop') await open(env, 'push');
+    return push(request, env, call);
+  }
+  if (path.startsWith('/waiting/')) {
+    // Whoever is on the list can always take themselves off it.
+    if (path === '/waiting/join') await open(env, 'waiting');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return json(await waiting(request, env, call, found?.user));
+  }
+  if (path === '/office' || path.startsWith('/office/')) {
+    const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
+    return answer instanceof Response ? answer : json(answer, renew ? { headers: { 'Set-Cookie': renew } } : {});
+  }
+  if (!['PUT /me', 'DELETE /me', 'POST /sync', 'POST /share', 'POST /logout', 'GET /sessions', 'POST /sessions/end'].includes(call)) throw new Refused(404, 'path');
   const { user, hash: session, renew } = await userOf(request, env), db = env.DB;
   let answer: unknown = {}, set = renew;
   if (call === 'POST /sync') answer = await sync(request, env, user);
+  else if (call === 'GET /sessions') {
+    // The start of the hash names a session. It opens nothing: that takes the token it was made from.
+    const { results } = await db.prepare('SELECT hash, made, seen, kind FROM sessions WHERE user = ? AND expires > ? ORDER BY hash = ? DESC, seen DESC LIMIT 50').bind(user.id, Date.now(), session).all<{ hash: string; made: number; seen: number; kind: string }>();
+    answer = { sessions: results.map((s) => ({ id: s.hash.slice(0, 16), made: s.made, seen: s.seen, kind: s.kind, ...(s.hash === session && { here: true }) })) };
+  }
   else {
     const b = await bodyOf(request);
     if (call === 'PUT /me') {
@@ -150,6 +191,11 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
       const next = b.on === true ? (user.slug ?? slug()) : null;
       await db.prepare('UPDATE users SET slug = ? WHERE id = ?').bind(next, user.id).run();
       answer = { user: view({ ...user, slug: next }) };
+    } else if (call === 'POST /sessions/end') {
+      // One of the others, or all of them. The one asking leaves by signing out.
+      if (b.id !== undefined && (typeof b.id !== 'string' || !/^[0-9a-f]{16}$/.test(b.id))) throw new Refused(400, 'id');
+      const { meta } = await db.prepare('DELETE FROM sessions WHERE user = ?1 AND hash <> ?2 AND (?3 IS NULL OR substr(hash, 1, 16) = ?3)').bind(user.id, session, b.id ?? null).run();
+      answer = { ended: meta.changes };
     } else if (call === 'POST /logout') {
       await db.prepare('DELETE FROM sessions WHERE hash = ?').bind(session).run();
       set = cookie(COOKIE, '', 0);
@@ -180,12 +226,19 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
     .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   for (const [k, v] of Object.entries({
     'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    // The page brings the rest of its policy along (see vite.config.ts), but this part only counts here.
+    'Content-Security-Policy': "frame-ancestors 'none'",
   })) out.headers.set(k, v);
   return out;
 }
 
 export default {
+  // Stays awake for most of its minute; the next one is there before a call can be missed.
+  async scheduled(run, env) {
+    const minute = Math.floor(run.scheduledTime / 60_000), and = (work: Promise<void>): Promise<void> => work.catch((e: unknown) => { console.error(e); });
+    // The look comes first, so that it sees notices that nobody has sent.
+    await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env))])]);
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     try {

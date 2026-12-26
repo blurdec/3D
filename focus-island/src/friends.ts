@@ -71,4 +71,5 @@ export const WHYS = { rude: 'หยาบคายหรือรังแกก
 export type Why = keyof typeof WHYS;
 export const isWhy = (v: unknown): v is Why => typeof v === 'string' && Object.hasOwn(WHYS, v);
 export const KINDS = ['name', 'isle', 'note', 'post'] as const;
-export type Kind = (typeof KINDS)[number];
+/** The last two are on the idea board (worker/ideas.ts). */
+export type Kind = (typeof KINDS)[number] | 'idea' | 'word';

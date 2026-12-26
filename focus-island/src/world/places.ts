@@ -1,4 +1,4 @@
-import { BRIDGE, CAT, fromTown, HOUSE, ISLET, KEEP_Y, meadow, PIER, SPECIAL, SQUARE, TOWN, type Special } from './layout';
+import { BRIDGE, CAT, fromTown, HOUSE, ISLET, KEEP_Y, meadow, PIER, SPECIAL, SQUARE, TOWN } from './layout';
 
 /* Where the camera can go. No Three.js here. */
 export interface Place {
@@ -11,7 +11,7 @@ export interface Place {
   /** Radius that counts as tapping it. */
   r: number;
 }
-const spot = (name: Special, up: number): { x: number; y: number; z: number } => { const { u, v } = SPECIAL[name], [x, z] = fromTown(u, v); return { x, y: (name === 'castle' ? KEEP_Y : meadow(u, v)) + up, z }; };
+const spot = (name: keyof typeof SPECIAL, up: number): { x: number; y: number; z: number } => { const { u, v } = SPECIAL[name], [x, z] = fromTown(u, v); return { x, y: (name === 'castle' ? KEEP_Y : meadow(u, v)) + up, z }; };
 const middle = (([x, z]) => ({ x, y: meadow(SQUARE.u, SQUARE.v) + 0.9, z }))(fromTown(SQUARE.u, SQUARE.v));
 export const PLACES: readonly Place[] = [
   { id: 'pal', name: 'เพื่อนของคุณ', at: 0, ...CAT, y: TOWN.y + 0.62, away: 3.8, tilt: 0.3, r: 0.4 },

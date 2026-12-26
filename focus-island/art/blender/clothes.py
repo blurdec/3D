@@ -102,38 +102,54 @@ class Tailor:
 
 
 # ---- on the head
-def bow(t, at, way, wide, c=WHITE, own=1., tails=True, **b):
-    """A ribbon tied in a bow, lying on whatever is behind it."""
+def bow(t, at, way, wide, c=WHITE, own=1., tails=1., roll=0., **b):
+    """A ribbon tied in a bow, lying on whatever is behind it: two full loops gathered into a knot, and two ends `tails` long."""
     n = unit(A(*way)[None])[0]
     u = unit(np.cross(A(0, 0, 1), n)[None])[0]
-    axes = np.stack([u, np.cross(n, u), n], 0)
+    w = np.cross(n, u)
+    u, w = u * math.cos(roll) + w * math.sin(roll), w * math.cos(roll) - u * math.sin(roll)
+    axes = np.stack([u, w, n], 0)
     to = lambda q: (q - A(*at)) @ axes.T / wide
 
     def far(q):
         m = to(q)
         x = np.abs(m[:, 0])
         k = np.stack([x, m[:, 1], m[:, 2]], 1)
-        loop = egg(k, (.33, .035, .05), (.27, .2 , .13))
-        loop = join(loop, egg(k, (.14, 0, .04), (.15, .1, .09)), .08)
-        loop = cut(loop, egg(k, (.4, .035, .13), (.15, .1, .075)), .03)  # a dent in each loop
-        d = join(loop, egg(m, (0, 0, .07), (.105, .13, .11)), .025)
+        d = join(loop(k), slab(m, (0, .01, .085), (.045, .07, .04), .06), .012)
         if tails:
-            leg = np.maximum(slab(turned(k, (.17, -.27, .03), 0, 0, -.42), (.17, -.27, .03), (.085, .2, .035), .03), -(k[:, 1] + .47 - .28 * np.abs((k[:, 0] - .25))))
-            d = join(d, leg, .02)
+            low = .24 * tails
+            p = turned(k, (.05, -.04, 0), 0, 0, .5)  # straight down from here on
+            out = .5 * np.clip(-.04 - p[:, 1], 0, 2 * low)  # wider towards the end, which is cut like a swallow's tail
+            leg = slab(p, (.05, -.04 - low, .012), (.055, low, .02), .018) - out * .16
+            d = join(d, np.maximum(leg, -(p[:, 1] + .04 + 2 * low - .7 * np.abs(p[:, 0] - .05))), .012)
         return d * wide
+
+    def loop(k):
+        # Narrow at the knot, round and full at the end, with folds that run out of the knot and fade.
+        p = k * A(1, .92, 1.75) - A(0, .03, .06)
+        long, ra, rb = .21, .1, .218
+        q = np.stack([p[:, 0] - .07, np.hypot(p[:, 1], p[:, 2])], 1)
+        s = (ra - rb) / long
+        h = np.clip((q[:, 0] - q[:, 1] * s / math.sqrt(1 - s * s)) / long, 0, 1)
+        d = np.hypot(q[:, 0] - long * h, q[:, 1]) - (ra + (rb - ra) * h)
+        return d * .75 + fold(k) * .02
+
+    def fold(k):
+        return step(.34, .12, k[:, 0]) * (.5 + .5 * np.cos(np.arctan2(k[:, 1] - .025, k[:, 0] + .02) * 11 + math.pi)) * step(-.02, .04, k[:, 2])
 
     def paint(q):
         m = to(q)
-        x = np.abs(m[:, 0])
-        return mix(flat(c)(q), rgb(c) * .86, step(.2, .1, x) * step(.1, .13, np.hypot(m[:, 0], m[:, 1])) * .8)
-    r = wide * .72
-    return cloth(far, A(*at) - r, A(*at) + r, 1500, paint, own, wide * .033, **b)
+        k = np.stack([np.abs(m[:, 0]), m[:, 1], m[:, 2]], 1)
+        knot = step(.13, .1, k[:, 0]) * step(.15, .12, np.abs(k[:, 1])) * step(.05, .08, k[:, 2])
+        return flat(c)(q) * (1 - (1 - knot) * (.2 * fold(k) + .16 * step(.22, .1, k[:, 0])))[:, None]
+    r = wide * .8
+    return cloth(far, A(*at) - r, A(*at) + r, 1900, paint, own, wide * .033, **b)
 
 
 def ribbon(t):
     x = .1 if t.bunny else .135
     at = t.reach(t.skull, (x, -.06, .8), (.3, -.62, .72))
-    return [bow(t, at + A(0, -.012, .012), (.22, -.93, .3), .31 if t.bunny else .38, tails=False, head=1)]
+    return [bow(t, at + A(0, -.012, .012), (.22, -.93, .3), .34 if t.bunny else .42, tails=.55, roll=-.24, head=1)]
 
 
 def headphones(t):
@@ -303,7 +319,7 @@ ring_of = lambda pts: pts[np.r_[0:len(pts), 0, 1]]
 def bowtie(t):
     a, pts = necks(t)
     at = t.reach(t.trunk, (0, 0, .395), (0, -1, 0), .012)
-    return [cord(ring_of(pts), .0125, WHITE, 1, 7, 1, belly=1), bow(t, at, (0, -1, .12), .225, tails=False, belly=1)]
+    return [cord(ring_of(pts), .0125, WHITE, 1, 7, 1, belly=1), bow(t, at, (0, -1, .12), .225, tails=0., belly=1)]
 
 
 def bell(t):
@@ -456,14 +472,12 @@ def raincoat(t):
 
 def apron(t):
     def edge(q):
-        x = np.abs(q[:, 0])
-        top = np.maximum(q[:, 2] - .4, x - .088)
-        skirt = np.maximum(np.maximum(q[:, 2] - .275, x - .182), .125 + .006 * np.cos(x * 80) - q[:, 2])
-        return np.maximum(join(top, skirt, .02), q[:, 1] + .015)
+        x, z = np.abs(q[:, 0]), q[:, 2]
+        box = lambda mid, w, h, r: (lambda a, b: np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r)(x - w + r, np.abs(z - mid) - h + r)
+        return np.maximum(join(box(.315, .092, .085, .022), box(.2, .185, .075, .055), .03), q[:, 1] + .015)
     far = lambda q: soft_and([t.trunk(q) - .018, edge(q)], .008)
-    frill = lambda q: step(-.026, -.021, edge(q)) * step(.275, .262, q[:, 2])
-    light = frill
-    out = [patch(t, love(.0026), .208, .0225, CREAM, belly=1), cloth(far, (-.26, -.29, .09), (.26, .04, .44), 1900, lambda q: mix(flat(WHITE)(q), rgb(CREAM), light(q)), lambda q: 1 - light(q), .0078, follow=t.on_body)]
+    light = lambda q: step(-.021, -.0165, edge(q))
+    out = [patch(t, love(.0026), .208, .0225, CREAM, belly=1), cloth(far, (-.26, -.29, .09), (.26, .04, .44), 2600, lambda q: mix(flat(WHITE)(q), rgb(CREAM), light(q)), lambda q: 1 - light(q), .007, follow=t.on_body)]
     a, pts = necks(t)
     b = np.array([t.reach(t.trunk, (0, .005, .262), (math.sin(w), -math.cos(w), 0), .008) for w in np.linspace(.75, TAU - .75, 33)])
     at = t.reach(t.trunk, (0, 0, .262), (0, 1, 0), .01)
@@ -490,7 +504,7 @@ def dress(t):
     out += sleeves(t, .026, .066, flat(WHITE), tris=360)
     out.append(cord(ring_of(necks(t)[1]), .0165, CREAM, 0, 7, 1, belly=1))
     at = t.reach(t.trunk, (.0, 0, .268), (0, -1, 0), .024)
-    return out + [bow(t, at, (0, -1, -.05), .15, CREAM, 0., tails=False, belly=1)]
+    return out + [bow(t, at, (0, -1, -.05), .15, CREAM, 0., tails=0., belly=1)]
 
 
 # ---- on the back

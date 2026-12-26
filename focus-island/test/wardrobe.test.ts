@@ -8,7 +8,7 @@ import { LEVELS } from '../src/pal';
 import { owned } from '../src/purse';
 import { empty, type Save } from '../src/save';
 import { put, type Things } from '../src/things';
-import { GIFTS, goodOf, nameOfWear, outfit, slotOf, wear } from '../src/wardrobe';
+import { GIFTS, goodOf, nameOfWear, outfit, slotOf, waitFor, wear } from '../src/wardrobe';
 
 const T = Date.UTC(2026, 11, 20);
 const bought = (...ids: string[]): Things => ids.reduce((t, id, i) => put(t, `buy:c${i}`, { g: `wear_${id}`, p: 1 }, T + i), {} as Things);
@@ -59,6 +59,9 @@ describe('what an animal wears', () => {
   });
   test('gifts wait for the friendship that brings them', () => {
     expect(outfit(after(0, wear({}, 'cat', 'face', { id: 'glasses' }, T)), 'cat')).toEqual({});
+    const at = LEVELS.find((l) => l.gift === 'hat')!.min;
+    expect([after(0), after(at - 30), after(at), after(everything)].map((s) => waitFor(s, 'cat', 'hat'))).toEqual([at, 30, 0, 0]);
+    expect(waitFor(after(everything), 'dog', 'hat')).toBe(at);
   });
   test('nonsense from elsewhere is left out', () => {
     const own = bought('crown');

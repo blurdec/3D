@@ -34,6 +34,7 @@ export const STAMPS = {
 } as const satisfies Record<string, Stamp>;
 export type StampId = keyof typeof STAMPS;
 export const STAMP_IDS = Object.keys(STAMPS) as StampId[];
+export const isStamp = (v: string): v is StampId => Object.hasOwn(STAMPS, v);
 export const stamp$ = (id: StampId): Stamp => STAMPS[id];
 /** The shells that come with it, if any. */
 export const paysFor = (id: StampId): number => { const { of, need } = stamp$(id); return of === 'hours' || of === 'days' ? RATES[of][String(need)] ?? 0 : 0; };

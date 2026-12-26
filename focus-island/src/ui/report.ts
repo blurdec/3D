@@ -1,21 +1,20 @@
 import { WHYS, type Kind, type Why } from '../friends';
-import type { Befriend } from '../social';
 import { $, esc } from './dom';
-import { SNAGS } from './snags';
 
-const WHAT: Record<Kind, string> = { name: 'ชื่อของคนนี้', isle: 'ชื่อเกาะ', note: 'ข้อความในสมุดเยี่ยม', post: 'ข้อความในโปสการ์ด' };
+const WHAT: Record<Kind, string> = { name: 'ชื่อของคนนี้', isle: 'ชื่อเกาะ', note: 'ข้อความในสมุดเยี่ยม', post: 'ข้อความในโปสการ์ด', idea: 'ไอเดียบนกระดาน', word: 'ความเห็นใต้ไอเดีย' };
 /** Ask the people who look after the island to read something. */
-export function setupReport(us: Befriend, tell: (text: string) => void): (kind: Kind, ref: string, words: string) => void {
+/** `send` says what went wrong, or nothing. */
+export function setupReport(send: (kind: Kind, ref: string, why: Why) => Promise<string | undefined>, tell: (text: string) => void): (kind: Kind, ref: string, words: string) => void {
   const box = $('report'), body = $('report-body');
   let kind: Kind = 'name', ref = '';
   body.addEventListener('submit', (e) => {
     e.preventDefault();
-    const why = new FormData(e.target as HTMLFormElement).get('why') as Why | null, send = body.querySelector<HTMLButtonElement>('[type=submit]')!, wrong = body.querySelector<HTMLElement>('.wrong')!;
+    const why = new FormData(e.target as HTMLFormElement).get('why') as Why | null, b = body.querySelector<HTMLButtonElement>('[type=submit]')!, wrong = body.querySelector<HTMLElement>('.wrong')!;
     if (!why) { wrong.hidden = false; wrong.textContent = 'เลือกเหตุผลก่อนนะ'; return; }
-    send.disabled = true;
-    void us.ask('report', { kind, ref, why }).then((r) => {
-      send.disabled = false;
-      if (r.error) { wrong.hidden = false; wrong.textContent = SNAGS[r.error]; return; }
+    b.disabled = true;
+    void send(kind, ref, why).then((snag) => {
+      b.disabled = false;
+      if (snag) { wrong.hidden = false; wrong.textContent = snag; return; }
       box.hidePopover(); tell('ส่งให้ผู้ดูแลแล้ว ขอบคุณที่บอกนะ');
     });
   });

@@ -6,7 +6,7 @@ import { bondOf, companion, FOLK, LEVELS, nameOfPal, together, type Wear } from 
 import { buy, owned, purse } from '../purse';
 import { debug, type Save } from '../save';
 import { long } from '../stats';
-import { GIFTS, goodOf, nameOfWear, outfit, slotOf, wear, type Worn } from '../wardrobe';
+import { GIFTS, goodOf, nameOfWear, outfit, slotOf, waitFor, wear, type Worn } from '../wardrobe';
 import { $, esc, icon } from './dom';
 import type { Mannequin } from './mannequin';
 import { BACKS, PHOTOS } from './portraits';
@@ -17,7 +17,7 @@ import { toast } from './toast';
 export interface Closet { paint(): void; open(who?: Species, slot?: Slot): void }
 type Id = ClothId | Wear;
 
-/** The wardrobe, which is the boutique too: everything can be tried on before it is bought. */
+/** The wardrobe, which is the boutique too: everything can be tried on, whether it is bought or a gift that is still to come. */
 export function setupCloset(current: () => Save, commit: (next: Partial<Save>) => void): Closet {
   const box = $('closet'), rest = $('closet-body'), foot = $('closet-foot'), money = $('closet-purse'), folk = $('closet-folk'), mirror = $('closet-mirror');
   let who: Species = 'cat', slot: Slot = 'head', trying: Worn | undefined, sure = false, doll: Mannequin | undefined, calls = 0, was = '', faces = '', action = '';
@@ -33,7 +33,7 @@ export function setupCloset(current: () => Save, commit: (next: Partial<Save>) =
     const one = (id: Id): string => {
       const mine = have(id), at = isCloth(id) ? 0 : LEVELS.find((l) => l.gift === id)!.min;
       const note = on?.id === id ? '<small class="on">ใส่อยู่</small>' : mine ? '<small>มีแล้ว</small>' : isCloth(id) ? shells(priceOf(goodOf(id))!) : `<small>${icon('lock')}อยู่ด้วยกัน ${long(at)}</small>`;
-      return `<li><button type="button" data-id="${id}" aria-pressed="${now === id}"${!mine && !isCloth(id) ? ' disabled' : ''}>${picture(id)}<b>${nameOfWear(id)}</b>${note}</button></li>`;
+      return `<li><button type="button" data-id="${id}" aria-pressed="${now === id}">${picture(id)}<b>${nameOfWear(id)}</b>${note}</button></li>`;
     };
     return `<ul class="racks"><li><button type="button" data-id="" aria-pressed="${!now}"><i class="shot bare">${icon('close')}</i><b>ไม่ใส่</b><small>&nbsp;</small></button></li>${all.map(one).join('')}</ul>`;
   }
@@ -44,6 +44,7 @@ export function setupCloset(current: () => Save, commit: (next: Partial<Save>) =
     const id = w.id, dye = isCloth(id) ? cloth$(id).dye : undefined, price = isCloth(id) ? priceOf(goodOf(id))! : 0, short = price - left(), say = isCloth(id) ? cloth$(id).say : 'ของขวัญจากมิตรภาพ', n = (v: number): string => v.toLocaleString('th-TH');
     const dots = dye ? `<div class="dots" role="group" aria-label="สี">${(Object.entries(DYES) as [Dye, readonly [string, string]][]).map(([k, [name, c]]) => `<button type="button" data-dye="${k}" aria-pressed="${k === (w.c ?? dye)}" aria-label="สี${name}" style="--c:${c}"></button>`).join('')}</div>` : '';
     const [title, line, buttons] = !trying ? [nameOfWear(id), say, '']
+      : !isCloth(id) ? [`กำลังลอง${nameOfWear(id)}`, `โฟกัสกับ${esc(nameOfPal(current().pals, who))}อีก ${long(waitFor(current(), who, id))} จะได้เป็นของขวัญ`, '']
       : sure ? [`ซื้อ${nameOfWear(id)}ไหม`, `จะเหลือ ${shells(left() - price)}`, `<button type="button" class="btn" data-do="no">ยังก่อน</button><button type="button" class="btn main" data-do="buy">จ่าย ${n(price)}</button>`]
       : short > 0 ? [`กำลังลอง${nameOfWear(id)}`, `โฟกัสอีก ${Math.ceil(short / RATES.minute)} นาทีก็พอแล้ว`, `<button type="button" class="btn main" disabled>ขาดอีก ${n(short)}</button>`]
       : [`กำลังลอง${nameOfWear(id)}`, say, `<button type="button" class="btn main" data-do="sure">ซื้อ ${shells(price)}</button>`];

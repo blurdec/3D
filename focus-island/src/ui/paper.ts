@@ -9,13 +9,18 @@ import type { StampId } from '../stamps';
 import { back, dayKey, long } from '../stats';
 import { get, put } from '../things';
 import { dayKind, KINDS, skyOf } from '../weather';
+import { artOf } from './arts';
 import { $, esc, icon, swap } from './dom';
 import paperIcon from './icons/paper.webp';
 import { BACKS, PHOTOS } from './portraits';
 import { shot } from './shots';
 import { skyShot } from './sky';
 import { stampSvg } from './stamps';
-import { GAP } from '../tongue';
+import { GAP, english } from '../tongue';
+import { wordsIn } from '../help';
+import { byDay, SORTS, type Update } from '../road';
+import type { Shelf } from '../shelf';
+import { prose } from './road';
 
 const TH = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
 const DAY = TH({ day: 'numeric' }), MONTH = TH({ day: 'numeric', month: 'short' }), YEAR = TH({ day: 'numeric', month: 'long', year: 'numeric' }), WEEKDAY = TH({ weekday: 'short' }), LONG = TH({ weekday: 'long', day: 'numeric', month: 'long' });
@@ -31,9 +36,10 @@ function art(name: string): string {
 }
 
 /** The newspaper, one issue at a time. */
-export function setupPaper(h: { save(): Save; commit(next: Partial<Save>): void; born(): string | undefined; town(): string }): { paint(): void } {
+export function setupPaper(h: { save(): Save; commit(next: Partial<Save>): void; born(): string | undefined; town(): string; updates: Shelf<Update> }): { paint(): void; /** The page about the site itself. */ updates(): void } {
   const box = $('paper'), body = $('paper-body');
-  let no: number | undefined, was = '';
+  let no: number | undefined, was = '', leaf: 'week' | 'new' = 'week', all = false;
+  const leaves = [...box.querySelectorAll<HTMLButtonElement>('[data-leaf]')];
 
   function first(save: Save, now: number): string {
     const n = save.log.length;
@@ -59,13 +65,25 @@ ${ahead(save, back(i.to.getTime(), -1).getTime(), now, newest ? 'อากาศ
 ${ads.length ? `<section class="ads"><h4>เร็วๆ นี้</h4><ul>${ads.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul></section>` : ''}
 </article>`;
   }
+  /** What changed on the site, by the day it did. */
+  function changes(): string {
+    const list = h.updates.all;
+    if (!list) return h.updates.failed ? '<div class="none"><p>เปิดหน้านี้ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง</p><button type="button" class="btn" data-k="again" data-again>ลองอีกครั้ง</button></div>' : '<p class="none" role="status">กำลังพิมพ์</p>';
+    const days = byDay(list, dayKey(Date.now())), shown = all ? days : days.slice(0, 5), item = (u: Update): string => { const w = wordsIn(u, english); return `<li>${artOf(u.art)}<div><em data-sort="${u.sort}">${SORTS[u.sort]}</em><h5>${esc(w.title)}</h5>${prose(w.body)}</div></li>`; };
+    return `<article class="gazette bulletin"><header><h3 tabindex="-1">มีอะไรใหม่</h3><p><span>${days[0] ? YEAR.format(new Date(`${days[0][0]}T12:00:00`)) : ''}</span><span>โดยคนทำเกาะ</span></p></header>
+${shown.map(([day, us]) => `<section class="edition"><h4><time datetime="${day}">${LONG.format(new Date(`${day}T12:00:00`))}</time></h4><ul>${us.map(item).join('')}</ul></section>`).join('')}${days.length > shown.length ? '<button type="button" class="btn wide" data-k="all" data-all>ดูเก่ากว่านี้</button>' : ''}</article>`;
+  }
   function paint(): void {
     if (!box.matches(':popover-open')) return;
+    for (const b of leaves) b.ariaPressed = String(b.dataset.leaf === leaf);
+    if (leaf === 'new') { const html = changes(); if (html !== was) { was = html; swap(body, html); } return; }
     const save = h.save(), now = Date.now(), weeks = weeksOf(save, now), last = weeks.length, i = issue(save, Math.min(no ?? last, last), now, h.born()), html = i ? sheet(i, save, last, now) : first(save, now);
     if (html !== was) { was = html; swap(body, html); }
     if (last && i?.no === last && freshPaper(save, now)) h.commit({ things: put(h.save().things, SEEN, dayKey(weeks[last - 1]!.getTime()), now) });
   }
-  body.onclick = (e) => { const to = (e.target as Element).closest<HTMLButtonElement>('[data-go]')?.dataset.go; if (!to) return; no = Number(to); paint(); body.scrollTop = 0; if (document.activeElement === document.body || (document.activeElement as HTMLButtonElement).disabled) body.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true }); };
-  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; no = undefined; paint(); body.scrollTop = 0; } });
-  return { paint };
+  const turn = (to: typeof leaf): void => { leaf = to; was = ''; if (to === 'new') void h.updates.load(); paint(); body.scrollTop = 0; };
+  for (const b of leaves) b.onclick = () => turn(b.dataset.leaf as typeof leaf);
+  body.onclick = (e) => { const own = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset; if (own && 'all' in own) { all = true; paint(); return; } if (own && 'again' in own) { void h.updates.load(); paint(); return; } const to = (e.target as Element).closest<HTMLButtonElement>('[data-go]')?.dataset.go; if (!to) return; no = Number(to); paint(); body.scrollTop = 0; if (document.activeElement === document.body || (document.activeElement as HTMLButtonElement).disabled) body.querySelector<HTMLElement>('h3')?.focus({ preventScroll: true }); };
+  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') { was = ''; no = undefined; all = false; if (leaf === 'new') void h.updates.load(); paint(); body.scrollTop = 0; } else leaf = 'week'; });
+  return { paint, updates() { if (box.matches(':popover-open')) turn('new'); else { leaf = 'new'; box.showPopover(); } } };
 }

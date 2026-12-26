@@ -5,7 +5,7 @@
 import type { Species } from './card';
 import { cloth$, isCloth, type ClothId, type Slot } from './clothes';
 import { DYES, type Dye, type GoodId } from './goods';
-import { bondOf, together, wearing, WEARS, type Wear } from './pal';
+import { bondOf, LEVELS, together, wearing, WEARS, type Wear } from './pal';
 import { owned } from './purse';
 import type { Save } from './save';
 import { get, put, type Things } from './things';
@@ -39,5 +39,7 @@ export function outfit({ pals, log, things }: Part, who: Species): Outfit {
   }
   return out;
 }
+/** How many more minutes with this one until friendship brings it. */
+export const waitFor = ({ pals, log }: Pick<Save, 'pals' | 'log'>, who: Species, gift: Wear): number => Math.max(0, LEVELS.find((l) => l.gift === gift)!.min - together(pals, log)[who]);
 /** Put something on, or take off what is there. */
 export const wear = (things: Things, who: Species, slot: Slot, w: Worn | undefined, now: number): Things => put(things, `wear:${who}:${slot}`, w ? { g: w.id, ...(w.c && { c: w.c }) } : { g: '' }, now);

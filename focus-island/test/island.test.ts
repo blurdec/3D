@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { apart, builtBy, clear, earn, KINDS, nextUnlock, onGrass, UNLOCKS, type Island } from '../src/island';
 import { empty, parse } from '../src/save';
-import { CASTLE, castleAt, FULL_TOWN, fromTown, inland, LANES, LOTS, meadow, nameOf, offLane, outsideTown, SPECIAL, stageAt, toTown, townAt } from '../src/world/layout';
+import { CASTLE, castleAt, FULL_TOWN, fromTown, grown, height, inland, isleOf, landOf, LANES, LANTERNS, LOTS, meadow, nameOf, offLane, OPENS, outsideTown, OWN, PATH, plan, plotsOf, SEATS, SPECIAL, stageAt, toTown, townAt, WALK } from '../src/world/layout';
 import { PLACES } from '../src/world/places';
 
 const play = (rounds: number, seed = 7): Island => {
@@ -139,5 +140,50 @@ describe('the map', () => {
   });
   it('puts them all on the finished island or in the water around it', () => {
     for (const p of PLACES) { expect(Number.isFinite(p.x + p.y + p.z), p.id).toBe(true); expect(Math.hypot(p.x, p.z), p.id).toBeLessThan(90); }
+  });
+});
+
+/*
+ * People have put their own things between what stands on the first island. If one of these changes, something on
+ * their island has moved. Then the plan is wrong, not the number.
+ */
+describe('the first island stays as it is', () => {
+  const q = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : Array.isArray(v) ? v.map(q) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, q(x)])) : v);
+  const sum = (v: unknown): string => createHash('sha256').update(JSON.stringify(q(v))).digest('hex').slice(0, 16);
+  it('has the same land', () => {
+    const grid: number[] = [];
+    for (const s of [0, 1, 2, 3]) for (let x = -60; x < 38; x += 1.7) for (let z = -82; z < 26; z += 1.7) grid.push(inland(s, x, z), height(s, x, z));
+    expect(sum(grid)).toBe('19d459638af3a974');
+  });
+  it('has the same village', () => {
+    expect([sum(LOTS), sum(Array.from({ length: 40 }, (_, r) => townAt(r * 10))), sum([...OWN]), sum(LANTERNS), sum(SEATS), sum(WALK), sum(LANES), sum(PATH)]).toEqual(['9cfebee2fb2f828f', '01469a354a401f74', '338d7d9e8859b39b', '89a9cf50a39a299e', 'db3d2a6baeda08cc', 'b72acb23c2b60adb', '2e95462ec7a32d64', '997d8d48db1e1527']);
+    expect(FULL_TOWN).toBe(295);
+  });
+  it('grows the same things from the same seed', () => {
+    let i: Island = { seed: 77, rounds: 0, items: [] };
+    for (let n = 0; n < 120; n++) i = earn(i).island;
+    expect(sum(i.items)).toBe('0fc62c7e9a42dd34');
+  });
+});
+
+describe('plots and the second island', () => {
+  it('adds land next to the shore without touching what was there', () => {
+    const all = landOf(0, 200, 7), { PLOTS, HOUSE, PIER } = plan(0);
+    expect([grown(all), plotsOf(all), isleOf(all)]).toEqual([3, 7, 0]);
+    PLOTS.forEach((p, i) => {
+      const one = landOf(0, 200, 1 << i);
+      expect(inland(3, p.x, p.z)).toBeLessThan(0); expect(inland(one, p.x, p.z)).toBeGreaterThan(2);
+      for (const l of [HOUSE, { x: 0, z: 0 }, PIER]) expect(height(one, l.x, l.z)).toBeCloseTo(height(3, l.x, l.z), 1);
+    });
+  });
+  it('keeps every lot of the second island dry and apart', () => {
+    const { LOTS: lots, FULL, SPECIAL: large, fromTown: at, townAt: town } = plan(1), last = landOf(1, OPENS + 200);
+    expect(isleOf(last)).toBe(1); expect(grown(last)).toBe(3); expect(FULL).toBeGreaterThan(200);
+    expect(town(FULL).length).toBe(lots.length);
+    lots.forEach((l, i) => {
+      expect(inland(last, ...at(l.u, l.v))).toBeGreaterThan(1.2);
+      for (const o of lots.slice(i + 1)) expect(Math.hypot(l.u - o.u, l.v - o.v)).toBeGreaterThan(2.6);
+      for (const s of Object.values(large)) expect(Math.hypot(l.u - s.u, l.v - s.v)).toBeGreaterThan(s.r + 1.3);
+    });
   });
 });

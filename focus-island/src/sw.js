@@ -3,7 +3,7 @@
  * Pages come from the network whenever there is one, so nobody is stuck on an old version. Files under /assets never
  * change under the same name, so they are kept. Accounts, groups and shared cards always need the network.
  */
-const ASSETS = new Set(self.__ASSETS__), CACHE = 'focus-island', PAGES = ['/', '/privacy', '/privacy-en'];
+const ASSETS = new Set(self.__ASSETS__), CACHE = 'focus-island', NOTE = 'focus-island-note', PAGES = ['/', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en'];
 const mine = (url) => url.origin === location.origin && ASSETS.has(url.pathname);
 const good = (res) => res.ok && res.type === 'basic';
 
@@ -43,6 +43,13 @@ self.addEventListener('message', (e) => {
   if (!Array.isArray(e.data?.keep)) return;
   e.waitUntil(Promise.allSettled(['/', ...e.data.keep.filter((p) => ASSETS.has(p))].map(keep)));
 });
+/** A round ended while the page was closed (worker/push.ts). The message is empty: the page left the words here (far.ts). */
+self.addEventListener('push', (e) => e.waitUntil((async () => {
+  const notes = await caches.open(NOTE), had = await notes.match('/note'), note = had ? await had.json().catch(() => null) : null;
+  await notes.delete('/note');
+  // Something always has to show, or the browser takes the permission away.
+  await self.registration.showNotification(note?.title ?? 'Focus Island', { body: note?.body ?? '', lang: note?.lang ?? 'th', icon: '/icon-192.png', tag: 'round' });
+})()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then((all) => (all[0] ? all[0].focus() : self.clients.openWindow('/'))));

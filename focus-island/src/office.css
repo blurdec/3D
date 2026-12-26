@@ -16,7 +16,7 @@ body.office {
   @media (min-width: 760px) { main { min-height: 0; margin: 0 auto 110px; padding: 26px 30px 34px; border-radius: 0 0 22px 22px; box-shadow: 0 14px 34px rgb(90 66 36 / .16); } }
   .empty { padding: 34px 10px; text-align: center; text-wrap: balance; color: var(--soft); }
   .start { width: fit-content; min-height: 52px; margin: 0 auto; padding: 0 28px; display: grid; place-items: center; border-radius: 26px; background: var(--tone); color: var(--ink); font-weight: 500; text-decoration: none; }
-  h2.part { font-size: 17px; margin: 28px 0 8px; }
+  h2.part { font-size: 17px; margin: 28px 0 8px; } h2.part.first { margin-top: 0; }
   .hint { font-size: 15px; text-wrap: pretty; }
 
   .pins.cork { flex-wrap: wrap; gap: 18px 14px; margin: 0; padding: 24px 18px 22px; border-radius: 16px; box-shadow: inset 0 0 0 7px #a9713d, inset 0 3px 12px 7px rgb(84 52 20 / .28); overflow: visible; }
@@ -61,6 +61,24 @@ body.office {
 
   .roster li { border-bottom: 1.5px dashed var(--dash); } .roster summary { min-height: 66px; padding: 9px 0; display: flex; align-items: center; cursor: pointer; } .roster summary::after { content: "จัดการ"; flex: none; font-size: 15px; color: var(--deep); } .roster [open] summary::after { content: "ปิด"; } .roster summary::-webkit-details-marker { display: none; }
   .acts { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 0 0 16px; } .acts .btn { flex: none; min-height: 46px; } .acts .field { flex: 1 1 160px; } .soft { font-size: 14px; color: var(--soft); align-self: center; }
+  .sift { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; } @media (max-width: 520px) { .sift { grid-template-columns: 1fr 1fr; } }
+  .mailroom summary { gap: 10px; } .mailroom summary::after { content: none; } .mailroom em { flex: none; padding: 4px 11px; border-radius: 12px; background: #f1e8d8; color: #6b6058; font-style: normal; font-size: 13px; } .mailroom .step-got { background: var(--bar); color: var(--ink); font-weight: 500; } .mailroom .step-done { background: #dcefd8; color: #35683a; }
+  .mailroom blockquote { margin: 2px 0 10px; white-space: pre-line; } .mailroom .hint a { color: var(--deep); } .mailroom pre { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #f5eee2; font: 13px/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; } .mailroom .pics { margin-bottom: 12px; } .mailroom .pics > * { width: 120px; height: 120px; } .mailroom form .acts { padding: 10px 0 14px; } .mailroom .talk { margin: 4px 0 12px; } .mailroom .talk li { border: 0; }
+
+  .mailroom .hearts { flex: none; display: flex; align-items: center; gap: 4px; font-size: 15px; color: #a3384f; } .hearts svg { width: 17px; height: 17px; } .mailroom :is(.step-plan, .step-doing, .step-test) { background: #dbe8f5; color: #2c587c; }
+  .mailroom .talk .text { min-height: 40px; margin-left: 6px; padding: 0 6px; font-size: 13px; } .mailroom .target { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px 0; } .mailroom .target .name { flex: 1 1 100%; } .mailroom .target .btn { min-height: 44px; margin-left: auto; }
+  .merge { margin-bottom: 16px; padding: 14px 16px; display: grid; gap: 12px; border-radius: 16px; background: var(--bar); line-height: 1.5; } .merge b { display: block; font-weight: 500; } .merge .btn { justify-self: start; background: #fffdf8; }
+  .btn.wide + .sift { margin-top: 18px; } .roster + .btn { margin-top: 16px; }
+  .reach { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 0; } .reach span { flex: 1; font-weight: 500; line-height: 1.35; } .reach small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); } .reach select { flex: none; width: 138px; height: 46px; padding: 0 10px; border: 0; border-radius: 14px; background: #f6f0e8; font: inherit; font-size: 15px; color: var(--ink); }
+  .totals + .hint, .ranks + .hint { margin-top: 12px; }
+  .bars.thirty { grid-template-columns: repeat(30, 1fr); gap: 2px; } .bars.thirty i { border-radius: 4px 4px 0 0; }
+  .slip .field + .hint { margin-top: 8px; } .ranks { margin: 0; padding: 0; list-style: none; } .ranks li { display: grid; grid-template-columns: 124px 1fr 52px; align-items: center; gap: 10px; min-height: 36px; } .ranks span { line-height: 1.3; } .ranks i { width: max(3px, var(--w)); height: 12px; border-radius: 0 4px 4px 0; background: #7fb27a; } .ranks b { font-weight: 500; text-align: right; }
+  .health { margin: 0; padding: 0; list-style: none; } .health li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1.5px dashed var(--dash); } .health b { display: flex; align-items: center; gap: 7px; font-weight: 500; } .health b::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: #b3aba0; } .health [data-is="ok"]::before { background: #2f8f63; } .health [data-is="slow"]::before { background: #d99a00; border-radius: 3px; } .health [data-is="bad"]::before { background: #cf3f57; border-radius: 0; rotate: 45deg; }
+  .faults b { font-weight: 500; } .faults + .btn { margin-top: 14px; }
+  .queue { margin: 14px 0 0; padding: 0; list-style: none; } .queue li { display: flex; align-items: center; gap: 10px; min-height: 60px; border-bottom: 1.5px dashed var(--dash); } .queue span { flex: 1; min-width: 0; } .queue b { display: block; font-weight: 500; overflow-wrap: anywhere; } .queue small { font-size: 14px; color: var(--soft); }
+  .fests li > img { flex: none; width: 52px; height: 52px; object-fit: contain; } .fests .off > img { filter: saturate(.2); opacity: .5; }
+  .drawn { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 14px; margin-top: 14px; } .drawn img { display: block; width: 76px; height: 76px; }
+
   .cases { list-style: none; margin: 0; padding: 0; } .cases li { padding: 14px 0 0; border-bottom: 1.5px dashed var(--dash); } .cases blockquote { margin: 6px 0 10px; }
   .logbook li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 12px 0; border-bottom: 1.5px dashed var(--dash); } .logbook time { grid-area: 1 / 2; font-size: 14px; color: var(--soft); } .logbook b { font-weight: 500; } .logbook p { grid-column: 1 / -1; font-size: 15px; line-height: 1.5; color: #57515a; overflow-wrap: anywhere; } .logbook code { font: 14px/1.4 ui-monospace, monospace; }
 

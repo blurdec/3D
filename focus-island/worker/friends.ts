@@ -253,7 +253,7 @@ export async function friendly(request: Request, env: Env, call: string, user: U
 export interface Case { id: number; at: number; kind: Kind; why: string; text: string; about: string; name: string; muted: number; /** How often this person was reported. */ times: number }
 export const cases = (db: D1Database): D1PreparedStatement => db.prepare(`SELECT r.id, r.at, r.kind, r.why, r.text, r.about, u.name, COALESCE(h.muted, 0) AS muted, (SELECT COUNT(*) FROM reports x WHERE x.about = r.about) AS times
   FROM reports r JOIN users u ON u.id = r.about LEFT JOIN hosts h ON h.user = r.about ORDER BY r.at DESC, r.id DESC LIMIT 60`);
-/** Take the words away, or stop the person from writing. Each of them also closes the report. */
+/** Take the words away, or stop the person from writing. Each of them also closes the report. Someone who never used the friends page gets one with every door shut. */
 export async function judge(db: D1Database, id: number, verdict: 'fine' | 'drop' | 'mute', now: number): Promise<{ about: string; kind: Kind } | undefined> {
   const r = await db.prepare('SELECT about, kind, ref FROM reports WHERE id = ?').bind(id).first<{ about: string; kind: Kind; ref: string }>();
   if (!r) return undefined;
@@ -262,9 +262,11 @@ export async function judge(db: D1Database, id: number, verdict: 'fine' | 'drop'
     isle: () => db.prepare("UPDATE things SET value = 'null', at = MAX(at + 1, ?2), seq = (SELECT MAX(seq) + 1 FROM things WHERE user = ?1) WHERE user = ?1 AND name = 'town:name'").bind(r.about, now),
     note: () => db.prepare('DELETE FROM notes WHERE id = ?').bind(r.ref),
     post: () => db.prepare("UPDATE post SET text = '' WHERE id = ?").bind(r.ref),
+    idea: () => db.prepare('DELETE FROM ideas WHERE id = ?').bind(r.ref),
+    word: () => db.prepare('DELETE FROM idea_words WHERE id = ?').bind(r.ref),
   };
   await db.batch([
-    ...(verdict === 'fine' ? [] : [drop[r.kind]()]), ...(verdict === 'mute' ? [db.prepare('UPDATE hosts SET muted = 1 WHERE user = ?').bind(r.about)] : []),
+    ...(verdict === 'fine' ? [] : [drop[r.kind]()]), ...(verdict === 'mute' ? [db.prepare('INSERT INTO hosts (user, code, muted) VALUES (?, ?, 1) ON CONFLICT (user) DO UPDATE SET muted = 1').bind(r.about, code())] : []),
     // Everyone who reported the same words gets the same answer.
     db.prepare('DELETE FROM reports WHERE about = ? AND kind = ? AND ref = ?').bind(r.about, r.kind, r.ref),
   ]);

@@ -1,5 +1,6 @@
 /* The account: signing in and out, and keeping its copy of the save alike. Nothing here runs for a guest. */
 import type { Card } from './card';
+import { forgetFirst } from './ui/first';
 import { dropSpare, empty, KEY, load, type Save } from './save';
 import { ask, behind, joined, take, type Account, type Me, type Reply } from './sync';
 
@@ -13,6 +14,9 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, 
   return (await r.json()) as T;
 }
 function recall(): Account | undefined { try { const a = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Account | null; return a?.user?.id ? a : undefined; } catch { return undefined; } }
+
+/** A device this account is open on. Times are 0 when they are not known. */
+export interface Spot { id: string; made: number; seen: number; kind: string; here?: true }
 
 export interface Members {
   readonly user: Me | undefined;
@@ -29,6 +33,10 @@ export interface Members {
   /** False when something is not saved yet and cannot be now. */
   logout(): Promise<boolean>;
   remove(): Promise<void>;
+  /** Where the account is open, this browser first. */
+  spots(): Promise<Spot[]>;
+  /** Sign out one of the others, or all of them. */
+  end(id?: string): Promise<void>;
 }
 
 export function members(current: () => Save, change: (s: Save) => void, changed: () => void, refused: (count: number) => void = () => {}): Members {
@@ -71,7 +79,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
   function open(user: Me): void {
     if (mine?.user.id === user.id) { keep({ ...mine, user }); return; }
     if (mine) {
-      dropSpare();
+      dropSpare(); forgetFirst();
       // Someone else's island is here because their session ended. Put it aside, so it is there when they are back.
       try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); } catch { /* the account has all but the last rounds */ }
       const aside = `${KEY}:${user.id}`;
@@ -81,7 +89,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
     keep(joined(user));
   }
   /** What stays after leaving: nothing of the account, only how this browser sounds. */
-  const blank = (): void => { const { settings } = current(), e = empty(); dropSpare(); change({ ...e, settings: { ...settings, focus: e.settings.focus, short: e.settings.short, long: e.settings.long } }); };
+  const blank = (): void => { const { settings } = current(), e = empty(); dropSpare(); forgetFirst(); change({ ...e, settings: { ...settings, focus: e.settings.focus, short: e.settings.short, long: e.settings.long } }); };
 
   addEventListener('storage', (e) => { if (e.key === HOME || e.key === null) { mine = recall(); show(mine ? (state === 'guest' || state === 'closed' ? 'saved' : state) : 'guest'); } });
   addEventListener('online', () => soon(0));
@@ -113,6 +121,8 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
       keep(undefined); blank(); show('guest');
       return true;
     },
+    async spots() { return (await call<{ sessions: Spot[] }>('GET', '/sessions')).sessions; },
+    async end(id) { await call('POST', '/sessions/end', id ? { id } : {}); },
     async remove() {
       clearTimeout(id); await busy;
       await call('DELETE', '/me');

@@ -26,7 +26,7 @@ export function tongues(everywhere = false): Plugin {
       const out = said(code, file); if (!out.keys.length) return;
       return { code: `import { __say } from ${JSON.stringify(TONGUE)}; ${out.code}`, map: null };
     },
-    transformIndexHtml: { order: 'post', handler: (_, { path }) => (/privacy|office/.test(path) ? undefined : [
+    transformIndexHtml: { order: 'post', handler: (_, { path }) => (/privacy|terms|rules|office/.test(path) ? undefined : [
       { tag: 'script', children: ask(name), injectTo: 'head-prepend' },
       { tag: 'script', children: 'self.enPage&&enPage()', injectTo: 'body' },
     ]) },

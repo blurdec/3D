@@ -36,7 +36,8 @@ export interface Buddy {
   /** Where its head is. */
   head(to: THREE.Vector3): THREE.Vector3;
   /** Bring this one here. Someone else says goodbye first. */
-  invite(who: Species, outfit: Outfit, size: number, temper: Temper): void;
+  /** Resolves once it is there, or cannot come. */
+  invite(who: Species, outfit: Outfit, size: number, temper: Temper): Promise<void>;
   /** Stroked on the head. */
   stroke(): void;
   /** Hold one pose and look at the camera, for a photo. Without one, go on with the day. */
@@ -80,13 +81,14 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       changed();
     } catch (e) { console.error(e); }
   }
+  let coming = Promise.resolve();
   return {
     group,
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.5 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
       outfit = w; size = s; temper = t; pal?.dress(w, changed);
-      if (want !== who) { want = who; void fetch(); }
-      changed();
+      if (want !== who) { want = who; coming = fetch(); }
+      changed(); return coming;
     },
     move(dt, mood) {
       if (!pal) return;

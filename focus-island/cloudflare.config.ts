@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config';
+import { bindings, defineConfig, triggers } from 'cf/config';
 import * as entrypoint from './worker/index.ts' with { type: 'cf-worker' };
 
 export default defineConfig({
@@ -9,6 +9,8 @@ export default defineConfig({
     // Everything else is a file and never wakes the Worker.
     assets: { runWorkerFirst: ['/api/*', '/c/*'] },
     observability: { enabled: true },
+    // Tells people that their round is over when the page is closed (worker/push.ts).
+    triggers: [triggers.scheduled({ schedule: '* * * * *' })],
     // The old address, focus-island.blurdec.workers.dev, stays open and sends people here (src/move.ts).
     domains: ['island.blurdec.homes'],
     env: {
@@ -20,6 +22,8 @@ export default defineConfig({
       // While it is empty nobody can sign in.
       GOOGLE_CLIENT_ID: bindings.text<string>('855821522917-0v0i2hah6gh7okjs9s0t0mbtc83n9grl.apps.googleusercontent.com'),
       GOOGLE_KEYS: bindings.text<string>('https://www.googleapis.com/oauth2/v3/certs'),
+      // Chrome and Android, Safari and iPhone, Firefox, Edge.
+      PUSH_TO: bindings.text<string>('https://fcm.googleapis.com https://web.push.apple.com https://updates.push.services.mozilla.com *.notify.windows.com'),
     },
   },
 });
