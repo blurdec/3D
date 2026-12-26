@@ -21,7 +21,7 @@ export function mixer(c: Ctx, only?: readonly SoundId[]): string {
   const foot = `<div class="mixfoot"><button type="button" class="btn" data-stop disabled>${icon('pause')}${c.t('หยุดทั้งหมด', 'Stop all')}</button><label>${c.t('ปิดเองใน', 'Turn off after')} <select data-off><option value="0">${c.t('ไม่ปิด', 'Never')}</option>${[15, 25, 45, 60].map((m) => `<option value="${m}">${m} ${c.t('นาที', 'min')}</option>`).join('')}</select></label><p data-say role="status"></p></div>`;
   const say = `data-loading="${c.t('กำลังโหลดเสียง', 'Loading the sound')}" data-failed="${c.t('โหลดเสียงไม่ได้ ลองแตะอีกครั้ง', 'The sound did not load. Tap it again')}"`;
   if (only) return `<div class="mixer small" data-tool="mixer" ${say}><ul>${only.map((id) => one(id, c)).join('')}</ul>${foot}</div>`;
-  return `<div class="mixer" data-tool="mixer" ${say}><div class="blends" role="group" aria-label="${c.t('ชุดพร้อมฟัง', 'Ready mixes')}">${BLENDS.map(([mix, th, en]) => `<button type="button" data-blend="${mix}">${c.t(th, en)}</button>`).join('')}</div>${SHELVES.map(([th, en, ids]) => `<h3>${c.t(th, en)}</h3><ul>${ids.map((id) => one(id, c)).join('')}</ul>`).join('')}${foot}</div>`;
+  return `<div class="mixer" data-tool="mixer" ${say}><div class="blends" role="group" aria-label="${c.t('ชุดพร้อมฟัง', 'Ready mixes')}">${BLENDS.map(([mix, th, en]) => `<button type="button" data-blend="${mix}">${c.t(th, en)}</button>`).join('')}</div>${SHELVES.map(([th, en, ids]) => `<h2>${c.t(th, en)}</h2><ul>${ids.map((id) => one(id, c)).join('')}</ul>`).join('')}${foot}</div>`;
 }
 
 /** `pomodoro` goes round by itself, `study` counts up or down and keeps a list of the day, `pal` has an animal beside it. */
@@ -33,11 +33,11 @@ export function timer(c: Ctx, kind: 'pomodoro' | 'study' | 'pal'): string {
 ${kind === 'pal' ? `<div class="mates" role="radiogroup" aria-label="${c.t('เลือกเพื่อนอ่าน', 'Choose a companion')}">${PALS.map((p, i) => `<label><input type="radio" name="mate" value="${p.id}"${i ? '' : ' checked'}><img src="/i/${p.id}.webp" alt="${c.t(p.th[0], p.en[0])}" width="300" height="400"></label>`).join('')}</div>
 <div class="stand"><p class="talk" data-talk role="status">${c.t('วันนี้อ่านอะไรดี', 'What are we reading today?')}</p><img data-pal src="/i/cat-wave.webp" alt="" width="300" height="400"></div><script type="application/json" data-lines="read">${JSON.stringify([c.t('เราอ่านของเรา เธออ่านของเธอนะ', 'I read mine, you read yours'), c.t('อยู่ตรงนี้นะ ไม่ไปไหน', 'I am right here'), c.t('ค่อยๆ อ่าน ไม่ต้องรีบ', 'Take it slowly'), c.t('อีกนิดเดียว', 'Just a little more')]).replace(/</g, '\\u003c')}</script><script type="application/json" data-lines="done">${JSON.stringify([c.t('ครบแล้ว เก่งมาก', 'Done! Well done, you'), c.t('ไปยืดเส้นกันเถอะ', 'Let us have a stretch')]).replace(/</g, '\\u003c')}</script>` : ''}
 <p class="phase" data-phase>${words.focus}</p><p class="digits" data-digits role="timer">${kind === 'study' ? '00:00' : opts[first]![1] + ':00'}</p>
-${kind === 'pomodoro' ? `<p class="dots" data-dots aria-label="${c.t('รอบที่ 1 จาก 4', 'Round 1 of 4')}"><i></i><i></i><i></i><i></i></p>` : ''}
+${kind === 'pomodoro' ? `<p class="dots" data-dots role="img" aria-label="${c.t('รอบที่ 1 จาก 4', 'Round 1 of 4')}"><i></i><i></i><i></i><i></i></p>` : ''}
 <div class="picks" role="group" aria-label="${c.t('เวลา', 'Length')}">${opts.map(([name, a, b], i) => `<button type="button" data-len="${a}/${b}" aria-pressed="${i === first}">${name}</button>`).join('')}</div>
 ${kind === 'study' ? `<label class="subject">${c.t('วิชา', 'Subject')}<input name="subject" maxlength="24" autocomplete="off" placeholder="${c.t('เช่น ชีวะ', 'e.g. Biology')}"></label>` : ''}
 <div class="acts"><button type="button" class="btn main" data-go>${icon('play')}<span>${words.go}</span></button><button type="button" class="btn" data-end hidden>${kind === 'study' ? c.t('จบและบันทึก', 'End and save') : c.t('เริ่มใหม่', 'Start over')}</button></div>
-<p class="after" data-after role="status" hidden></p>${kind === 'study' ? `<div class="book" data-book hidden><h3 data-total></h3><ul></ul><button type="button" class="text" data-clear>${c.t('ล้างรายการของวันนี้', 'Clear today')}</button></div>` : ''}</div>`;
+<p class="after" data-after role="status" hidden></p>${kind === 'study' ? `<div class="book" data-book hidden><h2 data-total></h2><ul></ul><button type="button" class="text" data-clear>${c.t('ล้างรายการของวันนี้', 'Clear today')}</button></div>` : ''}</div>`;
 }
 
 export function planner(c: Ctx): string {
@@ -45,5 +45,5 @@ export function planner(c: Ctx): string {
   const days = c.lang === 'th' ? ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return `<div class="planner" data-tool="planner" data-words="${esc(JSON.stringify(words))}"><form><ol class="rows" data-rows></ol><button type="button" class="btn" data-more>${icon('plus')}${c.t('เพิ่มวิชา', 'Add a subject')}</button>
 <fieldset><legend>${c.t('วันที่อ่านได้', 'Days I can study')}</legend>${days.map((d, i) => `<label class="day"><input type="checkbox" name="day" value="${i}" checked><span>${d}</span></label>`).join('')}</fieldset><button class="btn main">${c.t('จัดตารางให้หน่อย', 'Make my plan')}</button><p class="wrong" data-wrong role="alert"></p></form>
-<div data-plan hidden><h3>${c.t('ตารางของคุณ', 'Your plan')}</h3><p data-note></p><ol class="table" data-table></ol><div class="acts"><button type="button" class="btn" data-copy>${c.t('คัดลอกตาราง', 'Copy the plan')}</button><button type="button" class="btn" data-print>${c.t('พิมพ์', 'Print')}</button></div></div></div>`;
+<div data-plan hidden><h2>${c.t('ตารางของคุณ', 'Your plan')}</h2><p data-note></p><ol class="table" data-table></ol><div class="acts"><button type="button" class="btn" data-copy>${c.t('คัดลอกตาราง', 'Copy the plan')}</button><button type="button" class="btn" data-print>${c.t('พิมพ์', 'Print')}</button></div></div></div>`;
 }

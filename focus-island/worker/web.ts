@@ -100,6 +100,8 @@ export async function web(request: Request, env: Env): Promise<Response | undefi
   // One address for each page: no slash at the end, no capitals, nothing old.
   const tidy = path.length > 1 ? path.replace(/\/+$/, '').replace(/\/{2,}/g, '/') || '/' : path;
   if (tidy !== path) return send(`${tidy}${search}`, 301);
+  // Thai has no word of its own in the address.
+  if (path.startsWith('/th/')) return send(`${path.slice(3).replace(/^\/+/, '/')}${search}`, 301);
   if (Object.hasOwn(OLD, path)) return send(`${OLD[path]!}${search}`, 301);
   if (Object.hasOwn(INTO, path)) return send(`/play?open=${INTO[path]!}`, 302, { 'X-Robots-Tag': 'noindex' });
   if (path === '/admin') return send('/office', 302, { 'X-Robots-Tag': 'noindex' });

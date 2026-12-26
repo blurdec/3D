@@ -31,16 +31,18 @@ if (crew) {
 const grow = $('[data-grow]');
 if (grow) {
   const pull = $<HTMLInputElement>('input[type=range]', grow)!, pictures = all<HTMLImageElement>('figure img', grow), steps = JSON.parse(pull.dataset.steps!) as [string, string][];
+  let close = false;
   const show = (): void => {
     const n = Number(pull.value), [at, what] = steps[n]!;
-    pictures.forEach((p, i) => { if (Math.abs(i - n) < 2) p.loading = 'eager'; p.classList.toggle('on', i === n); });
+    pictures.forEach((p, i) => { if (close && Math.abs(i - n) < 2) p.classList.add('near'); p.classList.toggle('on', i === n); });
     $('[data-at]', grow)!.textContent = at; $('[data-what]', grow)!.textContent = what; pull.setAttribute('aria-valuetext', `${at}: ${what}`); pull.style.setProperty('--at', `${(n / (steps.length - 1)) * 100}%`);
   };
-  pull.addEventListener('input', show); show();
+  pull.addEventListener('input', () => { close = true; show(); }); show();
+  new IntersectionObserver((seen, eye) => { if (seen.some((x) => x.isIntersecting)) { eye.disconnect(); close = true; show(); } }).observe(grow);
 }
 
-// The way to install that fits this device comes first.
+// The way to install that fits this device comes first. It looks like that already (shell.html); this is for the keyboard and for screen readers.
 const ways = $('.ways');
-if (ways) { const ua = navigator.userAgent, id = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(ua) ? 'android' : 'computer', mine = document.getElementById(id); if (mine) { mine.classList.add('mine'); ways.prepend(mine); } }
+if (ways) { const mine = document.getElementById(document.documentElement.dataset.os ?? 'computer'); if (mine) ways.prepend(mine); }
 
 if ($('[data-tool]')) void import('./tools').then((t) => t.wake());

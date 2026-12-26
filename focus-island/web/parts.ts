@@ -2,6 +2,7 @@
  * and browsers without scripts get all of it. Nothing here may touch the document. */
 import type { Article } from '../src/help';
 import type { Stop, Update } from '../src/road';
+import sizes from './sizes.json';
 
 export type Lang = 'th' | 'en';
 export const LANGS: readonly Lang[] = ['th', 'en'];
@@ -38,7 +39,8 @@ export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g,
 export const at = (path: string, lang: Lang): string => (lang === 'th' ? path : path === '/' ? '/en' : `/en${path}`);
 export const icon = (id: string): string => `<svg class="ic" aria-hidden="true"><use href="/i/icons.svg#i-${id}"/></svg>`;
 /** How wide and high the pictures are, so that nothing jumps while they load. */
-export const animal = (name: string, alt = '', lazy = true, cls = ''): string => `<img${cls ? ` class="${cls}"` : ''} src="/i/${name}.webp" alt="${esc(alt)}" width="300" height="400"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
+const SIZES = sizes as unknown as Record<string, [number, number]>;
+export const animal = (name: string, alt = '', lazy = true, cls = ''): string => `<img${cls ? ` class="${cls}"` : ''} src="/i/${name}.webp" alt="${esc(alt)}" width="${(SIZES[name] ?? [300, 400])[0]}" height="${(SIZES[name] ?? [300, 400])[1]}"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
 export const view = (name: string, alt: string, lazy = true): string => `<img src="/i/view-${name}.webp" alt="${esc(alt)}" width="840" height="560"${lazy ? ' loading="lazy"' : ''} decoding="async">`;
 export const phone = (c: Ctx, name: string, alt: string): string => `<span class="phone"><img src="/i/app-${name}-${c.lang}.webp" alt="${esc(alt)}" width="560" height="1212" loading="lazy" decoding="async"></span>`;
 export const longDay = (day: string, lang: Lang): string => new Intl.DateTimeFormat(lang === 'th' ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
