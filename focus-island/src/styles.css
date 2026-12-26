@@ -39,15 +39,15 @@ svg:not(:where(svg svg)) { width: 24px; height: 24px; fill: none; stroke: curren
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- island ---- */
-.first { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; background: center / cover no-repeat; transition: opacity 240ms var(--out); }
-.first.on, [data-first] .first { opacity: 1; }
-[data-first][data-sky="day"] .first { background-image: url(./assets/first/day.webp); }
-[data-first][data-sky="evening"] .first { background-image: url(./assets/first/evening.webp); }
-[data-first][data-sky="night"] .first { background-image: url(./assets/first/night.webp); }
+.glimpse { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; background: center / cover no-repeat; transition: opacity 240ms var(--out); }
+.glimpse.on, [data-first] .glimpse { opacity: 1; }
+[data-first][data-sky="day"] .glimpse { background-image: url(./assets/first/day.webp), url(./assets/first/blur/day.webp); }
+[data-first][data-sky="evening"] .glimpse { background-image: url(./assets/first/evening.webp), url(./assets/first/blur/evening.webp); }
+[data-first][data-sky="night"] .glimpse { background-image: url(./assets/first/night.webp), url(./assets/first/blur/night.webp); }
 @media (min-aspect-ratio: 1) {
-  [data-first][data-sky="day"] .first { background-image: url(./assets/first/day-wide.webp); }
-  [data-first][data-sky="evening"] .first { background-image: url(./assets/first/evening-wide.webp); }
-  [data-first][data-sky="night"] .first { background-image: url(./assets/first/night-wide.webp); }
+  [data-first][data-sky="day"] .glimpse { background-image: url(./assets/first/day-wide.webp), url(./assets/first/blur/day-wide.webp); }
+  [data-first][data-sky="evening"] .glimpse { background-image: url(./assets/first/evening-wide.webp), url(./assets/first/blur/evening-wide.webp); }
+  [data-first][data-sky="night"] .glimpse { background-image: url(./assets/first/night-wide.webp), url(./assets/first/blur/night-wide.webp); }
 }
 .view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 900ms var(--out); cursor: grab; touch-action: none; }
 .view:active { cursor: grabbing; }
