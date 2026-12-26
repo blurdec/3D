@@ -98,3 +98,11 @@
 @media (prefers-reduced-motion: reduce) {
   .island-radio *, .radio-mini * { animation: none !important; }
 }
+.radio-quick { display: grid; gap: 8px; margin-block: 12px; }
+.radio-quick h3 { margin: 2px 0 0; font-size: .95rem; }
+.radio-quick .radio-drop { cursor: pointer; }
+.radio-quick .radio-drop svg { width: 18px; height: 18px; vertical-align: middle; }
+.radio-more > summary { min-height: 44px; padding-block: 9px; }
+.radio-recent-import { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 1px solid #9bbfc5; border-radius: 12px; min-width: 0; background: #edf7f3; text-align: start; color: #173c40; }
+.radio-recent-import svg { flex: 0 0 18px; width: 18px; height: 18px; }
+.radio-recent-import span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

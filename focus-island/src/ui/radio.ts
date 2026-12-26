@@ -126,9 +126,12 @@ export function setupRadio(access: Access) {
     return rows.length ? `<ul class="radio-list">${rows.join('')}</ul>` : `<p class="radio-note">${empty}</p>`;
   };
   const trackIds = (): string[] => [...tracks.values()].filter((t) => `${t.title} ${t.artist}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'artist' ? a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title) : sort === 'duration' ? a.duration - b.duration : b.added - a.added).map((t) => t.id);
+  function importControl(): string {
+    return `<label class="radio-drop"><strong>${icon('plus')} นำเข้าเพลง</strong><small>เลือกไฟล์เพลงจากเครื่อง</small>
+      <input type="file" id="radio-files" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,audio/*" multiple ${busy ? 'disabled' : ''}></label>`;
+  }
   function library(): string {
-    return `<label class="radio-drop"><strong>นำเข้าเพลง</strong><small>ลากไฟล์มาวาง หรือแตะเพื่อเลือกหลายไฟล์</small>
-      <input type="file" id="radio-files" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,audio/*" multiple ${busy ? 'disabled' : ''}></label>
+    return `${importControl()}
       <p class="radio-note">นำเข้าเฉพาะไฟล์ที่คุณมีสิทธิ์ใช้ เพลงเก็บในเบราว์เซอร์นี้และไม่ถูกอัปโหลด พื้นที่ขึ้นอยู่กับเบราว์เซอร์ การล้างข้อมูลเว็บไซต์อาจลบเพลงทั้งหมด</p>
       <p id="radio-quota" class="radio-note"></p>
       <div class="radio-fields"><input id="radio-search" type="text" data-k="music-search" placeholder="ค้นหาเพลงหรือศิลปิน" aria-label="ค้นหาเพลงหรือศิลปิน" value="${esc(query)}">
@@ -179,7 +182,7 @@ export function setupRadio(access: Access) {
       <form id="radio-new-station" class="radio-fields vertical"><input name="name" required maxlength="60" placeholder="ชื่อสถานี" aria-label="ชื่อสถานี"><input name="url" type="url" required maxlength="2000" placeholder="https://" aria-label="ลิงก์ช่องหรือเพลย์ลิสต์"><button type="submit">บันทึกสถานี</button></form>`;
     if (tab === 'Ambient Sounds') return mixer();
     return `<div class="radio-buttons">${button('built:song', 'เพลงประจำเกาะ', '', builtin === 'song' && builtinOn() && !player.active)}${button('built:music', 'ดนตรีเบาๆ', '', builtin === 'music' && builtinOn() && !player.active)}${button('expandmini', 'แสดง Mini Player')}</div>
-      ${settings()}${mixer()}`;
+      ${settings()}`;
   }
   const miniMarkup = (): string => `<div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
     ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
@@ -188,20 +191,26 @@ export function setupRadio(access: Access) {
   function render(): void {
     if (!box.matches(':popover-open')) { if (body.children.length) body.replaceChildren(); paint(); dropCovers(); return; }
     const details = [...body.querySelectorAll<HTMLDetailsElement>('details[data-details][open]')].map((e) => e.dataset.details);
+    const home = tab === tabs[0], recentImport = home ? tracks.get(trackIds()[0] ?? '') : undefined;
     swap(body, `<div class="radio-deck"><div class="radio-art" data-cover-main></div>
       <div class="radio-face"><div class="radio-display"><strong data-radio-title></strong><small data-radio-artist></small><span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span></div>
       <div class="radio-buttons radio-transport">${button('prev', 'ก่อนหน้า')}${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}</div>
       <div class="radio-seek"><span data-position>0:00</span><input id="radio-seek" type="range" min="0" max="1" step="0.1" aria-label="ตำแหน่งเพลง"><span data-duration>0:00</span></div>
       <label class="radio-volume">ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label>
       </div></div>
+      ${home ? `<section class="radio-quick" aria-label="เริ่มฟัง">${importControl()}
+      ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('play')} <span>${esc(recentImport.title)}</span></button>` : ''}
+      <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name)).join('')}</div></section>` : ''}
+      <p class="radio-status" role="status" data-status></p>
+      <details class="radio-details radio-more" data-details="more"><summary>คลังเพลงและการตั้งค่า</summary>
+      <nav class="radio-tabs" aria-label="คลังเพลง">${tabs.map((name) => button('tab:' + name, name, '', tab === name)).join('')}</nav>
       <div class="radio-buttons radio-utilities">${button('mute', 'ปิดเสียงเพลง', '', player.settings.muted)}${button('shuffle', 'สุ่มเพลง', '', player.settings.shuffle)}${button('repeat', ({ off: 'ไม่เล่นซ้ำ', one: 'ซ้ำเพลงเดียว', all: 'ซ้ำทั้งคิว' })[player.settings.repeat])}
       ${personalView && player.track ? button('fav:' + player.track.id, 'เพลงโปรด', 'star', player.track.favorite) : ''}
       <select id="radio-sleep" aria-label="ตั้งเวลาปิดเพลง">${option('', 'ตั้งเวลาปิดเพลง')}${option('0', 'ยกเลิกเวลาปิด')}${[15, 30, 60, 90].map((n) => option(String(n), n + ' min')).join('')}</select><span data-sleep></span></div>
       <details class="radio-details" data-details="queue"><summary>คิวเพลง · ${player.queue.filter((id) => tracks.has(id)).length}</summary><ol class="radio-list">${player.queue.flatMap((id) => { const t = tracks.get(id); return t ? [`<li class="radio-buttons">${button('queued:' + id, t.title)}${button('unqueue:' + id, 'เอาออกจากคิว', 'close')}</li>`] : []; }).join('')}</ol>
       ${personalView && player.track && playlists.size ? `<select data-add="${player.track.id}" aria-label="เพิ่มในเพลย์ลิสต์">${option('', 'เพิ่มในเพลย์ลิสต์')}${playlistOptions()}</select>` : ''}</details>
-      <nav class="radio-tabs" aria-label="คลังเพลง">${tabs.map((name) => button('tab:' + name, name, '', tab === name)).join('')}</nav>
-      <p class="radio-status" role="status" data-status></p><div class="radio-library">${content()}</div>`);
-    for (const el of body.querySelectorAll<HTMLDetailsElement>('details[data-details]')) el.open = details.includes(el.dataset.details);
+      <div class="radio-library">${content()}</div></details>`);
+    for (const el of body.querySelectorAll<HTMLDetailsElement>('details[data-details]')) el.open = details.includes(el.dataset.details) || (el.dataset.details === 'more' && !home);
     paint(); dropCovers();
     const quota = document.getElementById('radio-quota');
     if (quota && navigator.storage?.estimate) void navigator.storage.estimate().then(({ usage, quota: limit }) => {
@@ -302,7 +311,7 @@ export function setupRadio(access: Access) {
         break;
       case 'shuffle': player.shuffle(); break;
       case 'repeat': player.configure({ repeat: repeats[(repeats.indexOf(player.settings.repeat) + 1) % repeats.length]! }); break;
-      case 'track': play(id, tab === 'My Music' ? trackIds() : tab === 'Recently Played' ? player.settings.recent : [...tracks.values()].filter((r) => r.favorite).map((r) => r.id)); break;
+      case 'track': play(id, (tab === 'My Music' || tab === tabs[0]) ? trackIds() : tab === 'Recently Played' ? player.settings.recent : [...tracks.values()].filter((r) => r.favorite).map((r) => r.id)); break;
       case 'queued': play(id); break;
       case 'listtrack': if (p) play(item, p.tracks); break;
       case 'queue': player.enqueue(id); break;
@@ -436,7 +445,7 @@ export function setupRadio(access: Access) {
   mini.addEventListener('lostpointercapture', () => { drag = undefined; });
   addEventListener('resize', () => { mini.classList.remove('dragged'); mini.style.removeProperty('--mini-left'); mini.style.removeProperty('--mini-top'); });
   $('radio-import-from-mixer').addEventListener('click', () => { tab = 'My Music'; });
-  box.addEventListener('toggle', () => { if (box.matches(':popover-open')) configurationSubject ||= previous?.subject ?? ''; render(); });
+  box.addEventListener('toggle', () => { if (box.matches(':popover-open')) configurationSubject ||= previous?.subject ?? ''; else tab = tabs[0]; render(); });
   player.events.addEventListener('change', () => {
     if (activation !== player.active) { activation = player.active; if (activation) personalView = true; access.changed(); }
     if (lastTrack !== player.track) { lastTrack = player.track; render(); }
