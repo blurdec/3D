@@ -877,10 +877,20 @@ function remember(): boolean {
   if (!world?.home || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
   keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
 }
-leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : (hurry(newcomer || !save.near ? undefined : companion(save.pals)), import('./world/world')))).then(async (scene) => {
+const view = $<HTMLCanvasElement>('view');
+leaving.then((gone) => {
+  if (gone) return new Promise<never>(() => { /* the next page draws the island */ });
+  if (level() === 'none') return;
+  // Probe the game canvas itself so Three can reuse the context.
+  if (!view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })) {
+    broken = true;
+    return;
+  }
+  hurry(newcomer || !save.near ? undefined : companion(save.pals));
+  return import('./world/world');
+}).then(async (scene) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
-  const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
     fresh: newcomer, growth, hour, air, talk, purr, visited: tell, radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
