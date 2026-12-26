@@ -32,6 +32,37 @@ const free = (p: Omit<Page, 'kind' | 'body' | 'ld'> & { use(c: Ctx): string; wor
 export const thin = (path: string, live: Live): boolean => path === '/islands' && live.isles.length < 6;
 
 export const PAGES: readonly Page[] = [HOME_PAGE,
+free({
+  path: '/study-together', who: 'bear-read', name: two('อ่านกับเพื่อน', 'Study together'), near: ['/study-companion', '/study-timer', '/faq'],
+  head: head('เว็บอ่านหนังสือกับเพื่อนในกลุ่ม Focus Island', 'กรอกรหัสกลุ่มหรือชวนเพื่อนมาอ่านด้วยกัน ดูคู่หูและเวลาโฟกัสของแต่ละคน', 'Study together online with friends | Focus Island', 'Join a study group with a code or invite friends. See each companion and follow individual timers.'),
+  h1: two('อ่านหนังสือกับเพื่อน', 'Study together online'), lead: two('มีรหัสจากเพื่อนแล้วหรือยัง', 'Have a code from a friend?'),
+  use: (c) => `<div class="school-tool" data-tool="join" data-prefix="${c.to('/g/')}" data-invalid="${c.t('ตรวจรหัส 8 ตัวอีกครั้ง', 'Check your eight-character code.')}"><form><label>${c.t('รหัสกลุ่ม', 'Room code')}<input name="invite" required maxlength="12" autocomplete="off" autocapitalize="characters"></label><button class="btn main">${c.t('ดูกลุ่ม', 'Preview group')}</button><output></output></form><a class="btn" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=group">${c.t('เปิดกลุ่มของฉันหรือสร้างกลุ่ม', 'Open or create a group')}</a></div>`,
+  words: (c) => say(c, '## อ่านด้วยกันในเวลาของเราเอง\nเปิดกลุ่ม ตั้งชื่อ แล้วกดชวนเพื่อน ส่งลิงก์ให้คนที่ต้องการชวนเท่านั้น แต่ละคนกดเริ่มและพักได้เอง คู่หูจะเปลี่ยนท่าตามสถานะ', '## Keep your own pace\nOpen a group, give it a name and share the invitation only with people you want to join. Everyone starts and pauses independently. Companion poses reflect each person’s activity.'),
+  asks: (c) => [[c.t('คนในกลุ่มเห็นอะไร', 'What can members see?'), c.t('ชื่อที่เลือก คู่หู สถานะ และเวลาอ่านของคุณ', 'Your chosen name, companion, status and study time.')]],
+}),
+free({
+  path: '/exam-countdown', who: 'rabbit-write', name: two('นับถอยหลังวันสอบ', 'Exam countdown'), near: ['/study-planner', '/pomodoro', '/study-timer'],
+  head: head('นับถอยหลังวันสอบและแบ่งบทอ่านต่อวัน | Focus Island', 'เลือกวันสอบและจำนวนบทที่เหลือเพื่อดูจำนวนวันและบทที่ควรอ่านต่อวัน', 'Exam countdown and chapters per day | Focus Island', 'Choose an exam date and divide the chapters left across the days before your test.'),
+  h1: two('อีกกี่วันถึงวันสอบ', 'How many days until your exam?'), lead: two('ลองแบ่งบทที่เหลือให้ทันก่อนวันสอบ', 'Spread your remaining chapters across your study days.'),
+  use: (c) => `<div class="school-tool" data-tool="exam" data-past="${c.t('ผ่านวันสอบแล้ว','This exam has passed.')}" data-today="${c.t('สอบวันนี้ ขอให้โชคดีนะ','Your exam is today. Good luck!')}" data-left="${c.t('อีก # วัน อ่านวันละไม่เกิน @ บท','Days left: # · Up to @ chapters a day')}"><form>
+  <label>${c.t('วันสอบ','Exam date')}<input type="date" name="exam" required></label><label>${c.t('บทที่เหลือ','Chapters left')}<input name="chapters" type="number" min="1" max="9999" required></label>
+  <button class="btn main">${c.t('แบ่งบทอ่าน','Divide chapters')}</button><output></output></form></div>`,
+  words: (c) => say(c, '## นับวันไหนบ้าง\nเริ่มจากวันนี้ตามปฏิทินเครื่อง ไม่นับวันสอบ ปัดจำนวนบทต่อวันขึ้นเพื่อให้จบก่อนสอบ ถ้าอยากเผื่อวันทบทวน ให้เลือกวันที่ก่อนสอบหนึ่งวัน', '## Which days count?\nWe count from today on your local calendar and leave out exam day. We round up to a whole chapter. To save a day for review, choose the day before your exam.'),
+  asks: (c) => [[c.t('บันทึกวันสอบได้ไหม','Can I save an exam?'), c.t('เปิดสมุดงานในเกมแล้วเพิ่มวันสอบในปฏิทิน หน้านี้ใช้ทดลองคำนวณเท่านั้น','Use the calendar in the game notebook to save an exam. This calculator does not save dates.')]],
+}),
+free({
+  path: '/gpa-calculator', who: 'fox-write', name: two('คำนวณเกรดเฉลี่ย', 'GPA calculator'), near: ['/exam-countdown', '/study-planner', '/study-timer'],
+  head: head('คำนวณเกรดเฉลี่ยถ่วงน้ำหนักตามหน่วยกิต | Focus Island', 'กำหนดเกรดเต็มและหน่วยกิตรายวิชาเพื่อประมาณ GPA ในเครื่อง', 'Weighted GPA calculator | Focus Island', 'Estimate your GPA with your own grade point scale and credits per course.'),
+  h1: two('คำนวณเกรดเฉลี่ย', 'Calculate your GPA'), lead: two('ใช้แต้มเกรดตามเกณฑ์ของสถาบัน ไม่ต้องกรอกชื่อหรือรหัสนักเรียน', 'Enter grade points from your school. No student ID needed.'),
+  use: (c) => `<div class="school-tool" data-tool="grades" data-invalid="${c.t('ตรวจแต้มเกรดกับคะแนนเต็ม','Check your grade points against the maximum.')}"><form>
+  <label>${c.t('เกรดเต็ม','Maximum grade point')}<input name="scale" required type="number" step="any" min="0.01" max="100" value="4"></label>
+  <fieldset><legend>${c.t('วิชา','Course')}</legend><label>${c.t('หน่วยกิต','Credits')}<input name="credits" required type="number" step="any" min="0.01" max="999"></label>
+  <label>${c.t('แต้มเกรด','Grade points')}<input name="grade" type="number" required step="any" min="0" max="100"></label>
+  <button class="text" type="button" data-delete-course>${c.t('ลบวิชา','Remove course')}</button></fieldset>
+  <button class="btn" type="button" data-add-course>${c.t('เพิ่มวิชา','Add course')}</button><button class="btn main">${c.t('คำนวณ GPA','Calculate GPA')}</button><output></output></form></div>`,
+  words: (c) => say(c, '## คิดตามหน่วยกิต\nนำแต้มเกรดคูณหน่วยกิตแต่ละวิชา รวมแล้วหารด้วยหน่วยกิตทั้งหมด แสดงผลสองตำแหน่ง ไม่นำวิชาที่สถาบันไม่นับเกรดมารวม', '## How credits count\nMultiply each grade point by its credits, sum the products and divide by total credits. We round to two decimals. Omit courses your school excludes.'),
+  asks: (c) => [[c.t('ใช้เกณฑ์เต็มห้าได้ไหม','Can I use a five-point scale?'), c.t('ได้ เปลี่ยนเกรดเต็มเป็น 5 แล้วกรอกแต้มตามเกณฑ์เดียวกันทุกวิชา','Yes. Set the maximum to 5 and use that scale for every course.')]],
+}),
 {
   path: '/features', kind: 'page', who: 'fox-cheer', name: two('ฟีเจอร์', 'Features'), near: ['/companions', '/how-to-play', '/ambient-sounds'],
   head: head('ฟีเจอร์ทั้งหมดของ Focus Island: จับเวลา สร้างเกาะ และเพื่อน', 'ดูว่า Focus Island ทำอะไรได้บ้าง ตั้งแต่จับเวลาโพโมโดโร เกาะ 3D ที่โตตามรอบ สมุดงาน สถิติ เสียงธรรมชาติ ไปจนถึงเยี่ยมเกาะเพื่อน', 'Focus Island Features: Timer, Island Building and Friends', 'See what Focus Island does: a Pomodoro timer, a 3D island that grows with your rounds, a planner, statistics, nature sounds and visits to friends.'),

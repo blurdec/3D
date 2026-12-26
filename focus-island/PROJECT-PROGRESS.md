@@ -47,3 +47,8 @@ play.html, src/main.ts, src/ui/me.ts, src/ui/still.ts, help/articles.json, i18n/
 ## Phase 5 · เพลงส่วนตัว
 
 เพิ่ม src/ui/localMusic.ts เชื่อมเมนูเสียงใน play.html, src/main.ts, src/styles.css และ i18n/en.json เปิด media-src blob: เฉพาะแอปใน vite.config.ts ทดสอบสถานะการเล่นจริงด้วยเสียงฝนเดิมและไฟล์เสียตาม docs/AUDIO-AUDIT.md ไม่รองรับการดึงไลฟ์
+
+## Phase 6 · เครื่องมือสาธารณะและเส้นทาง
+
+แก้ 404 ด้วย /study-together ตรวจรหัสแล้วใช้หน้าเชิญเดิม /exam-countdown คำนวณบทต่อวัน /gpa-calculator คำนวณถ่วงหน่วยกิตและปรับสเกลได้ /login และ /class-schedule พาเข้าบัตรและสมุดเดิม รองรับ /en เพิ่ม OG 1200×630 และลิงก์ท้ายเว็บ
+Build ผ่าน 42 tests ผ่าน Chromium ตรวจ GPA 3.50 วันสอบอนาคตและรหัสผิดผ่าน ยังไม่เก็บเกรดรายเทอมหรือปรับสูตรปัดเศษตามสถาบัน

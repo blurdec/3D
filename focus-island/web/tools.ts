@@ -1,3 +1,4 @@
+import { academic } from './academic';
 /* The free tools at work. The sounds are those of the game (src/sound.ts), and come only when someone taps them. */
 import { chime, unlock } from '../src/chime';
 import { hear, onLoad, stateOf, type Layer } from '../src/sound';
@@ -169,5 +170,5 @@ function planner(box: HTMLElement): void {
   if (courses.length) { for (const c of courses) add(c); for (const i of all<HTMLInputElement>('[name=day]', form)) i.checked = had!.days.includes(Number(i.value)); show({ courses, days: had!.days }); } else add();
 }
 
-const TOOLS: Record<string, (box: HTMLElement) => void> = { mixer, timer, planner };
+const TOOLS: Record<string, (box: HTMLElement) => void> = { mixer, timer, planner, join: academic, exam: academic, grades: academic };
 export function wake(): void { for (const box of all('[data-tool]', document)) TOOLS[box.dataset.tool!]?.(box); }

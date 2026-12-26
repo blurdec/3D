@@ -268,3 +268,10 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .treats button { min-height: var(--tap); font: var(--label); padding: 0 12px; color: var(--deep); background: var(--card); border: 0; border-radius: var(--pill); box-shadow: var(--paper-shadow); transition: background var(--ease); }
 .treats button:hover { background: var(--leaf); }
 .clock.run .treats { visibility: hidden; }
+
+.school-tool { margin: auto; max-width: 490px; padding: clamp(14px,4vw,30px); background: var(--sand); border-radius: 26px; text-align: center; }
+.school-tool form, .school-tool fieldset { display: grid; gap: 12px; min-width: 0; }
+.school-tool fieldset { border: 1px solid #b89e74; border-radius: 16px; padding: 12px; }
+.school-tool label { text-align: left; font: var(--label); }
+.school-tool input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 8px; font: inherit; border-radius: 12px; background: var(--card); border: 1px solid #aa9370; }
+.school-tool output { color: var(--deep); font-size: 20px; font-weight: 500; margin-bottom: 10px; }

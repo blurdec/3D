@@ -29,7 +29,7 @@ const QUESTIONS = (c: Ctx): readonly (readonly [string, string])[] => [
 export const HOME_PAGE: Page = {
   path: '/', kind: 'home', name: { th: 'หน้าแรก', en: 'Home' },
   head: {
-    th: { title: 'Focus Island — เว็บจับเวลาอ่านหนังสือและสร้างเกาะน่ารักฟรี', desc: 'อ่านหนังสือและทำงานไปกับสัตว์คู่หู สร้างเกาะในฝัน จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสะสมความสำเร็จใน Focus Island เล่นฟรีบนเบราว์เซอร์ ไม่ต้องสมัคร' },
+    th: { title: 'Focus Island — เว็บจับเวลาอ่านหนังสือ เลี้ยงสัตว์ และสร้างเกาะฟรี', desc: 'อ่านหนังสือและทำงานไปกับสัตว์คู่หู สร้างเกาะในฝัน จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสะสมความสำเร็จใน Focus Island เล่นฟรีบนเบราว์เซอร์ ไม่ต้องสมัคร' },
     en: { title: 'Focus Island — Free Cozy Study Timer & Productivity Game', desc: 'Stay focused with adorable animal companions, grow your little island, and enjoy relaxing ambient sounds while studying. Free in your browser, no account.' },
   },
   h1: { th: 'อ่านหนังสือครบรอบ เกาะของคุณก็โตขึ้น', en: 'Finish a study round and your island grows' },
