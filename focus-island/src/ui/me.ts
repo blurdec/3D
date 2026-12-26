@@ -15,6 +15,7 @@ import { BACKS, photoOf, PHOTOS } from './portraits';
 import { ago } from '../group';
 import { PRIVACY, TERMS } from '../tongue';
 import { POSE_NAMES } from './studio';
+import { RATES } from '../economy';
 import { toast } from './toast';
 
 const SAYS: Record<State, string> = { guest: '', saved: 'เก็บในบัญชีแล้ว', waiting: 'กำลังเก็บ', offline: 'ยังเก็บไม่ได้ จะลองใหม่เองเมื่อต่อเน็ต', closed: 'หมดเวลาเข้าสู่ระบบ เข้าอีกครั้งเพื่อเก็บต่อ' };
@@ -24,8 +25,8 @@ type Draft = { name: string; card: Card; town: string };
 export interface MeHands { save(): Save; things(next: Save['things']): void; story(): void; /** How friends find this person, when that is known. */ known(): { handle?: string; code?: string }; /** What an animal wears, where there is 3D to show it. */ wears(who: Species): Outfit }
 /** The window of the card: signing in, the card itself, changing and sharing it. */
 export function setupMe({ save: current, things, story, known, wears }: MeHands, account: Members | undefined): () => void {
-  const box = $('me'), face = $('me-card'), body = $('me-body');
-  let view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: Draft | undefined, was = '', shot: { of: string; src: string } | undefined, taking = '';
+  const box = $('me'), face = $('me-card'), body = $('me-body'), town = $('me-town');
+  let naming = false, view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: Draft | undefined, was = '', shot: { of: string; src: string } | undefined, taking = '';
 
   const mineNow = (user = account?.user): { name: string; card: Card; created: number } => whose(current(), user);
   const holder = (): Holder => {
@@ -42,7 +43,7 @@ export function setupMe({ save: current, things, story, known, wears }: MeHands,
   const tools = `<div class="row"><button class="btn" type="button" data-do="edit">${icon('pencil')}แต่งบัตร</button><button class="btn" type="button" data-do="picture">${icon('save')}บันทึกรูป</button></div><button class="btn main wide" type="button" data-do="story">${icon('camera')}ทำรูป Story</button>`;
   function guest(): string {
     if (!account) return `${tools}<p class="hint">โหมดทดสอบไม่เชื่อมกับบัญชี</p>`;
-    return `${tools}<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'กำลังเล่นแบบผู้เยี่ยมชม'}</h3><p class="note">เข้าสู่ระบบเพื่อเก็บความคืบหน้าและเล่นต่อบนอุปกรณ์อื่น</p>
+    return `${tools}<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'กำลังเล่นแบบผู้เยี่ยมชม'}</h3><p class="note">เข้าสู่ระบบเพื่อเก็บความคืบหน้าและเล่นต่อบนอุปกรณ์อื่น</p>${account.state === 'closed' ? '' : `<p class="note">สมัครครั้งแรกรับ ${RATES.hello} เปลือกหอย แตะรับได้ในกล่องแจ้งเตือน</p>`}
 <div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${INSIDE}
 <p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>
 <p class="hint">ล็อกอินแล้วถือว่ารับ<a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p>`;
@@ -91,6 +92,7 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
     const h = holder(), dress = wears(h.card.species), look = `${h.card.species} ${h.card.pose} ${JSON.stringify(dress)}`, art = cardSvg(h, shot?.of === look ? shot.src : undefined);
     if (!bare(dress) && shot?.of !== look && taking !== look) { taking = look; void avatar(h.card.species, h.card.pose, dress).then((src) => { if (taking === look) { taking = ''; shot = { of: look, src }; paint(); } }); }
     if (face.dataset.was !== art) { face.innerHTML = art; face.dataset.was = art; }
+    paintTown();
     // The form is drawn once, so typing in it is never interrupted.
     const html = view === 'edit' ? 'edit' : !user ? guest() : view === 'remove' ? sure : view === 'spots' ? places() : mine(user);
     if (html === was) return;
@@ -98,6 +100,21 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
     body.innerHTML = view === 'edit' ? edit(draft ?? { ...mineNow(user), town: townName(current().things) }) : html;
     if (!user && account && view !== 'edit') void googleButton(account, $('me-google'));
   }
+  /** The name of the island, right below the card. Without one the field is open already. */
+  function paintTown(): void {
+    const name = townName(current().things), open = naming || !name, html = view !== 'card' ? '' : open
+      ? `<form class="town-name"><label class="field">${name ? 'ชื่อเกาะ' : 'เกาะนี้ยังไม่มีชื่อ'}<input name="town" maxlength="${TOWN_NAME}" autocomplete="off" enterkeyhint="done" placeholder="พิมพ์ชื่อเกาะ" value="${esc(name)}"></label><button class="btn main" type="submit">${name ? 'บันทึก' : 'ตั้งชื่อ'}</button></form>`
+      : `<div class="town-name"><p>ชื่อเกาะ<b>${esc(name)}</b></p><button class="btn small" type="button">${icon('pencil')}เปลี่ยนชื่อ</button></div>`;
+    if (town.dataset.was !== html) { town.innerHTML = html; town.dataset.was = html; }
+  }
+  town.addEventListener('click', (e) => { if (!(e.target as Element).closest('button[type=button]')) return; naming = true; paintTown(); town.querySelector('input')?.select(); });
+  town.addEventListener('submit', (e) => { e.preventDefault();
+    const name = line(new FormData(e.target as HTMLFormElement).get('town'), TOWN_NAME).slice(0, TOWN_NAME), old = townName(current().things);
+    if (!name && !old) { town.querySelector('input')!.focus(); return; }
+    naming = false; if (name !== old) things(rename(current().things, name, Date.now()));
+    paint(); town.querySelector<HTMLElement>('button')?.focus();
+    if (name !== old) toast(name ? `เกาะนี้ชื่อ ${name} แล้ว` : 'เอาชื่อเกาะออกแล้ว');
+  });
   const read = (form: HTMLFormElement): Draft => {
     const f = new FormData(form), text = (k: string): string => line(f.get(k), NAME_LONG), shown = f.getAll('show');
     return { name: text('name') || mineNow().name, town: line(f.get('town'), TOWN_NAME).slice(0, TOWN_NAME), card: { species: f.get('species') as Species, color: f.get('color') as Card['color'], month: Number(f.get('month')), sign: text('sign'), look: f.get('look') as Look, pose: f.get('pose') as Pose, hide: HIDES.filter((k) => !shown.includes(k)) } };
@@ -147,7 +164,7 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
     await keep(await cardPicture(h, bare(dress) ? undefined : await inline(await avatar(h.card.species, h.card.pose, dress))), 'islander-card.png');
   }
 
-  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') paint(); else { view = 'card'; draft = undefined; was = ''; } });
+  box.addEventListener('toggle', (e) => { if ((e as ToggleEvent).newState === 'open') paint(); else { naming = false; view = 'card'; draft = undefined; was = ''; } });
   void cardFonts().then(() => { face.dataset.was = ''; paint(); });
   paint();
   return paint;

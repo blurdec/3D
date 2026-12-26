@@ -35,6 +35,8 @@
 # The picture in link previews, which some chat apps load straight from here.
 /og.jpg
   ! Cross-Origin-Resource-Policy
+/og/*
+  ! Cross-Origin-Resource-Policy
 # The old address asks for this one to see that the new address answers.
 /icon.svg
   Access-Control-Allow-Origin: *

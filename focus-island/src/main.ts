@@ -33,6 +33,8 @@ import { good$, type GoodId } from './goods';
 import { find$, findsOf, FLY_IDS, freshFinds, note as noteFinds } from './finds';
 import { setupCollect } from './ui/collect';
 import { slotOf } from './wardrobe';
+import { setupDaily } from './ui/daily';
+import { mark, streak } from './daily';
 import { setupFeast } from './ui/feast';
 import { $, say } from './ui/dom';
 import type { TaleId } from './ui/tales';
@@ -94,11 +96,12 @@ import radioIcon from './ui/icons/radio.webp';
 import scrapIcon from './ui/icons/scrapbook.webp';
 import screenIcon from './ui/icons/screen.webp';
 import shovelIcon from './ui/icons/shovel.webp';
+import shellIcon from './ui/icons/shell.webp';
 import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
 import { outfit, type Outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
-import { WON } from './economy';
+import { HELLO as WELCOME, RATES, WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
 import type { ThemeId } from './theme';
@@ -118,6 +121,7 @@ import flaskIcon from './ui/icons/flask.webp';
 import { plant$, type PlantId } from './plants';
 import { plotOf, withPlot, type PlotId } from './plots';
 import { hide, toast } from './ui/toast';
+import { minded } from './ui/twice';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
 import { together as circles } from './together';
@@ -264,7 +268,7 @@ function paint(): void {
   paintPal();
   paintAccountLink();
   paintMe();
-  paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
+  paintBag(); post.paint(); paintPrefs(); paintDaily(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();
   world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
@@ -570,6 +574,7 @@ const scrap = setupCollect({
 });
 /** New land is seen from its best known corner. */
 const VIEW: Readonly<Record<string, string>> = { land1: 'square', land2: 'pond', land3: 'watermill' };
+const paintDaily = setupDaily({ save: () => save, guest: () => !!account && !signedIn() });
 const paintFeast = setupFeast({ save: () => save, now: feast, born, place: (g) => { rooms!.out(); builder!.open(g); }, wear: (slot) => closet.open(undefined, slot), shop: (g) => shop!.open(g) });
 /** What changed on the site: a page of the newspaper, and the notification box. */
 const updates = shelf('news', () => import('../help/news.json'), readUpdate, () => { paper.paint(); paintBag(); });
@@ -601,8 +606,8 @@ const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
 const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
 setupRoad({ idea: (id) => ideas.open(id), go: (door) => into(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
-const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, english }, Date.now());
-const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
+const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, hello: !account ? undefined : !account.user ? 'join' : signedIn() && !save.things[WELCOME] ? 'take' : undefined, english }, Date.now());
+const bell = setupBell({ save: () => save, commit, list: ringing, hello: () => { if (!signedIn() || save.things[WELCOME]) return; commit({ things: put(save.things, WELCOME, 1, Date.now()) }); toast(`ได้ ${RATES.hello} เปลือกหอยแล้ว เอาไปใช้ที่ร้านค้าได้เลย`); }, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
@@ -638,6 +643,7 @@ const paintBag = setupBag([
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
   ['เกาะของเรา', [
+    { picture: shellIcon, name: 'รางวัลรายวัน', go: 'daily' },
     { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
@@ -704,6 +710,7 @@ document.addEventListener('click', (e) => { const to = (e.target as Element).clo
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 // A finger counts as a tap only once it lifts.
+minded(document);
 for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(playSounds); playSounds(); }, { capture: true });
 // The song begins with the page wherever the browser allows it: in an installed app, on a page someone comes back to, or when they allowed it themselves.
 if (save.settings.sound.song.on) unlock(playSounds);
@@ -813,12 +820,30 @@ $('look').onclick = () => { if (rooms!.at) rooms!.leave(); else see(!save.near);
 function paintLook(): void { const b = $<HTMLButtonElement>('look'), words = rooms?.at ? 'ออกไปข้างนอก' : save.near ? 'ดูทั้งเกาะ' : `กลับไปหา${nameOfPal(save.pals)}`; b.disabled = !world; b.hidden = !still.hidden; if (b.ariaLabel !== words) b.ariaLabel = words; $('look-icon').setAttribute('href', rooms?.at || save.near ? '#i-island' : '#i-paw'); }
 
 /** What is new comes first, so the greeting and the box by the door can tell it. */
+const payday = (): void => { const { days, pay } = streak(save.things, Date.now()); toast(`มาต่อเนื่องวันที่ ${days} ได้ ${pay} เปลือกหอย`, { label: 'ดูรางวัล', run: () => $('daily').showPopover() }, 9000); };
+/** Marks today for whoever is on the island, also when it was left open past midnight. */
+function attend(say = true): void {
+  if (document.hidden || tour.on || door?.on) return;
+  const things = mark(save.things, Date.now()); if (!things) return;
+  commit({ things });
+  if (say && save.timer.status === 'idle' && !document.querySelector(':popover-open')) { commit({ things: put(save.things, 'daily:seen', dayKey(Date.now()), Date.now()) }); payday(); }
+}
+// Once whoever is new stands at the door, or has begun the walk.
+setTimeout(() => { attend(false); setInterval(attend, 20_000); }, 1500);
 const greeting = (): void => { void updates.load().then(() => { const t = firstTime(save, ringing(), Date.now()); if (t) commit({ things: t }); paintBag(); welcome(); }); };
 /** Says once what the office announced, what is new on the site, or that a festival has begun. Never during a round. */
 function welcome(): void {
   if (tour.on || door?.on) return;
   if (stranger()) { toast('This site speaks English too', { label: 'English', run: () => speak('en') }, 20_000); return; }
   if (save.timer.status !== 'idle' || document.querySelector(':popover-open')) return;
+  attend(false);
+  const now = Date.now(), came = streak(save.things, now);
+  if (came.pay && get(save.things, 'daily:seen') !== dayKey(now)) {
+    commit({ things: put(save.things, 'daily:seen', dayKey(now), now) });
+    // The very first visit has enough to look at already.
+    if (save.rounds || came.days > 1) $('daily').showPopover(); else payday();
+    return;
+  }
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
   if (news && get(save.things, 'note:seen') !== news.id) { const { title, body } = wordsOf(news); commit({ things: put(save.things, 'note:seen', news.id, Date.now()) }); toast(`${title} · ${body}`, undefined, 10_000); return; }
   // Only the large ones, only once, and only while they are new. Whoever turned these off in the box hears nothing.

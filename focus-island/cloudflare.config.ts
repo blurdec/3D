@@ -12,7 +12,10 @@ export default defineConfig({
     // Tells people that their round is over when the page is closed (worker/push.ts).
     triggers: [triggers.scheduled({ schedule: '* * * * *' })],
     // The old address, focus-island.blurdec.workers.dev, stays open and sends people here (src/move.ts).
+    // Without this line a deploy closes it, and islands begun there without an account could not be fetched any more.
     domains: ['island.blurdec.homes'],
+    workersDev: true,
+    previewUrls: false,
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ id: 'fad09877-ce8b-46ff-97a2-4faf7f980d64', name: 'focus-island' }),

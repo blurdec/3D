@@ -146,12 +146,12 @@ test('programs that collect for AI get no data, and everyone else still does', a
 test('other sites cannot show our files, except the picture for link previews', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.arrayBuffer(); return [r.status, r.headers.get('Cross-Origin-Resource-Policy')]; };
   for (const path of ['/', '/icon-192.png', '/icon.svg']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
-  expect(await get('/og.jpg')).toEqual([200, null]);
+  for (const path of ['/og.jpg', '/og/home-th.jpg']) expect([path, ...await get(path)]).toEqual([path, 200, null]);
 });
 test('too many calls from one place are stopped, and the page itself still opens', async () => {
   const all = await Promise.all(Array.from({ length: 450 }, () => call('GET', '/me')));
   expect(all.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(400); expect(all.find((r) => r.status !== 200)).toMatchObject({ status: 429, body: { error: 'slow down' } });
-  expect((await fetch(new URL('/', base))).status).toBe(200);
+  for (const path of ['/', '/en', '/pomodoro', '/play']) expect([path, (await fetch(new URL(path, base))).status]).toEqual([path, 200]);
 });
 
 test('a missing file is never remembered as missing', async () => {
@@ -267,6 +267,14 @@ describe('buying things', () => {
     expect((await call('POST', '/sync', { seen: 0, things: [['buy:a', tub, 5]] }, cookie)).body.refused).toBeUndefined();
     expect((await call('POST', '/sync', { seen: 0, things: [['buy:d', { g: 'tub', p: 60 }, 8]] }, cookie)).body.refused).toEqual(['buy:d']);
   });
+  test('can be paid with the welcome present, which is there once for every account', async () => {
+    const { cookie } = await signIn(), hello = (t: number, v: unknown = 1) => ['hello:shells', v, t];
+    expect((await call('POST', '/sync', { seen: 0, things: [['buy:a', tub, 5]] }, cookie)).body.refused).toEqual(['buy:a']);
+    expect((await call('POST', '/sync', { seen: 0, things: [hello(6), ['buy:a', tub, 7]] }, cookie)).body.refused).toBeUndefined();
+    // 40 are left. Taking it again, giving it back or writing something large there changes nothing.
+    for (const v of [1, null, 1e9, { shells: 9999 }]) expect((await call('POST', '/sync', { seen: 0, things: [hello(9e12, v), ['hello:shells2', 1, 8], ['buy:b', tub, 9]] }, cookie)).body.refused).toEqual(['buy:b']);
+    expect(await things(cookie)).toEqual(['buy:a']);
+  });
   test('needs the price of today for something that is sold', async () => {
     const { cookie } = await signIn();
     const bad = [{ g: 'tub', p: 1 }, { g: 'tub', p: -500 }, { g: 'gold', p: 1 }, { g: 'tub', p: 60, n: 50 }, null, 7].map((v, i) => [`buy:${i}`, v, 5]);
@@ -294,6 +302,15 @@ describe('buying things', () => {
     expect(all.every((r) => r.status === 200)).toBe(true);
     expect(all.filter((r) => !r.body.refused).length).toBe(2);
     expect((await things(cookie)).length).toBe(2);
+  });
+  test('coming by pays once a day, whatever a device says', async () => {
+    const { cookie } = await signIn(), day = (n: number): string => `came:${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}`;
+    // Ten minutes and the first round make 50. The tub costs 60.
+    const sync = (...more: unknown[][]) => call('POST', '/sync', { seen: 0, rounds: [round(1, 10)], things: [...more, ['buy:a', tub, 5]] }, cookie);
+    expect((await sync([day(3), 1, 1], ['came:2026-12-01', 1, 1], ['came:x', 1, 1], [day(0), null, 1])).body.refused).toEqual(['buy:a']);
+    expect((await sync([day(0), 1, 2])).body.refused).toBeUndefined();
+    const again = await call('POST', '/sync', { seen: 0, things: [[day(0), 1, 9], [day(0), 1, 10], ['buy:b', tub, 6]] }, cookie);
+    expect(again.body.refused).toEqual(['buy:b']);
   });
   test('a goal pays once its minutes are there', async () => {
     const { cookie } = await signIn(), week = [['won:day:2026-11-01', 60, 1], ['won:week:2026-10-26', 100, 1], ['won:day:2026-11-02', 60, 1]];
