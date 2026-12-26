@@ -248,9 +248,11 @@ export default {
     const { pathname } = new URL(request.url);
     try {
       if (isBot(request.headers.get('User-Agent') ?? '')) throw new Refused(403, 'bots');
-      if (!(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
-      if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
-      if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
+      const apiPath = pathname.startsWith('/api/'), cardPath = pathname.startsWith('/c/');
+      if (apiPath || cardPath) {
+        if (!(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
+        return apiPath ? await api(request, env, pathname.slice(4)) : await card(request, env, pathname.slice(3));
+      }
       const page = await web(request, env); if (page) return page;
       // What is left are files, most of which do not exist. _headers lets browsers keep everything under /assets for a year, and a
       // file that is missing for a moment, while a new version spreads, must not be remembered as missing.

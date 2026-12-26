@@ -17,4 +17,7 @@ Disallow: /
 User-agent: *
 Content-Signal: search=yes, ai-input=no, ai-train=no
 Allow: /
+Disallow: /api/
+
+Sitemap: https://island.blurdec.homes/sitemap.xml
 `;
