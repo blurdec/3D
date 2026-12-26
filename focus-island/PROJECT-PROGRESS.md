@@ -94,3 +94,6 @@ Remote main confirmed at 0cbf529. Final production build and 25 targeted tests p
 
 ### Phase 4 – live room updates
 RoomLive uses a hibernating Cloudflare SQLite Durable Object for refresh signals only. D1 remains authoritative. Same-origin WebSocket upgrade and current membership required. Fallback polling retained. Free plan pricing reviewed (100,000 DO requests/day, not unlimited). Local Chromium two independent 375px touch contexts, disabled WebGL, saw ready and 25-minute start propagate in 0.36s each before fallback polling. Requires new Worker export and D1 migration 0014. No paid plan selected.
+
+### Phase 4 – Story
+Group Story exports 1080×1920 without room or member names. Shared focus uses reading poses without altering individual timers. Rechecked with two Chromium mobile contexts at 375px. Ready propagated in 0.20s and shared start in 0.50s. Both reading poses and both downloads verified (Story 1080×1920, regular 1080×520 for two members). Native share sheet still needs physical device verification.

@@ -44,25 +44,42 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
       <p class="hint">เวลาร่วมแยกจากตัวจับเวลาของเกาะ ตัวจับเวลาเดิมใช้บันทึกรอบของคุณ</p>
     </section>`;
   }
-  async function groupPhoto(c: Circle): Promise<void> {
+  async function groupPhoto(c: Circle, story: boolean): Promise<void> {
     const mates = seated(c.mates, dayKey(Date.now()), Date.now());
     const canvas = document.createElement('canvas'), cols = Math.min(5, mates.length), rows = Math.ceil(mates.length / Math.max(1, cols));
-    canvas.width = 1080; canvas.height = 260 + 260 * rows;
+    canvas.width = 1080; canvas.height = story ? 1920 : 260 + 260 * rows;
     const pen = canvas.getContext('2d');
     if (!pen || !mates.length) return;
     pen.fillStyle = scene === 'night' ? '#e6e3fa' : scene === 'garden' ? '#e4f1d7' : '#dceff6'; pen.fillRect(0, 0, canvas.width, canvas.height);
-    pen.textAlign = 'center'; pen.fillStyle = '#28434c'; pen.font = 'bold 52px Mitr, sans-serif'; pen.fillText(c.name, 540, 106, 945);
-    pen.font = '28px Mitr, sans-serif'; pen.fillText('Focus Island · ' + new Date().toLocaleDateString(), 540, 168);
+    const shared = (c.focusUntil ?? 0) > us.clock;
+    const top = story ? 960 - rows * 110 : 204;
+    if (story) {
+      pen.fillStyle = '#fff9eb';
+      pen.beginPath(); pen.roundRect(36, 106, 1008, 1708, 72); pen.fill();
+      pen.fillStyle = scene === 'garden' ? '#bddfa9' : scene === 'night' ? '#cdc6ee' : '#aedfeb';
+      for (const y of [150, 1770]) for (let x = 100; x < 1040; x += 55) {
+        pen.beginPath(); pen.arc(x, y, 9, 0, Math.PI * 2); pen.fill();
+      }
+    }
+    pen.textAlign = 'center'; pen.fillStyle = '#28434c'; pen.font = 'bold 52px Mitr, sans-serif';
+    pen.fillText(story ? 'Study Together' : c.name, 540, story ? 255 : 106, 945);
+    pen.font = '28px Mitr, sans-serif';
+    pen.fillText('Focus Island · ' + new Date().toLocaleDateString(), 540, story ? 1660 : 168);
     await Promise.all(mates.map(async (m, i) => {
-      const img = new Image(), x = (i % cols + 0.5) * canvas.width / cols, y = 204 + Math.floor(i / cols) * 260;
+      const img = new Image(), row = Math.floor(i / cols);
+      const count = Math.min(cols, mates.length - row * cols);
+      const x = 540 + (i % cols + .5 - count / 2) * (story ? 920 : 1080) / cols;
+      const y = top + row * (story ? 220 : 260);
       const species = Object.hasOwn(PHOTOS, m.species) ? m.species : 'cat';
-      img.src = `/i/${species}-${doingNow(m, Date.now()) === 'focus' ? 'read' : doingNow(m, Date.now()) === 'rest' ? 'sleep' : 'wave'}.webp`;
+      img.src = `/i/${species}-${shared || doingNow(m, Date.now()) === 'focus' ? 'read' : doingNow(m, Date.now()) === 'rest' ? 'sleep' : 'wave'}.webp`;
       await img.decode();
-      pen.drawImage(img, x - 78, y, 156, 208);
-      pen.fillText(m.name, x, y + 233, canvas.width / cols - 12);
+      const width = story && rows === 1 ? Math.min(420, 920 / cols) : 156;
+      pen.drawImage(img, x - width / 2, y + 104 - width * 2 / 3, width, width * 4 / 3);
+      if (!story) pen.fillText(m.name, x, y + 233, canvas.width / cols - 12);
     }));
     const picture = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
-    if (picture) await keep(picture, 'focus-island-group.png');
+    if (!picture) throw new Error('PNG');
+    await keep(picture, story ? 'focus-island-story.png' : 'focus-island-group.png');
   }
   function seats(c: Circle, now: number): string {
     const today = dayKey(now), mine = us.room!.me;
@@ -73,7 +90,7 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
     </div><ul class="seats" data-place="${scene}">${seated(c.mates, today, now).map((m) => {
       const d = doingNow(m, now), sent = us.room!.sent.includes(m.id);
       const species = Object.hasOwn(PHOTOS, m.species) ? m.species : 'cat';
-      const pose = d === 'focus' ? 'read' : d === 'rest' ? 'sleep' : 'wave';
+      const pose = (c.focusUntil ?? 0) > us.clock || d === 'focus' ? 'read' : d === 'rest' ? 'sleep' : 'wave';
       return `<li class="${d}"><span class="seat"><img loading="lazy" width="300" height="400" src="/i/${species}-${pose}.webp" alt=""></span><b>${esc(m.name)}${m.id === mine ? ' <small>(คุณ)</small>' : ''}</b>${m.ready ? '<small>พร้อมอ่าน</small>' : ''}<time data-live="${m.id}">${ticking(minutesOn(m, today, today, now))}</time><small data-state="${m.id}">${state(m, now)}</small>${m.id === mine ? '' : `<button type="button" class="heart" data-cheer="${m.id}" aria-label="${sent ? `ส่งกำลังใจให้ ${esc(m.name)} แล้ววันนี้` : `ส่งกำลังใจให้ ${esc(m.name)}`}" aria-pressed="${sent}"${sent ? ' disabled' : ''}>${icon('heart')}</button>`}</li>`;
     }).join('')}</ul>${c.mates.length === 1 ? '<p class="none">ยังมีแค่คุณ กดชวนเพื่อนแล้วส่งลิงก์ไปได้เลย</p>' : ''}`;
   }
@@ -98,7 +115,7 @@ ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${ot
     if (view === 'edit' && leads) return `${pick}${edit(c)}`;
     return `${pick}<div class="club"><p><b>${on ? `กำลังโฟกัส ${on} จาก ${c.mates.length} คน` : `${c.mates.length} คน ยังไม่มีใครโฟกัสอยู่`}</b><span>เป้าวันละ ${hours(c.goal)}</span></p><button class="btn main" type="button" data-act="invite">${icon('share')}ชวนเพื่อน</button></div>${c.note ? `<p class="board">${esc(c.note)}</p>` : ''}
 <div class="pick" role="group" aria-label="มุมมอง">${([['room', 'ห้องอ่าน'], ['rank', 'อันดับ'], ['days', 'เช็กชื่อ']] as const).map(([v, n]) => `<button type="button" data-view="${v}" aria-pressed="${view === v}">${n}</button>`).join('')}</div>
-${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : groupClock(c, leads) + seats(c, now) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button>'}
+${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : groupClock(c, leads) + seats(c, now) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button><button class="btn main wide" type="button" data-act="story">แชร์สตอรีแบบซ่อนชื่อ</button>'}
 <div class="ends"><span>รหัส <b>${pretty(c.code)}</b></span>${leads ? '<button type="button" class="text" data-view="edit">ตั้งค่ากลุ่ม</button>' : ''}<button type="button" class="text" data-act="leave">${sure === 'leave' ? 'แน่ใจ ออกเลย' : 'ออกจากกลุ่ม'}</button></div>${problem()}`;
   }
 
@@ -174,9 +191,9 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : group
     sure = '';
     if (c && b.hasAttribute('data-ready')) { void run(() => us.act('ready', { id: c.id, ready: b.getAttribute('aria-pressed') !== 'true' })); return; }
     if (c && b.dataset.focusLength !== undefined) { void run(() => us.act('focus', { id: c.id, minutes: Number(b.dataset.focusLength) })); return; }
-    if (act === 'photo' && c) {
+    if ((act === 'photo' || act === 'story') && c) {
       b.disabled = true;
-      void groupPhoto(c).catch(() => tell('บันทึกรูปหมู่ไม่ได้ ลองอีกครั้ง')).finally(() => { b.disabled = false; });
+      void groupPhoto(c, act === 'story').catch(() => tell('บันทึกรูปหมู่ไม่ได้ ลองอีกครั้ง')).finally(() => { b.disabled = false; });
       return;
     }
     if (b.dataset.scene) scene = b.dataset.scene;
