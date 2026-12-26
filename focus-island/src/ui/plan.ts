@@ -1,3 +1,4 @@
+import { goalOf } from "../goals";
 import { blank, dayList, doneOn, dropExam, examsOf, groups, GROUPS, isFor, jobOf, jobsOf, keep, keepExam, MOST, noon, plus, RANKS, remove, spentOf, tick, until, weekOf, type Exam, type Job } from '../jobs';
 import { bookOf, workOf } from '../books';
 import { uid } from '../purse';
@@ -57,9 +58,11 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
   function dayPage(): string {
     const s = h.save(), now = today(), jobs = dayList(s.things, day, now), done = jobs.filter((j) => doneOn(j, day)).length, min = daysOf(s.log)[day]?.minutes ?? 0, exam = soonest(examsOf(s.things), now), some = day === now && !jobs.length ? jobsOf(s.things).filter((j) => !j.day && !j.done && !j.every.length).length : 0;
     const strip = weekOf(day).map((d) => { const n = dayList(s.things, d, now).filter((j) => !doneOn(j, d)).length; return `<button type="button" data-k="d-${d}" data-day="${d}" aria-pressed="${d === day}" aria-label="${WHOLE.format(noon(d))}${n ? ` เหลือ ${n} งาน` : ''}"${d === now ? ' class="now"' : ''}><small>${NARROW.format(noon(d))}</small>${noon(d).getDate()}<i${n ? '' : ' hidden'}></i></button>`; });
-    const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
+    const goal = day === now ? goalOf(s.things, 'day') : 0;
+    const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', goal ? `${long(min)} จาก ${long(goal)}` : min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
     return `<div class="strip"><button type="button" data-k="w-" data-week="-7" >สัปดาห์ก่อน</button>${strip.join('')}<button type="button" data-k="w+" data-week="7" >สัปดาห์ถัดไป</button></div>
 <h3 class="day">${day === now ? 'วันนี้' : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
+${day === now ? `<div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button></div>` : ''}
 ${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}
 ${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}
 <form class="new" data-new><input data-k="new" type="text" maxlength="${MOST.name}" autocomplete="off" enterkeyhint="done" aria-label="งานใหม่" placeholder="${day === now ? 'เพิ่มงานของวันนี้' : 'เพิ่มงานของวันนั้น'}"><button class="btn main" type="submit">เพิ่ม</button></form>`;

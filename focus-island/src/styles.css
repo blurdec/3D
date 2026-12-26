@@ -1364,3 +1364,7 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .reel .main { flex: 1; min-width: 0; min-height: 60px; padding: 8px 0 8px 8px; display: flex; align-items: center; gap: 10px; border-radius: 18px; text-align: left; font-weight: 500; line-height: 1.3; } .reel small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; } .reel .dot { background: #fff; } .reel [aria-pressed="true"] small { color: var(--ink); }
 .reel :is(.taste, .mark) { flex: none; width: 44px; height: 52px; display: grid; place-items: center; border-radius: 14px; color: var(--soft); } .reel :is(.taste, .mark) svg { width: 20px; height: 20px; } .reel .mark { width: 40px; margin-right: 4px; } .reel .taste[aria-pressed="true"] { color: var(--deep); } .reel .mark[aria-pressed="true"] { color: #b77b12; } .reel .mark[aria-pressed="true"] svg { fill: #efb73e; }
 .slides { margin: 0; padding: 0; list-style: none; } .slides li { padding: 0; display: grid; grid-template-columns: 22px 104px 1fr; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; } .slides svg { width: 20px; height: 20px; color: var(--deep); }
+
+.study-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.study-links progress { width: 100%; height: 10px; accent-color: var(--deep); }
+.study-links button { min-height: 44px; }
