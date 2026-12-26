@@ -115,7 +115,8 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function bounds(): void {
     const free = sliding || (!near && !visiting), d = camera.position.distanceTo(controls.target), flying = !!glide?.isActive();
     controls.zoomToCursor = controls.enablePan = free;
-    controls.minDistance = flying ? 0.5 : Math.min(d, sliding ? 7 : free ? 7.5 : visiting ? 2.4 : snug * 0.7);
+    // Over the whole island a scroll on a trackpad must not end in a field of nothing but grass, so it stops while the surroundings still show.
+    controls.minDistance = flying ? 0.5 : Math.min(d, sliding ? 7 : free ? THREE.MathUtils.clamp(far * 0.45, 7.5, 17) : visiting ? 2.4 : snug * 0.7);
     controls.maxDistance = flying ? 400 : Math.max(d, free ? most : Math.min(most, 26));
   }
   /** The camera that is looking now. */
