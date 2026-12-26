@@ -435,5 +435,47 @@
    "body": "The browser does not let this site keep data. This happens in a private window, when the device is full, or when cookies are blocked.\n\nOpen the site in a normal window or free some space, then refresh."
   },
   "also": "เซฟ บันทึก เต็ม storage save"
+ },
+ {
+  "id": "mix",
+  "topic": "isle",
+  "th": {
+   "title": "ผสมเสียงฝน คลื่น หรือคาเฟ่ยังไง",
+   "body": "กด “เพลง” ที่เมนูด้านบน แล้วแตะเสียงที่อยากได้ เปิดพร้อมกันได้หลายเสียง แต่ละเสียงมีแถบปรับดังเบาของตัวเอง\n\n- “เดี่ยว” ฟังเสียงนั้นเสียงเดียวชั่วคราว\n- “เก็บชุดนี้” จำชุดที่ชอบไว้เปิดครั้งหน้า\n\nฝน คลื่น ป่า และคาเฟ่เป็นเสียงบันทึกจริง ไฟล์จะโหลดเมื่อเลือกครั้งแรก หลังจากนั้นฟังได้แม้เน็ตหลุด"
+  },
+  "en": {
+   "title": "How do I mix rain, waves or a café?",
+   "body": "Tap “Music” in the menu at the top, then the sounds you want. Several can play together, and each has its own volume.\n\n- “Solo” lets you hear one sound alone for a moment.\n- “Keep it” saves a mix you like for next time.\n\nRain, waves, forest and café are real recordings. A file is loaded the first time you choose it, and after that it plays without a connection too."
+  },
+  "go": "sounds",
+  "also": "เสียงฝน คลื่น ทะเล คาเฟ่ เพลง ธรรมชาติ rain waves music noise"
+ },
+ {
+  "id": "add-friend",
+  "topic": "start",
+  "th": {
+   "title": "เพิ่มเพื่อนยังไง",
+   "body": "ต้องล็อกอินก่อน แล้วเปิด “เพื่อน” ที่เมนูด้านบน\n\n1. เลือก “เพิ่มเพื่อน”\n2. ค้นด้วยชื่อผู้ใช้ ชื่อเกาะ หรือโค้ด หรือให้เพื่อนสแกน QR ของคุณ\n3. พออีกฝ่ายตอบรับ จะไปเยี่ยมเกาะกันได้\n\nเพื่อนมาแต่งเกาะของคุณไม่ได้ ถ้าไม่อยากได้คำขอใหม่ ปิด “รับคำขอเป็นเพื่อน” ได้"
+  },
+  "en": {
+   "title": "How do I add a friend?",
+   "body": "Sign in first, then open “Friends” in the menu at the top.\n\n1. Choose “Add friend”.\n2. Search by username, island name or code, or let your friend scan your QR.\n3. Once they accept, you can visit each other.\n\nFriends cannot change your island. If you do not want new requests, turn off “Accept friend requests”."
+  },
+  "go": "friends",
+  "also": "แอดเพื่อน โค้ด qr code invite search ค้นหา"
+ },
+ {
+  "id": "story",
+  "topic": "isle",
+  "th": {
+   "title": "ทำรูปบัตรหรือรูปลงสตอรี่",
+   "body": "เปิด “บัตร” ที่เมนูด้านบน จะบันทึกบัตรเป็นรูป หรือทำรูป Story ก็ได้ เลือกหน้า สี ท่าทางของน้อง และเขียนข้อความเองได้\n\nรูปทำในเครื่องของคุณ ไม่ได้ส่งขึ้นเซิร์ฟเวอร์ เลือกได้ว่าจะโชว์อะไรที่ “แสดงบนบัตร”"
+  },
+  "en": {
+   "title": "Making a card or a Story picture",
+   "body": "Open “Card” in the menu at the top. You can save the card as a picture or make one for a Story, choose the page, the colour and the pose, and add your own words.\n\nThe picture is made on your device and is not sent to our server. Choose what others see under “Show on the card”."
+  },
+  "go": "me",
+  "also": "ไอจี ig instagram share แชร์ รูป บัตร card picture"
  }
 ]
