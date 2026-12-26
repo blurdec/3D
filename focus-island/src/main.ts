@@ -118,6 +118,7 @@ import flaskIcon from './ui/icons/flask.webp';
 import { plant$, type PlantId } from './plants';
 import { plotOf, withPlot, type PlotId } from './plots';
 import { hide, toast } from './ui/toast';
+import { minded } from './ui/twice';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
 import { together as circles } from './together';
@@ -704,6 +705,7 @@ document.addEventListener('click', (e) => { const to = (e.target as Element).clo
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 // A finger counts as a tap only once it lifts.
+minded(document);
 for (const e of ['pointerdown', 'pointerup', 'click', 'keydown'] as const) addEventListener(e, () => { unlock(playSounds); playSounds(); }, { capture: true });
 // The song begins with the page wherever the browser allows it: in an installed app, on a page someone comes back to, or when they allowed it themselves.
 if (save.settings.sound.song.on) unlock(playSounds);
