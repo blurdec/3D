@@ -64,7 +64,7 @@ describe('every public page', () => {
     for (const { path, body } of every) expect(text(body), path).not.toContain('undefined');
   });
   test('closes what it opens', () => {
-    const alone = /^(img|input|br|meta|link|path|use|hr)$/;
+    const alone = /^(img|input|source|br|meta|link|path|use|hr)$/;
     for (const { path, body } of every) { const open: string[] = []; for (const [, end, name, self] of body.replace(/<script[\s\S]*?<\/script>/g, '').matchAll(/<(\/?)([a-z][a-z0-9]*)[^>]*?(\/?)>/g)) { if (alone.test(name!) || self) continue; if (!end) open.push(name!); else expect(open.pop(), `${path}: </${name}>`).toBe(name); } expect(open.filter((x) => x !== 'li' && x !== 'p'), path).toEqual([]); }
   });
 });
