@@ -88,3 +88,6 @@ Reused the public planner's spread function in src/revision.ts. Optional chapter
 
 ### Release checks
 Six GitHub branches checked. No branch deleted. Production returned 403 from the test network, Deckii 200. Cloudflare reported Worker 53eb71a6 and D1 through 0013. No live release verified. CLI device authorization needed. Pending real-device push, waitlist delivery, real email registration/recovery, audio listening, indexing, instant room updates, Story integration and full journey regression.
+
+### Release verification – 0cbf529
+Remote main confirmed at 0cbf529. Final production build and 25 targeted tests passed after copy changes. Local Chromium landing page (reduced motion, WebGL disabled) had no document overflow at 320, 375, 390, 430, 768, 1024, 1440 or 1920. Keyboard flower interaction worked at each width. D1 site settings have no override row, so push and waiting are enabled by default in source. This does not establish real device delivery. Public HTTP recheck returned 403 from this environment. No live Worker update or D1 changes made.
