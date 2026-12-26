@@ -1,5 +1,5 @@
 import type { Species } from '../card';
-import { ago, came, codeOf, doingNow, FOCUS_LENGTHS, GOALS, LIMITS, minutesOn, pretty, ranked, seated, ticking, type Circle, type Mate } from '../group';
+import { ago, came, codeOf, REACTIONS, doingNow, FOCUS_LENGTHS, GOALS, LIMITS, minutesOn, pretty, ranked, seated, ticking, type Circle, type Mate } from '../group';
 import { back, dayKey, long } from '../stats';
 import { english } from '../tongue';
 import type { Together, Trouble } from '../together';
@@ -7,7 +7,7 @@ import { $, esc, icon, say } from './dom';
 import { keep } from './keep';
 import { BACKS, PHOTOS } from './portraits';
 
-type View = 'room' | 'rank' | 'days' | 'edit' | 'new';
+type View = 'room' | 'rank' | 'days' | 'history' | 'edit' | 'new';
 const SAYS: Record<Trouble, string> = { '': '', offline: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง', code: 'ไม่พบกลุ่มนี้ เช็กรหัสอีกครั้ง หรือขอรหัสใหม่จากเพื่อน', full: `กลุ่มนี้เต็มแล้ว รับได้ ${LIMITS.mates} คน`, groups: `อยู่ได้ครั้งละ ${LIMITS.groups} กลุ่ม ออกจากกลุ่มเก่าก่อนได้`, 'slow down': 'ลองบ่อยไป รอ 1 นาทีแล้วลองใหม่', closed: 'กลุ่มปิดปรับปรุงชั่วคราว รอบที่โฟกัสยังนับให้ครบ', 'focus-running': 'กลุ่มกำลังจับเวลาอยู่', server: 'ระบบกลุ่มขัดข้อง ลองใหม่อีกครั้ง' };
 const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' }), hours = (g: number): string => `${g / 60} ชม.`;
 const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
@@ -108,6 +108,16 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
 ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${others.map((m) => `<li>${esc(m.name)}<button type="button" class="text" data-kick="${m.id}">${sure === m.id ? 'แน่ใจ เอาออก' : 'เอาออก'}</button></li>`).join('')}</ul>` : ''}
 <h3 class="part">รหัสเชิญ</h3><p class="hint flat">ถ้ารหัสหลุดไปหาคนอื่น เปลี่ยนใหม่ได้ ลิงก์เก่าจะใช้ไม่ได้</p><button class="btn wide" type="button" data-act="renew">เปลี่ยนรหัส</button>`;
   }
+  function activity(c: Circle): string {
+    const format = new Intl.DateTimeFormat(english ? 'en' : 'th', { dateStyle:'medium', timeStyle:'short' });
+    const rows = c.history ?? [];
+    return rows.length ? `<ul class="room-rounds">${rows.map(r => `<li><time datetime="${new Date(r.starts).toISOString()}">${format.format(r.starts)}</time>
+      <small>${r.stopped ? 'หยุดก่อนกำหนด' : r.ends <= us.clock ? 'ครบเวลา' : 'กำลังจับเวลา'} · ${Math.round((r.ends-r.starts)/60000)} นาที</small></li>`).join('')}</ul>` : '<p>ห้องนี้ยังไม่มีประวัติจับเวลาร่วม</p>';
+  }
+  function stickers(c: Circle): string {
+    const faces = {wave:'👋',heart:'💛',clap:'👏'}, labels = {wave:'โบกมือ',heart:'ส่งหัวใจ',clap:'ปรบมือ'};
+    return `<div class="pick" role="group" aria-label="ส่งสติกเกอร์">${REACTIONS.map(kind => `<button type="button" data-react="${kind}" aria-label="${labels[kind]}">${faces[kind]} <span>${c.reactions?.find(x=>x.kind===kind)?.count ?? 0}</span></button>`).join('')}</div>`;
+  }
   function inside(c: Circle, now: number): string {
     const all = us.room!.circles, leads = c.mates[0]?.id === us.room!.me, on = c.mates.filter((m) => doingNow(m, now) === 'focus').length;
     const pick = `<div class="wears clubs" role="group" aria-label="กลุ่มของฉัน">${all.map((x) => `<button type="button" data-which="${x.id}" aria-pressed="${view !== 'new' && x.id === c.id}">${esc(x.name)}</button>`).join('')}${all.length < LIMITS.groups ? `<button type="button" data-view="new" aria-pressed="${view === 'new'}" aria-label="เพิ่มกลุ่ม">${icon('plus')}</button>` : ''}</div>`;
@@ -115,7 +125,8 @@ ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${ot
     if (view === 'edit' && leads) return `${pick}${edit(c)}`;
     return `${pick}<div class="club"><p><b>${on ? `กำลังโฟกัส ${on} จาก ${c.mates.length} คน` : `${c.mates.length} คน ยังไม่มีใครโฟกัสอยู่`}</b><span>เป้าวันละ ${hours(c.goal)}</span></p><button class="btn main" type="button" data-act="invite">${icon('share')}ชวนเพื่อน</button></div>${c.note ? `<p class="board">${esc(c.note)}</p>` : ''}
 <div class="pick" role="group" aria-label="มุมมอง">${([['room', 'ห้องอ่าน'], ['rank', 'อันดับ'], ['days', 'เช็กชื่อ']] as const).map(([v, n]) => `<button type="button" data-view="${v}" aria-pressed="${view === v}">${n}</button>`).join('')}</div>
-${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : groupClock(c, leads) + seats(c, now) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button><button class="btn main wide" type="button" data-act="story">แชร์สตอรีแบบซ่อนชื่อ</button>'}
+<button class="text" type="button" data-view="history" aria-pressed="${view === 'history'}">ประวัติห้อง</button>
+${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : view === 'history' ? activity(c) : groupClock(c, leads) + seats(c, now) + stickers(c) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button><button class="btn main wide" type="button" data-act="story">แชร์สตอรีแบบซ่อนชื่อ</button>'}
 <div class="ends"><span>รหัส <b>${pretty(c.code)}</b></span>${leads ? '<button type="button" class="text" data-view="edit">ตั้งค่ากลุ่ม</button>' : ''}<button type="button" class="text" data-act="leave">${sure === 'leave' ? 'แน่ใจ ออกเลย' : 'ออกจากกลุ่ม'}</button></div>${problem()}`;
   }
 
@@ -189,6 +200,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : group
     if (!b) return;
     const { act, cheer, kick } = b.dataset, once = sure;
     sure = '';
+    if (c && b.dataset.react) { void run(() => us.act('react', { id:c.id,kind:b.dataset.react })); return; }
     if (c && b.hasAttribute('data-ready')) { void run(() => us.act('ready', { id: c.id, ready: b.getAttribute('aria-pressed') !== 'true' })); return; }
     if (c && b.dataset.focusLength !== undefined) { void run(() => us.act('focus', { id: c.id, minutes: Number(b.dataset.focusLength) })); return; }
     if ((act === 'photo' || act === 'story') && c) {

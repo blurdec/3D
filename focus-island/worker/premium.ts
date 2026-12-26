@@ -1,3 +1,4 @@
+import { launchWindow } from './early-islander';
 import { bodyOf, DAY, hash, Refused, whole, type User } from './http';
 
 const KINDS = ['membership', 'outfit', 'furniture', 'theme', 'profile-frame', 'story', 'couple', 'badge'];
@@ -51,7 +52,7 @@ export async function premiumOffice(request: Request, db: D1Database, call: stri
     ];
     const rows = await db.batch(queries.map(sql => db.prepare(sql)));
     const keys = ['products','prices','testers','offers','entitlements','orders','payments','subscriptions','history'];
-    return { ...Object.fromEntries(keys.map((key, i) => [key, rows[i]?.results])), ...await settings(db), live: false };
+    return { ...Object.fromEntries(keys.map((key, i) => [key, rows[i]?.results])), ...await settings(db), launch: await db.prepare('SELECT starts_at,ends_at FROM early_islander_launch WHERE id=1').first(), live: false };
   }
   if (call !== 'POST /office/premium') throw new Refused(404, 'path');
   const b = await bodyOf(request);
@@ -63,6 +64,15 @@ export async function premiumOffice(request: Request, db: D1Database, call: stri
       statement = db.prepare('UPDATE commerce_settings SET preview_enabled=?, sales_requested=? WHERE id=1')
         .bind(flag(b.preview), flag(b.salesRequested));
       break;
+    case 'launch': {
+      const window = launchWindow(b.day);
+      const current = await db.prepare('SELECT starts_at FROM early_islander_launch WHERE id=1').first<{starts_at:number}>();
+      if (current && current.starts_at <= now) throw new Refused(409,'launch-started');
+      statement = db.prepare(`INSERT INTO early_islander_launch VALUES (1,?,?) ON CONFLICT(id) DO UPDATE SET
+        starts_at=excluded.starts_at,ends_at=excluded.ends_at WHERE early_islander_launch.starts_at>?`)
+        .bind(window.start,window.end,now);
+      break;
+    }
     case 'tester':
       target = id(b.user);
       if (!(await db.prepare('SELECT 1 FROM users WHERE id=?').bind(target).first())) throw new Refused(404, 'user');

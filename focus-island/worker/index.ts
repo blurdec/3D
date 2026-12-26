@@ -1,3 +1,4 @@
+import { earlyBadge } from './early-islander';
 import { premiumOffice, premiumPreview, premiumSandbox } from './premium';
 import { premiumPanel } from './premium-panel';
 /* Accounts, saving, public cards, and the pages for everyone (web.ts). The game itself is a plain file. */
@@ -48,7 +49,7 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
 }
 
 /** What the browser is told about its own account. */
-const view = (u: User) => ({ id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug, ...(u.shown && { shown: true }), ...(u.role && { role: u.role }) });
+const view = async (db: D1Database, u: User) => ({ ...(await earlyBadge(db,u) && { earlyIslander: true as const }), id: u.id, created: u.created, name: u.name, card: readCard(JSON.parse(u.card)), slug: u.slug, ...(u.shown && { shown: true }), ...(u.role && { role: u.role }) });
 
 async function login(request: Request, env: Env): Promise<Response> {
   if (!env.GOOGLE_CLIENT_ID) throw new Refused(503, 'closed');
@@ -75,7 +76,7 @@ async function login(request: Request, env: Env): Promise<Response> {
     env.DB.prepare('DELETE FROM sessions WHERE user = ? AND expires <= ?').bind(user.id, now),
     env.DB.prepare('INSERT INTO sessions (hash, user, expires, made, seen, kind) VALUES (?, ?, ?, ?, ?, ?)').bind(await hash(token), user.id, now + STAY, now, now, kindOf(request.headers.get('User-Agent') ?? '')),
   ]);
-  return json({ user: view(user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
+  return json({ user: await view(env.DB, user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
 }
 
 /**
@@ -120,7 +121,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const list = out.at(-3)!.results as { id: number; at: number; min: number; sub: string; vague: number; job: string }[], u = out.at(-1)!.results[0] as unknown as User | undefined;
   if (!u) throw new Refused(401, 'signed out');
   return {
-    user: view(u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague, ...(r.job ? [r.job] : [])]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
+    user: await view(env.DB, u), rounds: list.map((r) => [r.at, r.min, r.sub, r.vague, ...(r.job ? [r.job] : [])]), cursor: list.at(-1)?.id ?? cursor, more: list.length === PAGE || mine.length === NOTES,
     isle: u.island_rounds, rev: u.rev, ...(u.island && u.rev !== b.rev && { island: JSON.parse(u.island) as unknown }),
     saved: u.saved, ...(u.saved !== b.saved && { prefs: JSON.parse(u.prefs) as unknown }),
     ...(seen !== undefined && { things: mine.map((n) => [n.name, JSON.parse(n.value) as unknown, n.at]), seen: mine.at(-1)?.seq ?? seen }), ...(refused.length && { refused }),
@@ -139,7 +140,7 @@ async function api(request: Request, env: Env, path: string, live: DurableObject
     // A visitor who is not signed in is no error, so the page can ask this first.
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
     const google = found || !(await siteOf(env)).site.off.includes('login') ? env.GOOGLE_CLIENT_ID : '';
-    return json({ google, user: found ? view(found.user) : null }, found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
+    return json({ google, user: found ? await view(env.DB, found.user) : null }, found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
   }
   if (path.startsWith('/groups/')) {
     await open(env, 'groups');
@@ -203,13 +204,13 @@ async function api(request: Request, env: Env, path: string, live: DurableObject
     if (call === 'PUT /me') {
       const name = line(b.name, NAME_LONG) || user.name, card = JSON.stringify(readCard(b.card));
       await db.prepare('UPDATE users SET name = ?, card = ? WHERE id = ?').bind(name, card, user.id).run();
-      answer = { user: view({ ...user, name, card }) };
+      answer = { user: await view(env.DB, { ...user, name, card }) };
     } else if (call === 'POST /share') {
       // Turning it off and on again gives a new link, so the old one stays dead.
       const next = b.on === true ? (user.slug ?? slug()) : null, shown = Number(!!next && (typeof b.shown === 'boolean' ? b.shown : !!user.shown));
       await db.prepare('UPDATE users SET slug = ?, shown = ? WHERE id = ?').bind(next, shown, user.id).run();
       if (shown !== user.shown || (shown && next !== user.slug)) forget();
-      answer = { user: view({ ...user, slug: next, shown }) };
+      answer = { user: await view(env.DB, { ...user, slug: next, shown }) };
     } else if (call === 'POST /sessions/end') {
       // One of the others, or all of them. The one asking leaves by signing out.
       if (b.id !== undefined && (typeof b.id !== 'string' || !/^[0-9a-f]{16}$/.test(b.id))) throw new Refused(400, 'id');

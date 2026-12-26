@@ -421,7 +421,15 @@ describe('reading together', () => {
     expect((await now(guest.cookie)).body.room.circles[0].focusUntil).toBe(end);
     expect((await focus(15, owner.cookie)).status).toBe(409);
     expect((await focus(0, owner.cookie)).status).toBe(200);
-    expect((await now(guest.cookie)).body.room.circles[0]).not.toHaveProperty('focusUntil');
+    const circle = (await now(guest.cookie)).body.room.circles[0];
+    expect(circle).not.toHaveProperty('focusUntil');
+    expect(circle.history).toEqual([expect.objectContaining({ends:end, stopped:expect.any(Number)})]);
+    const react = (kind: string, cookie?: string) => call('POST','/groups/react',{id,kind},cookie);
+    expect((await react('heart')).status).toBe(404);
+    expect((await react('invalid',guest.cookie)).status).toBe(400);
+    expect((await react('heart',guest.cookie)).status).toBe(200);
+    expect((await react('clap',guest.cookie)).status).toBe(429);
+    expect((await now(owner.cookie)).body.room.circles[0].reactions).toEqual([{kind:'heart',count:1}]);
   });
 
   test('a guest starts a group, a friend finds it by its code and both see each other', async () => {
@@ -1222,4 +1230,23 @@ describe('premium sandbox', () => {
       expect.objectContaining({source:'award',ends_at:null}),
     ]);
   });
+});
+
+test('awards Early Islander once within the two calendar months in Bangkok', async () => {
+  const owner = await signIn({sub:'8201'}), early = await signIn({sub:'8202'}), late = await signIn({sub:'8203'});
+  await run(`UPDATE users SET role='owner' WHERE id='${owner.user.id}'`);
+  const admin = (day:string) => call('POST','/office/premium',{action:'launch',day},owner.cookie);
+  expect((await admin('2025-02-30')).status).toBe(400);
+  const start = Date.parse('2025-01-30T17:00:00Z');
+  const end = Date.parse('2025-03-30T17:00:00Z');
+  await run(`UPDATE users SET created=${start} WHERE id='${early.user.id}'; UPDATE users SET created=${end} WHERE id='${late.user.id}'`);
+  expect((await call('GET','/me',undefined,early.cookie)).body.user).not.toHaveProperty('earlyIslander');
+  expect((await admin('2025-01-31')).status).toBe(200);
+  expect((await admin('2025-02-01')).status).toBe(409);
+  expect((await call('GET','/me',undefined,late.cookie)).body.user).not.toHaveProperty('earlyIslander');
+  const checked = await Promise.all([call('GET','/me',undefined,early.cookie),call('GET','/me',undefined,early.cookie)]);
+  expect(checked.every(r=>r.body.user.earlyIslander===true)).toBe(true);
+  const desk = (await call('GET','/office/premium',undefined,owner.cookie)).body;
+  expect(desk.launch).toEqual({starts_at:start,ends_at:end});
+  expect(desk.entitlements).toEqual([expect.objectContaining({source:'award',ends_at:null,user_id:early.user.id})]);
 });

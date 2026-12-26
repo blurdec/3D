@@ -48,7 +48,7 @@ export function setupMe({ save: current, things, story, known, wears }: MeHands,
 <p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>
 <p class="hint">ล็อกอินแล้วถือว่ารับ<a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p>`;
   }
-  const mine = (user: Me): string => `${tools}
+  const mine = (user: Me): string => `${user.earlyIslander ? '<p class="early-islander"><b>Early Islander</b><small>ที่ระลึกผู้เล่นสองเดือนแรก</small></p>' : ''}${tools}
 <button class="switch" type="button" role="switch" data-do="share" aria-checked="${!!user.slug}"><i class="dot">${icon('link')}</i><span>แชร์ด้วยลิงก์<small>คนที่มีลิงก์เห็นเท่าที่คุณเปิดไว้บนบัตร ไม่เห็นวิชาหรืองาน</small></span><i class="flip"></i></button>
 ${user.slug ? `<div class="row"><button class="btn main" type="button" data-do="send">ส่งลิงก์</button><a class="btn" href="${esc(link(user))}" target="_blank">เปิดดู</a></div><button class="switch" type="button" role="switch" data-do="show" aria-checked="${!!user.shown}"><i class="dot">${icon('people')}</i><span>ขึ้นหน้าเกาะน่าแวะ<small>ทุกคนเปิดเจอบัตรนี้จากหน้าเว็บได้ ปิดได้ทุกเมื่อ</small></span><i class="flip"></i></button>` : ''}
 <button class="text wide" type="button" data-do="spots">เครื่องที่ล็อกอินอยู่</button>${user.role ? '<a class="text wide" href="/office">ไปหลังบ้าน</a>' : ''}<div class="foot"><span>${SAYS[account!.state]}</span><button class="text" type="button" data-do="logout">ออกจากระบบ</button><button class="text" type="button" data-do="ask">ลบบัญชี</button></div>`;

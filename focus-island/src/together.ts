@@ -7,7 +7,7 @@ import { left } from './timer';
 
 const HOME = `${KEY}:groups`, OPEN = 20_000, SHUT = 180_000;
 export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'closed' | 'focus-running' | 'server';
-type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer' | 'focus' | 'ready';
+type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer' | 'focus' | 'ready' | 'react';
 
 /** What the others may know: what I am doing, and the minutes of the last seven days. Never the subject or the task. */
 export function telling(save: Save, now: number): { day: string; doing: Doing; since: number; until: number; days: [string, number][] } {

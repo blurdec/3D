@@ -19,8 +19,8 @@ ${owner ? '<nav><a href="/office">กลับหลังบ้าน</a> · <a
 <script nonce="${nonce}">
 const owner=${owner}, panel=document.querySelector('#panel'), status=document.querySelector('#status');
 const admin='/api/office/premium', sandbox='/api/premium/sandbox';
-const titles={settings:'ตั้งค่าร้าน',tester:'บัญชีทดสอบ',product:'สินค้า',price:'ราคา (สตางค์)',offer:'โปรโมชันและโค้ด',grant:'ให้สิทธิ์',revoke:'ถอนสิทธิ์ Beta',renew:'จำลองต่ออายุ',refund:'จำลองคืนเงิน',cancel:'จำลองยกเลิกต่ออายุ',redeem:'แลกโค้ดทดสอบ'};
-const labels={subscription:'รหัสรายการสมาชิกเดิม',id:'รหัสรายการ',user:'รหัสผู้ใช้',product:'รหัสสินค้า',amount:'ราคา (สตางค์)',period:'จำนวนเดือน (0 = ซื้อขาด)',days:'จำนวนวัน',preview:'เปิดร้านให้บัญชีทดสอบ',salesRequested:'บันทึกเจตนาเปิดขาย',enabled:'เปิดในร้านทดสอบ',award:'ให้ Early Islander ถาวร',name:'ชื่อสินค้า',kind:'ประเภท',tier:'ระดับสมาชิก',discount:'ส่วนลด (100 = 1%)',code:'โค้ด (A–Z, 0–9, -)',start:'เริ่ม',end:'สิ้นสุด',max:'จำนวนครั้งสูงสุด'};
+const titles={launch:'กำหนดวันเริ่มแจกป้าย',settings:'ตั้งค่าร้าน',tester:'บัญชีทดสอบ',product:'สินค้า',price:'ราคา (สตางค์)',offer:'โปรโมชันและโค้ด',grant:'ให้สิทธิ์',revoke:'ถอนสิทธิ์ Beta',renew:'จำลองต่ออายุ',refund:'จำลองคืนเงิน',cancel:'จำลองยกเลิกต่ออายุ',redeem:'แลกโค้ดทดสอบ'};
+const labels={day:'วันเปิดตัว (เวลาไทย)',subscription:'รหัสรายการสมาชิกเดิม',id:'รหัสรายการ',user:'รหัสผู้ใช้',product:'รหัสสินค้า',amount:'ราคา (สตางค์)',period:'จำนวนเดือน (0 = ซื้อขาด)',days:'จำนวนวัน',preview:'เปิดร้านให้บัญชีทดสอบ',salesRequested:'บันทึกเจตนาเปิดขาย',enabled:'เปิดในร้านทดสอบ',award:'ให้ Early Islander ถาวร',name:'ชื่อสินค้า',kind:'ประเภท',tier:'ระดับสมาชิก',discount:'ส่วนลด (100 = 1%)',code:'โค้ด (A–Z, 0–9, -)',start:'เริ่ม',end:'สิ้นสุด',max:'จำนวนครั้งสูงสุด'};
 function el(tag,text,parent){const node=document.createElement(tag);if(text)node.textContent=text;parent?.append(node);return node;}
 async function api(path,body){
  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
@@ -61,6 +61,8 @@ async function paint(){
  if(owner){
   const s=el('section','',panel);el('h2','ตั้งค่าและสิทธิ์',s);
   form(s,'settings',{preview:'checkbox',salesRequested:'checkbox'},{preview:data.preview_enabled,salesRequested:data.sales_requested});
+  el('p',data.launch?'Early Islander · '+new Date(data.launch.starts_at).toLocaleDateString('th',{timeZone:'Asia/Bangkok'})+' – '+new Date(data.launch.ends_at).toLocaleDateString('th',{timeZone:'Asia/Bangkok'})+' (ไม่รวมวันสิ้นสุด)':'Early Islander · ยังไม่ได้กำหนดวันเปิดตัว',s);
+  if(!data.launch||data.launch.starts_at>Date.now())form(s,'launch',{day:'date'});
   form(s,'tester',{user:'text',enabled:'checkbox'});
   form(s,'grant',{id:'text',user:'text',product:'text',days:'number',award:'checkbox'},{days:30});
   form(s,'revoke',{id:'text'});

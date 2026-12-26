@@ -17,7 +17,10 @@ export interface Mate {
   days: Record<string, number>;
 }
 /** Mates come in the order they joined. The first one looks after the group. */
-export interface Circle { id: string; code: string; name: string; note: string; /** Minutes a day. */ goal: number; focusUntil?: number; mates: Mate[] }
+export const REACTIONS = ['wave','heart','clap'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+export interface RoomRound { starts: number; ends: number; stopped: number | null }
+export interface Circle { reactions?: { kind: Reaction; count: number }[]; history?: RoomRound[]; id: string; code: string; name: string; note: string; /** Minutes a day. */ goal: number; focusUntil?: number; mates: Mate[] }
 export interface Room { now?: number; me: string; circles: Circle[]; /** Who I cheered on today. */ sent: string[] }
 
 /** "ab2d-ef3h " → "AB2DEF3H", or nothing when it cannot be a code. */
