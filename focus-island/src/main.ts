@@ -101,7 +101,7 @@ import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
 import { outfit, type Outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
-import { WON } from './economy';
+import { HELLO as WELCOME, RATES, WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
 import type { ThemeId } from './theme';
@@ -606,8 +606,8 @@ const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
 const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
 setupRoad({ idea: (id) => ideas.open(id), go: (door) => into(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
-const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, english }, Date.now());
-const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
+const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, hello: !account ? undefined : !account.user ? 'join' : signedIn() && !save.things[WELCOME] ? 'take' : undefined, english }, Date.now());
+const bell = setupBell({ save: () => save, commit, list: ringing, hello: () => { if (!signedIn() || save.things[WELCOME]) return; commit({ things: put(save.things, WELCOME, 1, Date.now()) }); toast(`ได้ ${RATES.hello} เปลือกหอยแล้ว เอาไปใช้ที่ร้านค้าได้เลย`); }, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };

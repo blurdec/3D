@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import news from '../help/news.json';
-import { BELL_IDS, firstTime, offBells, readAll, readOne, rings, turnBell, unread, type Sources } from '../src/bell';
+import { BELL_IDS, bringBack, clearAll, firstTime, isCleared, offBells, readAll, readOne, rings, turnBell, unread, type Sources } from '../src/bell';
 import { readUpdate, type Update } from '../src/road';
 import { put, type Things } from '../src/things';
 
@@ -31,6 +31,22 @@ describe('the notification box', () => {
     expect(fresh(from({ mail: 3 }, all))).toEqual(['mail:3']);
     expect(fresh(from({ updates: [...updates, { ...updates[0]!, id: 'later' }] }, all))).toEqual(['news:later']);
     expect(fresh(from({ mail: 2 }, all), now + 2 * DAY)).toEqual([]);
+  });
+  it('can be emptied, still hears what is new, and gives everything back', () => {
+    const s = from({ mail: 2, asks: [{ name: 'ปอ' }], answers: 1 }), before = rings(s, now), t = clearAll(s.save.things, before, now), after = (more = {}, at = now) => rings(from({ mail: 2, asks: [{ name: 'ปอ' }], answers: 1, ...more }, t), at).map((r) => r.id);
+    expect(before.length).toBeGreaterThan(8); expect(isCleared(t)).toBe(true); expect(after()).toEqual([]); expect(after({}, now + 2 * DAY)).toEqual([]);
+    expect(after({ mail: 3 })).toEqual(['mail:3']); expect(after({ updates: [...updates, { ...updates[0]!, id: 'later' }] })).toEqual(['news:later']);
+    // A round after it was emptied is there again. Emptying it twice keeps the first lot away.
+    const round = { ...s.save, things: t, log: [...s.save.log, { at: now + 6e4, min: 25, sub: '' }] }; expect(rings({ ...s, save: round }, now + 6e4).map((r) => r.id)).toEqual(['round:2026-12-26']);
+    const twice = clearAll(t, rings(from({ mail: 3 }, t), now), now + 1); expect(rings(from({ mail: 2 }, twice), now + 1)).toEqual([]);
+    const back = bringBack(t, now + 1); expect(isCleared(back)).toBe(false); const again = from({ mail: 2, asks: [{ name: 'ปอ' }], answers: 1 }, back); expect(rings(again, now).map((r) => r.id)).toEqual(before.map((r) => r.id)); expect(fresh(again)).toEqual([]);
+  });
+  it('keeps the welcome present until it is taken, and only asks a guest once', () => {
+    let t: Things = {}; for (const k of BELL_IDS) t = turnBell(t, k, false, now);
+    const ids = (hello: 'take' | 'join' | undefined, things: Things) => rings(from({ hello }, things), now).map((r) => r.id);
+    expect(ids('take', t)).toEqual(['hello:take']); expect(ids(undefined, {})).not.toContain('hello:take');
+    const all = clearAll({}, rings(from({ hello: 'take' }), now), now); expect(ids('take', all)).toEqual(['hello:take']);
+    const guest = clearAll({}, rings(from({ hello: 'join' }), now), now); expect(ids('join', guest)).toEqual([]); expect(ids('take', guest)).toEqual(['hello:take']);
   });
   it('leaves out the kinds someone turned off, and brings them back', () => {
     let t: Things = {}; for (const k of BELL_IDS) t = turnBell(t, k, false, now);

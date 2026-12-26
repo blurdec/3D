@@ -267,6 +267,14 @@ describe('buying things', () => {
     expect((await call('POST', '/sync', { seen: 0, things: [['buy:a', tub, 5]] }, cookie)).body.refused).toBeUndefined();
     expect((await call('POST', '/sync', { seen: 0, things: [['buy:d', { g: 'tub', p: 60 }, 8]] }, cookie)).body.refused).toEqual(['buy:d']);
   });
+  test('can be paid with the welcome present, which is there once for every account', async () => {
+    const { cookie } = await signIn(), hello = (t: number, v: unknown = 1) => ['hello:shells', v, t];
+    expect((await call('POST', '/sync', { seen: 0, things: [['buy:a', tub, 5]] }, cookie)).body.refused).toEqual(['buy:a']);
+    expect((await call('POST', '/sync', { seen: 0, things: [hello(6), ['buy:a', tub, 7]] }, cookie)).body.refused).toBeUndefined();
+    // 40 are left. Taking it again, giving it back or writing something large there changes nothing.
+    for (const v of [1, null, 1e9, { shells: 9999 }]) expect((await call('POST', '/sync', { seen: 0, things: [hello(9e12, v), ['hello:shells2', 1, 8], ['buy:b', tub, 9]] }, cookie)).body.refused).toEqual(['buy:b']);
+    expect(await things(cookie)).toEqual(['buy:a']);
+  });
   test('needs the price of today for something that is sold', async () => {
     const { cookie } = await signIn();
     const bad = [{ g: 'tub', p: 1 }, { g: 'tub', p: -500 }, { g: 'gold', p: 1 }, { g: 'tub', p: 60, n: 50 }, null, 7].map((v, i) => [`buy:${i}`, v, 5]);

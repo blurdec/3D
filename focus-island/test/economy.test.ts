@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fair, FOR_SALE, income, priceOf, RATES, sum, type Round, type Won } from '../src/economy';
+import { fair, FOR_SALE, HELLO, income, priceOf, RATES, sum, type Round, type Won } from '../src/economy';
 import { owned } from '../src/purse';
 import { GOODS, good$ } from '../src/goods';
 import { buy, purse } from '../src/purse';
@@ -73,4 +73,10 @@ describe('the shop', () => {
     const things = put(put({}, 'buy:a', { g: 'nothing', p: 5 }, 1), 'buy:b', { g: 'tub', p: 1.5 }, 1);
     expect([...owned(things)]).toEqual([...owned({})]);
   });
+});
+
+test('the welcome present is in the purse once, and in the history', () => {
+  const things = put({}, HELLO, 1, 5), p = purse({ log: [], things }, 10);
+  expect(p.left).toBe(100); expect(p.lines).toEqual([{ at: 5, what: 'hello', shells: 100 }]);
+  expect(purse({ log: [], things: put(things, HELLO, 1e6, 9) }, 10).left).toBe(100); expect(purse({ log: [], things: {} }, 10).left).toBe(0);
 });
