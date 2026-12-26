@@ -9,6 +9,7 @@ export const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 export type Doing = 'off' | 'focus' | 'rest';
 export interface Mate {
+  ready?: boolean;
   id: string; name: string; species: Species;
   doing: Doing; /** When this stretch began, as if it was never paused. */ since: number; /** When it ends by itself. */ until: number;
   /** When they were last heard from. */ seen: number;

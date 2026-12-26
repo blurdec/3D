@@ -35,8 +35,10 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
   let scene = 'sea';
   function groupClock(c: Circle, leads: boolean): string {
     const active = (c.focusUntil ?? 0) > us.clock;
-    return `<section class="group-clock"><h3>เวลาร่วมของกลุ่ม</h3>
+    const ready = !!c.mates.find(m => m.id === us.room!.me)?.ready;
+    return `<section class="group-clock" ><h3>เวลาร่วมของกลุ่ม</h3>
       ${active ? `<time data-shared-clock>${ticking(((c.focusUntil ?? 0) - us.clock) / 60_000)}</time>` : '<p>กลุ่มยังไม่ได้เริ่มจับเวลา</p>'}
+      ${active ? '' : `<button type="button" class="btn" data-ready aria-pressed="${ready}">${ready ? 'ยกเลิกความพร้อม' : 'พร้อมอ่าน'} · ${c.mates.filter(m => m.ready).length}/${c.mates.length}</button><small>สถานะพร้อมอยู่ได้ 10 นาที</small>`}
       ${leads ? active ? '<button type="button" class="text" data-focus-length="0">หยุดเวลาร่วม</button>' :
         `<div class="pick" role="group" aria-label="เริ่มเวลาร่วม">${FOCUS_LENGTHS.map((n) => `<button type="button" data-focus-length="${n}">${n} นาที</button>`).join('')}</div>` : ''}
       <p class="hint">เวลาร่วมแยกจากตัวจับเวลาของเกาะ ตัวจับเวลาเดิมใช้บันทึกรอบของคุณ</p>
@@ -72,7 +74,7 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
       const d = doingNow(m, now), sent = us.room!.sent.includes(m.id);
       const species = Object.hasOwn(PHOTOS, m.species) ? m.species : 'cat';
       const pose = d === 'focus' ? 'read' : d === 'rest' ? 'sleep' : 'wave';
-      return `<li class="${d}"><span class="seat"><img loading="lazy" width="300" height="400" src="/i/${species}-${pose}.webp" alt=""></span><b>${esc(m.name)}${m.id === mine ? ' <small>(คุณ)</small>' : ''}</b><time data-live="${m.id}">${ticking(minutesOn(m, today, today, now))}</time><small data-state="${m.id}">${state(m, now)}</small>${m.id === mine ? '' : `<button type="button" class="heart" data-cheer="${m.id}" aria-label="${sent ? `ส่งกำลังใจให้ ${esc(m.name)} แล้ววันนี้` : `ส่งกำลังใจให้ ${esc(m.name)}`}" aria-pressed="${sent}"${sent ? ' disabled' : ''}>${icon('heart')}</button>`}</li>`;
+      return `<li class="${d}"><span class="seat"><img loading="lazy" width="300" height="400" src="/i/${species}-${pose}.webp" alt=""></span><b>${esc(m.name)}${m.id === mine ? ' <small>(คุณ)</small>' : ''}</b>${m.ready ? '<small>พร้อมอ่าน</small>' : ''}<time data-live="${m.id}">${ticking(minutesOn(m, today, today, now))}</time><small data-state="${m.id}">${state(m, now)}</small>${m.id === mine ? '' : `<button type="button" class="heart" data-cheer="${m.id}" aria-label="${sent ? `ส่งกำลังใจให้ ${esc(m.name)} แล้ววันนี้` : `ส่งกำลังใจให้ ${esc(m.name)}`}" aria-pressed="${sent}"${sent ? ' disabled' : ''}>${icon('heart')}</button>`}</li>`;
     }).join('')}</ul>${c.mates.length === 1 ? '<p class="none">ยังมีแค่คุณ กดชวนเพื่อนแล้วส่งลิงก์ไปได้เลย</p>' : ''}`;
   }
   function ranks(c: Circle, now: number): string {
@@ -169,6 +171,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : group
     if (!b) return;
     const { act, cheer, kick } = b.dataset, once = sure;
     sure = '';
+    if (c && b.hasAttribute('data-ready')) { void run(() => us.act('ready', { id: c.id, ready: b.getAttribute('aria-pressed') !== 'true' })); return; }
     if (c && b.dataset.focusLength !== undefined) { void run(() => us.act('focus', { id: c.id, minutes: Number(b.dataset.focusLength) })); return; }
     if (act === 'photo' && c) {
       b.disabled = true;

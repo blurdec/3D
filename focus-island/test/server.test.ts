@@ -402,12 +402,18 @@ describe('reading together', () => {
     const made = await start('มิน', {}, owner.cookie);
     const { id, code } = made.body.room.circles[0];
     await enter(code, 'ฟ้า', {}, guest.cookie);
+    const ready = (value: unknown) => call('POST', '/groups/ready', { id, ready: value, mate: made.body.room.me }, guest.cookie);
+    expect((await ready('true')).status).toBe(400);
+    expect((await ready(true)).status).toBe(200);
+    expect((await now(owner.cookie)).body.room.circles[0].mates).toMatchObject([{ ready: false }, { ready: true }]);
     const focus = (minutes: number, cookie?: string) => call('POST', '/groups/focus', { id, minutes }, cookie);
     expect((await focus(25)).status).toBe(404);
     expect((await focus(25, guest.cookie)).status).toBe(403);
     expect((await focus(17, owner.cookie)).status).toBe(400);
     const started = await focus(25, owner.cookie);
     expect(started.status).toBe(200);
+    expect(started.body.room.circles[0].mates[1].ready).toBe(false);
+    expect((await ready(true)).status).toBe(409);
     const end = started.body.room.circles[0].focusUntil;
     expect(end - started.body.room.now).toBe(25 * 60_000);
     expect((await now(guest.cookie)).body.room.circles[0].focusUntil).toBe(end);

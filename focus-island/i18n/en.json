@@ -1,4 +1,7 @@
 {
+ "ยกเลิกความพร้อม": "Withdraw readiness",
+ "พร้อมอ่าน": "Ready to study",
+ "สถานะพร้อมอยู่ได้ 10 นาที": "Ready status lasts 10 minutes",
  "ตอบถูก {0} จาก {1}": "Correct: {0} of {1}",
  "ข้อต่อไป": "Next question",
  "ตรวจคำตอบ": "Check answer",

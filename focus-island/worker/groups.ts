@@ -59,7 +59,7 @@ async function room(db: D1Database, mate: Row, day: string, now: number): Promis
   const from = dateOf(Date.parse(day) - (LIMITS.days - 1) * DAY), mine = 'SELECT circle FROM members WHERE mate = ?1';
   const [circles, mates, days, sent, cheers] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT c.* FROM members m JOIN circles c ON c.id = m.circle WHERE m.mate = ?1 ORDER BY m.joined, c.id`).bind(mate.id),
-    db.prepare(`SELECT m.circle, a.id, a.name, a.species, a.doing, a.since, a.until, a.seen FROM members m JOIN mates a ON a.id = m.mate WHERE m.circle IN (${mine}) ORDER BY m.joined, m.mate`).bind(mate.id),
+    db.prepare(`SELECT m.circle, m.ready_until, a.id, a.name, a.species, a.doing, a.since, a.until, a.seen FROM members m JOIN mates a ON a.id = m.mate WHERE m.circle IN (${mine}) ORDER BY m.joined, m.mate`).bind(mate.id),
     db.prepare(`SELECT d.mate, d.day, d.min FROM mate_days d WHERE d.day >= ?2 AND d.mate IN (SELECT mate FROM members WHERE circle IN (${mine}))`).bind(mate.id, from),
     db.prepare('SELECT mate FROM cheers WHERE sender = ? AND day = ?').bind(mate.id, day),
     db.prepare('SELECT a.name, a.species FROM cheers c JOIN mates a ON a.id = c.sender WHERE c.mate = ? AND c.seen = 0').bind(mate.id),
@@ -68,13 +68,13 @@ async function room(db: D1Database, mate: Row, day: string, now: number): Promis
   if (cheers!.results.length) await db.batch([db.prepare('UPDATE cheers SET seen = 1 WHERE mate = ? AND seen = 0').bind(mate.id), db.prepare('DELETE FROM cheers WHERE mate = ? AND day < ?').bind(mate.id, old), db.prepare('DELETE FROM mate_days WHERE mate = ? AND day < ?').bind(mate.id, old)]);
   const by = new Map<string, Record<string, number>>();
   for (const d of days!.results as { mate: string; day: string; min: number }[]) { const m = by.get(d.mate) ?? {}; m[d.day] = d.min; by.set(d.mate, m); }
-  const people = mates!.results as unknown as (Row & { circle: string })[];
+  const people = mates!.results as unknown as (Row & { ready_until: number; circle: string })[];
   return {
     room: {
       now, me: mate.id, sent: sent!.results.map((r) => r.mate as string),
       circles: (circles!.results as unknown as (Omit<Circle, 'mates'> & { focus_until?: number })[]).map(({ id, code: c, name, note, goal, focus_until }) => ({
         id, code: c, name, note, goal, ...(focus_until && focus_until > now ? { focusUntil: focus_until } : {}),
-        mates: people.filter((p) => p.circle === id).map((p): Mate => ({ id: p.id, name: p.name, species: p.species as Species, doing: p.doing, since: p.since, until: p.until, seen: p.seen, days: by.get(p.id) ?? {} })),
+        mates: people.filter((p) => p.circle === id).map((p): Mate => ({ ready: p.ready_until > now, id: p.id, name: p.name, species: p.species as Species, doing: p.doing, since: p.since, until: p.until, seen: p.seen, days: by.get(p.id) ?? {} })),
       })),
     },
     cheers: cheers!.results as { name: string; species: string }[],
@@ -95,7 +95,7 @@ const tidy = (db: D1Database, circle: string, mate: string): D1PreparedStatement
 ];
 
 export async function groups(request: Request, env: Env, call: string, user: User | undefined): Promise<Response> {
-  const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer|focus)$/.exec(call)?.[1];
+  const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer|focus|ready)$/.exec(call)?.[1];
   if (!what) throw new Refused(404, 'path');
   const b = await bodyOf(request), db = env.DB, now = Date.now(), set: string[] = [];
   if (what === 'look' || what === 'new' || what === 'join') {
@@ -149,7 +149,13 @@ export async function groups(request: Request, env: Env, call: string, user: Use
     await db.prepare('INSERT OR IGNORE INTO cheers (mate, sender, day) SELECT ?1, ?2, ?3 WHERE ?1 <> ?2 AND EXISTS (SELECT 1 FROM members a JOIN members b ON a.circle = b.circle WHERE a.mate = ?1 AND b.mate = ?2)').bind(String(b.mate ?? ''), mate.id, day).run();
   } else {
     const { id, leads } = await standing(db, mate, b.id);
-    if (what === 'leave') { await db.batch(tidy(db, id, mate.id)); if (!user && !(await db.prepare('SELECT 1 FROM mates WHERE id = ?').bind(mate.id).first())) set.push(cookie(PASS, '', 0)); }
+    if (what === 'ready') {
+      if (typeof b.ready !== 'boolean') throw new Refused(400, 'ready');
+      const result = await db.prepare(`UPDATE members SET ready_until = ? WHERE circle = ? AND mate = ?
+        AND EXISTS (SELECT 1 FROM circles WHERE id = members.circle AND focus_until <= ?)`)
+        .bind(b.ready ? now + 600_000 : 0, id, mate.id, now).run();
+      if (!result.meta.changes) throw new Refused(409, 'focus-running');
+    } else if (what === 'leave') { await db.batch(tidy(db, id, mate.id)); if (!user && !(await db.prepare('SELECT 1 FROM mates WHERE id = ?').bind(mate.id).first())) set.push(cookie(PASS, '', 0)); }
     else {
       if (!leads) throw new Refused(403, 'leader');
       if (what === 'focus') {

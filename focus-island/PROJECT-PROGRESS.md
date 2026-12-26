@@ -79,3 +79,6 @@ Extended the landing page's existing six selectable companions. Tap a selected c
 
 ### Phase 3 – browser follow-up
 Tested wrong answer, retry and weighted 3.50 GPA across two terms on Thai 320 and English 390 Chromium emulation. First rapid second English submission did not register, retested with a pause before submit. Two browser contexts using local simulated Google identity and local D1 carried a guest class into a second session. Real Google and physical devices still need verification.
+
+### Phase 4 – Study Together readiness
+Member-scoped toggle, count, per-seat labels, server expiry at 10 minutes and atomic trigger clearing readiness on shared start. Existing 20s open-room polling remains. Build and 631/631 Vitest passed including local Worker/D1, cross-member isolation, invalid input and active room rejection. Deploy requires 0014_group_ready.sql first. Back up D1 before migration. Roll back Worker first and leave additive column/trigger intact. No remote migration performed.
