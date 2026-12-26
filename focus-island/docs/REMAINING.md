@@ -1,8 +1,12 @@
 # งานที่เหลือ
 
-แก้ล่าสุด 26 ธันวาคม 2569 (UTC) งานของรอบนี้อยู่ที่ branch `claude/lucid-mccarthy-pawhjv` และ**ขึ้นเว็บจริงแล้ว**
+แก้ล่าสุด 26 ธันวาคม 2569 (UTC)
 
 ## 1. เว็บจริง
+
+**งานรอบนี้ถูก deploy ทับออกจากเว็บแล้ว ต้อง deploy ใหม่** version 35 ขึ้นตอน 07:54 UTC แล้ว branch `claude/optimistic-clarke-2zghu1` ขึ้น version 37 (commit `77d18bf`) ทับตอน 08:04 UTC โดยยังไม่ได้รวมงานนี้ บนเว็บจึงไม่มี Island Radio, `/play`, หน้า SEO, sitemap, ค้นหาเพื่อน และสตอรี่ ฐานข้อมูลไม่กระทบ
+
+branch `claude/lucid-mccarthy-pawhjv` รวมทุก branch ครบแล้ว รวมถึงของสอง branch ที่ deploy ทีหลัง เทสต์และ build ผ่าน พร้อม deploy
 
 - Worker version 35 (`f89386c6-e9e2-4ece-a14c-1d2081e6609a`) ขึ้น 26 ธันวาคม 07:54 UTC จาก commit `9e7b207` รวม `focus/island-radio` แล้ว ถ้าต้องถอยกลับใช้ version 34 (`5aed6b83-9953-4db4-a2ec-70e25c3c9f32`)
 - ฐานข้อมูลจริงใช้ migration ครบทุกไฟล์แล้ว จำนวนแถวเท่าเดิม จุดย้อนกลับก่อนแก้คือ bookmark `00000047-000000e2-0000514d-404f5fa5c92845fe3677d0750df19e03` (Time Travel เก็บไว้ในเวลาจำกัด)
@@ -12,6 +16,8 @@
 - deploy จากเครื่องของ Claude บนคลาวด์: proxy เขียนทับ Authorization จน CLI ส่งไฟล์เว็บไม่ได้ (401) รอบนี้จึงส่งไฟล์ผ่าน Cloudflare connector แล้วให้ CLI ทำส่วนที่เหลือ deploy จากเครื่องตัวเองด้วย `npm run deploy` ไม่น่าเจอปัญหานี้
 
 ยังเหลือ: ส่ง sitemap ให้ Google และ Bing ตาม `SEO-LAUNCH-CHECKLIST.md`
+
+งานค้างของ branch อื่น: เกาะที่สอง อยู่ที่ commit `a285312` ใน `claude/optimistic-clarke-2zghu1` คนทำถอนออกจากปลาย branch เองเพราะยังมี type error
 
 ## 2. ยังไม่ได้ทดสอบผ่านหน้าจอ
 
