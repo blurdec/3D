@@ -17,3 +17,9 @@
 ทดสอบ build กับชุด integration ตามลำดับ ห้าม build ซ้อนกับการรัน test/server.test.ts เพราะ Cloudflare ใช้ไฟล์ output ร่วมกัน
 
 รอบสุดท้ายบนโค้ด 43cc0af ใช้ node_modules/.bin/vitest run --maxWorkers=1 หลัง build ผ่าน 558/558 รายการ ใน 44 ไฟล์ เวลา 127.42 วินาที
+
+### Follow-up – live rooms, study and lightweight mode
+- 633 tests passed across 52 files (Vitest, 2 workers) before final fallback edits. Rebuilt and manually verified fallback via Chromium 320/390, WebGL disabled, idle/read/sleep.
+- Two guest sessions on local D1 at 375px. Shared membership, readiness and shared clock observed via sockets before the polling interval. 1080×1920 anonymous Story and 1080×520 two-person group PNG downloaded.
+- Semester range Aug–Nov rendered four months at 320 TH / 390 EN. Guest tutorial reached notebook and group shortcuts. Rapid sequential account/guest tap can be ignored by the double-tap guard.
+- Needs physical device, external mail delivery, real Google sync, push delivery, manual audio and deployed Cloudflare checks.

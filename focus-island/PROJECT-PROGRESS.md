@@ -106,3 +106,6 @@ Measured all 15 ambient MP3s using FFmpeg EBU R128 (see docs/AUDIO-AUDIT.md). Tr
 
 ### Phase 2 – gestures and onboarding
 Horizontal head strokes and a return greeting for visible companions outside a running demo. The last onboarding step can open Today or Study Together directly. Build and 34 targeted tests passed. On Chromium touch 320 TH / 390 EN with WebGL off, mouse strokes changed poses and guest walkthroughs opened planner / room respectively. Immediate second tap after account choice was guarded, retained the double-tap safety and verified with a pause. Direct guest entry on the first screen remains available.
+
+### Lightweight mode and release
+Reused milestone island artwork. Companion now waves when idle, reads during focus and naps on pause or break. Added slow cloud drift with reduced-motion support. Prevented duplicate resize observers when returning to fallback. Full 633/633 Vitest run before final fallback changes, then typecheck and production build passed. Verified idle / start / pause in local Chromium emulation with WebGL disabled at 320 TH and 390 EN. Confirmed island URL, decoded companion, widths and captured screenshots. No claim of physical Safari coverage or individual building parity.

@@ -2,10 +2,12 @@ import type { Species } from '../card';
 import { $, icon } from './dom';
 import { BACKS, PHOTOS } from './portraits';
 
-export interface Still { /** Take the place of the island, because someone chose that or because it cannot be drawn. */ show(chosen: boolean): void; paint(who: Species, words: string, part: number): void }
+export interface Still { /** Take the place of the island, because someone chose that or because it cannot be drawn. */ show(chosen: boolean): void; paint(who: Species, words: string, part: number, pose: 'read' | 'sleep' | 'wave'): void }
 /** The companion in a ring that fills with the round, for a device that does not draw the island. */
 export function setupStill(open: () => void): Still {
   const box = $('still'), img = box.querySelector('img')!, ring = box.querySelector<SVGCircleElement>('.fills')!, words = box.querySelector('p')!, more = box.querySelector<HTMLButtonElement>('.more')!;
+  let observing = false;
+  let current = '';
   more.onclick = open;
   /** Between the clock and the buttons, or beside them on a phone held sideways. The ticket of a round gets its room too. */
   function fit(): void {
@@ -16,7 +18,18 @@ export function setupStill(open: () => void): Still {
     box.style.setProperty('--room', `${room}px`); box.classList.toggle('tight', !t.hidden || room < 200); box.classList.toggle('full', room < 90);
   }
   return {
-    show(chosen) { more.innerHTML = `${icon('island')}<span>${chosen ? 'เปิดเกาะ 3D' : 'ทำไมเกาะเป็นภาพนิ่ง'}</span>`; box.hidden = false; const see = new ResizeObserver(fit); see.observe($('hud')); see.observe($('dock')); see.observe($('roundup')); see.observe($('song-hint')); addEventListener('resize', fit); fit(); },
-    paint(who, say, part) { if (box.hidden) return; if (!img.src.endsWith(PHOTOS[who])) img.src = PHOTOS[who]; img.style.background = BACKS[who]; if (words.textContent !== say) words.textContent = say; ring.style.strokeDashoffset = String(1 - part); },
+    show(chosen) { more.innerHTML = `${icon('island')}<span>${chosen ? 'เปิดเกาะ 3D' : 'ทำไมเกาะเป็นภาพนิ่ง'}</span>`; box.hidden = false; if (observing) { fit(); return; } observing = true; const see = new ResizeObserver(fit); see.observe($('hud')); see.observe($('dock')); see.observe($('roundup')); see.observe($('song-hint')); addEventListener('resize', fit); fit(); },
+    paint(who, say, part, pose) {
+      if (box.hidden) return;
+      const picture = `/i/${who}-${pose}.webp`;
+      if (picture !== current) {
+        current = picture;
+        img.onerror = () => { img.onerror = null; img.src = PHOTOS[who]; };
+        img.src = picture;
+        img.style.background = BACKS[who];
+      }
+      if (words.textContent !== say) words.textContent = say;
+      ring.style.strokeDashoffset = String(1 - part);
+    },
   };
 }
