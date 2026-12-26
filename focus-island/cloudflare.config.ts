@@ -16,6 +16,8 @@ export default defineConfig({
     workersDev: true,
     previewUrls: true,
     domains: ['island.blurdec.homes'],
+    workersDev: true,
+    previewUrls: false,
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ id: 'fad09877-ce8b-46ff-97a2-4faf7f980d64', name: 'focus-island' }),
