@@ -82,3 +82,9 @@ Tested wrong answer, retry and weighted 3.50 GPA across two terms on Thai 320 an
 
 ### Phase 4 – Study Together readiness
 Member-scoped toggle, count, per-seat labels, server expiry at 10 minutes and atomic trigger clearing readiness on shared start. Existing 20s open-room polling remains. Build and 631/631 Vitest passed including local Worker/D1, cross-member isolation, invalid input and active room rejection. Deploy requires 0014_group_ready.sql first. Back up D1 before migration. Roll back Worker first and leave additive column/trigger intact. No remote migration performed.
+
+### Phase 3 – exam preparation and Today
+Reused the public planner's spread function in src/revision.ts. Optional chapter count creates scheduled tasks with review days, using all days for exams 1–400 days ahead. Tasks remain independently editable after deleting an exam. Today shows the first unfinished task with a companion prompt and a flashcards/grades shortcut. Production build and 25 targeted tests passed. Local Chromium with WebGL disabled, Thai 320 and English 390, verified 4 chapters, first task on Today, countdown and study shortcut. Not a physical device test. Availability preferences for in-game planning and automatic replanning remain open.
+
+### Release checks
+Six GitHub branches checked. No branch deleted. Production returned 403 from the test network, Deckii 200. Cloudflare reported Worker 53eb71a6 and D1 through 0013. No live release verified. CLI device authorization needed. Pending real-device push, waitlist delivery, real email registration/recovery, audio listening, indexing, instant room updates, Story integration and full journey regression.

@@ -1,4 +1,10 @@
 {
+ "วันนี้เหลือ {0} งาน ลองเริ่มจาก “{1}” ไหม": "Tasks left today: {0}. Shall we start with “{1}”?",
+ "แฟลชการ์ดและเกรด": "Flashcards and grades",
+ "จำนวนบท (ไม่บังคับ)": "Chapters (optional)",
+ "ระบุ 1–20 บทเพื่อเพิ่มงานอ่านและทบทวนก่อนสอบลงปฏิทิน": "Enter 1–20 chapters to add study and review tasks to your calendar before the exam.",
+ "{0} · บทที่ {1}": "{0} · Chapter {1}",
+ "ทบทวน {0}": "Review {0}",
  "ยกเลิกความพร้อม": "Withdraw readiness",
  "พร้อมอ่าน": "Ready to study",
  "สถานะพร้อมอยู่ได้ 10 นาที": "Ready status lasts 10 minutes",
@@ -38,7 +44,6 @@
  "ครั้งเดียว": "Once",
  "บันทึกคาบเรียน": "Save class",
  "วันนี้ถึงเป้าแล้ว พักด้วยกันไหม": "Goal reached! Ready for a break?",
- "เลือกงานสักข้อแล้วเริ่มด้วยกันนะ": "Pick a task and let’s get started.",
  "วันนี้อ่านอะไรด้วยกันดี": "What shall we read today?",
  "เวลาเลิกต้องอยู่หลังเวลาเริ่ม": "Choose an end time after the start.",
  "คาบนี้ชนกับ {0}": "Overlaps with {0}",

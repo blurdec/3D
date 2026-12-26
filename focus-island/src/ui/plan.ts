@@ -1,3 +1,4 @@
+import { spread } from '../revision';
 import { study } from './study';
 import { goalOf } from '../goals';
 import { lessons, occurs, collision, schedule, exceptionKey, holidayKey, validLesson, type Week } from '../classes';
@@ -103,7 +104,7 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
     const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', goal ? `${long(min)} จาก ${long(goal)}` : min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
     return `<div class="strip"><button type="button" data-k="w-" data-week="-7" >สัปดาห์ก่อน</button>${strip.join('')}<button type="button" data-k="w+" data-week="7" >สัปดาห์ถัดไป</button></div>
 <h3 class="day">${day === now ? WHOLE.format(noon(day)) : day === plus(now, 1) ? 'พรุ่งนี้' : WHOLE.format(noon(day))}${facts ? `<small>${facts}</small>` : ''}</h3>
-${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? 'เลือกงานสักข้อแล้วเริ่มด้วยกันนะ' : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button></div>` : ''}
+${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? `วันนี้เหลือ ${jobs.length - done} งาน ลองเริ่มจาก “${esc(jobs.find(j => !doneOn(j, day))!.name)}” ไหม` : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button><button type="button" class="text" data-tab="study">แฟลชการ์ดและเกรด</button></div>` : ''}
 ${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}
 ${timetable(s)}
 ${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}
@@ -132,7 +133,7 @@ ${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt
     return `<div class="when"><button type="button" data-k="m-" data-month="-1" aria-label="เดือนก่อน">ก่อน</button><h3>${MONTH.format(head)}</h3><button type="button" data-k="m+" data-month="1" aria-label="เดือนถัดไป">ถัดไป</button></div>
 <div class="sheet-month">${heads.join('')}${gap}${cells.join('')}</div>
 <h3 class="part">วันสำคัญ</h3>${list.length ? `<ul class="exams">${list.map((e) => `<li><button type="button" data-k="e-${e.id}" data-day="${e.day}"><b>${esc(e.name)}</b><small>${WHOLE.format(noon(e.day))}</small></button><span>${until(e.day, now)}</span><button type="button" class="close" data-exam="${e.id}" aria-label="ลบ${esc(e.name)}">${icon('close')}</button></li>`).join('')}</ul>` : '<p class="hint flat">ใส่วันสอบหรือวันส่งงานไว้ แล้วจะเห็นว่าเหลืออีกกี่วัน</p>'}
-<form class="new exam-new" data-exam-new><input data-k="xn" name="name" type="text" maxlength="${MOST.exam}" autocomplete="off" aria-label="ชื่อวันสำคัญ" placeholder="เช่น สอบปลายภาค" required><input data-k="xd" name="day" type="date" min="${now}" aria-label="วันที่" required><button class="btn main" type="submit">เพิ่ม</button></form>`;
+<form class="new exam-new" data-exam-new><input data-k="xn" name="name" type="text" maxlength="${MOST.exam}" autocomplete="off" aria-label="ชื่อวันสำคัญ" placeholder="เช่น สอบปลายภาค" required><input name="parts" type="number" min="1" max="20" placeholder="จำนวนบท (ไม่บังคับ)" aria-label="จำนวนบท (ไม่บังคับ)"><small>ระบุ 1–20 บทเพื่อเพิ่มงานอ่านและทบทวนก่อนสอบลงปฏิทิน</small><input data-k="xd" name="day" type="date" min="${now}" aria-label="วันที่" required><button class="btn main" type="submit">เพิ่ม</button></form>`;
   }
 
   function jobPage(j: Job): string {
@@ -277,7 +278,32 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     field.value = '';
     if (form.dataset.newBook !== undefined) books.add(text);
     else if (form.dataset.new !== undefined) { const j = { ...blank(uid(), text, now), day: form.dataset.new === 'some' ? '' : day, sub: form.dataset.new === 'some' ? (only ?? '') : '' }; things(keep(s.things, j, now)); body.querySelector(`[data-k="o-${j.id}"]`)?.scrollIntoView({ block: 'nearest' }); }
-    else if (form.dataset.examNew !== undefined) { const when = form.querySelector<HTMLInputElement>('[type=date]')!; things(keepExam(s.things, { id: uid(), name: text, day: when.value }, now)); }
+    else if (form.dataset.examNew !== undefined) {
+      const exam = form.querySelector<HTMLInputElement>('[type=date]')!.value;
+      const parts = Number(new FormData(form).get('parts'));
+      if (parts && (exam <= today() || exam > plus(today(), 400))) {
+        field.value = text;
+        const date = form.querySelector<HTMLInputElement>('[type=date]')!;
+        date.min = plus(today(), 1); date.max = plus(today(), 400);
+        date.reportValidity();
+        date.min = today(); date.removeAttribute('max');
+        return;
+      }
+      let next = keepExam(s.things, { id: uid(), name: text, day: exam }, now);
+      if (parts && exam > today()) {
+        const plan = spread([{ name: text, parts, exam }], new Set([0, 1, 2, 3, 4, 5, 6]), today());
+        const existing = jobsOf(next);
+        for (const [date, slots] of plan) {
+          if (date >= exam) continue;
+          const chapters = slots.flatMap(([, p]) => typeof p === 'number' ? [p] : []);
+          const range = chapters.length > 1 ? chapters[0] + '–' + chapters.at(-1) : chapters[0];
+          const name = chapters.length ? `${text} · บทที่ ${range}` : `ทบทวน ${text}`;
+          if (!existing.some(j => j.day === date && j.name === name))
+            next = keep(next, { ...blank(uid(), name, now), day: date }, now);
+        }
+      }
+      things(next);
+    }
     else { const j = open ? jobOf(s.things, open) : undefined; if (j) change(j.id, { steps: [...j.steps, { t: text, ok: false }].slice(0, MOST.steps) }); }
   });
   box.addEventListener('beforetoggle', (e) => {
