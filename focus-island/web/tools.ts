@@ -38,15 +38,44 @@ interface Round { len: string; phase: 'focus' | 'rest'; n: number; ends?: number
 function timer(box: HTMLElement): void {
   const kind = box.dataset.kind!, words = JSON.parse(box.dataset.words!) as Record<string, string>, digits = $('[data-digits]', box), phase = $('[data-phase]', box), go = $<HTMLButtonElement>('[data-go]', box), end = $('[data-end]', box), after = $('[data-after]', box), picks = all<HTMLButtonElement>('[data-len]', box), title = document.title;
   const MOST = 6 * 3_600_000, first = picks.find((p) => p.getAttribute('aria-pressed') === 'true')!.dataset.len!;
-  const kept = store.get<Round>(kind);
+  const key = box.closest('#practice') ? 'practice' : kind;
+  const kept = store.get<Round>(key);
   let r: Round = kept && picks.some((p) => p.dataset.len === kept.len) ? kept : { len: first, phase: 'focus', n: 0 }, tick = 0, spoke = 0;
   const [f, b] = [0, 1].map((i) => () => Number(r.len.split('/')[i])) as [() => number, () => number], up = (): boolean => f() === 0, long = (): boolean => kind === 'pomodoro' && r.n > 0 && r.n % 4 === 0;
   const whole = (): number => (r.phase === 'focus' ? f() : long() ? 15 : b()) * 60_000, running = (): boolean => r.ends !== undefined || r.from !== undefined, begun = (): boolean => running() || r.held !== undefined || !!r.past;
   const past = (): number => Math.min(MOST, (r.past ?? 0) + (r.from === undefined ? 0 : Date.now() - r.from)), left = (): number => (r.ends !== undefined ? r.ends - Date.now() : r.held ?? whole());
-  const keep = (): void => store.set(kind, r);
+  const keep = (): void => store.set(key, r);
   const mate = $<HTMLImageElement>('[data-pal]', box) as HTMLImageElement | null, talk = $('[data-talk]', box) as HTMLElement | null, lines = (n: string): string[] => JSON.parse($(`[data-lines=${n}]`, box).textContent!) as string[], who = (): string => $<HTMLInputElement>('[name=mate]:checked', box).value;
-  const pose = (): void => { if (!mate) return; const want = `/i/${who()}-${running() ? (r.phase === 'focus' ? 'read' : 'snack') : 'wave'}.webp`; if (!mate.src.endsWith(want)) mate.src = want; };
+  let gesture = '';
+  const pose = (): void => { if (!mate) return; const want = `/i/${who()}-${running() ? (r.phase === 'focus' ? 'read' : 'snack') : gesture || (r.phase === 'rest' ? 'cheer' : 'wave')}.webp`; if (!mate.src.endsWith(want)) mate.src = want; };
+  if (mate && talk) {
+    const thai = document.documentElement.lang.startsWith('th');
+    const phrases: Record<string, string[]> = {
+      wave: thai ? ['วันนี้อ่านอะไรด้วยกันดี', 'ดีใจที่ได้เจอนะ'] : ['What shall we read?', 'Happy to see you!'],
+      snack: thai ? ['อร่อยจัง ขอบคุณนะ', 'พักดื่มน้ำบ้างนะ'] : ['Yum, thank you!', 'How about a sip of water?'],
+      sleep: thai ? ['งีบสักนิดนะ'] : ['Time for a nap.'],
+      read: lines('read'),
+    };
+    const greet = (action: string): void => {
+      if (running()) return;
+      gesture = action;
+      const options = phrases[action]!;
+      talk.textContent = options[Math.floor(Math.random() * options.length)]!;
+      pose();
+    };
+    $('[data-greet]', box).onclick = () => greet('wave');
+    for (const button of all('[data-pose]', box)) button.onclick = () => greet(button.dataset.pose!);
+    for (const friend of document.querySelectorAll<HTMLElement>('[data-friend]')) {
+      friend.addEventListener('click', () => {
+        if (!running()) $<HTMLInputElement>(`[name=mate][value="${friend.dataset.friend}"]`, box).click();
+      });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !begun() && r.phase === 'focus' && box.getBoundingClientRect().top < innerHeight) greet('wave');
+    });
+  }
   const paint = (): void => {
+    if (mate) for (const button of all<HTMLButtonElement>('[data-pose], [data-greet]', box)) button.disabled = running();
     digits.textContent = clock(up() ? past() : left()); phase.textContent = r.phase === 'focus' ? words.focus! : long() ? words.long! : words.rest!; box.classList.toggle('rest', r.phase === 'rest'); box.classList.toggle('run', running());
     $('span', go).textContent = running() ? words.hold! : begun() ? words.on! : words.go!; $('use', go).setAttribute('href', `/i/icons.svg#i-${running() ? 'pause' : 'play'}`);
     end.hidden = !begun(); for (const p of picks) { p.setAttribute('aria-pressed', String(p.dataset.len === r.len)); p.disabled = begun(); }
@@ -74,6 +103,7 @@ function timer(box: HTMLElement): void {
   function list(): void { if (!book) return; const d = day(); book.hidden = !d.all.length; $('[data-total]', book).textContent = `${words.total} ${span(d.all.reduce((n, [, m]) => n + m, 0))}`; $('ul', book).replaceChildren(...d.all.map(([what, m]) => { const li = document.createElement('li'), t = document.createElement('b'); t.textContent = what; li.append(t, ` ${span(m)}`); return li; })); }
   if (subject) { subject.value = r.what ?? ''; subject.addEventListener('input', () => { r.what = subject.value.trim(); keep(); }); }
   go.addEventListener('click', () => {
+    gesture = '';
     unlock(); tell('');
     if (r.ends !== undefined) { r.held = left(); delete r.ends; } else if (r.from !== undefined) { r.past = past(); delete r.from; } else if (up()) r.from = Date.now(); else { r.ends = Date.now() + left(); delete r.held; }
     spoke = 0; keep(); beat();

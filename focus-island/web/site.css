@@ -258,3 +258,13 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .meet a { display: inline-block; padding: 11px 15px; margin: 3px; border-radius: 24px; background: var(--card); color: var(--deep); box-shadow: 0 3px 0 var(--line); }
 .meet a:hover, .meet a:focus-visible { background: var(--leaf); }
 .bubble { pointer-events: none; }
+
+:root { --tap: 44px; --pill: 24px; --step: 8px; --paper-shadow: 0 3px 0 var(--line); --ease: 180ms ease; --label: 500 16px/1.5 Mitr, sans-serif; }
+.hero .try { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--deep); text-underline-offset: 4px; }
+#practice { background: var(--paper); text-align: center; scroll-margin-top: 76px; }
+#practice .clock { margin-top: 20px; }
+[data-greet] { display: block; width: 138px; padding: 0; margin: auto; background: none; border: none; }
+.treats { display: flex; gap: var(--step); justify-content: center; }
+.treats button { min-height: var(--tap); font: var(--label); padding: 0 12px; color: var(--deep); background: var(--card); border: 0; border-radius: var(--pill); box-shadow: var(--paper-shadow); transition: background var(--ease); }
+.treats button:hover { background: var(--leaf); }
+.clock.run .treats { visibility: hidden; }
