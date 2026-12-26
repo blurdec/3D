@@ -127,3 +127,14 @@ describe('the study planner', () => {
     expect([...spread([{ name: 'a', parts: 2, exam: '2026-12-03' }], new Set(), '2026-12-02').values()].flat()).toHaveLength(3);
   });
 });
+
+test('the six companions lead to the notebook and study groups in both languages', () => {
+  for (const lang of LANGS) {
+    const { body } = every.find((x) => x.page.path === '/' && x.lang === lang)!;
+    expect(body.match(/data-say=/g)).toHaveLength(6);
+    const play = ctxOf(lang, live).play;
+    for (const target of ['plan', 'group']) {
+      expect(body).toContain(`href="${play}${play.includes('?') ? '&' : '?'}open=${target}"`);
+    }
+  }
+});
