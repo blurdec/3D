@@ -22,6 +22,7 @@ const policy = (): Plugin => ({
   transformIndexHtml: { order: 'post', handler(html, { path }) {
     const island = path === '/play.html', own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`);
     const rules = {
+      'media-src': island ? ["'self'", 'blob:'] : ["'self'"],
       'default-src': ["'self'"], 'script-src': ["'self'", "'wasm-unsafe-eval'", ...own, ...(island ? ['https://accounts.google.com/gsi/client'] : [])],
       'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
       // The old address looks whether the new one answers before it sends anyone there.

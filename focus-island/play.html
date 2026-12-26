@@ -316,6 +316,17 @@
   <header class="bar"><h2 id="sounds-title">เสียง</h2><button class="close" type="button" popovertarget="sounds" popovertargetaction="hide" aria-label="ปิดหน้าต่างเสียง"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body">
     <ul id="song-row" class="sounds"></ul>
+    <div class="local-music">
+      <input id="local-file" type="file" accept="audio/*" hidden>
+      <button id="local-choose" class="btn" type="button">เลือกเพลงจากเครื่อง</button>
+      <p class="hint">เล่นในแท็บนี้เท่านั้น ไม่มีการอัปโหลดเพลง</p>
+      <p id="local-title" role="status"></p>
+      <div id="local-controls" hidden>
+        <audio id="local-player" controls preload="metadata"></audio>
+        <label><input id="local-repeat" type="checkbox"> เล่นซ้ำ</label>
+        <button class="text" type="button" id="local-remove">เอาเพลงออก</button>
+      </div>
+    </div>
     <h3 class="part">ชุดเสียงพร้อมฟัง</h3>
     <div id="blends" class="blends" role="group" aria-label="ชุดเสียง"></div>
     <h3 class="part">กำลังผสม</h3>

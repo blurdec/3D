@@ -46,6 +46,7 @@ import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
+import { localMusic } from './ui/localMusic';
 import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
@@ -433,12 +434,18 @@ const { paint: paintSounds, alone } = setupSounds(() => save.settings, (next) =>
   if (next.muted === false) chime('rest');
 }, () => playSounds());
 /** Is the island there? Until then the song is only made ready where the browser already lets it play. */
+const filePlaying = localMusic(playSounds);
 let arrived = false;
 function playSounds(): void {
   const { timer, settings } = save;
   for (const kind of ['bell', 'game', 'pet'] as const) levels[kind] = slide(settings.sound, kind);
   if (!arrived && ctx?.state !== 'running') return;
-  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, alone: alone(), rain: rooms?.at ? 0 : air().rain }));
+  const mix = playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, alone: alone(), rain: rooms?.at ? 0 : air().rain });
+  if (filePlaying(alone() ? 0 : slide(settings.sound, 'music'))) {
+    delete mix.song;
+    delete mix.music;
+  }
+  hear(mix);
 }
 $('sounds').addEventListener('toggle', playSounds);
 

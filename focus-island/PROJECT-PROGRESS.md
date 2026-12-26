@@ -43,3 +43,7 @@ Build และเทสต์กลุ่ม ภาษา สไตล์ 16 �
 
 play.html, src/main.ts, src/ui/me.ts, src/ui/still.ts, help/articles.json, i18n/en.json แสดงล็อกอินในแถบหลักผู้เยี่ยมชมเมื่อเปิดระบบบัญชี เปลี่ยนกลับเป็นบัตรเมื่อมีบัญชี แก้คำอธิบายภาพนิ่ง
 ทดสอบเพิ่ม Geometry เป็น guest แล้วล็อกอินผ่าน Google จำลองใน e2e/serve.ts โหลดซ้ำและเปิดจากบริบท Chromium แยกอีกตัวด้วยบัญชีเดิม คาบยังอยู่ทั้งคู่ ป้ายเปลี่ยนจากล็อกอินเป็นบัตร Build และ 36 tests ที่เกี่ยวข้องผ่าน
+
+## Phase 5 · เพลงส่วนตัว
+
+เพิ่ม src/ui/localMusic.ts เชื่อมเมนูเสียงใน play.html, src/main.ts, src/styles.css และ i18n/en.json เปิด media-src blob: เฉพาะแอปใน vite.config.ts ทดสอบสถานะการเล่นจริงด้วยเสียงฝนเดิมและไฟล์เสียตาม docs/AUDIO-AUDIT.md ไม่รองรับการดึงไลฟ์
