@@ -112,3 +112,10 @@ Reused milestone island artwork. Companion now waves when idle, reads during foc
 
 ### Cloudflare release — b779dbd
 CLI login and deploy dry run passed. Recorded D1 Time Travel recovery point before applying 0014_group_ready.sql. Remote migration list now empty. Production deploy completed, 44 files uploaded, 563 reused. Cloudflare API confirmed 100% traffic on 41266191-ff8b-4804-8bc6-e3221dd0df5c and D1 migration 0014. From this test network /robots.txt returned 200, /, /play, /api/status and /sitemap.xml returned 403. Public end-to-end and live socket behaviour remain unverified. Rollback target Worker 53eb71a6-67ed-46a4-bc0f-50cbeed6deaa, leave additive schema intact.
+
+### Release priorities — HTTP access, SEO, sync and mobile
+- Production custom domain returned 403 for the landing page, game, sitemap and health endpoint from the test network. Cloudflare Request Trace reached the Worker and returned 200 for all four URLs. Custom WAF rules did not match the simulated browser request. The workers.dev hostname returned 200 with curl. The exact source of the network-specific denial remains unconfirmed.
+- Checked all 70 sitemap entries on the local Worker. Each returned 200, declared its matching production canonical and had a title, description and single H1 in server-rendered HTML. Titles were unique and none of the entries declared noindex. Google Search Console inspection and index status remain unverified.
+- Guest class migrated and synced across two Chromium sessions using local D1 and a simulated Google identity. Real Google login and migration remain unverified.
+- At 390px with Chromium at 4× CPU slowdown and 1.6 Mbps download, the mobile hero transferred about 55 kB instead of 115 kB. Three same-server runs per variant had median LCP 1.72 s vs 2.95 s. Lab measurement only. When WebGL was off, the client rendered the island fallback without requesting the GLB files or 3D engine chunks.
+- No physical iPhone or Android was connected. Linux Playwright WebKit could not start because system libraries were missing, so Safari and physical low-end hardware are still pending.
