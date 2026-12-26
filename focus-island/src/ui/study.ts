@@ -1,10 +1,30 @@
-import { cards, courses, gradeAverage, review, validCard, validCourse, type Course } from '../academic';
+import { matchesAnswer, transcript, cards, courses, gradeAverage, review, validCard, validCourse, type Course } from '../academic';
 import { uid } from '../purse';
 import { put, type Things } from '../things';
 import { esc } from './dom';
 
 export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void) {
   let revealed = '', editor = '';
+  let quiz = '', feedback = '', quizBack = '', right = 0, tried = 0;
+  function practice(): string {
+    const all = cards(save()), missed = all.filter((c) => save()['miss:' + c.id]?.v === true);
+    const current = all.find((c) => c.id === quiz);
+    if (!all.length) return '';
+    const score = tried ? `<p role="status">ตอบถูก ${right} จาก ${tried}</p>` : '';
+    if (current) return `<div class="review-card">${score}<b>${esc(current.front)}</b>
+      ${feedback ? `<p role="status">${feedback}</p><p>${esc(quizBack)}</p><button class="btn main" type="button" data-next-quiz>ข้อต่อไป</button>` :
+        `<form data-answer="${current.id}"><label>คำตอบ<input name="answer" autocomplete="off" required maxlength="280"></label><button class="btn main">ตรวจคำตอบ</button></form>`}
+      <button class="text" type="button" data-stop-quiz>จบแบบทดสอบ</button></div>`;
+    return `${score}<div class="quiz-actions"><button type="button" class="btn" data-quiz="all">ทำแบบทดสอบ</button>
+      ${missed.length ? `<button type="button" class="btn" data-quiz="miss">ทบทวนข้อผิด ${missed.length} ใบ</button>` : ''}</div>`;
+  }
+  let queue: string[] = [];
+  function advance(): void {
+    feedback = quizBack = '';
+    const ids = new Set(cards(save()).map((x) => x.id));
+    do { quiz = queue.shift() ?? ''; } while (quiz && !ids.has(quiz));
+    paint();
+  }
   function courseForm(c?: Course & { id: string }): string {
     return `<form data-course="${c?.id ?? ''}">
       <label>ภาคเรียน<input name="term" required maxlength="40" value="${esc(c?.term ?? '')}" placeholder="เช่น 1/2569"></label>
@@ -17,24 +37,33 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
   }
   function page(): string {
     const grades = courses(save()), flash = cards(save()), day = today();
+    const total = transcript(grades);
     const due = flash.filter((c) => c.due <= day).sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
     const next = due[0], edit = grades.find((c) => c.id === editor), shown = next?.id === revealed;
     const terms = new Map<string, typeof grades>();
     for (const c of grades) { const group = terms.get(c.term) ?? []; group.push(c); terms.set(c.term, group); }
     return `<section class="lessons review-deck" aria-label="แฟลชการ์ด">
       <h3 class="part">แฟลชการ์ด</h3>
-      ${next ? `<p role="status">เหลือ ${due.length} ใบที่ต้องทบทวนวันนี้</p><div class="review-card"><b>${esc(next.front)}</b>
+      ${practice()}
+      ${quiz && flash.some((c) => c.id === quiz) ? '' : next ? `<p role="status">เหลือ ${due.length} ใบที่ต้องทบทวนวันนี้</p><div class="review-card"><b>${esc(next.front)}</b>
       ${shown ? `<p>${esc(next.back)}</p><div class="row"><button type="button" class="btn" data-forgot="${next.id}">จำไม่ได้</button><button type="button" class="btn main" data-remember="${next.id}">จำได้</button></div>` : `<button type="button" class="btn" data-reveal="${next.id}">ดูคำตอบ</button>`}</div>` : '<p>วันนี้ไม่มีบัตรที่ต้องทบทวน</p>'}
       <details><summary>เพิ่มแฟลชการ์ด</summary><form data-new-flash>
       <label>คำถาม<input name="front" required maxlength="160"></label><label>คำตอบ<input name="back" required maxlength="280"></label>
       <button class="btn main" type="submit">บันทึกแฟลชการ์ด</button></form></details>
       ${flash.length ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
-    </section><section class="lessons grades" aria-label="ผลการเรียน"><h3 class="part">GPA รายเทอม</h3>
-      ${[...terms].map(([term, rows]) => `<h4 class="part">${esc(term)} · GPA ${gradeAverage(rows.map((c) => [c.credits, c.grade]), 4)?.toFixed(2)}</h4><ul>${rows.map((c) => `<li class="lesson"><span><b>${esc(c.name)}</b><small>${c.credits} × ${c.grade.toFixed(2)}</small></span><button class="text" type="button" data-edit-course="${c.id}">แก้ไข</button><button class="text" type="button" data-drop-course="${c.id}">ลบ</button></li>`).join('')}</ul>`).join('')}
+    </section><section class="lessons grades" aria-label="ผลการเรียน">${grades.length ? `<div class="summary-gpa"><b>GPA สะสม ${total.gpa?.toFixed(2)}</b><p>หน่วยกิตรวม ${total.credits} · เกรดสูงกว่า 0 จำนวน ${total.passed} หน่วยกิต</p></div>` : ''}
+      <h3 class="part">GPA รายเทอม</h3>
+      ${[...terms].map(([term, rows]) => `<h4 class="part">${esc(term)} · GPA ${gradeAverage(rows.map((c) => [c.credits, c.grade]), 4)?.toFixed(2)}</h4><p>${transcript(rows).credits} หน่วยกิต</p><ul>${rows.map((c) => `<li class="lesson"><span><b>${esc(c.name)}</b><small>${c.credits} × ${c.grade.toFixed(2)}</small></span><button class="text" type="button" data-edit-course="${c.id}">แก้ไข</button><button class="text" type="button" data-drop-course="${c.id}">ลบ</button></li>`).join('')}</ul>`).join('')}
       ${edit ? courseForm(edit) : `<details><summary>เพิ่มเกรด</summary>${courseForm()}</details>`}
     </section>`;
   }
   function click(d: DOMStringMap): boolean {
+    if (d.quiz) {
+      queue = cards(save()).filter((x) => d.quiz === 'all' || save()['miss:' + x.id]?.v === true).map((x) => x.id);
+      right = tried = 0; advance(); return true;
+    }
+    if (d.stopQuiz !== undefined) { queue = []; advance(); return true; }
+    if (d.nextQuiz !== undefined) { advance(); return true; }
     const id = d.reveal ?? d.remember ?? d.forgot;
     if (id) {
       const c = cards(save()).find((x) => x.id === id && x.due <= today());
@@ -56,6 +85,18 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
   }
   function submit(form: HTMLFormElement): boolean {
     const data = new FormData(form), text = (k: string): string => String(data.get(k) ?? '').trim();
+    if (form.dataset.answer) {
+      const card = cards(save()).find((c) => c.id === quiz && quiz === form.dataset.answer);
+      if (!card || feedback || !text('answer')) return true;
+      const ok = matchesAnswer(text('answer'), card.back);
+      tried++; if (ok) right++;
+      feedback = ok ? 'ตอบถูกแล้ว' : 'มาดูคำตอบกัน';
+      quizBack = card.back;
+      const now = Date.now();
+      const next = card.due <= today() || !ok ? put(save(), 'flash:' + quiz, review(card, today(), ok), now) : save();
+      write(put(next, 'miss:' + quiz, ok ? null : true, now));
+      return true;
+    }
     if (form.dataset.newFlash !== undefined) {
       const card = { front: text('front'), back: text('back'), box: 0, due: today() };
       if (validCard(card)) { form.reset(); write(put(save(), 'flash:' + uid(), card, Date.now())); }
@@ -71,5 +112,5 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     }
     return false;
   }
-  return { page, click, submit, reset() { revealed = editor = ''; } };
+  return { page, click, submit, reset() { queue = []; tried = right = 0; quiz = feedback = quizBack = revealed = editor = ''; } };
 }

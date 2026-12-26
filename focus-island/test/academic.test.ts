@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { gradeAverage } from '../web/academic';
-import { cards, review, validCard } from '../src/academic';
+import { cards, review, validCard, transcript, matchesAnswer } from '../src/academic';
 import { put } from '../src/things';
 
 test('GPA weights credits and accepts fractional points on the chosen scale', () => {
@@ -19,4 +19,10 @@ test('review dates are calendar days and stored cards remain valid without their
   expect(review(card, init.due, true)).toEqual({ ...init, box: 1, due: '2027-01-02' });
   expect(review({ ...card, box: 4 }, init.due, false)).toEqual({ ...init, due: '2027-01-01' });
   expect(validCard({ ...init, due: '2026-02-30' })).toBe(false);
+});
+
+test('cumulative GPA uses course weights rather than the mean of terms', () => {
+  expect(transcript([{term:'A',name:'A',credits:3,grade:4},{term:'B',name:'B',credits:1,grade:0}])).toEqual({credits:4,passed:3,gpa:3});
+  expect(matchesAnswer('  Foo  BAR ', 'foo bar')).toBe(true);
+  expect(matchesAnswer('5', '50')).toBe(false);
 });

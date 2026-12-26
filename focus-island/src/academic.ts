@@ -32,3 +32,13 @@ export function review(c: Flashcard, day: string, remembered: boolean): Flashcar
   const box = remembered ? Math.min(c.box + 1, 4) : 0;
   return { front: c.front, back: c.back, box, due: plus(day, [1, 2, 4, 8, 16][box]!) };
 }
+
+export function transcript(rows: readonly Course[]) {
+  const total = (list: readonly Course[]) => Math.round(list.reduce((sum, c) => sum + c.credits, 0) * 100) / 100;
+  return { credits: total(rows), passed: total(rows.filter((c) => c.grade > 0)), gpa: gradeAverage(rows.map((c) => [c.credits, c.grade]), 4) };
+}
+
+export function matchesAnswer(answer: string, expected: string): boolean {
+  const clean = (v: string) => v.trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
+  return !!clean(answer) && clean(answer) === clean(expected);
+}

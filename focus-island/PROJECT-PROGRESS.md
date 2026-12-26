@@ -70,3 +70,6 @@ Build ผ่าน 42 tests ผ่าน Chromium ตรวจ GPA 3.50 วั�
 
 ต่อจากตัวแก้ไขเดิม เพิ่มอาจารย์ หน่วยกิต วันหยุด คาบงด แก้เฉพาะวันที่และคืนคาบเดิมใน things เพิ่มตารางเจ็ดวันและส่งออกสัปดาห์ที่เลือกเป็น PNG กับ ICS เวลาเครื่อง ไม่ส่งข้อมูลออกนอกอุปกรณ์
 Build และ 27 tests ผ่าน Chromium จำลองไทย 320 อังกฤษ 390 เพิ่มคาบ เปลี่ยนห้องเฉพาะวัน คาบสัปดาห์ถัดไปคงเดิม เปิดปิดวันหยุด ดาวน์โหลด PNG กว้าง 1080 และ ICS ที่มีห้องใหม่ งดและคืนคาบผ่าน ยังไม่ได้ทดสอบ import บนปฏิทินเครื่องจริง
+
+### Phase 3 – transcript and quiz (in progress)
+Extended existing study storage with credit-weighted cumulative GPA and typed quiz, persisted mistakes and retry. Typecheck and 11 academic/English tests passed. Browser coverage pending.

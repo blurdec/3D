@@ -1480,3 +1480,6 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .lessons .class-row { display: block; }
 .class-row div { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .lessons [hidden] { display: none; }
+.quiz-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.summary-gpa { padding: 16px; border-radius: 18px; background: #e6f5ef; color: #26483e; }
+.summary-gpa b { font: 500 24px/1.5 Mitr,sans-serif; }
