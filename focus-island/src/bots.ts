@@ -10,7 +10,9 @@ const LIST = new RegExp(BOTS.join('|'), 'i');
 export const isBot = (agent: string): boolean => LIST.test(agent);
 
 export const ROBOTS = `# People, search engines and link previews are welcome.
-# Collecting anything here for AI, or copying the site, is not allowed: https://island.blurdec.homes/terms-en
+# Collecting anything here for AI, or copying the site, is not allowed: https://island.blurdec.homes/en/terms
+Sitemap: https://island.blurdec.homes/sitemap.xml
+
 ${BOTS.map((b) => `User-agent: ${b}`).join('\n')}
 Disallow: /
 

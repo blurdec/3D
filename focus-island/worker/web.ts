@@ -1,4 +1,5 @@
 /* The public pages, the way from old addresses to new ones, and what search engines ask for. */
+import { ROBOTS } from '../src/bots';
 import articles from '../help/articles.json';
 import blog from '../help/blog.json';
 import news from '../help/news.json';
@@ -64,7 +65,7 @@ async function guestOf(request: Request, env: Env, way: Way, code: string): Prom
 
 const shellOf = async (request: Request, env: Env): Promise<string> => { const r = await env.ASSETS.fetch(new URL('/shell', request.url)); if (!r.ok) throw new Error(`shell: ${r.status}`); return r.text(); };
 const framed = (request: Request, env: Env): Promise<string> => (import.meta.env.DEV ? shellOf(request, env) : (shell ??= shellOf(request, env).catch((e: unknown) => { shell = undefined; throw e; })));
-const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', 'Content-Security-Policy': "frame-ancestors 'none'" };
+const HEAD = { 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', 'Content-Security-Policy': "frame-ancestors 'none'" };
 /** `no-transform` keeps Cloudflare's visitor counter out (public/_headers says why). */
 const FRESH = 'public, max-age=60, stale-while-revalidate=600, no-transform';
 const answer = (body: string, type: string, status = 200, cache = FRESH, more: Record<string, string> = {}): Response => new Response(body, { status, headers: { ...HEAD, 'Content-Type': type, 'Cache-Control': cache, ...more } });
@@ -87,13 +88,11 @@ const sitemap = (web: Web): string => {
   const all = mapOf(web), listed = new Set(all.map((x) => x.path));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${all.map(({ path, day, both }) => { const [, base] = langOf(path), pair = both && LANGS.every((l) => listed.has(at(base, l))); return `<url><loc>${SITE}${path}</loc><lastmod>${day}</lastmod>${pair ? LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${SITE}${at(base, l)}"/>`).join('') + `<xhtml:link rel="alternate" hreflang="x-default" href="${SITE}${at(base, 'en')}"/>` : ''}</url>`; }).join('\n')}\n</urlset>\n`;
 };
-/** The game says noindex itself, so it has to stay open here, or nobody would read that. */
-const ROBOTS = `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${SITE}/sitemap.xml\n`;
-
 /** Answers for one of the public addresses, or nothing if it is a file. */
 export async function web(request: Request, env: Env): Promise<Response | undefined> {
   const url = new URL(request.url), { search } = url; let { pathname: path } = url;
   if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
+  // The build writes this file too, and then nobody asks here.
   if (path === '/robots.txt') return answer(ROBOTS, 'text/plain; charset=utf-8', 200, 'public, max-age=3600');
   if (path === '/sitemap.xml') return answer(sitemap(await webOf(env)), 'application/xml; charset=utf-8', 200, 'public, max-age=600');
   if (path.startsWith('/assets/')) return undefined;

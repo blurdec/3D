@@ -248,7 +248,8 @@ export default {
     const { pathname } = new URL(request.url);
     try {
       if (isBot(request.headers.get('User-Agent') ?? '')) throw new Refused(403, 'bots');
-      if (!(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
+      // Only what asks the database. A whole school behind one address must still be able to open the pages.
+      if (/^\/(api|c)\//.test(pathname) && !(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
       if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
       const page = await web(request, env); if (page) return page;

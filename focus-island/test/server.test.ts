@@ -146,12 +146,12 @@ test('programs that collect for AI get no data, and everyone else still does', a
 test('other sites cannot show our files, except the picture for link previews', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.arrayBuffer(); return [r.status, r.headers.get('Cross-Origin-Resource-Policy')]; };
   for (const path of ['/', '/icon-192.png', '/icon.svg']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
-  expect(await get('/og.jpg')).toEqual([200, null]);
+  for (const path of ['/og.jpg', '/og/home-th.jpg']) expect([path, ...await get(path)]).toEqual([path, 200, null]);
 });
 test('too many calls from one place are stopped, and the page itself still opens', async () => {
   const all = await Promise.all(Array.from({ length: 450 }, () => call('GET', '/me')));
   expect(all.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(400); expect(all.find((r) => r.status !== 200)).toMatchObject({ status: 429, body: { error: 'slow down' } });
-  expect((await fetch(new URL('/', base))).status).toBe(200);
+  for (const path of ['/', '/en', '/pomodoro', '/play']) expect([path, (await fetch(new URL(path, base))).status]).toEqual([path, 200]);
 });
 
 test('a missing file is never remembered as missing', async () => {
