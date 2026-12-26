@@ -34,10 +34,30 @@ if (crew) {
     clearTimeout(gone); gone = window.setTimeout(() => { bubble.hidden = true; }, 3200);
     if (status) status.textContent = `${b.dataset.name} · ${line}`;
   }
+  let idle = 0;
+  function restLater(): void {
+    clearTimeout(idle);
+    idle = window.setTimeout(() => {
+      if (!active || !actions || document.hidden || active.getBoundingClientRect().bottom < 0 ||
+          active.getBoundingClientRect().top > innerHeight || /-(read|sleep)\.webp$/.test(active.querySelector('img')!.src)) return;
+      active.dataset.touch = 'yawn';
+      active.querySelector('img')!.src = `/i/${active.dataset.friend}-sleep.webp`;
+      speak(active, actions.dataset.yawn!);
+    }, 45000);
+  }
   crew.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-say]'); if (!b) return;
+    const again = active === b;
+    if (active) delete active.dataset.touch;
     active?.setAttribute('aria-pressed', 'false');
     active = b; b.setAttribute('aria-pressed', 'true');
+    if (again && actions && e.detail) {
+      const box = b.getBoundingClientRect(), y = (e.clientY - box.top) / box.height;
+      const part = y < .32 ? 'ear' : y < .62 ? 'head' : 'paw';
+      actions.querySelector<HTMLButtonElement>(`[data-touch="${part}"]`)!.click();
+      return;
+    }
+    restLater();
     b.querySelector('img')!.src = `/i/${b.dataset.friend}-wave.webp`;
     speak(b, b.dataset.say!);
   });
@@ -47,6 +67,8 @@ if (crew) {
     actions.addEventListener('click', (e) => {
       const button = (e.target as Element).closest<HTMLButtonElement>('[data-pose]');
       if (!button || !active) return;
+      active.dataset.touch = button.dataset.touch ?? '';
+      restLater();
       active.querySelector('img')!.src = `/i/${active.dataset.friend}-${button.dataset.pose}.webp`;
       speak(active, button.dataset.line!);
     });

@@ -73,3 +73,9 @@ Build และ 27 tests ผ่าน Chromium จำลองไทย 320 อ�
 
 ### Phase 3 – transcript and quiz (in progress)
 Extended existing study storage with credit-weighted cumulative GPA and typed quiz, persisted mistakes and retry. Typecheck and 11 academic/English tests passed. Browser coverage pending.
+
+### Phase 2 – companion interaction
+Extended the landing page's existing six selectable companions. Tap a selected companion by height or use focusable ear, pet, paw and flower controls. Idle sleep after 45s following interaction skips reading, sleeping and offscreen companions. Reuses wave/sleep poses with CSS tilt, not individual 3D ear or finger tracking. Production build and Chromium touch controls passed at 320 and 390.
+
+### Phase 3 – browser follow-up
+Tested wrong answer, retry and weighted 3.50 GPA across two terms on Thai 320 and English 390 Chromium emulation. First rapid second English submission did not register, retested with a pause before submit. Two browser contexts using local simulated Google identity and local D1 carried a guest class into a second session. Real Google and physical devices still need verification.

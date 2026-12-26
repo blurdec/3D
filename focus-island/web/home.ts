@@ -44,8 +44,12 @@ export const HOME_PAGE: Page = {
 <img class="isle" src="/i/isle-1920.webp" srcset="/i/isle-960.webp 960w, /i/isle-1280.webp 1280w, /i/isle-1920.webp 1920w" sizes="(max-width: 700px) 165vw, 100vw" width="1920" height="1080" alt="${c.t('เกาะเล็กในทะเลที่มีปราสาท หมู่บ้าน ประภาคาร และท่าเรือ', 'A small island in the sea with a castle, a village, a lighthouse and a pier')}" fetchpriority="high">
 <div class="crew" data-crew>${PALS.map((p) => { const [kind, name, mood] = p[c.lang]; return `<button type="button" data-friend="${p.id}" aria-pressed="${p.id === 'cat'}" data-name="${esc(name)}" data-say="${esc(c.t(`เราชื่อ${name} เป็น${kind}ที่${mood}`, `I am ${name}, the ${mood} ${kind.toLowerCase()}`))}"><img src="/i/${p.id === 'cat' ? 'cat-read' : p.id === 'bear' || p.id === 'fox' ? `${p.id}-wave` : p.id}.webp" alt="${kind}" width="300" height="400"></button>`; }).join('')}</div>
 <div class="meet">
-<div class="pal-actions" data-pal-actions hidden><p data-pal-status role="status">${c.t('เล่นกับมะลิ', 'Play with Mali')}</p>
+<div class="pal-actions" data-pal-actions data-yawn="${c.t('หาว… พักสายตาด้วยกันไหม', 'Yawn… time for an eye break?')}" hidden><p data-pal-status role="status">${c.t('เล่นกับมะลิ', 'Play with Mali')}</p>
 <button type="button" data-pose="wave" data-line="${c.t('สวัสดี มาอ่านด้วยกันไหม', 'Hi! Want to read together?')}">${c.t('ทักทาย', 'Wave')}</button>
+<button type="button" data-touch="ear" data-pose="wave" data-line="${c.t('จั๊กจี้หูจัง!', 'That tickles!')}">${c.t('แตะหู', 'Tap ear')}</button>
+<button type="button" data-touch="head" data-pose="sleep" data-line="${c.t('อุ่นใจจังเลย', 'So cozy…')}">${c.t('ลูบหัว', 'Pet head')}</button>
+<button type="button" data-touch="paw" data-pose="wave" data-line="${c.t('ขอแตะมือหน่อย!', 'High five!')}">${c.t('จับอุ้งเท้า', 'Hold paw')}</button>
+<button type="button" data-touch="flower" data-pose="wave" data-line="${c.t('ดอกนี้ให้เธอนะ', 'I picked this for you!')}">${c.t('ขอดอกไม้', 'Ask for a flower')}</button>
 <button type="button" data-pose="snack" data-line="${c.t('ขนมอร่อยจัง ขอบคุณนะ', 'That was delicious. Thank you!')}">${c.t('ให้ขนม', 'Give a snack')}</button>
 <button type="button" data-pose="read" data-line="${c.t('เราเปิดหนังสือรอแล้วนะ', 'My book is open. Shall we start?')}">${c.t('อ่านด้วยกัน', 'Read together')}</button>
 <button type="button" data-pose="sleep" data-line="${c.t('ขอพักสายตาสักครู่นะ', 'I’m taking a little nap.')}">${c.t('ชวนพัก', 'Take a break')}</button></div>

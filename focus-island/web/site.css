@@ -284,3 +284,12 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .crew button[aria-pressed="true"] img { filter: drop-shadow(0 0 7px #fff4b7) drop-shadow(0 8px 5px #7a5b2a33); }
 .crew button img { aspect-ratio: 3 / 4; object-fit: contain; object-position: center bottom; }
 @media (prefers-reduced-motion: reduce) { .crew img { transition: none; } .crew .hop { animation: none; } }
+.crew [data-touch="flower"] { position: relative; }
+.crew [data-touch="flower"]::after {
+  content: ""; position: absolute; top: 53%; right: 18%; width: 30%; aspect-ratio: 1/1.5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 60'%3E%3Cpath d='M21 55Q12 39 20 22M17 44Q34 45 34 32Q21 32 17 44' stroke='%2341774b' fill='%239bcc73' stroke-width='3'/%3E%3Cpath d='M12 12C12 -1 28 -1 28 12C43 10 43 28 28 27C29 42 11 42 12 27C-3 28 -3 10 12 12Z' fill='%23ff9eb6' stroke='white' stroke-width='2'/%3E%3Ccircle cx='20' cy='20' r='6' fill='%23ffdf76'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crew [data-touch="ear"].hop img { animation: wiggle-ear .52s ease-out; transform-origin: 50% 80%; }
+  @keyframes wiggle-ear { 25% { rotate: -9deg; } 65% { rotate: 7deg; } }
+}
