@@ -64,7 +64,7 @@ export function setupTour(h: Hands): Tour {
       return [`โฟกัส ${focus} นาที แล้วพัก ${short} นาที`, `ครบ 4 รอบได้พักยาว ${long} นาที อยากเปลี่ยนเวลาก็แตะที่ตัวเลขข้างบน`, `<button type="button" class="btn wide" data-try="go">${icon('play')}ลองจับเวลา ${TRY} วินาที</button>`];
     },
     grow: () => ['ยิ่งโฟกัส เกาะยิ่งโต', 'ครบ 1 รอบได้ต้นไม้ ดอกไม้ หรือหินมา 1 ชิ้น ยกเลิกกลางคันรอบนั้นจะไม่ได้ของ แต่ของเดิมไม่หาย', `<ul class="miles">${UNLOCKS.slice(0, 4).map((u) => `<li>${shot(`mark_${u.id}`)}<b>${u.name}</b><small>${u.at} รอบ</small></li>`).join('')}</ul><ul class="things">${row(img(shellIcon), 'เปลือกหอย', 'ได้จากทุกรอบ เก็บไว้ซื้อของแต่งเกาะ')}</ul>`],
-    menu: () => ['อยากได้อะไร เปิดกระเป๋านะ', 'เมนูอยู่ด้านบน ส่วนกระเป๋าขวาสุดเก็บของอื่นไว้ทั้งหมด', `<ul class="things">${row(img(planIcon), 'สมุดงาน', 'จดงานแล้วโฟกัสทีละอย่าง')}${row(img(plantIcon), 'สวน', 'ปลูกแล้วโตตามเวลาที่โฟกัส')}${row(img(bagIcon), 'แต่งเกาะ', 'จัดบ้านจัดสวนได้ตามใจ')}${row(img(cardIcon), 'บัตรของฉัน', 'ล็อกอินไว้ เกาะจะตามไปทุกเครื่อง')}</ul>`],
+    menu: () => ['วันนี้อยากเริ่มตรงไหนดี', 'เปิดสมุดวางแผน ชวนเพื่อนอ่าน หรือเริ่มจับเวลาได้เลย', `<div class="study-links"><button class="btn" type="button" data-visit="plan">สมุดงาน</button><button class="btn" type="button" data-visit="group">กลุ่มอ่าน</button></div><ul class="things">${row(img(planIcon), 'สมุดงาน', 'จดงานแล้วโฟกัสทีละอย่าง')}${row(img(plantIcon), 'สวน', 'ปลูกแล้วโตตามเวลาที่โฟกัส')}${row(img(bagIcon), 'แต่งเกาะ', 'จัดบ้านจัดสวนได้ตามใจ')}${row(img(cardIcon), 'บัตรของฉัน', 'ล็อกอินไว้ เกาะจะตามไปทุกเครื่อง')}</ul>`],
   };
   const LIT: Partial<Record<Step, string>> = { timer: '#clock', menu: '.tools' };
 
@@ -114,6 +114,7 @@ export function setupTour(h: Hands): Tour {
     else if (d.try === 'stop') { halt(); paint(); }
     else if ('tongue' in d) { keep(at); speak(english ? 'th' : 'en'); }
     else if ('login' in d) { stop(); h.login?.(); }
+    else if (d.visit === 'plan' || d.visit === 'group') { stop(); $(d.visit).showPopover(); }
     else if ('first' in d) { stop(); h.begin(); }
     else if ('skip' in d) { const early = at < STEPS.length - 1; stop(); if (early) h.tell('ข้ามแล้ว อยากดูอีกเมื่อไหร่ แตะพาเที่ยวเกาะในกระเป๋าได้เลย'); $('go').focus({ preventScroll: true }); }
   });

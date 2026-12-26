@@ -293,3 +293,4 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
   .crew [data-touch="ear"].hop img { animation: wiggle-ear .52s ease-out; transform-origin: 50% 80%; }
   @keyframes wiggle-ear { 25% { rotate: -9deg; } 65% { rotate: 7deg; } }
 }
+.crew button { touch-action: pan-y pinch-zoom; } .crew button img { pointer-events: none; }

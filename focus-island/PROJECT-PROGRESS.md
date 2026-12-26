@@ -103,3 +103,6 @@ Added selectable start month and duration (1–6 months) to statistics and recap
 
 ### Phase 5 – ambient sound
 Measured all 15 ambient MP3s using FFmpeg EBU R128 (see docs/AUDIO-AUDIT.md). Trimmed waves, rain including drizzle, and fireplace before compressor. Build and mixer test passed. Machine measurements only. Listening and device playback checks remain.
+
+### Phase 2 – gestures and onboarding
+Horizontal head strokes and a return greeting for visible companions outside a running demo. The last onboarding step can open Today or Study Together directly. Build and 34 targeted tests passed. On Chromium touch 320 TH / 390 EN with WebGL off, mouse strokes changed poses and guest walkthroughs opened planner / room respectively. Immediate second tap after account choice was guarded, retained the double-tap safety and verified with a pause. Direct guest entry on the first screen remains available.

@@ -45,7 +45,31 @@ if (crew) {
       speak(active, actions.dataset.yawn!);
     }, 45000);
   }
+  let stroke: { pointer: number; x: number; y: number } | undefined;
+  let stroked = false;
+  crew.addEventListener('pointerdown', (e) => {
+    stroked = false;
+    if (!active || !actions || !active.contains(e.target as Node) || !e.isPrimary || e.button !== 0) return;
+    const box = active.getBoundingClientRect();
+    if (e.clientY < box.top + box.height * .62) stroke = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+  });
+  crew.addEventListener('pointermove', (e) => {
+    if (!stroke || stroke.pointer !== e.pointerId || !e.buttons) return;
+    if (Math.abs(e.clientY - stroke.y) > 12) { stroke = undefined; return; }
+    if (Math.abs(e.clientX - stroke.x) < 10) return;
+    stroked = true; stroke = undefined;
+    actions?.querySelector<HTMLButtonElement>('[data-touch=head]')?.click();
+  });
+  for (const event of ['pointerup', 'pointercancel', 'pointerleave']) crew.addEventListener(event, () => { stroke = undefined; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || !actions || !active || document.querySelector('.clock.run') ||
+        active.getBoundingClientRect().bottom < 0 || active.getBoundingClientRect().top > innerHeight) return;
+    delete active.dataset.touch;
+    active.querySelector('img')!.src = `/i/${active.dataset.friend}-wave.webp`;
+    speak(active, actions.dataset.return!); restLater();
+  });
   crew.addEventListener('click', (e) => {
+    if (stroked && e.detail) { stroked = false; return; }
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-say]'); if (!b) return;
     const again = active === b;
     if (active) delete active.dataset.touch;
