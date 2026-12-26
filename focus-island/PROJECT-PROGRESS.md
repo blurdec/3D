@@ -91,3 +91,6 @@ Six GitHub branches checked. No branch deleted. Production returned 403 from the
 
 ### Release verification – 0cbf529
 Remote main confirmed at 0cbf529. Final production build and 25 targeted tests passed after copy changes. Local Chromium landing page (reduced motion, WebGL disabled) had no document overflow at 320, 375, 390, 430, 768, 1024, 1440 or 1920. Keyboard flower interaction worked at each width. D1 site settings have no override row, so push and waiting are enabled by default in source. This does not establish real device delivery. Public HTTP recheck returned 403 from this environment. No live Worker update or D1 changes made.
+
+### Phase 4 – live room updates
+RoomLive uses a hibernating Cloudflare SQLite Durable Object for refresh signals only. D1 remains authoritative. Same-origin WebSocket upgrade and current membership required. Fallback polling retained. Free plan pricing reviewed (100,000 DO requests/day, not unlimited). Local Chromium two independent 375px touch contexts, disabled WebGL, saw ready and 25-minute start propagate in 0.36s each before fallback polling. Requires new Worker export and D1 migration 0014. No paid plan selected.

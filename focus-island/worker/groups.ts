@@ -94,7 +94,15 @@ const tidy = (db: D1Database, circle: string, mate: string): D1PreparedStatement
   db.prepare('DELETE FROM mates WHERE id = ?1 AND user IS NULL AND NOT EXISTS (SELECT 1 FROM members WHERE mate = ?1)').bind(mate),
 ];
 
-export async function groups(request: Request, env: Env, call: string, user: User | undefined): Promise<Response> {
+export async function groups(request: Request, env: Env, call: string, user: User | undefined, live: DurableObjectNamespace): Promise<Response> {
+  if (call === 'GET /groups/live') {
+    const url = new URL(request.url);
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || request.headers.get('Origin') !== url.origin) throw new Refused(403, 'origin');
+    const { mate } = await mateOf(request, env, user);
+    if (!mate) throw new Refused(404, 'group');
+    const { id } = await standing(env.DB, mate, url.searchParams.get('id'));
+    return live.getByName(id).fetch('https://room/', { headers: { Upgrade: 'websocket', member: mate.id } });
+  }
   const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer|focus|ready)$/.exec(call)?.[1];
   if (!what) throw new Refused(404, 'path');
   const b = await bodyOf(request), db = env.DB, now = Date.now(), set: string[] = [];
@@ -140,7 +148,7 @@ export async function groups(request: Request, env: Env, call: string, user: Use
     }
   }
   // Someone who never joined anything has nothing here, and nothing is made for them.
-  if (!mate && what === 'focus') throw new Refused(404, 'group');
+  if (!mate && (what === 'focus' || what === 'ready')) throw new Refused(404, 'group');
   if (!mate) return json({ room: { me: '', circles: [], sent: [] } satisfies Room, cheers: [] }, { headers: headers() });
 
   if (what === 'now' || what === 'new' || what === 'join') { const work = tell(db, b, mate, now); if (work.length) await db.batch(work); }
@@ -173,6 +181,12 @@ export async function groups(request: Request, env: Env, call: string, user: Use
       } else if (b.renew === true) await db.prepare('UPDATE circles SET code = ? WHERE id = ?').bind(code(), id).run();
       else await db.prepare("UPDATE circles SET name = COALESCE(NULLIF(?1, ''), name), note = ?2, goal = ?3 WHERE id = ?4").bind(text(b.name, LIMITS.name), text(b.note, LIMITS.note), goalOf(b.goal), id).run();
     }
+  }
+  const changed = what === 'join' ? at?.id : ['focus', 'ready', 'leave', 'kick', 'edit'].includes(what) ? b.id : undefined;
+  if (live && typeof changed === 'string') {
+    try {
+      await live.getByName(changed).fetch('https://room/', { method: 'POST', headers: { author: mate.id, removed: what === 'leave' ? mate.id : what === 'kick' ? String(b.mate) : '' } });
+    } catch { /* committed already, ordinary polling recovers */ }
   }
   return json(await room(db, mate, day, now), { headers: headers() });
 }

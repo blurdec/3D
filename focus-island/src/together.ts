@@ -28,6 +28,7 @@ export interface Together {
   report(): void;
   /** Ask more often while the window is open. */
   watch(open: boolean): void;
+  listen(id: string): void;
   /** Someone signed in or out here, so the groups are another person's. */
   again(): void;
   act(what: Call, body?: Record<string, unknown>): Promise<Trouble>;
@@ -46,7 +47,10 @@ export function together(current: () => Save, who: () => { name: string; species
   }
   const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down', 'closed', 'focus-running'] as const).find((w) => w === why) ?? 'server';
 
+  let writing = 0, pending = false;
   async function act(what: Call, body: Record<string, unknown> = {}): Promise<Trouble> {
+    if (what === 'now' && writing) { pending = true; return ''; }
+    if (what !== 'now') writing++;
     const mine = ++turn, said = telling(current(), Date.now()), words = worded(said);
     asked = Date.now();
     try {
@@ -64,9 +68,33 @@ export function together(current: () => Save, who: () => { name: string; species
       if (!(e instanceof TypeError)) console.error(e);
       if (what === 'now') { trouble = 'offline'; changed(); }
       return 'offline';
-    } finally { plan(); }
+    } finally {
+      if (what !== 'now') writing--;
+      if (pending && !writing) { pending = false; void act('now'); }
+      else plan();
+    }
   }
   const belongs = (): boolean => !!room?.circles.length || member();
+  let socket: WebSocket | undefined, channel = '', retry = 0, refresh = 0;
+  function listen(next: string): void {
+    if (channel !== next || !open || document.hidden) {
+      const old = socket;
+      channel = next; socket = undefined; old?.close();
+      retry = 0; clearTimeout(refresh);
+    }
+    if (!open || document.hidden || !channel || socket || Date.now() < retry || typeof WebSocket === 'undefined') return;
+    retry = Date.now() + 30000;
+    try {
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/groups/live?id=${encodeURIComponent(channel)}`);
+      socket = ws;
+      ws.onmessage = () => {
+        if (ws !== socket) return;
+        clearTimeout(refresh);
+        refresh = window.setTimeout(() => void act('now'), 250);
+      };
+      ws.onclose = () => { if (ws === socket) socket = undefined; };
+    } catch { /* ordinary polling remains available */ }
+  }
   function plan(): void {
     clearTimeout(id);
     if (document.hidden || !(open || belongs())) return;
@@ -78,6 +106,7 @@ export function together(current: () => Save, who: () => { name: string; species
     clearTimeout(id); id = window.setTimeout(() => void act('now'), 1200);
   }
   document.addEventListener('visibilitychange', () => {
+    listen(channel);
     if (!document.hidden) { if (open || belongs()) { if (Date.now() - asked > OPEN) void act('now'); else plan(); } }
     else { clearTimeout(id); if (belongs() && worded(telling(current(), Date.now())) !== told) void act('now'); }
   });
@@ -88,8 +117,9 @@ export function together(current: () => Save, who: () => { name: string; species
     get clock() { return Date.now() + offset; },
     get room() { return room; }, get trouble() { return trouble; },
     report,
-    watch(next) { open = next; if (open && Date.now() - asked > 3000) void act('now'); else plan(); },
-    again() { room = undefined; told = ''; turn++; if (signedIn()) void act('now'); else { remember(false); clearTimeout(id); changed(); } },
+    listen,
+    watch(next) { open = next; if (!open) listen(''); if (open && Date.now() - asked > 3000) void act('now'); else plan(); },
+    again() { listen(''); room = undefined; told = ''; turn++; if (signedIn()) void act('now'); else { remember(false); clearTimeout(id); changed(); } },
     act,
     async look(code) {
       try { const r = await call('look', { code }); return r.status === 200 ? (r.body as { name: string; count: number; goal: number }) : problem(r.body.error); } catch { return 'offline'; }

@@ -11,6 +11,7 @@ import { friendly } from './friends';
 import { verify } from './google';
 import { examine, health, sweep } from './health';
 import { ideas } from './ideas';
+export { RoomLive } from './room-live';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
 import { pages } from './pages';
@@ -124,7 +125,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   };
 }
 
-async function api(request: Request, env: Env, path: string): Promise<Response> {
+async function api(request: Request, env: Env, path: string, live: DurableObjectNamespace): Promise<Response> {
   const call = `${request.method} ${path}`;
   if (call === 'POST /login') return login(request, env);
   if (call === 'GET /site') return site(env);
@@ -141,7 +142,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   if (path.startsWith('/groups/')) {
     await open(env, 'groups');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
-    return groups(request, env, call, found?.user);
+    return groups(request, env, call, found?.user, live);
   }
   if (path.startsWith('/friends/')) {
     await open(env, 'friends');
@@ -244,13 +245,13 @@ export default {
     // The look comes first, so that it sees notices that nobody has sent.
     await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env))])]);
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     try {
       if (isBot(request.headers.get('User-Agent') ?? '')) throw new Refused(403, 'bots');
       // Only what asks the database. A whole school behind one address must still be able to open the pages.
       if (/^\/(api|c)\//.test(pathname) && !(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
-      if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
+      if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4), (ctx.exports as unknown as { RoomLive: DurableObjectNamespace }).RoomLive);
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
       const page = await web(request, env); if (page) return page;
       // What is left are files, most of which do not exist. _headers lets browsers keep everything under /assets for a year, and a

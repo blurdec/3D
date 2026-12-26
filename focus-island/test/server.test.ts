@@ -402,6 +402,8 @@ describe('reading together', () => {
     const made = await start('มิน', {}, owner.cookie);
     const { id, code } = made.body.room.circles[0];
     await enter(code, 'ฟ้า', {}, guest.cookie);
+    expect((await call('GET', '/groups/live', undefined, guest.cookie)).status).toBe(403);
+    expect((await call('POST', '/groups/ready', { id, ready: true })).status).toBe(404);
     const ready = (value: unknown) => call('POST', '/groups/ready', { id, ready: value, mate: made.body.room.me }, guest.cookie);
     expect((await ready('true')).status).toBe(400);
     expect((await ready(true)).status).toBe(200);

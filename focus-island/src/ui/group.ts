@@ -107,6 +107,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : group
     reading(others);
     if (!box.matches(':popover-open')) return;
     const c = circle();
+    us.listen(c?.id ?? '');
     if (c && !which) which = c.id;
     const html = invited ? door() : c ? `${us.trouble ? `<p class="wrong">${SAYS[us.trouble]}</p>` : ''}${inside(c, now)}` : room ? door() : us.trouble ? `<p class="none">${SAYS[us.trouble]}</p><button class="btn wide" type="button" data-act="again">ลองใหม่</button>` : '<p class="none">กำลังโหลด</p>';
     // The running times are written every second on their own, so they never count as a change.

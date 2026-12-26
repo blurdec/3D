@@ -1,10 +1,11 @@
-import { bindings, defineConfig, triggers } from 'cf/config';
+import { bindings, exports, defineConfig, triggers } from 'cf/config';
 import * as entrypoint from './worker/index.ts' with { type: 'cf-worker' };
 
 export default defineConfig({
   worker: {
     name: 'focus-island',
     entrypoint,
+    exports: { RoomLive: exports.durableObject({ storage: 'sqlite' }) },
     compatibilityDate: '2026-12-17',
     // Files are served without waking the Worker. It writes the public pages, for which there are no files, and keeps the empty shell they are written into to itself.
     assets: { runWorkerFirst: ['/api/*', '/c/*', '/shell', '/shell.html'] },
