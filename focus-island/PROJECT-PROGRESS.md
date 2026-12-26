@@ -109,3 +109,6 @@ Horizontal head strokes and a return greeting for visible companions outside a r
 
 ### Lightweight mode and release
 Reused milestone island artwork. Companion now waves when idle, reads during focus and naps on pause or break. Added slow cloud drift with reduced-motion support. Prevented duplicate resize observers when returning to fallback. Full 633/633 Vitest run before final fallback changes, then typecheck and production build passed. Verified idle / start / pause in local Chromium emulation with WebGL disabled at 320 TH and 390 EN. Confirmed island URL, decoded companion, widths and captured screenshots. No claim of physical Safari coverage or individual building parity.
+
+### Cloudflare release — b779dbd
+CLI login and deploy dry run passed. Recorded D1 Time Travel recovery point before applying 0014_group_ready.sql. Remote migration list now empty. Production deploy completed, 44 files uploaded, 563 reused. Cloudflare API confirmed 100% traffic on 41266191-ff8b-4804-8bc6-e3221dd0df5c and D1 migration 0014. From this test network /robots.txt returned 200, /, /play, /api/status and /sitemap.xml returned 403. Public end-to-end and live socket behaviour remain unverified. Rollback target Worker 53eb71a6-67ed-46a4-bc0f-50cbeed6deaa, leave additive schema intact.
