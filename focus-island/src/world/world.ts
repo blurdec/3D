@@ -60,6 +60,8 @@ export interface World {
   settle(near: boolean): void;
   /** How much the picture may ask of the device. */
   gear(l: Level): void;
+  /** Stop drawing while something covers the whole island. */
+  doze(on: boolean): void;
   /** The companion jumps for joy, and then the camera shows what the round brought. */
   cheer(): void;
   /** The companion holds this pose for a photo. Without one, everything goes on. */
@@ -483,6 +485,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     settle(on) { if (inside) { rooms!.near(on); return; } tour?.kill(); stage.settle(on, true); },
     pose(clip) { posing = !!clip; tour?.kill(); bubble.classList.remove('on'); pal().pose(clip, stage.view.position); },
     within: (box) => stage.within(box),
+    doze: (on) => stage.doze(on),
     snap: (box, wide) => stage.snap(box, wide),
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
     gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },

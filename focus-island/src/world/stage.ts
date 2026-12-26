@@ -46,6 +46,8 @@ export interface Stage {
   readonly near: boolean;
   /** Half the frames are enough while nobody is watching. */
   easy: boolean;
+  /** Draws nothing for as long as nobody can see it. */
+  doze(on: boolean): void;
   /** The colours along the top and the bottom of the picture, told whenever the view has come to rest. */
   edges: (top: Shade, foot: Shade) => void;
   /** The graphics card lost everything and got it back. */
@@ -269,9 +271,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
 
   const work: ((f: Frame) => void)[] = [];
-  let time = 0, spare = 0, lull = 0;
+  let time = 0, spare = 0, lull = 0, dozing = false;
   function draw(_: number, ms: number): void {
-    if (document.hidden) return;
+    if (document.hidden || dozing) return;
     // Thirty pictures a second while nobody touches anything: a phone stays cool for a whole round.
     spare += ms; lull = holding || glide?.isActive() ? 0 : lull + ms;
     if (spare < (lull ? Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy) : gear.busy)) return;
@@ -298,7 +300,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
   }
-  const nap = (): void => { if (document.hidden) gsap.ticker.sleep(); else gsap.ticker.wake(); };
+  const nap = (): void => { if (document.hidden || dozing) gsap.ticker.sleep(); else gsap.ticker.wake(); };
   document.addEventListener('visibilitychange', nap);
   const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
   addEventListener('resize', layout);
@@ -308,6 +310,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const me: Stage = {
     scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, lost: () => false,
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
+    doze(on) { dozing = on; nap(); },
     get held() { return held; },
     get idle() { return idle; },
     get view() { return view(); },

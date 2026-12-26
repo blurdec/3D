@@ -7,6 +7,7 @@ import { file, inbox, pictureOf } from './feedback';
 import { tend, tended } from './ideas';
 import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
+import { beforeOf, waitingDrop, waitingList } from './waiting';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
 const PEOPLE = 30, BOOK = 60, FAULTS = 300, KEPT = 30 * DAY;
@@ -59,7 +60,10 @@ export async function office(request: Request, env: Env, call: string, user: Use
     return { people: results.slice(0, PEOPLE), more: results.length > PEOPLE };
   }
 
+  if (call === 'GET /office/waiting') { only('people'); return waitingList(db, beforeOf(url.searchParams.get('before'))); }
+
   const b = await bodyOf(request);
+  if (call === 'POST /office/waiting') { only('people'); return waitingDrop(db, user, b.email); }
   if (call === 'POST /office/letter') { only('voice'); return file(db, user, b, now); }
   if (call === 'POST /office/idea') { only('voice'); return tend(db, user, b, now); }
   if (call === 'PUT /office/site') {

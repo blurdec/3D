@@ -9,7 +9,7 @@ const isTopic = (v: unknown): v is Topic => typeof v === 'string' && Object.hasO
 /** What an article can open. */
 export const DOORS = {
   tour: 'พาเที่ยวเกาะ', times: 'ตั้งเวลา', sounds: 'เสียง', stats: 'สถิติ', plan: 'สมุดงาน', pal: 'คู่หู', closet: 'ตู้เสื้อผ้า', shop: 'ร้านค้า', garden: 'สวน', build: 'แต่งเกาะ', places: 'แผนที่',
-  friends: 'เพื่อน', letters: 'จดหมาย', paper: 'หนังสือพิมพ์', board: 'กระดานไอเดีย', bell: 'กล่องแจ้งเตือน', me: 'บัตรของฉัน', prefs: 'ตั้งค่า',
+  friends: 'เพื่อน', letters: 'จดหมาย', paper: 'หนังสือพิมพ์', board: 'กระดานไอเดีย', bell: 'กล่องแจ้งเตือน', me: 'บัตรของฉัน', prefs: 'ตั้งค่า', wait: 'ลงชื่อรอแอป', trials: 'ของทดลอง',
 } as const;
 export type Door = keyof typeof DOORS;
 

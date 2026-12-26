@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 
 const CLIENT = 'test-client.apps.googleusercontent.com', DAY = 86_400_000;
 const rsa = { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
-let google: Server, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
+let google: Server, knocks: Server, heard: { path: string; auth: string; ttl: string; length: number }[] = [], answer = 201, server: ReturnType<typeof createTestServer>, base: string, good: CryptoKeyPair, forged: CryptoKeyPair;
 
 const b64 = (v: string | ArrayBuffer): string => Buffer.from(v as string).toString('base64url');
 async function token(claims: Record<string, unknown> = {}, keys = good, head: Record<string, unknown> = {}): Promise<string> {
@@ -42,7 +42,9 @@ beforeAll(async () => {
   const jwk = await crypto.subtle.exportKey('jwk', good.publicKey);
   google = createServer((_, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ keys: [{ ...jwk, kid: 'k1', use: 'sig' }] })); });
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });
-  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }) } }] });
+  knocks = createServer((req, res) => { let n = 0; req.on('data', (d: Buffer) => { n += d.length; }); req.on('end', () => { heard.push({ path: req.url!, auth: req.headers.authorization ?? '', ttl: String(req.headers.ttl), length: n }); res.statusCode = answer; res.end(); }); });
+  await new Promise<void>((done) => { knocks.listen(0, '127.0.0.1', done); });
+  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }), PUSH_TO: bindings.text(`http://127.0.0.1:${(knocks.address() as AddressInfo).port} https://web.push.apple.com *.notify.windows.com`) } }] });
   await server.listen();
 }, 60_000);
 beforeEach(async () => {
@@ -50,7 +52,7 @@ beforeEach(async () => {
   base = String((await server.listen()).url);
   await server.getWorker().applyD1Migrations('DB');
 }, 60_000);
-afterAll(async () => { await server.close(); google.close(); });
+afterAll(async () => { await server.close(); google.close(); knocks.close(); });
 
 describe('signing in', () => {
   test('makes an account once, and the cookie opens it', async () => {
@@ -839,6 +841,70 @@ describe('the idea board', () => {
     for (const c of [a, ed]) { expect((await call('GET', '/office/ideas', undefined, c.cookie)).status).toBe(403); expect((await call('POST', '/office/idea', { id: key(1), do: 'drop' }, c.cookie)).status).toBe(403); }
     await call('PUT', '/office/site', { rev: 0, site: { off: ['ideas'] } }, boss.cookie); expect((await send(a.cookie, 2)).body.error).toBe('closed'); expect((await want(boss.cookie)).body.error).toBe('closed'); expect(await list()).toHaveLength(1);
     expect((await call('POST', '/ideas/erase', { id: key(1) }, a.cookie)).status).toBe(200);
+  });
+});
+
+describe('a notice when the page is closed', () => {
+  const at_ = (path: string): string => `http://127.0.0.1:${(knocks.address() as AddressInfo).port}${path}`, set = (address: unknown, ms: unknown = 0) => call('POST', '/push/set', { address, in: ms });
+  /** One run of the clock that looks once and does not wait for the next minute. */
+  const minute = () => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Date.now() - 60_000) } as never);
+  const soon = () => run('UPDATE calls SET at = at - 5000'), left = async (): Promise<number> => ((await (((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T> } } }).DB.prepare('SELECT COUNT(*) AS n FROM calls').first<{ n: number }>())).n);
+  beforeEach(() => { heard = []; answer = 201; });
+  test('goes out once at the end of the round, empty, with a signature the browser can check', async () => {
+    const { key: open } = (await call('GET', '/push/key')).body; expect((await call('GET', '/push/key')).body.key).toBe(open);
+    expect((await set(at_('/a'), 60_000)).status).toBe(200); await minute(); expect(heard).toEqual([]);
+    // Another round takes the place of the first.
+    await set(at_('/a')); expect(await left()).toBe(1); await minute(); expect(heard).toEqual([]);
+    await soon(); await minute(); await minute();
+    expect(heard).toMatchObject([{ path: '/a', ttl: '600', length: 0 }]); expect(await left()).toBe(0);
+    const [, token_, k] = /^vapid t=([^,]+), k=(.+)$/.exec(heard[0]!.auth)!, [head, claim, sign] = token_!.split('.');
+    expect(k).toBe(open); expect(JSON.parse(Buffer.from(claim!, 'base64url').toString())).toMatchObject({ aud: at_(''), sub: 'https://island.blurdec.homes' });
+    const key_ = await crypto.subtle.importKey('raw', Buffer.from(open, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key_, Buffer.from(sign!, 'base64url'), new TextEncoder().encode(`${head}.${claim}`))).toBe(true);
+  });
+  test('is taken back when the round stops, and one that is far too late is not sent', async () => {
+    await set(at_('/a')); expect((await call('POST', '/push/drop', { address: at_('/a') })).status).toBe(200);
+    await set(at_('/b')); await run('UPDATE calls SET at = at - 3600000'); await minute(); expect(heard).toEqual([]); expect(await left()).toBe(0);
+  });
+  test('one that is refused does not hold up the others', async () => {
+    answer = 410; for (const p of ['/a', '/b', '/c']) await set(at_(p)); await soon(); await minute(); expect(heard.map((h) => h.path).sort()).toEqual(['/a', '/b', '/c']); expect(await left()).toBe(0);
+  });
+  test('knocks at push services only, and nowhere else', async () => {
+    for (const bad of ['http://127.0.0.1:1/x', 'https://evil.example/x', 'http://web.push.apple.com/x', 'https://web.push.apple.com.evil.example/', 'https://notify.windows.com.evil.example/', 'http://a.notify.windows.com/', 'https://u:p@web.push.apple.com/', 'file:///etc/passwd', '', 5, null, `https://web.push.apple.com/${'x'.repeat(1000)}`]) expect([bad, (await set(bad)).status]).toEqual([bad, 400]);
+    for (const good_ of ['https://web.push.apple.com/abc', 'https://sg2p.notify.windows.com/w/?token=x']) expect((await set(good_, 1000)).status).toBe(200);
+    for (const ms of [-1, 1.5, '5', 7 * 3_600_000, undefined]) expect((await call('POST', '/push/set', { address: at_('/a'), in: ms })).status).toBe(400);
+    expect((await call('POST', '/push/set', { address: at_('/a'), in: 0 }, undefined, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('the secret half never leaves the server', async () => { const r = await call('GET', '/push/key'); expect(Object.keys(r.body)).toEqual(['key']); expect(Buffer.from(r.body.key, 'base64url')).toHaveLength(65); });
+});
+
+describe('the list for an app', () => {
+  const T = (n: number): string => String(n).padStart(32, 'a'), join = (n: number, email: string, more: Body = {}, cookie?: string) => call('POST', '/waiting/join', { ticket: T(n), email, phone: 'ios', beta: true, yes: true, ...more }, cookie), mine = async (n: number, cookie?: string) => (await call('POST', '/waiting/mine', { ticket: T(n) }, cookie)).body.mine;
+  const boss = async (): Promise<string> => { const a = await signIn({ sub: '91' }); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); return a.cookie; };
+  test('takes an address once, and the one who gave it can change it or leave', async () => {
+    expect((await join(1, ' Me@Mail.Example ')).status).toBe(200); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'ios', beta: true });
+    await join(1, 'me@mail.example', { phone: 'both', beta: false }); expect(await mine(1)).toEqual({ email: 'me@mail.example', phone: 'both', beta: false });
+    await join(1, 'new@mail.example'); const owner = await boss(); expect((await call('GET', '/office/waiting', undefined, owner)).body).toMatchObject({ rows: [{ email: 'new@mail.example' }], sums: { n: 1, ios: 1, android: 0, beta: 1 }, more: false });
+    await call('POST', '/waiting/leave', { ticket: T(1) }); expect(await mine(1)).toBeNull();
+  });
+  test('does not say whether an address is there, and leaves the one of someone else alone', async () => {
+    await join(1, 'me@mail.example'); const other = await join(2, 'me@mail.example', { phone: 'android' }), fresh = await join(3, 'you@mail.example');
+    expect([other.status, other.body]).toEqual([fresh.status, fresh.body]); expect(await mine(2)).toBeNull(); expect((await mine(1)).phone).toBe('ios');
+  });
+  test('needs a real address, a kind of phone and a yes', async () => {
+    for (const [email, more, why] of [['nope', {}, 'email'], ['a@b', {}, 'email'], ['a b@c.co', {}, 'email'], ['a@b.co', { phone: 'nokia' }, 'phone'], ['a@b.co', { yes: undefined }, 'yes'], ['a@b.co', { ticket: 'x' }, 'ticket']] as const) expect((await join(1, email, more)).body.error).toBe(why);
+  });
+  test('follows an account, and goes with it', async () => {
+    const a = await signIn(); await join(1, 'me@mail.example', {}, a.cookie); expect((await mine(9, a.cookie)).email).toBe('me@mail.example');
+    await call('DELETE', '/me', {}, a.cookie); expect(await mine(1)).toBeNull();
+  });
+  test('only the owner reads it, and it can be closed while leaving still works', async () => {
+    await join(1, 'me@mail.example'); const owner = await boss(), a = await signIn();
+    for (const role of ['', 'mod', 'editor']) { await run(`UPDATE users SET role = '${role}' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/waiting', undefined, a.cookie)).status).toBe(403); expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, a.cookie)).status).toBe(403); }
+    await call('PUT', '/office/site', { rev: 0, site: { off: ['waiting', 'push'] } }, owner); expect((await join(2, 'you@mail.example')).body.error).toBe('closed'); expect((await call('GET', '/push/key')).body.error).toBe('closed');
+    expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, owner)).status).toBe(200); expect(await mine(1)).toBeNull();
+    const { book } = (await call('GET', '/office', undefined, owner)).body; expect(JSON.stringify(book)).not.toContain('me@mail');
+    expect((await call('POST', '/waiting/leave', { ticket: T(1) })).status).toBe(200);
   });
 });
 

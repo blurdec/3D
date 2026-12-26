@@ -131,15 +131,29 @@
   "topic": "timer",
   "th": {
    "title": "ไม่มีเสียงหรือไม่มีแจ้งเตือน",
-   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า → ตั้งค่า ถ้าโทรศัพท์หยุดหน้าเว็บไว้ตอนปิดจอ การแจ้งเตือนอาจไม่เด้ง"
+   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า → ตั้งค่า ถ้าอยากให้บอกตอนปิดหน้านี้ไปแล้วด้วย เปิด “บอกแม้ปิดหน้านี้ไปแล้ว”"
   },
   "en": {
    "title": "There is no sound, or no notification",
-   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag → Settings. If the phone puts the page to sleep while the screen is off, a notification may not appear."
+   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag → Settings. To be told after you close the page too, turn on “Tell me after I close this page”."
   },
   "go": "sounds",
   "also": "เงียบ เพลง ปิดเสียง mute music alarm",
   "often": true
+ },
+ {
+  "id": "closed",
+  "topic": "timer",
+  "th": {
+   "title": "ให้บอกตอนครบเวลา แม้ปิดหน้านี้ไปแล้ว",
+   "body": "1. เปิดกระเป๋า → ตั้งค่า\n2. เปิด “บอกแม้ปิดหน้านี้ไปแล้ว” แล้วกดอนุญาตเมื่อเบราว์เซอร์ถาม\n\nบน iPhone ต้องเพิ่มเว็บไว้ที่หน้าจอโฮมก่อน แล้วเปิดจากไอคอนนั้นถึงจะเห็นสวิตช์\n\nเว็บจำแค่เวลาจบรอบกับที่อยู่ส่งของเบราว์เซอร์ ไม่รู้ว่าคุณทำงานอะไร และลบทันทีเมื่อครบรอบ แจ้งเตือนอาจช้าได้ถ้าโทรศัพท์ประหยัดแบตอยู่หรือไม่มีเน็ต"
+  },
+  "en": {
+   "title": "Being told when time is up after you close the page",
+   "body": "1. Open the bag → Settings.\n2. Turn on “Tell me after I close this page” and allow it when the browser asks.\n\nOn an iPhone, add the site to your home screen first. The switch appears when you open the site from that icon.\n\nThe site only remembers when the round ends and your browser’s address for alerts. It never learns what you were working on, and deletes both when the round is over. An alert can be late if the phone is saving battery or is offline."
+  },
+  "go": "prefs",
+  "also": "แจ้งเตือน ปิดจอ ล็อกจอ push notification background closed"
  },
  {
   "id": "choose-pal",
@@ -274,14 +288,28 @@
   "topic": "phone",
   "th": {
    "title": "มีแอปใน App Store หรือ Play Store ไหม",
-   "body": "ยังไม่มี ตอนนี้ใช้ผ่านเบราว์เซอร์ หรือเพิ่มไว้ที่หน้าจอโฮมแล้วเปิดแบบเต็มจอได้\n\nถ้าเจอแอปชื่อเดียวกันในสโตร์ แอปนั้นไม่ใช่ของเรา"
+   "body": "ยังไม่มี ตอนนี้ใช้ผ่านเบราว์เซอร์ หรือเพิ่มไว้ที่หน้าจอโฮมแล้วเปิดแบบเต็มจอได้\n\nถ้าอยากรู้เมื่อมีแอป เปิดกระเป๋า → ลงชื่อรอแอป\n\nถ้าเจอแอปชื่อเดียวกันในสโตร์ แอปนั้นไม่ใช่ของเรา"
   },
   "en": {
    "title": "Is there an app in the App Store or on Google Play?",
-   "body": "Not yet. Use it in your browser, or add it to your home screen to open it full screen.\n\nIf you find an app with this name in a store, it is not ours."
+   "body": "Not yet. Use it in your browser, or add it to your home screen to open it full screen.\n\nTo hear from us when there is one, open the bag → App waitlist.\n\nIf you find an app with this name in a store, it is not ours."
   },
-  "go": "prefs",
+  "go": "wait",
   "also": "โหลด ดาวน์โหลด download"
+ },
+ {
+  "id": "trials",
+  "topic": "start",
+  "th": {
+   "title": "ของทดลองคืออะไร",
+   "body": "ของที่ทำใช้ได้แล้วแต่ยังไม่เสร็จดี เปิดกระเป๋า → ของทดลอง แล้วกด “ขอลองด้วย” จากนั้นเลือกเปิดทีละอย่าง\n\n- ของทดลองไม่แก้เกาะ รอบโฟกัส หรือเปลือกหอย\n- แต่ละเครื่องเปิดแยกกัน\n- เลิกได้ทุกเมื่อ แล้วทุกอย่างจะปิดให้เอง"
+  },
+  "en": {
+   "title": "What are experiments?",
+   "body": "Things that work but are not finished yet. Open the bag → Experiments, press “Let me try”, and turn on the ones you like.\n\n- They never change your island, your focus rounds or your shells.\n- You turn them on separately on each device.\n- Stop whenever you like, and they all turn off."
+  },
+  "go": "trials",
+  "also": "เบต้า ทดสอบ นักทดลอง beta test early"
  },
  {
   "id": "offline",

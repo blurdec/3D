@@ -96,6 +96,14 @@ import { broughtBy } from './island';
 import { daysIn, goalOf, reached, SPANS } from './goals';
 import { bedsOf, type Live } from './garden';
 import { nudge } from './nudge';
+import { far as beyond } from './far';
+import { join, tries } from './trials';
+import { setupTrials } from './ui/trials';
+import { setupDusk } from './ui/dusk';
+import { canFloat, setupFloat } from './ui/float';
+import { setupWait } from './ui/wait';
+import phoneIcon from './ui/icons/phone.webp';
+import flaskIcon from './ui/icons/flask.webp';
 import { plant$, type PlantId } from './plants';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
@@ -161,8 +169,10 @@ const beat = pulse(tick);
 function set(next: Save): void {
   save = next;
   if (!(stored = store(save)) && !warned) { warned = true; toast('เบราว์เซอร์ไม่ให้บันทึกข้อมูล ความคืบหน้าจะหายเมื่อปิดหน้านี้'); }
-  paint();
+  paint(); far?.follow(save.timer);
 }
+/** Tells the phone when a round is over while this page is closed. Not in test mode, where a round is over at once. */
+const far = debug ? undefined : beyond((t) => (t.phase === 'focus' ? { title: 'ครบรอบแล้ว', body: 'เปิดเกาะดูสิว่าได้อะไรมา แล้วพักสักหน่อยนะ' } : { title: 'หมดเวลาพัก', body: `${nameOfPal(save.pals)}รออยู่ที่เกาะ` }));
 /** True, and says why, when something needs the island and it is not there. */
 let broken = false;
 const on3d = (): void => { setLevel('auto'); location.reload(); };
@@ -277,6 +287,7 @@ function tick(): void {
   if (builder?.on) builder.clock(time);
   if (rooms?.at) rooms.clock(time);
   if (away?.guest) away.clock(time);
+  dusk?.tick(now); float?.tick();
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
@@ -431,7 +442,7 @@ const kept = (): readonly [icon: string, words: string, fine: boolean] => {
     default: return ['check', 'บันทึกในเครื่องนี้แล้ว', true];
   }
 };
-const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l));
+const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l), far, { closed: () => shown.site.off.includes('waiting'), joined: () => tries(save.things) });
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
@@ -519,14 +530,29 @@ const tellUs = setupTell(told, {
 /** What everyone would like the island to have, and our plan next to it. */
 const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
 const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
-setupRoad({ idea: (id) => ideas.open(id) });
+setupRoad({ idea: (id) => ideas.open(id), go: (door) => enter(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
 const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, english }, Date.now());
 const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
-const help = setupHelp({ go: (door) => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, ask: () => tellUs.open() });
+const enter = (door: Door): void => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); };
+const help = setupHelp({ go: enter, ask: () => tellUs.open() });
+/** Whoever wants to hear when there is an app. */
+setupWait({ signedIn, closed: () => shown.site.off.includes('waiting'), home: () => $('prefs').showPopover(), tell: toast });
+/** Things that are still being tried. None of them writes into the save. */
+const face = (): string => $('clock').textContent ?? '';
+const float = setupFloat({ time: face, words: () => (save.timer.phase === 'focus' ? workOf(save.things, save.job)?.name || 'โฟกัส' : 'พักสั้น'), running: () => save.timer.status === 'running', press: () => $('go').click() });
+const openFloat = (): void => { void float.open().then((ok) => { if (!ok) toast('เปิดนาฬิกาลอยไม่ได้ในเบราว์เซอร์นี้'); }); };
+const trials = setupTrials({
+  joined: () => tries(save.things), join: (on) => commit({ things: join(save.things, on, Date.now()) }), site: () => shown.site,
+  can: (t) => t !== 'float' || canFloat, turned: (t, on) => { if (t === 'float') { if (on) openFloat(); else float.close(); } }, open: openFloat, ask: (title) => tellUs.open('other', '', 0, title), tell: toast,
+});
+const dusk = setupDusk({
+  want: () => trials.has('dusk') && save.timer.status === 'running' && save.timer.phase === 'focus' && !tour.on && !document.hidden && !document.querySelector(':popover-open') && !document.body.matches('.build, .photo, .bygone, .away'),
+  time: face, dark: (on) => world?.doze(on),
+});
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
@@ -559,6 +585,9 @@ const paintBag = setupBag([
     { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: walk },
     { picture: boardIcon, name: 'กระดานไอเดีย', go: () => ideas.open(), news: () => wall.news.length },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
+    { picture: flaskIcon, name: 'ของทดลอง', go: 'trials' },
+    { picture: screenIcon, name: 'นาฬิกาลอย', go: openFloat, here: () => trials.has('float') },
+    { picture: phoneIcon, name: 'ลงชื่อรอแอป', go: 'wait', here: () => !shown.site.off.includes('waiting') },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ], { picture: bellIcon, ...bell }, kept);
@@ -647,14 +676,24 @@ function wake(): void {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
+/** What the icon on the home screen opens when it is held down (manifest.webmanifest). */
+const errand = new URLSearchParams(location.search).get('go');
+if (errand) { const to = new URL(location.href); to.searchParams.delete('go'); history.replaceState(null, '', to); }
 const newcomer = debug ? new URLSearchParams(location.search).has('tour') : wantsTour(save) && !/[?&](join|friend)=/.test(location.search);
 paint();
 wake();
 if (!debug) setAside(Date.now());
 if (!debug && save.rounds) holdOn();
-offline();
+far?.follow(save.timer);
+/** A new version of the site came while this page was open. It can wait until the round is over. */
+offline(() => {
+  const say = (): boolean => { if (save.timer.status !== 'idle' || document.hidden || document.querySelector(':popover-open')) return false; toast('เกาะมีรุ่นใหม่แล้ว', { label: 'เปิดรุ่นใหม่', run: () => location.reload() }, 12_000); return true; };
+  if (!say()) { const id = setInterval(() => { if (say()) clearInterval(id); }, 15_000); }
+});
 void refresh(paint);
 const leaving = setupMoving(() => save, set);
+if (errand === 'start' && save.timer.status !== 'running') $('go').click();
+else if (errand === 'plan' || errand === 'stats') $(errand).showPopover();
 // Not before it is known that the island did not just move here with everything on it.
 void leaving.then((gone) => { if (!gone && newcomer && !document.querySelector(':popover-open')) tour.start(stepOf(save.things) ?? 0); });
 

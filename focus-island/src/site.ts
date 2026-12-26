@@ -4,8 +4,9 @@
 import { line } from './card';
 import economy from './economy.json';
 import seasons from './seasons.json';
+import { isReach, isTrial, type Reach, type Trial } from './trials';
 
-export const SWITCHES = ['login', 'groups', 'friends', 'cards', 'feedback', 'ideas'] as const;
+export const SWITCHES = ['login', 'groups', 'friends', 'cards', 'feedback', 'ideas', 'push', 'waiting'] as const;
 export type Switch = (typeof SWITCHES)[number];
 export interface Words { title: string; body: string }
 /** `loud` ones are also said once to everyone, the others only hang in the town hall. */
@@ -20,8 +21,10 @@ export interface Site {
   /** What something cost before, and until when that is still taken: someone may have bought it without a connection. */
   was: Readonly<Record<string, readonly [price: number, until: number]>>;
   off: readonly Switch[];
+  /** Who gets the unfinished things. One that is not here is for the people who joined. */
+  trials: Readonly<Partial<Record<Trial, Reach>>>;
 }
-export const BLANK: Site = { notices: [], moved: {}, made: [], prices: {}, was: {}, off: [] };
+export const BLANK: Site = { notices: [], moved: {}, made: [], prices: {}, was: {}, off: [], trials: {} };
 /** The one this page goes by. The server never sets it, and hands its own to whoever needs it. */
 export const live: { site: Site } = { site: BLANK };
 
@@ -66,6 +69,7 @@ export function readSite(v: unknown): Site {
     prices,
     was: Object.fromEntries(Object.entries(bag(o.was)).filter((x): x is [string, [number, number]] => Object.hasOwn(PRICES, x[0]) && Array.isArray(x[1]) && x[1].length === 2 && num(x[1][0], MOST.price) && num(x[1][1], Number.MAX_SAFE_INTEGER))),
     off: SWITCHES.filter((s) => Array.isArray(o.off) && o.off.includes(s)),
+    trials: Object.fromEntries(Object.entries(bag(o.trials)).filter((x): x is [Trial, Reach] => isTrial(x[0]) && isReach(x[1]) && x[1] !== 'test')),
   };
 }
 
@@ -83,7 +87,7 @@ export function after(old: Site, next: Site, now: number): Site {
 }
 
 /** What someone changed, for the book of the office. */
-export type Change = readonly [what: 'notice' | 'fest' | 'price' | 'switch', name: string, before: string, after: string];
+export type Change = readonly [what: 'notice' | 'fest' | 'price' | 'switch' | 'trial', name: string, before: string, after: string];
 export function changes(a: Site, b: Site): Change[] {
   const out: Change[] = [], both = (x: object, y: object): string[] => [...new Set([...Object.keys(x), ...Object.keys(y)])];
   const by = (all: readonly (Notice | Made)[]): Record<string, Notice | Made> => Object.fromEntries(all.map((n) => [n.id, n]));
@@ -93,6 +97,7 @@ export function changes(a: Site, b: Site): Change[] {
   pair('notice', n[0], n[1], called(n[0], n[1])); pair('fest', m[0], m[1], called(m[0], m[1])); pair('fest', a.moved, b.moved, (id) => id);
   for (const g of both(a.prices, b.prices)) if (costs(a, g) !== costs(b, g)) out.push(['price', g, String(costs(a, g)), String(costs(b, g))]);
   for (const s of SWITCHES) if (a.off.includes(s) !== b.off.includes(s)) out.push(['switch', s, a.off.includes(s) ? 'off' : 'on', b.off.includes(s) ? 'off' : 'on']);
+  for (const t of both(a.trials, b.trials)) if (a.trials[t as Trial] !== b.trials[t as Trial]) out.push(['trial', t, a.trials[t as Trial] ?? 'test', b.trials[t as Trial] ?? 'test']);
   return out;
 }
 /** What was put up for today, the newest first. */
