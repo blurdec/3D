@@ -42,6 +42,6 @@ export default defineConfig({
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },
-  // The app, the public page of a shared card, which has no 3D in it, the pages about privacy, terms and rules in both languages, and the office.
-  environments: { client: { build: { chunkSizeWarningLimit: 800, rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html', terms: 'terms.html', 'terms-en': 'terms-en.html', rules: 'rules.html', 'rules-en': 'rules-en.html', office: 'office.html' } } } } },
+  // The app, the public page of a shared card, which has no 3D in it, the pages about privacy, terms and rules in both languages, the one that says whether the site works, and the office.
+  environments: { client: { build: { chunkSizeWarningLimit: 800, /* Small pictures written into the code would all have to arrive before the timer does. */ assetsInlineLimit: (file) => (file.endsWith('.webp') ? false : undefined), rollupOptions: { input: { index: 'index.html', card: 'card.html', privacy: 'privacy.html', 'privacy-en': 'privacy-en.html', terms: 'terms.html', 'terms-en': 'terms-en.html', rules: 'rules.html', 'rules-en': 'rules-en.html', office: 'office.html', status: 'status.html' } } } } },
 });

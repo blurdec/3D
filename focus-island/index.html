@@ -40,6 +40,23 @@
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
+<img id="first" class="first" alt="" aria-hidden="true">
+<script>
+/* Before anything else has come: the right sky (daylight.ts), and the island as it looked last time (ui/first.ts) or, for someone new, a picture of the island they will get. */
+{ const d = new Date(), h = d.getHours() + d.getMinutes() / 60, part = h >= 5.6 && h < 16.6 ? 'day' : h >= 16.6 && h < 19 ? 'evening' : 'night', q = location.search, img = document.getElementById('first');
+  if (!q.includes('debug')) { document.body.dataset.sky = part;
+    try {
+      const save = localStorage.getItem('focus-island');
+      if (localStorage.getItem('focus-island:gear') === 'none') { /* no island is drawn */ }
+      else if (!save) { if (!/[?&](join|friend)=/.test(q)) document.body.dataset.first = ''; }
+      else caches.open('focus-island-first').then((c) => c.match('/first/' + part)).then(async (r) => {
+        if (!r) return;
+        const [w, t, near] = r.headers.get('X-View').split(' ').map(Number), same = w / t / (innerWidth / innerHeight);
+        if (!(same > 0.88 && same < 1.14) || !near !== (JSON.parse(save).near === false)) return;
+        img.src = URL.createObjectURL(await r.blob()); await img.decode(); img.classList.add('on');
+      }).catch(() => {});
+    } catch {} } }
+</script>
 <svg hidden>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.500l4 4 8-9"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>

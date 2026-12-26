@@ -117,7 +117,7 @@ test('a session from before devices were listed says so, and fills in when it is
 
 test('pages say what they may load, and nobody may frame them', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); return { status: r.status, head: r.headers, text: await r.text() }; };
-  for (const path of ['/', '/card', '/office', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en', '/c/nobody']) {
+  for (const path of ['/', '/card', '/office', '/privacy', '/privacy-en', '/terms', '/terms-en', '/rules', '/rules-en', '/status', '/c/nobody']) {
     const { status, head, text } = await get(path), policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(text)?.[1] ?? '';
     expect([path, status]).toEqual([path, path === '/c/nobody' ? 404 : 200]);
     expect([path, head.get('Content-Security-Policy')]).toEqual([path, "frame-ancestors 'none'"]);
@@ -905,6 +905,53 @@ describe('the list for an app', () => {
     expect((await call('POST', '/office/waiting', { email: 'me@mail.example' }, owner)).status).toBe(200); expect(await mine(1)).toBeNull();
     const { book } = (await call('GET', '/office', undefined, owner)).body; expect(JSON.stringify(book)).not.toContain('me@mail');
     expect((await call('POST', '/waiting/leave', { ticket: T(1) })).status).toBe(200);
+  });
+});
+
+describe('counting how the site is used', () => {
+  const today = (): string => new Date().toISOString().slice(0, 10), say = (counts: unknown, day = today()) => call('POST', '/tally', { day, counts });
+  test('adds up what pages say, and only the office reads it', async () => {
+    for (let i = 0; i < 2; i++) expect((await say({ day: 1, 'use:shop': 1, 'round:done': 2, 'round:min': 50, 'use:nothing': 4 })).body).toEqual({});
+    const a = await signIn(); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'mod' WHERE id = '${a.user.id}'`); expect((await call('GET', '/office/numbers', undefined, a.cookie)).status).toBe(403);
+    await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    const { rows, letters, waiting } = (await call('GET', '/office/numbers', undefined, a.cookie)).body;
+    expect(Object.fromEntries(rows.map((r: Body) => [r.name, r.n]))).toEqual({ day: 2, 'use:shop': 2, 'round:done': 4, 'round:min': 100 }); expect([letters, waiting]).toEqual([[], { n: 0, fresh: 0 }]);
+  });
+  test('refuses days that are nobody\'s today, and calls from other sites', async () => {
+    expect((await say({ day: 1 }, '2020-01-01')).status).toBe(400); expect((await say({ day: 1 }, 'x')).status).toBe(400);
+    expect((await call('POST', '/tally', { day: today(), counts: { day: 1 } }, undefined, { Origin: 'https://elsewhere.example' })).status).toBe(403);
+  });
+});
+
+describe('whether the site works', () => {
+  const minute = (n: number) => server.getWorker().scheduled({ cron: '* * * * *', scheduledTime: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + n * 60_000 - 86_400_000) } as never);
+  test('says nothing until it has looked, and then what it found', async () => {
+    expect((await call('GET', '/status')).body).toMatchObject({ parts: [], incidents: [], off: [] });
+    await minute(3); expect((await call('GET', '/status')).body.parts).toEqual([]);
+    await minute(5); await minute(10);
+    const { parts } = (await call('GET', '/status')).body; expect(parts.map((p: Body) => [p.part, p.last, p.days.length, p.days[0].ok + p.days[0].slow]).sort()).toEqual([['bell', 'ok', 1, 2], ['data', 'ok', 1, 2], ['files', 'ok', 1, 2], ['login', 'ok', 1, 2]]);
+  });
+  test('sees a notice that nobody sent', async () => {
+    await run(`INSERT INTO calls (id, address, at) VALUES ('x', 'http://127.0.0.1:1/', ${Date.now() - 300_000})`);
+    await minute(5); const { parts } = (await call('GET', '/status')).body; expect(parts.find((p: Body) => p.part === 'bell').last).toBe('bad');
+  });
+  test('throws away what is too old once a day', async () => {
+    await run("INSERT INTO tally VALUES ('2020-01-01', 'day', 5)"); await run("INSERT INTO health (day, part, at, last) VALUES ('2020-01-01', 'data', 0, 'ok')");
+    await minute(0); const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first<T>(): Promise<T | null> } } }).DB;
+    expect(await db.prepare("SELECT (SELECT COUNT(*) FROM tally) AS a, (SELECT COUNT(*) FROM health WHERE day < '2021') AS b").first()).toEqual({ a: 0, b: 0 });
+  });
+  test('the office writes what happened, and everyone can read it', async () => {
+    const a = await signIn(), put = (more: object = {}, id = 'abcdefgh') => call('POST', '/office/incident', { id, do: 'put', incident: { title: 'บันทึกช้า', body: 'กำลังแก้อยู่', part: 'data', began: Date.now() - 60_000, ...more } }, a.cookie);
+    expect((await put()).status).toBe(403); await run(`UPDATE users SET role = 'editor' WHERE id = '${a.user.id}'`);
+    expect((await put()).status).toBe(200); expect((await put({ title: '' })).status).toBe(400); expect((await put({}, 'x')).status).toBe(400);
+    expect((await call('GET', '/status')).body.incidents).toMatchObject([{ id: 'abcdefgh', title: 'บันทึกช้า', part: 'data' }]); expect(JSON.stringify((await call('GET', '/status')).body)).not.toContain(a.user.id);
+    await put({ ended: Date.now() - 1000 }); expect((await call('GET', '/status')).body.incidents[0].ended).toBeGreaterThan(0);
+    await call('POST', '/office/incident', { id: 'abcdefgh', do: 'drop' }, a.cookie); expect((await call('GET', '/status')).body.incidents).toEqual([]);
+  });
+  test('says when something is closed on purpose', async () => {
+    const a = await signIn(); await run(`UPDATE users SET role = 'owner' WHERE id = '${a.user.id}'`); await call('PUT', '/office/site', { rev: 0, site: { off: ['push', 'ideas'] } }, a.cookie);
+    expect((await call('GET', '/status')).body.off).toEqual(['bell']);
   });
 });
 

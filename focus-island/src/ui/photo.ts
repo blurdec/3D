@@ -1,4 +1,5 @@
 import type { Species } from '../card';
+import { once } from '../count';
 import type { Clip } from '../world/pals';
 import type { World } from '../world/world';
 import { $ } from './dom';
@@ -91,5 +92,5 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
       if (await keep(blob, `focus-island-${Date.now()}.png`) || kept) toast(kept ? 'ถ่ายรูปแล้ว เก็บไว้ในอัลบั้มด้วย' : 'ถ่ายรูปแล้ว');
     } catch (e) { console.error(e); toast('ถ่ายรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { take.disabled = false; }
   };
-  return () => { on = true; page.hidden = false; document.body.classList.add('photo'); if (!about().near) see(true); world()?.pose(pose); void document.fonts.ready.then(paint); paint(); take.focus(); };
+  return () => { once('use:photo'); on = true; page.hidden = false; document.body.classList.add('photo'); if (!about().near) see(true); world()?.pose(pose); void document.fonts.ready.then(paint); paint(); take.focus(); };
 }

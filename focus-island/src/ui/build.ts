@@ -1,4 +1,5 @@
 import { lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
 import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
@@ -254,6 +255,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     get on() { return on; }, get dream() { return dream; },
     open(g, c) {
       if (none()) return;
+      once('use:build');
       if (!on) { on = true; town = false; was = ''; page.hidden = false; document.body.classList.add('build'); paint(); world()!.arrange(ears); fit(); $('build-done').focus({ preventScroll: true }); }
       if (g) { if (dream) visit(false); last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 }); }
     },

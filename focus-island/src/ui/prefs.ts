@@ -10,6 +10,7 @@ import { setStuffed, stuffed } from '../stuffed';
 import { $, icon } from './dom';
 import { canFar, type Far, type Snag } from '../far';
 import { flip } from './flip';
+import { asked, counting, setCounting } from '../count';
 import { hand } from './keep';
 import { toast } from './toast';
 
@@ -31,8 +32,9 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
 <h3 class="part">ของทดลอง</h3><button id="prefs-trials" class="btn wide" type="button"></button>
 <h3 class="part">ข้อมูลของคุณ</h3><p id="prefs-kept" class="hint flat"></p><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
 <p class="hint">กู้คืนแล้วรอบโฟกัสจากไฟล์กับที่มีอยู่จะรวมกัน ไม่มีอะไรหาย</p><input id="prefs-file" type="file" accept="application/json,.json" hidden>
+<h3 class="part">ช่วยให้เกาะดีขึ้น</h3><ul id="prefs-count" class="sounds"></ul>
 <h3 class="part">ภาษา</h3><div id="prefs-tongue" class="pick" role="group" aria-label="ภาษา"><button type="button" value="th" lang="th" aria-pressed="${!english}">${THAI}</button><button type="button" value="en" lang="en" aria-pressed="${english}">English</button></div>
-<p class="hint small"><a href="${PRIVACY}">ความเป็นส่วนตัว</a> · <a href="${TERMS}">ข้อกำหนดการใช้</a> · <a href="${RULES}">กติกาชุมชน</a></p>`;
+<p class="hint small"><a href="${PRIVACY}">ความเป็นส่วนตัว</a> · <a href="${TERMS}">ข้อกำหนดการใช้</a> · <a href="${RULES}">กติกาชุมชน</a> · <a href="/status">เว็บปกติไหม</a></p>`;
   let busy = false;
   const list = body.querySelector('ul')!, file = $<HTMLInputElement>('prefs-file');
   const awake = 'wakeLock' in navigator ? flip(list, 'screen', 'จอไม่ดับตอนโฟกัส', 'เปิดหน้านี้ค้างไว้ได้ทั้งรอบ', () => change({ awake: !current().settings.awake })) : undefined;
@@ -57,6 +59,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   $('prefs-tongue').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Tongue | undefined; if (to && (to === 'en') !== english) speak(to); };
   skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   const feel = flip(body.querySelectorAll('ul')[2]!, 'brush', 'ผิววัสดุหลายแบบ', 'ขนฟู ไม้ หิน ไหมพรม และเซรามิก ปิดได้ถ้าเครื่องช้า', () => { setStuffed(!stuffed()); commit({}); paint(); });
+  const helps = flip($('prefs-count'), 'heart', 'นับการใช้งานรวม', asked() ? 'เบราว์เซอร์ของคุณขอไม่ให้นับ เราจึงปิดไว้ให้' : 'เช่น วันนี้มีกี่คนเปิดเว็บ ไม่บอกว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน', () => { setCounting(!counting()); paint(); });
   $('prefs-wait').onclick = () => { box.hidePopover(); $('wait').showPopover(); }; $('prefs-trials').onclick = () => { box.hidePopover(); $('trials').showPopover(); };
   if (!awake && !nudge) { list.previousElementSibling!.remove(); list.remove(); }
 
@@ -79,7 +82,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
 
   function paint(): void {
     const { settings, things } = current(), sky = skyOf(things) ?? '';
-    feel(stuffed()); party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
+    feel(stuffed()); helps(counting()); party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
     for (const b of $('prefs-gear').querySelectorAll('button')) b.ariaPressed = String(b.value === level());
     $('prefs-gear-say').textContent = ABOUT[level()]; $('prefs-kept').textContent = kept();
     awake?.(settings.awake); nudge?.(settings.nudge && Notification.permission === 'granted'); beyond?.(!!far?.on);

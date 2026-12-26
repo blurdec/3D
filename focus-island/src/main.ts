@@ -6,6 +6,9 @@ import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
 import { chime, ctx, unlock } from './chime';
+import { count, loaded, startCounting } from './count';
+import { hurry } from './early';
+import { dropFirst, keepFirst } from './ui/first';
 import { broke, watchFaults } from './faults';
 import { refresh } from './live';
 import { live as shown, posted } from './site';
@@ -146,8 +149,9 @@ import { PLACES, type Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
-watchFaults();
 if (debug) travel();
+startCounting(!debug);
+watchFaults();
 const opening = adopt(await arrive(load()), uid(), Date.now());
 store(opening);
 let save = opening;
@@ -162,7 +166,7 @@ document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newSta
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
 const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : (phase === 'focus' && save.settings.solo ? save.settings.once : save.settings[phase]) * 60_000);
-const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && count('round:begin'), t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
 const stay = awake();
 const beat = pulse(tick);
 
@@ -307,6 +311,7 @@ function decor(): Decor {
 
 function complete(ended: Timer, now: number): void {
   stir(); past.close();
+  if (ended.phase === 'focus') { count('round:done'); count('round:min', ended.minutes); }
   const before = save, focus = ended.phase === 'focus', ready = finish(ended),
     // The next round starts by itself only for someone who is still there, and never after the long break.
     auto = save.settings.auto && !ended.solo && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
@@ -631,13 +636,15 @@ addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save
 /** Test mode can pick an hour. Everyone else gets the real one. */
 let picked: number | undefined;
 const hour = (): number => picked ?? hourNow();
+/** Painted already. The page itself has set the first colour, but not the rest. */
+let sky: Part | undefined;
 function paintSky(): void {
   const part = partOf(hour()), f = feast();
   playSounds();
   // A festival begins or ends at midnight, also for whoever is still up.
   if (world && feasting !== (f && f.id + f.year)) paint();
-  if (document.body.dataset.sky === part) return;
-  document.body.dataset.sky = part;
+  if (sky === part) return;
+  document.body.dataset.sky = sky = part;
   document.body.style.setProperty('--veil', `rgb(${VEIL[part].join(' ')})`);
   document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#8fc4e6', evening: '#b99fc4', night: '#1d2857' }[part];
 }
@@ -748,16 +755,21 @@ function paintStill(): void {
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth());
 }
-const stillThere = (): void => { quietly.show(level() === 'none'); paintStill(); paintLook(); };
+const stillThere = (): void => { dropFirst(true); quietly.show(level() === 'none'); paintStill(); paintLook(); };
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
-leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : import('./world/world'))).then(async (scene) => {
+/** A picture for the next visit, from the place where that begins. */
+function remember(): boolean {
+  if (!world?.home || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
+  keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
+}
+leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : (hurry(newcomer || !save.near ? undefined : companion(save.pals)), import('./world/world')))).then(async (scene) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, air, talk, purr, visited: tell, 
+    fresh: newcomer, growth, hour, air, talk, purr, visited: tell, 
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
@@ -771,14 +783,17 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   world.update(save, company(), decor());
   paintLook(); tour.fit();
   await rooms!.back();
-  requestAnimationFrame(() => view.classList.add('on'));
+  requestAnimationFrame(() => { view.classList.add('on'); dropFirst(); });
+  // Once what it brings has arrived and nobody is on the way somewhere, and again when the page is left.
+  const soon = (): void => { setTimeout(() => { if (document.hidden || !remember()) soon(); }, 5000); }; soon();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
   console.error(e); broke(e); broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
-  arrived = true; playSounds();
+  arrived = true; playSounds(); loaded();
   if (save.settings.sound.song.on) hintSong(() => save.settings.sound.song.on);
 });
 

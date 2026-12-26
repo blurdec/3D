@@ -396,6 +396,20 @@
   "also": "ความเป็นส่วนตัว เพื่อน privacy email"
  },
  {
+  "id": "counting",
+  "topic": "safe",
+  "th": {
+   "title": "เว็บนี้นับอะไรบ้าง",
+   "body": "นับแค่ยอดรวมของแต่ละวัน เช่น วันนี้มีกี่คนมา หรือเปิดหน้าต่างไหนบ้าง ไม่รู้ว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน\n\nถ้าไม่อยากให้นับ เข้าไปที่ตั้งค่าแล้วปิด “นับการใช้งานรวม” ทุกอย่างบนเกาะใช้ได้เหมือนเดิม"
+  },
+  "en": {
+   "title": "What does this site count?",
+   "body": "Only totals for each day, such as how many people came or which windows were opened. We don't know who it was, and nothing you wrote is included.\n\nIf you would rather not be counted, open Settings and turn off “Count overall use”. Everything on the island works as before."
+  },
+  "go": "prefs",
+  "also": "ติดตาม สถิติ ข้อมูล analytics tracking"
+ },
+ {
   "id": "spots",
   "topic": "safe",
   "th": {
@@ -422,6 +436,20 @@
   },
   "go": "me",
   "also": "ลบข้อมูล ยกเลิกบัญชี remove"
+ },
+ {
+  "id": "down",
+  "topic": "fix",
+  "th": {
+   "title": "เว็บล่มหรือเป็นที่เน็ตของฉัน",
+   "body": "เปิดหน้า island.blurdec.homes/status หรือกด “เว็บปกติไหม” ในตั้งค่า เซิร์ฟเวอร์ลองทุกส่วนเองทุก 5 นาที แล้วบอกตามที่ลองได้จริง\n\n- ถ้าหน้านั้นบอกว่าปกติ ลองรีเฟรชหรือเปลี่ยนเน็ต\n- ระหว่างเว็บมีปัญหา ตัวจับเวลายังเดินต่อ และรอบโฟกัสเก็บไว้ในเครื่องก่อน"
+  },
+  "en": {
+   "title": "Is the site down, or is it my connection?",
+   "body": "Open island.blurdec.homes/status, or press “Is the site working?” in Settings. The server tries every part by itself every 5 minutes and says what it found.\n\n- If that page says all is well, refresh or try another connection.\n- While the site has trouble, the timer keeps going and your rounds are kept on your device first."
+  },
+  "go": "prefs",
+  "also": "ล่ม ช้า เข้าไม่ได้ status down"
  },
  {
   "id": "lost",

@@ -2,17 +2,20 @@
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
+import { EVERY } from '../src/health';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
 import { feedback } from './feedback';
 import { friendly } from './friends';
 import { verify } from './google';
+import { examine, health, sweep } from './health';
 import { ideas } from './ideas';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
 import { pages } from './pages';
 import { knock, push } from './push';
 import { settle } from './shop';
+import { tally } from './tally';
 import { waiting } from './waiting';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 
@@ -124,6 +127,8 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   if (call === 'GET /site') return site(env);
   if (path.startsWith('/pages/') && request.method === 'GET') return pages(env.DB, path.slice(7));
   if (call === 'POST /fault') return json(await fault(request, env));
+  if (call === 'POST /tally') return json(await tally(request, env));
+  if (call === 'GET /status') return json(await health(env));
   if (call === 'GET /me') {
     // A visitor who is not signed in is no error, so the page can ask this first.
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
@@ -229,7 +234,11 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
 
 export default {
   // Stays awake for most of its minute; the next one is there before a call can be missed.
-  async scheduled(run, env) { await knock(env, run.scheduledTime + 57_000); },
+  async scheduled(run, env) {
+    const minute = Math.floor(run.scheduledTime / 60_000), and = (work: Promise<void>): Promise<void> => work.catch((e: unknown) => { console.error(e); });
+    // The look comes first, so that it sees notices that nobody has sent.
+    await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env))])]);
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     try {

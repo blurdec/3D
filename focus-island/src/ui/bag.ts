@@ -2,6 +2,8 @@ import { $, icon } from './dom';
 
 export interface Tile { picture: string; name: string; /** Opens this window, or does something else. */ go: string | (() => void); /** Left out when it cannot work here. */ here?: () => boolean; /** How many new things are inside. */ news?: () => number }
 
+/** The bag is closed at first, so its pictures let the island go before them, and are there by the time someone opens it. */
+const later = (img: HTMLImageElement): HTMLImageElement => { img.loading = 'lazy'; setTimeout(() => { img.loading = 'eager'; }, 4000); return img; };
 /** The bag: everything that is not needed every minute, as small toys, sorted into pockets. */
 export function setupBag(pockets: readonly (readonly [name: string, tiles: readonly Tile[]])[], bell: { picture: string; news(): number; first(): { title: string; count: number } | undefined }, kept: () => readonly [icon: string, words: string, fine: boolean]): () => void {
   const box = $('bag'), badge = $('bag-count');
@@ -9,7 +11,7 @@ export function setupBag(pockets: readonly (readonly [name: string, tiles: reado
     const head = document.createElement('h3'), list = document.createElement('ul');
     head.className = 'part'; head.id = `bag-${i}`; head.textContent = title; list.className = 'shelf'; list.setAttribute('aria-labelledby', head.id); $('bag-list').append(head, list);
     return tiles.map((t) => {
-      const li = document.createElement('li'), b = document.createElement('button'), img = new Image(192, 192), name = document.createElement('span'), dot = document.createElement('i');
+      const li = document.createElement('li'), b = document.createElement('button'), img = later(new Image(192, 192)), name = document.createElement('span'), dot = document.createElement('i');
       img.src = t.picture; img.alt = ''; name.textContent = t.name; dot.className = 'count'; dot.ariaHidden = 'true';
       b.type = 'button'; b.append(img, name, dot); li.append(b); list.append(li);
       b.onclick = () => { box.hidePopover(); if (typeof t.go === 'string') $(t.go).showPopover(); else t.go(); };
@@ -17,7 +19,7 @@ export function setupBag(pockets: readonly (readonly [name: string, tiles: reado
     });
   });
   // The notification box hangs above the pockets, with the newest thing written on it.
-  const ring = document.createElement('button'), pic = new Image(192, 192), text = document.createElement('span'), many = document.createElement('i');
+  const ring = document.createElement('button'), pic = later(new Image(192, 192)), text = document.createElement('span'), many = document.createElement('i');
   pic.src = bell.picture; pic.alt = ''; ring.type = 'button'; ring.className = 'doorbell'; many.className = 'count'; many.ariaHidden = 'true'; ring.append(pic, text, many); $('bag-list').prepend(ring);
   ring.onclick = () => { box.hidePopover(); $('bell').showPopover(); };
   const paint = (): void => {

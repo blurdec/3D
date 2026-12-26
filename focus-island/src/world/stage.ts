@@ -58,6 +58,10 @@ export interface Stage {
   /** One finger, or the left button, slides along the island instead of turning it. */
   slide(on: boolean): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
+  /** Nobody has moved the view, so it is where the next visit begins. */
+  readonly home: boolean;
+  /** The whole picture as it is on the screen. */
+  picture(wide: number): HTMLCanvasElement;
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** The camera that is looking now. */
   readonly view: THREE.PerspectiveCamera;
@@ -342,6 +346,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     },
     get still() { return quiet.matches; },
     frame(points, smooth) { fit = points; aim(smooth && !quiet.matches); },
+    get home() { return !held && !visiting && !inside && !sliding && !glide?.isActive(); },
+    picture(wide) {
+      const out = document.createElement('canvas'), c = renderer.domElement;
+      out.width = wide; out.height = Math.round((c.height / c.width) * wide);
+      renderer.render(scene, view()); out.getContext('2d')!.drawImage(c, 0, 0, out.width, out.height);
+      return out;
+    },
     snap(box, wide) {
       const out = document.createElement('canvas'), ratio = renderer.getPixelRatio();
       out.width = wide; out.height = Math.round((box.height / box.width) * wide);

@@ -4,9 +4,11 @@ import { after, BLANK, changes, readSite, type Site } from '../src/site';
 import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
+import { incident } from './health';
 import { tend, tended } from './ideas';
 import { pagesOf, write } from './pages';
 import { cases, judge, type Case } from './friends';
+import { numbers } from './tally';
 import { beforeOf, waitingDrop, waitingList } from './waiting';
 import { bodyOf, DAY, hash, json, Refused, whole, type Env, type User } from './http';
 
@@ -47,6 +49,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
       ...(may(role, 'book') && { book: (book!.results as { detail: string }[]).map((b) => ({ ...b, detail: JSON.parse(b.detail || 'null') as unknown })) }),
     };
   }
+  if (call === 'GET /office/numbers') { only('care'); return numbers(db); }
   if (call === 'GET /office/letters') { only('voice'); return inbox(db, url); }
   if (call === 'GET /office/picture') { only('voice'); const n = Number(url.searchParams.get('n')); return pictureOf(db, url.searchParams.get('id') ?? '', whole(n, 0, 9) ? n : 0); }
   if (call === 'GET /office/ideas') { only('voice'); return tended(db, user, url); }
@@ -81,6 +84,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     if (!saved!.meta.changes) throw new Refused(409, 'changed');
     return { site, rev: old.rev + 1 };
   }
+  if (call === 'POST /office/incident') { only('care'); return incident(db, user, b); }
   if (call === 'PUT /office/page') { only('site'); return write(db, user, b, now); }
   if (call === 'POST /office/fixed') {
     only('care');

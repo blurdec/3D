@@ -10,7 +10,7 @@ const WAIT = 3000;
 const STALE = 10 * 60_000;
 /** Messages one run may send, and the time between two looks. The plan allows 50 outgoing requests and 50 questions to
  * the database for each run. */
-const MOST = 40, GAP = 2500;
+const MOST = 40, GAP = 2500, LOOK = 20_000;
 
 const text = (b: ArrayBuffer | Uint8Array): string => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const words = (s: string): string => text(new TextEncoder().encode(s));
@@ -63,10 +63,12 @@ export async function knock(env: Env, until: number): Promise<number> {
     const made = `vapid t=${claim}.${text(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keys.key, new TextEncoder().encode(claim)))}, k=${keys.open}`;
     passes.set(aud, made); return made;
   };
+  const first = async (): Promise<number | null> => (await env.DB.prepare('SELECT MIN(at) AS at FROM calls').first<{ at: number | null }>())?.at ?? null;
+  let next = await first();
   for (;;) {
-    const now = Date.now();
+    const now = Date.now(), soon = next !== null && next <= now;
     // Taken out before it is sent, so two runs side by side never send it twice.
-    const { results } = await env.DB.prepare('DELETE FROM calls WHERE id IN (SELECT id FROM calls WHERE at <= ? ORDER BY at LIMIT ?) RETURNING address, at').bind(now, MOST - sent).all<{ address: string; at: number }>();
+    const { results } = !soon ? { results: [] } : await env.DB.prepare('DELETE FROM calls WHERE id IN (SELECT id FROM calls WHERE at <= ? ORDER BY at LIMIT ?) RETURNING address, at').bind(now, MOST - sent).all<{ address: string; at: number }>();
     const due = results.filter((r) => now - r.at < STALE); sent += due.length;
     await Promise.all(due.map(async ({ address }) => {
       try {
@@ -77,10 +79,11 @@ export async function knock(env: Env, until: number): Promise<number> {
       } catch (e) { console.error('push:', new URL(address).host, e instanceof Error ? e.name : 'failed'); }
     }));
     if (sent >= MOST) return sent;
-    const next = await env.DB.prepare('SELECT MIN(at) AS at FROM calls').first<{ at: number | null }>(), then = Date.now();
-    // Looks again every few seconds, for rounds that began or stopped meanwhile.
-    const at = Math.max(then + GAP, Math.min(next?.at ?? Infinity, then + 10_000));
+    if (soon) next = await first();
+    // Looks again now and then, for rounds that began or stopped meanwhile. The shortest round is a minute long.
+    const then = Date.now(), at = Math.max(then + GAP, Math.min(next ?? Infinity, then + LOOK));
     if (at >= until) return sent;
     await new Promise((done) => setTimeout(done, at - then));
+    next = await first();
   }
 }

@@ -1,0 +1,23 @@
+@import "./privacy.css";
+
+* { box-sizing: border-box; }
+main { grid-template-columns: minmax(0, 1fr); padding: 150px 18px 56px; max-width: 520px; display: grid; gap: 18px; }
+section, .mood { border-radius: 22px; background: #fffdf8; box-shadow: 0 10px 34px rgb(40 90 140 / .16); }
+section { padding: 18px 20px; } [hidden] { display: none !important; }
+h1 { margin: 0; font-size: 26px; text-wrap: balance; } h2 { margin: 0 0 6px; font-size: 18px; } p { margin: 0; text-wrap: pretty; }
+.mood { position: relative; padding: 22px 22px 24px; }
+.mood img { position: absolute; right: 20px; bottom: calc(100% - 14px); width: 138px; height: 138px; object-fit: cover; object-position: 50% 0; mask: linear-gradient(#000 88%, #0000); }
+.mood p { margin-top: 4px; color: #625d62; }
+.mood[data-state="ok"] { background: #e3f4ea; } .mood[data-state="slow"] { background: #fdf0c4; } .mood[data-state="bad"] { background: #fde0e5; }
+.parts, .happened { margin: 0; padding: 0; list-style: none; }
+.parts li { padding: 14px 0; border-bottom: 1.5px dashed #e9e0d6; } .parts li:first-child { padding-top: 0; }
+.parts b { font-weight: 500; } .parts .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.parts small, #when, .happened small { display: block; font-size: 15px; line-height: 1.5; color: #746f74; }
+.is { flex: none; display: inline-flex; align-items: center; gap: 7px; font-size: 16px; } .is::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: #b3aba0; }
+.is[data-is="ok"]::before { background: #2f8f63; } .is[data-is="slow"]::before { background: #d99a00; border-radius: 3px; } .is[data-is="bad"]::before { background: #cf3f57; border-radius: 0; rotate: 45deg; }
+.month { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; height: 26px; margin: 10px 0 6px; } .month i { border-radius: 3px; background: #ebe5dc; }
+.month [data-is="ok"] { background: #8fcfae; } .month [data-is="slow"] { background: linear-gradient(#0000 40%, #e8b53a 0); background-color: #f8e6b4; } .month [data-is="bad"] { background: #d9566c; }
+#when { margin-top: 14px; }
+.happened li { padding: 12px 0; border-bottom: 1.5px dashed #e9e0d6; } .happened li:last-child { border: 0; padding-bottom: 0; } .happened b { font-weight: 500; }
+.go { justify-self: center; min-height: 52px; padding: 0 28px; border: 0; border-radius: 26px; display: grid; place-items: center; background: #fffdf6; color: inherit; font: inherit; font-size: 18px; font-weight: 500; text-decoration: none; cursor: pointer; box-shadow: 0 8px 24px rgb(40 90 140 / .2); transition: transform 140ms cubic-bezier(.23, 1, .32, 1); } .go:active { transform: scale(.97); }
+:focus-visible { outline: 3px solid #4d8fc4; outline-offset: 2px; }
