@@ -35,7 +35,7 @@ export function openRecap(save: Save, span: Recap['span'], ago: number, town: st
       // Not `disabled`: that would drop the keyboard's place, and the arrow keys with it.
       if (!told || b.ariaBusy === 'true') return;
       b.ariaBusy = 'true';
-      try { await keep(await saved(list[at]!, told), `focus-island-${dayKey(told.recap.from.getTime()).slice(0, told.recap.span === 'month' ? 7 : 4)}-${at + 1}.png`); } catch (e) { console.error(e); toast('ทำรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { b.ariaBusy = null; }
+      try { await keep(await saved(list[at]!, told), `focus-island-${told.recap.span}-${dayKey(told.recap.from.getTime())}-${at + 1}.png`); } catch (e) { console.error(e); toast('ทำรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { b.ariaBusy = null; }
     };
   }
   show(0); $('recap').showPopover(); $('recap-next').focus({ preventScroll: true });

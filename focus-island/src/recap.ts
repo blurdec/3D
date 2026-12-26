@@ -5,7 +5,7 @@ import { finished } from './jobs';
 import { broughtBy, UNLOCKS, type Kind, type Unlock } from './island';
 import { FOLK, together } from './pal';
 import type { Entry, Save } from './save';
-import { back, bySubject, dayKey, daysOf, month, total, within, type Dated, type Days } from './stats';
+import { back, bySubject, dayKey, daysOf, month, total, week, within, type Dated, type Days } from './stats';
 import { under } from './things';
 
 /** The parts of a day, by the hour a round ended. */
@@ -25,6 +25,12 @@ export function year(days: Days, now: number, years = 0): Dated[][] {
 }
 
 
+/** Six calendar months, counted back from the current half of the year. */
+export function semester(days: Days, now: number, ago = 0): Dated[][] {
+  const d = new Date(now), first = Math.floor(d.getMonth() / 6) * 6 - ago * 6;
+  return Array.from({ length: 6 }, (_, i) => month(days, new Date(d.getFullYear(), first + i, 15, 12).getTime()));
+}
+
 export type Opened = Unlock & { /** Nothing when it came before rounds were written down one by one. */ on?: number };
 /** When each part of the island was opened. */
 export function growth({ rounds, log }: Pick<Save, 'rounds' | 'log'>): Opened[] {
@@ -33,7 +39,7 @@ export function growth({ rounds, log }: Pick<Save, 'rounds' | 'log'>): Opened[] 
 }
 
 export interface Recap {
-  span: 'month' | 'year'; from: Date; to: Date; days: Dated[];
+  span: 'week' | 'month' | 'semester' | 'year'; from: Date; to: Date; days: Dated[];
   minutes: number; rounds: number; /** Days with a round. */ read: number; /** Minutes of a usual round. */ usual: number;
   best?: Dated; hours: string | undefined; subjects: { sub: string; minutes: number }[];
   jobs: number; books: Book[]; pages: number; unlocks: Opened[]; plants: [Kind, number][]; goals: number; pals: [Species, number][];
@@ -41,7 +47,12 @@ export interface Recap {
 }
 /** One month or one year, `back` of them ago. */
 export function recap(save: Save, span: Recap['span'], ago: number, now: number): Recap {
-  const { log, things } = save, all = daysOf(log), pick = (n: number): Dated[] => (span === 'month' ? month(all, now, n) : year(all, now, n).flat());
+  const { log, things } = save, all = daysOf(log);
+  const pick = (n: number): Dated[] => {
+    if (span === 'week') return week(all, now, n);
+    if (span === 'month') return month(all, now, n);
+    return (span === 'semester' ? semester(all, now, n) : year(all, now, n)).flat();
+  };
   const days = pick(ago), from = days[0]!.date, to = days.at(-1)!.date, some = within(log, from, to), sum = total(days), was = total(pick(ago + 1)).minutes, on = days.filter((d) => d.rounds), a = dayKey(from.getTime()), b = dayKey(to.getTime()), inside = (t: number): boolean => { const k = dayKey(t); return k >= a && k <= b; };
   const plants = new Map<Kind, number>(), first = log.indexOf(some[0]!), offset = save.rounds - log.length;
   some.forEach((_, i) => { const k = broughtBy(save, offset + first + i); plants.set(k, (plants.get(k) ?? 0) + 1); });

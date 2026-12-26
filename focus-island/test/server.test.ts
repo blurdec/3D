@@ -397,6 +397,25 @@ describe('reading together', () => {
   const enter = (code: string, name: string, more: Body = {}, cookie?: string) => call('POST', '/groups/join', { who: who(name, 'dog'), code, day: today, ...more }, cookie);
   const now = (cookie: string, more: Body = {}) => call('POST', '/groups/now', { day: today, ...more }, cookie);
 
+  test('shares focus time between two signed-in members and reserves changes for the leader', async () => {
+    const owner = await signIn({ sub: '7001' }), guest = await signIn({ sub: '7002' });
+    const made = await start('มิน', {}, owner.cookie);
+    const { id, code } = made.body.room.circles[0];
+    await enter(code, 'ฟ้า', {}, guest.cookie);
+    const focus = (minutes: number, cookie?: string) => call('POST', '/groups/focus', { id, minutes }, cookie);
+    expect((await focus(25)).status).toBe(404);
+    expect((await focus(25, guest.cookie)).status).toBe(403);
+    expect((await focus(17, owner.cookie)).status).toBe(400);
+    const started = await focus(25, owner.cookie);
+    expect(started.status).toBe(200);
+    const end = started.body.room.circles[0].focusUntil;
+    expect(end - started.body.room.now).toBe(25 * 60_000);
+    expect((await now(guest.cookie)).body.room.circles[0].focusUntil).toBe(end);
+    expect((await focus(15, owner.cookie)).status).toBe(409);
+    expect((await focus(0, owner.cookie)).status).toBe(200);
+    expect((await now(guest.cookie)).body.room.circles[0]).not.toHaveProperty('focusUntil');
+  });
+
   test('a guest starts a group, a friend finds it by its code and both see each other', async () => {
     const a = await start(), one = a.body.room.circles[0];
     expect(a.status).toBe(200);

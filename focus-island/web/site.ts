@@ -17,6 +17,8 @@ const crew = $('[data-crew]');
 if (crew) {
   const bubble = Object.assign(document.createElement('p'), { className: 'bubble', hidden: true }); bubble.setAttribute('role', 'status'); crew.append(bubble);
   let gone = 0;
+  const actions = $('[data-pal-actions]'), status = $('[data-pal-status]', actions ?? crew);
+  let active = $<HTMLButtonElement>('[aria-pressed=true]', crew);
   let speaker: HTMLElement | undefined;
   const position = (): void => {
     const b = speaker;
@@ -25,14 +27,30 @@ if (crew) {
     const half = bubble.offsetWidth / 2, at = b.offsetLeft + b.offsetWidth / 2; bubble.style.left = `${Math.min(crew.offsetWidth - half - 8, Math.max(half + 8, at))}px`; bubble.style.bottom = `${crew.offsetHeight - b.offsetTop - b.offsetHeight * 0.12}px`;
   };
   new ResizeObserver(position).observe(crew);
-  crew.addEventListener('click', (e) => {
-    const b = (e.target as Element).closest<HTMLElement>('[data-say]'); if (!b) return;
+  function speak(b: HTMLButtonElement, line: string): void {
     b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
-    bubble.textContent = b.dataset.say!; bubble.hidden = false;
-    speaker = b;
-    position();
+    bubble.textContent = line; bubble.hidden = false;
+    speaker = b; position();
     clearTimeout(gone); gone = window.setTimeout(() => { bubble.hidden = true; }, 3200);
+    if (status) status.textContent = `${b.dataset.name} · ${line}`;
+  }
+  crew.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('[data-say]'); if (!b) return;
+    active?.setAttribute('aria-pressed', 'false');
+    active = b; b.setAttribute('aria-pressed', 'true');
+    b.querySelector('img')!.src = `/i/${b.dataset.friend}-wave.webp`;
+    speak(b, b.dataset.say!);
   });
+  if (actions) {
+    bubble.removeAttribute('role'); bubble.setAttribute('aria-hidden', 'true');
+    actions.hidden = false;
+    actions.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest<HTMLButtonElement>('[data-pose]');
+      if (!button || !active) return;
+      active.querySelector('img')!.src = `/i/${active.dataset.friend}-${button.dataset.pose}.webp`;
+      speak(active, button.dataset.line!);
+    });
+  }
 }
 
 // The island grows along with the slider.

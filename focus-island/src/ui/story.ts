@@ -21,7 +21,15 @@ type Page = (css: string, photo: (k: Species) => string, plants: string) => stri
 const TONES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], NONE = '#b3aba0', DEPTH = ['#f3ece2', '#fbd3dc', '#f3a9ba', '#dd7892', '#a8405f'];
 const INK = '#4a3f3a', num = (n: number): string => Math.round(n).toLocaleString('th-TH'), fmt = (o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat('th-TH', o);
 const MONTH = fmt({ month: 'long', year: 'numeric' }), YEAR = fmt({ year: 'numeric' }), SHORT = fmt({ month: 'short' }), NARROW = fmt({ weekday: 'narrow' });
-export const titleOf = (r: Recap): string => (r.span === 'month' ? MONTH.format(r.from) : `ปี ${YEAR.format(r.from).replace(/\D+/g, '')}`);
+const DATE = fmt({ day: 'numeric', month: 'short' }), DATE_YEAR = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
+export const titleOf = (r: Recap): string => {
+  if (r.span === 'week') return `${DATE.format(r.from)} – ${DATE_YEAR.format(r.to)}`;
+  if (r.span === 'month') return MONTH.format(r.from);
+  if (r.span === 'semester') return `${SHORT.format(r.from)} – ${MONTH.format(r.to)}`;
+  return `ปี ${YEAR.format(r.from).replace(/\D+/g, '')}`;
+};
+const SPAN_LABEL: Record<Recap['span'], string> = { week: 'สรุปสัปดาห์', month: 'สรุปเดือน', semester: 'สรุปครึ่งปี', year: 'สรุปทั้งปี' };
+const SPAN_BEFORE: Record<Recap['span'], string> = { week: 'สัปดาห์ก่อน', month: 'เดือนก่อน', semester: 'ครึ่งปีก่อน', year: 'ปีก่อน' };
 /** Cut to what fits, with a mark that something is missing. */
 const cut = (text: string, room: number, size: number): string => { if (wide(text) * size <= room) return text; let t = [...text]; while (t.length && wide(t.join('')) * size > room - size * 0.6) t = t.slice(0, -1); return `${t.join('')}…`; };
 const card = (y: number, h: number): string => `<rect x="80" y="${y}" width="920" height="${h}" rx="56" fill="#fffdf7"/>`;
@@ -33,8 +41,8 @@ function calendar(r: Recap): string {
   return `${card(680, 150 + Math.ceil((blank + r.days.length) / 7) * c)}${Array.from({ length: 7 }, (_, i) => `<text x="${x0 + (i + 0.5) * c}" y="${y0 - 32}" font-size="32" text-anchor="middle" fill="#8a7d74">${NARROW.format(new Date(2026, 1, 1 + i, 12))}</text>`).join('')}${r.days.map((d, i) => { const k = i + blank, x = x0 + (k % 7) * c, y = y0 + Math.floor(k / 7) * c, v = depth(d.minutes); return `<rect x="${x + 6}" y="${y + 6}" width="${c - 12}" height="${c - 12}" rx="26" fill="${DEPTH[v]}"/><text x="${x + c / 2}" y="${y + c / 2 + 13}" font-size="36" text-anchor="middle" fill="${v === 4 ? '#fff' : v ? '#33202a' : '#a1958a'}">${d.date.getDate()}</text>`; }).join('')}`;
 }
 function poster(r: Recap): string {
-  const c = 32, months = Array.from({ length: 12 }, (_, m) => r.days.filter((d) => d.date.getMonth() === m)), today = dayKey(Date.now());
-  return `${card(660, 1010)}${months.map((days, m) => { const x = 128 + (m % 3) * 286, y = 742 + Math.floor(m / 3) * 236, blank = days[0]!.date.getDay(); return `<text x="${x + 2}" y="${y - 14}" font-size="32" fill="${INK}">${SHORT.format(days[0]!.date)}</text>${days.map((d, i) => { const k = i + blank; return `<rect x="${x + (k % 7) * c}" y="${y + Math.floor(k / 7) * c}" width="${c - 5}" height="${c - 5}" rx="8" fill="${DEPTH[depth(d.minutes)]}"${dayKey(d.date.getTime()) > today ? ' opacity=".45"' : ''}/>`; }).join('')}`; }).join('')}`;
+  const c = 32, months = Array.from({ length: 12 }, (_, m) => r.days.filter((d) => d.date.getMonth() === m)).filter((d) => d.length), today = dayKey(Date.now());
+  return `${card(660, Math.ceil(months.length / 3) * 236 + 66)}${months.map((days, m) => { const x = 128 + (m % 3) * 286, y = 742 + Math.floor(m / 3) * 236, blank = days[0]!.date.getDay(); return `<text x="${x + 2}" y="${y - 14}" font-size="32" fill="${INK}">${SHORT.format(days[0]!.date)}</text>${days.map((d) => { const k = d.date.getDate() - days[0]!.date.getDate() + blank; return `<rect x="${x + (k % 7) * c}" y="${y + Math.floor(k / 7) * c}" width="${c - 5}" height="${c - 5}" rx="8" fill="${DEPTH[depth(d.minutes)]}"${dayKey(d.date.getTime()) > today ? ' opacity=".45"' : ''}/>`; }).join('')}`; }).join('')}`;
 }
 /** What sits in the sky at the part of the day most was read. */
 const SKY: Record<string, string> = {
@@ -44,12 +52,12 @@ const SKY: Record<string, string> = {
 
 /** Only the pages that have something to say. */
 export function pages(t: Told): Page[] {
-  const { recap: r, who, pals, town, subjects } = t, one = r.span === 'month', name = nameOfPal(pals, who), out: Page[] = [], sheet = (css: string, inside: string): string => `${open(css, TALL)}${place(who)}${HILL}${inside}</svg>`;
+  const { recap: r, who, pals, town, subjects } = t, one = r.span === 'month' || r.span === 'week', name = nameOfPal(pals, who), out: Page[] = [], sheet = (css: string, inside: string): string => `${open(css, TALL)}${place(who)}${HILL}${inside}</svg>`;
   // Rounds without a subject come last: they are not one thing.
   const by = [...r.subjects.filter((x) => x.sub), ...r.subjects.filter((x) => !x.sub)], top1 = by[0]?.sub ? by[0] : undefined;
   const look = (id: string): [string, string] => { const s = subjects.find((x) => x.id === id); return s ? [s.name, TONES[s.tone] ?? NONE] : ['ไม่ระบุวิชา', NONE]; };
-  out.push((css, photo) => sheet(css, `${brand(250, INK)}${small(400, one ? 'สรุปเดือน' : 'สรุปทั้งปี', 54)}${words(540, 530, fit(titleOf(r), 900, 118), titleOf(r))}<image href="${photo(who)}" x="150" y="900" width="780" height="882"/>${FRONT}${pill(1766, `${town} กับ${name}`)}`));
-  out.push((css) => sheet(css, `${small(300, 'ตั้งใจไปทั้งหมด')}${words(540, 470, fit(long(r.minutes), 900, 148), long(r.minutes))}${small(570, `${num(r.rounds)} รอบ ใน ${num(r.read)} วัน`, 50)}${one ? calendar(r) : poster(r)}${FRONT}${pill(1740, r.more >= 1 ? `มากกว่า${one ? 'เดือน' : 'ปี'}ก่อน ${long(r.more)}` : `รอบละราว ${long(r.usual)}`)}`));
+  out.push((css, photo) => sheet(css, `${brand(250, INK)}${small(400, SPAN_LABEL[r.span], 54)}${words(540, 530, fit(titleOf(r), 900, 118), titleOf(r))}<image href="${photo(who)}" x="150" y="900" width="780" height="882"/>${FRONT}${pill(1766, `${town} กับ${name}`)}`));
+  out.push((css) => sheet(css, `${small(300, 'ตั้งใจไปทั้งหมด')}${words(540, 470, fit(long(r.minutes), 900, 148), long(r.minutes))}${small(570, `${num(r.rounds)} รอบ ใน ${num(r.read)} วัน`, 50)}${one ? calendar(r) : poster(r)}${FRONT}${pill(1740, r.more >= 1 ? `มากกว่า${SPAN_BEFORE[r.span]} ${long(r.more)}` : `รอบละราว ${long(r.usual)}`)}`));
   if (top1) out.push((css, photo) => {
     const list = by.slice(0, 6), rest = by.slice(6).reduce((n, x) => n + x.minutes, 0), rows = [...list.map((x) => [...look(x.sub), x.minutes] as const), ...(rest ? [['วิชาอื่นๆ', NONE, rest] as const] : [])], most = Math.max(...rows.map((x) => x[2])), high = rows.length * 150 + 70, few = rows.length < 5, top = few ? 640 : Math.max(620, 1040 - high / 2);
     return sheet(css, `${small(300, 'ใช้เวลากับ')}${words(540, 460, fit(rows[0]![0], 900, 120), esc(rows[0]![0]))}${small(550, 'มากที่สุด')}${card(top, high)}${rows.map(([n, c, m], i) => { const y = top + 92 + i * 150; return `<text x="140" y="${y}" font-size="42" fill="${INK}">${esc(cut(n, 480, 42))}</text><text x="940" y="${y}" font-size="38" text-anchor="end" fill="#6f625a" font-weight="400">${long(m)}</text><rect x="140" y="${y + 24}" width="800" height="34" rx="17" fill="#f3ece2"/><rect x="140" y="${y + 24}" width="${Math.max(34, (m / most) * 800)}" height="34" rx="17" fill="${c}"/>`; }).join('')}${few ? `<image href="${photo(who)}" x="${540 - (1800 - top - high) * 0.38}" y="${top + high + 40}" width="${(1800 - top - high) * 0.76}" height="${(1800 - top - high) * 0.86}"/>` : ''}${FRONT}`);

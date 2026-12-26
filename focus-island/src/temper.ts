@@ -1,7 +1,9 @@
 /* What each animal is like: chosen by its owner, or its own from birth. It decides what it likes to do, what it says, and how it signs its letters. */
+import { lessons, occurs } from './classes';
+import { dayList, doneOn, examsOf, plus } from './jobs';
 import type { Species } from './card';
 import { nameOfPal, type Pals } from './pal';
-import { long } from './stats';
+import { dayKey, long } from './stats';
 import { get, type Things } from './things';
 import type { Phase, Timer } from './timer';
 
@@ -35,7 +37,17 @@ export function lines(m: Now): string[] {
   if (timer.status === 'paused') return ['เรารออยู่ตรงนี้นะ', 'พร้อมแล้วกดทำต่อได้เลย'];
   const party = isBirthday(bornOf(m.things, m.who), m.now) ? ['วันนี้วันเกิดเราล่ะ!'] : [];
   const greet = hour >= 23 || hour < 4 ? 'ดึกแล้วนะ อย่าลืมนอนด้วย' : hour < 10 ? 'อรุณสวัสดิ์ วันนี้ฟ้าสวยเลย' : hour < 16.6 ? (m.today ? `วันนี้โฟกัสไป ${long(m.today)}แล้ว เก่งมาก` : 'พร้อมเมื่อไหร่กดเริ่มได้เลย') : m.today ? `วันนี้โฟกัสไป ${long(m.today)}แล้ว เก่งมาก` : 'เย็นนี้อ่านอะไรกันดี';
-  return [...party, greet, ...IDLE[temperOf(m.things, m.who)], m.together ? `เราอยู่ด้วยกันมา ${long(m.together)}แล้วนะ` : `เราชื่อ${name} ยินดีที่ได้รู้จัก`];
+  const day = dayKey(m.now), tomorrow = plus(day, 1);
+  const clock = new Date(m.now), time = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+  const lesson = lessons(m.things).filter((l) => occurs(l, day) && l.end > time).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const exam = examsOf(m.things).find((e) => e.day === day || e.day === tomorrow);
+  const jobs = dayList(m.things, day, day).filter((j) => !doneOn(j, day)).length;
+  const reminders = [
+    exam ? (exam.day === day ? `วันนี้มีสอบ ${exam.name}` : `พรุ่งนี้มีสอบ ${exam.name}`) : '',
+    lesson ? `วันนี้เรียน ${lesson.title} เวลา ${lesson.start}` : '',
+    jobs ? `วันนี้ยังเหลือ ${jobs} งานนะ` : '',
+  ].filter(Boolean);
+  return [...party, ...reminders, greet, ...IDLE[temperOf(m.things, m.who)], m.together ? `เราอยู่ด้วยกันมา ${long(m.together)}แล้วนะ` : `เราชื่อ${name} ยินดีที่ได้รู้จัก`];
 }
 /** What it says after being stroked. */
 export const PURRS: Record<Temper, readonly string[]> = {

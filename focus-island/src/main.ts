@@ -616,8 +616,9 @@ let reading = 0;
 /** On the button for friends: what waits for an answer, or else how many are reading now. */
 function paintTool(): void {
   const s = social.social, news = s ? s.asks.length + s.notes : 0, red = $('friends-count'), green = $('group-count');
-  red.hidden = !news; say(red, String(news)); green.hidden = !!news || !reading; say(green, String(reading));
-  $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : reading ? `เพื่อน มี ${reading} คนกำลังโฟกัส` : 'เพื่อน';
+  red.hidden = !news; say(red, String(news)); green.hidden = !reading; say(green, String(reading));
+  $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : 'เพื่อน';
+  $('tool-group').ariaLabel = reading ? `กลุ่ม มี ${reading} คนกำลังโฟกัส` : 'กลุ่มอ่าน';
 }
 /** Whoever wants to hear when there is an app. */
 setupWait({ signedIn, closed: () => shown.site.off.includes('waiting'), home: () => $('prefs').showPopover(), tell: toast });
@@ -643,6 +644,7 @@ const paintBag = setupBag([
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
   ['เกาะของเรา', [
+    { picture: chartIcon, name: 'แผนที่', go: 'places' },
     { picture: shellIcon, name: 'รางวัลรายวัน', go: 'daily' },
     { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },

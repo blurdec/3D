@@ -157,8 +157,8 @@
 <nav class="tools" aria-label="เมนูหลัก">
   <button id="song" class="tool" type="button" popovertarget="radio" aria-label="Island Radio"><svg aria-hidden="true"><use href="#i-music"/></svg><span aria-hidden="true">เพลง</span></button>
   <button class="tool" type="button" popovertarget="plan" aria-label="สมุดงาน"><svg aria-hidden="true"><use href="#i-book"/></svg><span aria-hidden="true">สมุดงาน</span></button>
-  <button id="tool-friends" class="tool" type="button" popovertarget="friends" aria-label="เพื่อน"><svg aria-hidden="true"><use href="#i-people"/></svg><span aria-hidden="true">เพื่อน</span><i id="friends-count" class="count" aria-hidden="true" hidden></i><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
-  <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg><span aria-hidden="true">แผนที่</span></button>
+  <button id="tool-friends" class="tool" type="button" popovertarget="friends" aria-label="เพื่อน"><svg aria-hidden="true"><use href="#i-people"/></svg><span aria-hidden="true">เพื่อน</span><i id="friends-count" class="count" aria-hidden="true" hidden></i></button>
+  <button id="tool-group" class="tool" type="button" popovertarget="group" aria-label="กลุ่มอ่าน"><svg aria-hidden="true"><use href="#i-people"/></svg><span aria-hidden="true">กลุ่มอ่าน</span><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
   <button id="tool-me" class="tool" type="button" popovertarget="me" aria-label="บัตรของฉัน"><svg aria-hidden="true"><use href="#i-card"/></svg><span aria-hidden="true">บัตร</span></button>
   <button class="tool" type="button" popovertarget="bag" aria-label="กระเป๋า"><svg aria-hidden="true"><use href="#i-bag"/></svg><span aria-hidden="true">กระเป๋า</span><i id="bag-count" class="count" aria-hidden="true" hidden></i></button>
 </nav>
@@ -281,7 +281,7 @@
       <div><dt id="s-rank"></dt><dd id="s-rounds"></dd></div>
     </dl>
     <div id="stats-goals" class="goals"></div>
-    <div id="stats-tabs" class="pick" role="group" aria-label="ช่วงเวลา"><button type="button" value="day">วัน</button><button type="button" value="week">สัปดาห์</button><button type="button" value="month">เดือน</button><button type="button" value="year">ปี</button><button type="button" value="all">ทั้งหมด</button></div>
+    <div id="stats-tabs" class="pick" role="group" aria-label="ช่วงเวลา"><button type="button" value="day">วัน</button><button type="button" value="week">สัปดาห์</button><button type="button" value="month">เดือน</button><button type="button" value="semester">ครึ่งปี</button><button type="button" value="year">ปี</button><button type="button" value="all">ทั้งหมด</button></div>
     <div class="when"><button id="stats-prev" type="button" aria-label="ก่อนหน้า">ก่อน</button><h3 aria-live="polite"><span id="stats-title-now"></span><small id="stats-sum"></small></h3><button id="stats-next" type="button" aria-label="ถัดไป">ถัดไป</button></div>
     <div class="charts"><div id="stats-page"></div><p id="tip" class="tip" hidden></p></div>
   </div>
@@ -289,7 +289,7 @@
 
 <section id="plan" class="win sheet binder" data-tone="mint" popover aria-labelledby="plan-title">
   <header class="bar"><h2 id="plan-title">สมุดงาน</h2><button id="plan-dress" class="dress" type="button" aria-label="เปลี่ยนปกสมุดงาน"><svg aria-hidden="true"><use href="#i-brush"/></svg></button><button class="close" type="button" popovertarget="plan" popovertargetaction="hide" aria-label="ปิดสมุดงาน"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-  <div id="plan-tabs" class="flaps" role="group" aria-label="หน้าในสมุด"><button type="button" value="day">วันนี้</button><button type="button" value="all">งาน</button><button type="button" value="month">ปฏิทิน</button><button type="button" value="books">หนังสือ</button></div>
+  <div id="plan-tabs" class="flaps" role="group" aria-label="หน้าในสมุด"><button type="button" value="day">วันนี้</button><button type="button" value="all">งาน</button><button type="button" value="month">ปฏิทิน</button><button type="button" value="books">หนังสือ</button><button type="button" value="study">ทบทวน</button></div>
   <div id="plan-body" class="body"></div>
 </section>
 

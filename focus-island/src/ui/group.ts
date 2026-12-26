@@ -1,13 +1,14 @@
 import type { Species } from '../card';
-import { ago, came, codeOf, doingNow, GOALS, LIMITS, minutesOn, pretty, ranked, seated, ticking, type Circle, type Mate } from '../group';
+import { ago, came, codeOf, doingNow, FOCUS_LENGTHS, GOALS, LIMITS, minutesOn, pretty, ranked, seated, ticking, type Circle, type Mate } from '../group';
 import { back, dayKey, long } from '../stats';
 import { english } from '../tongue';
 import type { Together, Trouble } from '../together';
 import { $, esc, icon, say } from './dom';
+import { keep } from './keep';
 import { BACKS, PHOTOS } from './portraits';
 
 type View = 'room' | 'rank' | 'days' | 'edit' | 'new';
-const SAYS: Record<Trouble, string> = { '': '', offline: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง', code: 'ไม่พบกลุ่มนี้ เช็กรหัสอีกครั้ง หรือขอรหัสใหม่จากเพื่อน', full: `กลุ่มนี้เต็มแล้ว รับได้ ${LIMITS.mates} คน`, groups: `อยู่ได้ครั้งละ ${LIMITS.groups} กลุ่ม ออกจากกลุ่มเก่าก่อนได้`, 'slow down': 'ลองบ่อยไป รอ 1 นาทีแล้วลองใหม่', closed: 'กลุ่มปิดปรับปรุงชั่วคราว รอบที่โฟกัสยังนับให้ครบ', server: 'ระบบกลุ่มขัดข้อง ลองใหม่อีกครั้ง' };
+const SAYS: Record<Trouble, string> = { '': '', offline: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง', code: 'ไม่พบกลุ่มนี้ เช็กรหัสอีกครั้ง หรือขอรหัสใหม่จากเพื่อน', full: `กลุ่มนี้เต็มแล้ว รับได้ ${LIMITS.mates} คน`, groups: `อยู่ได้ครั้งละ ${LIMITS.groups} กลุ่ม ออกจากกลุ่มเก่าก่อนได้`, 'slow down': 'ลองบ่อยไป รอ 1 นาทีแล้วลองใหม่', closed: 'กลุ่มปิดปรับปรุงชั่วคราว รอบที่โฟกัสยังนับให้ครบ', 'focus-running': 'กลุ่มกำลังจับเวลาอยู่', server: 'ระบบกลุ่มขัดข้อง ลองใหม่อีกครั้ง' };
 const DAY = new Intl.DateTimeFormat('th-TH', { weekday: 'narrow' }), hours = (g: number): string => `${g / 60} ชม.`;
 const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
 
@@ -32,6 +33,35 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
   const shared = '<p class="hint">เพื่อนในกลุ่มเห็นชื่อนี้ สัตว์คู่หู เวลาโฟกัส และตอนที่กำลังจับเวลา แต่ไม่เห็นวิชาหรืองาน</p>';
 
   let scene = 'sea';
+  function groupClock(c: Circle, leads: boolean): string {
+    const active = (c.focusUntil ?? 0) > us.clock;
+    return `<section class="group-clock"><h3>เวลาร่วมของกลุ่ม</h3>
+      ${active ? `<time data-shared-clock>${ticking(((c.focusUntil ?? 0) - us.clock) / 60_000)}</time>` : '<p>กลุ่มยังไม่ได้เริ่มจับเวลา</p>'}
+      ${leads ? active ? '<button type="button" class="text" data-focus-length="0">หยุดเวลาร่วม</button>' :
+        `<div class="pick" role="group" aria-label="เริ่มเวลาร่วม">${FOCUS_LENGTHS.map((n) => `<button type="button" data-focus-length="${n}">${n} นาที</button>`).join('')}</div>` : ''}
+      <p class="hint">เวลาร่วมแยกจากตัวจับเวลาของเกาะ ตัวจับเวลาเดิมใช้บันทึกรอบของคุณ</p>
+    </section>`;
+  }
+  async function groupPhoto(c: Circle): Promise<void> {
+    const mates = seated(c.mates, dayKey(Date.now()), Date.now());
+    const canvas = document.createElement('canvas'), cols = Math.min(5, mates.length), rows = Math.ceil(mates.length / Math.max(1, cols));
+    canvas.width = 1080; canvas.height = 260 + 260 * rows;
+    const pen = canvas.getContext('2d');
+    if (!pen || !mates.length) return;
+    pen.fillStyle = scene === 'night' ? '#e6e3fa' : scene === 'garden' ? '#e4f1d7' : '#dceff6'; pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.textAlign = 'center'; pen.fillStyle = '#28434c'; pen.font = 'bold 52px Mitr, sans-serif'; pen.fillText(c.name, 540, 106, 945);
+    pen.font = '28px Mitr, sans-serif'; pen.fillText('Focus Island · ' + new Date().toLocaleDateString(), 540, 168);
+    await Promise.all(mates.map(async (m, i) => {
+      const img = new Image(), x = (i % cols + 0.5) * canvas.width / cols, y = 204 + Math.floor(i / cols) * 260;
+      const species = Object.hasOwn(PHOTOS, m.species) ? m.species : 'cat';
+      img.src = `/i/${species}-${doingNow(m, Date.now()) === 'focus' ? 'read' : doingNow(m, Date.now()) === 'rest' ? 'sleep' : 'wave'}.webp`;
+      await img.decode();
+      pen.drawImage(img, x - 78, y, 156, 208);
+      pen.fillText(m.name, x, y + 233, canvas.width / cols - 12);
+    }));
+    const picture = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'));
+    if (picture) await keep(picture, 'focus-island-group.png');
+  }
   function seats(c: Circle, now: number): string {
     const today = dayKey(now), mine = us.room!.me;
     return `<div class="scenery" role="group" aria-label="ฉากห้องอ่าน">
@@ -66,7 +96,7 @@ ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${ot
     if (view === 'edit' && leads) return `${pick}${edit(c)}`;
     return `${pick}<div class="club"><p><b>${on ? `กำลังโฟกัส ${on} จาก ${c.mates.length} คน` : `${c.mates.length} คน ยังไม่มีใครโฟกัสอยู่`}</b><span>เป้าวันละ ${hours(c.goal)}</span></p><button class="btn main" type="button" data-act="invite">${icon('share')}ชวนเพื่อน</button></div>${c.note ? `<p class="board">${esc(c.note)}</p>` : ''}
 <div class="pick" role="group" aria-label="มุมมอง">${([['room', 'ห้องอ่าน'], ['rank', 'อันดับ'], ['days', 'เช็กชื่อ']] as const).map(([v, n]) => `<button type="button" data-view="${v}" aria-pressed="${view === v}">${n}</button>`).join('')}</div>
-${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats(c, now)}
+${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : groupClock(c, leads) + seats(c, now) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button>'}
 <div class="ends"><span>รหัส <b>${pretty(c.code)}</b></span>${leads ? '<button type="button" class="text" data-view="edit">ตั้งค่ากลุ่ม</button>' : ''}<button type="button" class="text" data-act="leave">${sure === 'leave' ? 'แน่ใจ ออกเลย' : 'ออกจากกลุ่ม'}</button></div>${problem()}`;
   }
 
@@ -78,7 +108,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
     if (c && !which) which = c.id;
     const html = invited ? door() : c ? `${us.trouble ? `<p class="wrong">${SAYS[us.trouble]}</p>` : ''}${inside(c, now)}` : room ? door() : us.trouble ? `<p class="none">${SAYS[us.trouble]}</p><button class="btn wide" type="button" data-act="again">ลองใหม่</button>` : '<p class="none">กำลังโหลด</p>';
     // The running times are written every second on their own, so they never count as a change.
-    const still = html.replace(/(data-(?:live|state)="[^"]*">)[^<]*/g, '$1');
+    const still = html.replace(/(data-(?:live|state)="[^"]*">)[^<]*/g, '$1').replace(/(<time data-shared-clock>)[^<]*/, '$1');
     const on = document.activeElement;
     if (still === was || (on instanceof HTMLElement && body.contains(on) && on.matches('input:not([type=radio]), textarea') && was)) return tick();
     const key = on instanceof HTMLElement && body.contains(on) ? Object.entries(on.dataset)[0] : undefined;
@@ -92,6 +122,8 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
   function tick(): void {
     const now = Date.now(), today = dayKey(now), c = circle();
     if (!c || view !== 'room') return;
+    const clock = body.querySelector('[data-shared-clock]');
+    if (clock) say(clock, ticking(Math.max(0, (c.focusUntil ?? 0) - us.clock) / 60_000));
     for (const m of c.mates) {
       const t = body.querySelector(`[data-live="${m.id}"]`), s = body.querySelector(`[data-state="${m.id}"]`);
       if (t) say(t, ticking(minutesOn(m, today, today, now)));
@@ -137,6 +169,12 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
     if (!b) return;
     const { act, cheer, kick } = b.dataset, once = sure;
     sure = '';
+    if (c && b.dataset.focusLength !== undefined) { void run(() => us.act('focus', { id: c.id, minutes: Number(b.dataset.focusLength) })); return; }
+    if (act === 'photo' && c) {
+      b.disabled = true;
+      void groupPhoto(c).catch(() => tell('บันทึกรูปหมู่ไม่ได้ ลองอีกครั้ง')).finally(() => { b.disabled = false; });
+      return;
+    }
     if (b.dataset.scene) scene = b.dataset.scene;
     else if (b.dataset.view) { view = b.dataset.view as View; wrong = ''; }
     else if (b.dataset.which) { which = b.dataset.which; view = 'room'; wrong = ''; }

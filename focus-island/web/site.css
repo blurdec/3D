@@ -275,3 +275,12 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .school-tool label { text-align: left; font: var(--label); }
 .school-tool input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 8px; font: inherit; border-radius: 12px; background: var(--card); border: 1px solid #aa9370; }
 .school-tool output { color: var(--deep); font-size: 20px; font-weight: 500; margin-bottom: 10px; }
+
+.pal-actions { width: min(100%, 580px); margin: 0 auto 12px; padding: 10px 10px 14px; border-radius: 24px; background: #fff9ec; box-shadow: 0 4px 0 #e9d5ad; }
+.pal-actions[hidden] { display: none; }
+.pal-actions p { padding: 0 4px; min-height: 1.5em; }
+.pal-actions button { min-height: 44px; margin: 2px; padding: 4px 13px; border: 1px solid #e5cfaa; border-radius: 18px; color: #343e35; background: #e0efdc; font: inherit; font-size: .875rem; cursor: pointer; }
+.pal-actions button:focus-visible, .pal-actions button:hover { background: #f7dfb3; }
+.crew button[aria-pressed="true"] img { filter: drop-shadow(0 0 7px #fff4b7) drop-shadow(0 8px 5px #7a5b2a33); }
+.crew button img { aspect-ratio: 3 / 4; object-fit: contain; object-position: center bottom; }
+@media (prefers-reduced-motion: reduce) { .crew img { transition: none; } .crew .hop { animation: none; } }

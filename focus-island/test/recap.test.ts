@@ -33,6 +33,12 @@ describe('a month or a year in short', () => {
     expect(year(daysOf(s.log), now)).toHaveLength(12);
     expect(recap(s, 'year', 1, now)).toMatchObject({ minutes: 0, rounds: 0, usual: 0, read: 0, pals: [], plants: [] });
   });
+  test('weekly and half-year stories use their own boundaries', () => {
+    const study = save([e(6, 30, 20), e(7, 1, 30), e(12, 18, 25), e(12, 19, 45), e(12, 25, 50)]);
+    const week = recap(study, 'week', 0, now), term = recap(study, 'semester', 0, now);
+    expect([week.from.getDate(), week.to.getDate(), week.minutes, week.more]).toEqual([19, 25, 95, 70]);
+    expect([term.from.getMonth(), term.to.getMonth(), term.days.length, term.minutes, term.more]).toEqual([6, 11, 184, 150, 130]);
+  });
   test('a month with nothing in it breaks nothing', () => expect(recap(empty(), 'month', 0, now)).toMatchObject({ minutes: 0, unlocks: [], subjects: [], jobs: 0 }));
   test('who was there, also when chosen long before', () => {
     const p = { ...s, pals: { ...s.pals, since: [[at(1, 1), 'fox'], [at(12, 2, 1), 'bear']] as const } };

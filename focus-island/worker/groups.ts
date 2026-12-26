@@ -3,7 +3,7 @@
  * its owner signs in later, their groups move to the account.
  */
 import { line, SPECIES, type Species } from '../src/card';
-import { CODE, codeOf, GOALS, LIMITS, type Circle, type Doing, type Mate, type Room } from '../src/group';
+import { CODE, codeOf, FOCUS_LENGTHS, GOALS, LIMITS, type Circle, type Doing, type Mate, type Room } from '../src/group';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type Loose, type User } from './http';
 
 const PASS = '__Host-pass', KEEP = 400 * DAY, NAME = 20;
@@ -30,7 +30,7 @@ async function mateOf(request: Request, env: Env, user: User | undefined): Promi
   }
   if (guest && own && guest.id !== own.id) {
     await db.batch([
-      db.prepare('INSERT OR IGNORE INTO members (circle, mate, joined) SELECT circle, ?1, joined FROM members WHERE mate = ?2').bind(own.id, guest.id),
+      db.prepare('INSERT INTO members (circle, mate, joined) SELECT circle, ?1, joined FROM members WHERE mate = ?2 ON CONFLICT(circle, mate) DO UPDATE SET joined = min(joined, excluded.joined)').bind(own.id, guest.id),
       db.prepare('INSERT INTO mate_days (mate, day, min) SELECT ?1, day, min FROM mate_days WHERE mate = ?2 ON CONFLICT (mate, day) DO UPDATE SET min = max(min, excluded.min)').bind(own.id, guest.id),
       db.prepare('DELETE FROM mates WHERE id = ?').bind(guest.id),
     ]);
@@ -71,9 +71,9 @@ async function room(db: D1Database, mate: Row, day: string, now: number): Promis
   const people = mates!.results as unknown as (Row & { circle: string })[];
   return {
     room: {
-      me: mate.id, sent: sent!.results.map((r) => r.mate as string),
-      circles: (circles!.results as unknown as Omit<Circle, 'mates'>[]).map(({ id, code: c, name, note, goal }) => ({
-        id, code: c, name, note, goal,
+      now, me: mate.id, sent: sent!.results.map((r) => r.mate as string),
+      circles: (circles!.results as unknown as (Omit<Circle, 'mates'> & { focus_until?: number })[]).map(({ id, code: c, name, note, goal, focus_until }) => ({
+        id, code: c, name, note, goal, ...(focus_until && focus_until > now ? { focusUntil: focus_until } : {}),
         mates: people.filter((p) => p.circle === id).map((p): Mate => ({ id: p.id, name: p.name, species: p.species as Species, doing: p.doing, since: p.since, until: p.until, seen: p.seen, days: by.get(p.id) ?? {} })),
       })),
     },
@@ -95,7 +95,7 @@ const tidy = (db: D1Database, circle: string, mate: string): D1PreparedStatement
 ];
 
 export async function groups(request: Request, env: Env, call: string, user: User | undefined): Promise<Response> {
-  const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer)$/.exec(call)?.[1];
+  const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer|focus)$/.exec(call)?.[1];
   if (!what) throw new Refused(404, 'path');
   const b = await bodyOf(request), db = env.DB, now = Date.now(), set: string[] = [];
   if (what === 'look' || what === 'new' || what === 'join') {
@@ -140,6 +140,7 @@ export async function groups(request: Request, env: Env, call: string, user: Use
     }
   }
   // Someone who never joined anything has nothing here, and nothing is made for them.
+  if (!mate && what === 'focus') throw new Refused(404, 'group');
   if (!mate) return json({ room: { me: '', circles: [], sent: [] } satisfies Room, cheers: [] }, { headers: headers() });
 
   if (what === 'now' || what === 'new' || what === 'join') { const work = tell(db, b, mate, now); if (work.length) await db.batch(work); }
@@ -151,7 +152,15 @@ export async function groups(request: Request, env: Env, call: string, user: Use
     if (what === 'leave') { await db.batch(tidy(db, id, mate.id)); if (!user && !(await db.prepare('SELECT 1 FROM mates WHERE id = ?').bind(mate.id).first())) set.push(cookie(PASS, '', 0)); }
     else {
       if (!leads) throw new Refused(403, 'leader');
-      if (what === 'kick') {
+      if (what === 'focus') {
+        const minutes = FOCUS_LENGTHS.find((v) => v === b.minutes);
+        if (b.minutes !== 0 && !minutes) throw new Refused(400, 'duration');
+        const changed = await db.prepare(`UPDATE circles SET focus_until = ?1 WHERE id = ?2
+          AND (?1 = 0 OR focus_until <= ?3)
+          AND ?4 = (SELECT mate FROM members WHERE circle = ?2 ORDER BY joined, mate LIMIT 1)`)
+          .bind(minutes ? now + minutes * 60_000 : 0, id, now, mate.id).run();
+        if (!changed.meta.changes) throw new Refused(409, 'focus-running');
+      } else if (what === 'kick') {
         const out = String(b.mate ?? '');
         // The link they came in by stops working too.
         if (out && out !== mate.id) await db.batch([...tidy(db, id, out), db.prepare('UPDATE circles SET code = ? WHERE id = ?').bind(code(), id)]);

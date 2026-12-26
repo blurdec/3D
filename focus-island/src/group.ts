@@ -2,6 +2,7 @@
 import type { Species } from './card';
 
 export const LIMITS = { name: 24, note: 140, mates: 30, groups: 8, days: 7 } as const;
+export const FOCUS_LENGTHS = [15, 25, 50] as const;
 export const GOALS = [60, 120, 180, 240, 360, 480] as const;
 /** Letters and digits that nobody mistakes for one another. */
 export const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -15,8 +16,8 @@ export interface Mate {
   days: Record<string, number>;
 }
 /** Mates come in the order they joined. The first one looks after the group. */
-export interface Circle { id: string; code: string; name: string; note: string; /** Minutes a day. */ goal: number; mates: Mate[] }
-export interface Room { me: string; circles: Circle[]; /** Who I cheered on today. */ sent: string[] }
+export interface Circle { id: string; code: string; name: string; note: string; /** Minutes a day. */ goal: number; focusUntil?: number; mates: Mate[] }
+export interface Room { now?: number; me: string; circles: Circle[]; /** Who I cheered on today. */ sent: string[] }
 
 /** "ab2d-ef3h " → "AB2DEF3H", or nothing when it cannot be a code. */
 export function codeOf(text: string): string {

@@ -6,8 +6,8 @@ import { back, dayKey, daysOf } from './stats';
 import { left } from './timer';
 
 const HOME = `${KEY}:groups`, OPEN = 20_000, SHUT = 180_000;
-export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'closed' | 'server';
-type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer';
+export type Trouble = '' | 'offline' | 'code' | 'full' | 'groups' | 'slow down' | 'closed' | 'focus-running' | 'server';
+type Call = 'now' | 'new' | 'join' | 'leave' | 'edit' | 'kick' | 'cheer' | 'focus';
 
 /** What the others may know: what I am doing, and the minutes of the last seven days. Never the subject or the task. */
 export function telling(save: Save, now: number): { day: string; doing: Doing; since: number; until: number; days: [string, number][] } {
@@ -21,6 +21,7 @@ export function telling(save: Save, now: number): { day: string; doing: Doing; s
 
 export interface Together {
   /** Nothing until the server has answered once. */
+  readonly clock: number;
   readonly room: Room | undefined;
   readonly trouble: Trouble;
   /** Tell the others when what I am doing has changed. */
@@ -34,7 +35,7 @@ export interface Together {
 }
 
 export function together(current: () => Save, who: () => { name: string; species: Species }, signedIn: () => boolean, changed: () => void, cheered: (from: readonly { name: string; species: Species }[]) => void): Together {
-  let room: Room | undefined, trouble: Trouble = '', told = '', open = false, asked = 0, id = 0, turn = 0;
+  let room: Room | undefined, trouble: Trouble = '', told = '', open = false, asked = 0, id = 0, turn = 0, offset = 0;
   const member = (): boolean => { try { return localStorage.getItem(HOME) === '1'; } catch { return false; } };
   const remember = (is: boolean): void => { try { if (is) localStorage.setItem(HOME, '1'); else localStorage.removeItem(HOME); } catch { /* it asks when the window opens */ } };
   const worded = (said: ReturnType<typeof telling>): string => JSON.stringify([said, who()]);
@@ -43,7 +44,7 @@ export function together(current: () => Save, who: () => { name: string; species
     const r = await fetch(`/api/groups/${path}`, { method: path === 'edit' ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return { status: r.status, body: (await r.json().catch(() => ({}))) as Record<string, unknown> };
   }
-  const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down', 'closed'] as const).find((w) => w === why) ?? 'server';
+  const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down', 'closed', 'focus-running'] as const).find((w) => w === why) ?? 'server';
 
   async function act(what: Call, body: Record<string, unknown> = {}): Promise<Trouble> {
     const mine = ++turn, said = telling(current(), Date.now()), words = worded(said);
@@ -52,7 +53,7 @@ export function together(current: () => Save, who: () => { name: string; species
       const r = await call(what, { ...said, who: who(), ...body });
       if (r.status !== 200) { if (what === 'now') { trouble = r.body.error === 'closed' ? 'closed' : 'server'; changed(); } return problem(r.body.error); }
       // A slower answer to an older question must not undo a newer one.
-      if (mine === turn) { room = r.body.room as Room; if (what === 'now' || what === 'new' || what === 'join') told = words; }
+      if (mine === turn) { room = r.body.room as Room; if (typeof room.now === 'number') offset = room.now - (asked + Date.now()) / 2; if (what === 'now' || what === 'new' || what === 'join') told = words; }
       trouble = '';
       remember(!!room?.circles.length);
       changed();
@@ -84,6 +85,7 @@ export function together(current: () => Save, who: () => { name: string; species
   if (member() || signedIn()) id = window.setTimeout(() => void act('now'), 2500);
 
   return {
+    get clock() { return Date.now() + offset; },
     get room() { return room; }, get trouble() { return trouble; },
     report,
     watch(next) { open = next; if (open && Date.now() - asked > 3000) void act('now'); else plan(); },

@@ -4,7 +4,7 @@ import type { Save } from '../save';
 import { back, dayKey, daysOf, long, month, streak, total, week, within, type Dated } from '../stats';
 import garden from './garden.webp';
 import { table } from '../backup';
-import { growth, records, year, type Recap } from '../recap';
+import { growth, records, semester, year, type Recap } from '../recap';
 import { allView, dayView, factsView, FULL, gardenView, monthView, subjectView, weekView, yearView } from './charts';
 import { $, say } from './dom';
 import { icon } from './dom';
@@ -13,8 +13,9 @@ import { tips } from './tips';
 
 const SHORT = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }), MONTH = new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' });
 const NAME = new Intl.DateTimeFormat('th-TH', { month: 'long' });
+const WRAPPED = { week: 'ดูสรุปสัปดาห์', month: 'ดูสรุปเดือน', semester: 'ดูสรุปครึ่งปี', year: 'ดูสรุปทั้งปี' };
 const count = (n: number): string => n.toLocaleString('th-TH');
-type View = 'day' | 'week' | 'month' | 'year' | 'all';
+type View = 'day' | 'week' | 'month' | 'semester' | 'year' | 'all';
 const YEAR = new Intl.DateTimeFormat('th-TH', { year: 'numeric' }), SINCE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The statistics window: one day, seven days, a month or a year, any of them earlier, and the whole time. `tell` opens a day, a month or a year as a story. */
@@ -53,6 +54,7 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'da
     if (view === 'day') { const date = back(now, steps); list = [{ date, ...(days[dayKey(date.getTime())] ?? { minutes: 0, rounds: 0 }) }]; title = steps === 0 ? 'วันนี้' : steps === 1 ? 'เมื่อวาน' : FULL.format(date); }
     else if (view === 'week') { list = week(days, now, steps); title = steps ? `${SHORT.format(list[0]!.date)} – ${SHORT.format(list[6]!.date)}` : '7 วันล่าสุด'; }
     else if (view === 'month') { list = month(days, now, steps); title = MONTH.format(list[0]!.date); }
+    else if (view === 'semester') { list = semester(days, now, steps).flat(); title = `${NAME.format(list[0]!.date)} – ${MONTH.format(list.at(-1)!.date)}`; }
     else if (view === 'year') { list = year(days, now, steps).flat(); title = `ปี ${YEAR.format(list[0]!.date).replace(/\D+/g, '')}`; }
     else { list = [{ date: new Date(all?.since ?? now), minutes: all?.minutes ?? 0, rounds: all ? log.length : 0 }]; title = all ? `ตั้งแต่ ${SINCE.format(all.since)}` : 'ตั้งแต่วันแรก'; }
     const first = list[0]!.date, some = within(log, first, list.at(-1)!.date), sum = total(list);
@@ -61,7 +63,7 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'da
     $('stats-prev').style.visibility = $('stats-next').style.visibility = view === 'all' ? 'hidden' : '';
     $<HTMLButtonElement>('stats-next').disabled = steps === 0;
     $<HTMLButtonElement>('stats-prev').disabled = !log.length || dayKey(log[0]!.at) >= dayKey(first.getTime());
-    const html = (view === 'day' ? gardenView(some, subjects, (e) => broughtBy(save, rounds - log.length + log.indexOf(e)), garden) + (some.length ? `<button class="btn wide" type="button" data-act="share">${icon('share')}แชร์สวน${steps ? 'ของวันนั้น' : 'ของวันนี้'}</button>` : '') + dayView(some, log, subjects, first) : view === 'all' ? '' : (view === 'week' ? weekView(list, today) : view === 'year' ? yearView(year(days, now, steps), today) : monthView(list, today)) + factsView(list) + (view !== 'week' && sum.rounds ? `<button class="btn wide" type="button" data-act="recap">${icon('play')}ดูสรุป${view === 'year' ? title : `เดือน${NAME.format(first)}`}</button>` : ''))
+    const html = (view === 'day' ? gardenView(some, subjects, (e) => broughtBy(save, rounds - log.length + log.indexOf(e)), garden) + (some.length ? `<button class="btn wide" type="button" data-act="share">${icon('share')}แชร์สวน${steps ? 'ของวันนั้น' : 'ของวันนี้'}</button>` : '') + dayView(some, log, subjects, first) : view === 'all' ? '' : (view === 'week' ? weekView(list, today) : view === 'year' ? yearView(year(days, now, steps), today) : view === 'semester' ? yearView(semester(days, now, steps), today) : monthView(list, today)) + factsView(list) + (sum.rounds ? `<button class="btn wide" type="button" data-act="recap">${icon('play')}${WRAPPED[view]}</button>` : ''))
       + subjectView(all ? log : some, subjects) + (all ? allView(all, save.pals, growth(save), rounds) : '');
     if (page.dataset.was !== html) { page.innerHTML = html; page.dataset.was = html; }
   }

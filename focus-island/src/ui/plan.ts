@@ -1,3 +1,4 @@
+import { study } from './study';
 import { goalOf } from '../goals';
 import { lessons, occurs, overlaps, validLesson } from '../classes';
 import { nameOfPal } from '../pal';
@@ -20,7 +21,7 @@ const WHOLE = th({ weekday: 'long', day: 'numeric', month: 'long' }), SHORT = th
 /** The first of February 2026 is a Sunday. */
 const SUNDAY = '2026-02-01', WEEK = [1, 2, 3, 4, 5, 6, 0];
 const num = (n: number): string => n.toLocaleString('th-TH');
-export type Tab = 'day' | 'all' | 'month' | 'books';
+export type Tab = 'day' | 'all' | 'month' | 'books' | 'study';
 
 interface Hands {
   save(): Save; commit(next: Partial<Save>): void;
@@ -35,8 +36,10 @@ export interface Plan { paint(): void; /** Open at a flap, at a job or a book, o
 export function setupPlan(h: Hands): Plan {
   const box = $('plan'), body = $('plan-body'), tabs = [...$('plan-tabs').querySelectorAll('button')], chip = $('task');
   let tab: Tab = 'day', day = '', open: string | undefined, only: string | undefined, months = 0, was = '', first: { tab: Tab; job?: string; dress?: true } | undefined, all = false;
+  let editingLesson = '';
   const today = (): string => dayKey(Date.now());
   const things = (next: Things): void => { if (next !== h.save().things) h.commit({ things: next }); };
+  const school = study(() => h.save().things, things, today, () => paint(), h.undo);
   const change = (id: string, next: Partial<Job>): void => { const s = h.save(), j = jobOf(s.things, id); if (j) things(keep(s.things, { ...j, ...next }, Date.now())); };
   /** What was typed is on the page already, so it is only written down. Drawing the page again could swallow the tap that ended the typing. */
   const typed = (id: string, next: Partial<Job>): void => { was = '.'; quiet = true; change(id, next); quiet = false; };
@@ -60,14 +63,15 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
 
   function timetable(s: Save): string {
     const list = lessons(s.things).filter((x) => occurs(x, day)).sort((a, b) => a.start.localeCompare(b.start));
-    return `<section class="lessons">${list.map((x) => `<div class="lesson"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${esc(x.room)} ${x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''}</small></span><button type="button" class="text" data-remove-class="${x.id}">${x.repeat ? 'ลบทั้งชุด' : 'ลบคาบ'}</button></div>`).join('')}
-<details><summary>เพิ่มคาบเรียน · ${SHORT.format(noon(day))}</summary>
-<form data-lesson>
-<label>ชื่อวิชา<input name="title" required maxlength="80"></label>
-<label>ห้องเรียน<input name="room" maxlength="80"></label>
-<div><label>เริ่ม<input name="start" type="time" required value="09:00"></label><label>สิ้นสุด<input name="end" type="time" required value="10:00"></label></div>
-<select name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7">ทุกสัปดาห์</option><option value="14">สัปดาห์เว้นสัปดาห์</option></select>
-<p role="alert"></p><button class="btn main" type="submit">บันทึกคาบเรียน</button>
+    const edit = list.find((x) => x.id === editingLesson);
+    return `<section class="lessons">${list.map((x) => `<div class="lesson"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${esc(x.room)} ${x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''}</small></span><div><button type="button" class="text" data-edit-class="${x.id}">แก้ไข</button><button type="button" class="text" data-remove-class="${x.id}">${x.repeat ? 'ลบทั้งชุด' : 'ลบคาบ'}</button></div></div>`).join('')}
+<details${edit ? ' open' : ''}><summary>${edit ? 'แก้ไขคาบเรียน' : 'เพิ่มคาบเรียน'} · ${SHORT.format(noon(edit?.day ?? day))}</summary>
+<form data-lesson="${edit?.id ?? ''}">
+<label>ชื่อวิชา<input name="title" required maxlength="80" value="${esc(edit?.title ?? '')}"></label>
+<label>ห้องเรียน<input name="room" maxlength="80" value="${esc(edit?.room ?? '')}"></label>
+<div><label>เริ่ม<input name="start" type="time" required value="${edit?.start ?? '09:00'}"></label><label>สิ้นสุด<input name="end" type="time" required value="${edit?.end ?? '10:00'}"></label></div>
+<select name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7"${edit?.repeat === 7 ? ' selected' : ''}>ทุกสัปดาห์</option><option value="14"${edit?.repeat === 14 ? ' selected' : ''}>สัปดาห์เว้นสัปดาห์</option></select>
+<p role="alert"></p><button class="btn main" type="submit">บันทึกคาบเรียน</button>${edit ? '<button class="text" type="button" data-cancel-class>ยกเลิก</button>' : ''}
 </form></details></section>`;
   }
   function dayPage(): string {
@@ -133,13 +137,13 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     day ||= today();
     const j = open ? jobOf(s.things, open) : undefined; if (!j || j.gone) open = undefined;
     for (const b of tabs) b.ariaPressed = String(b.value === tab);
-    const html = dressing ? h.desk.page('plan') : open ? jobPage(j!) : tab === 'books' ? books.page() : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
+    const html = dressing ? h.desk.page('plan') : open ? jobPage(j!) : tab === 'study' ? school.page() : tab === 'books' ? books.page() : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
     if (html !== was) { was = html; swap(body, html); }
   }
   /** Turn to another page. */
   function turn(next: { tab?: Tab; day?: string; job?: string | undefined }): void {
     const from = open ?? books.at;
-    dressing = false; books.reset();
+    dressing = false; editingLesson = ''; books.reset(); school.reset();
     if (next.tab) { tab = next.tab; if (tab === 'month') months = 0; }
     if (next.day) { day = next.day; tab = 'day'; }
     open = next.job; paint(); body.scrollTop = 0;
@@ -151,9 +155,16 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('button'), d = b?.dataset, s = h.save(), now = Date.now();
     if (!b || !d) return;
+    if (tab === 'study' && !dressing && school.click(d)) return;
+    if (d.editClass || d.cancelClass !== undefined) {
+      editingLesson = d.editClass ?? ''; paint();
+      body.querySelector<HTMLElement>(editingLesson ? '[data-lesson] [name=title]' : 'summary')?.focus();
+      return;
+    }
     if (d.removeClass) {
       const key = 'lesson:' + d.removeClass, old = s.things[key]?.v;
       if (validLesson(old)) {
+        if (editingLesson === d.removeClass) editingLesson = '';
         things(put(s.things, key, null, now));
         h.undo(`ลบ “${old.title}” แล้ว`, () => things(put(h.save().things, key, old, Date.now())));
       }
@@ -180,7 +191,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     }
     else if (d.tab) turn({ tab: d.tab as Tab });
     else if (d.day) turn({ day: d.day });
-    else if (d.week) { day = plus(day, +d.week); paint(); }
+    else if (d.week) { day = plus(day, +d.week); editingLesson = ''; paint(); }
     else if (d.month) { months += +d.month; paint(); }
     else if (b.hasAttribute('data-only')) { only = d.only || undefined; paint(); }
     else if (d.fold !== undefined) { all = !all; paint(); }
@@ -210,16 +221,21 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLElement).matches('[data-name], [data-word], [data-f]:not(textarea)')) (e.target as HTMLElement).blur(); });
   body.addEventListener('submit', (e) => {
     e.preventDefault();
-    const form = e.target as HTMLFormElement, field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
+    const form = e.target as HTMLFormElement;
+    if (tab === 'study' && !dressing && school.submit(form)) return;
+    const field = form.querySelector('input')!, text = field.value.trim(), s = h.save(), now = Date.now();
     if (form.hasAttribute('data-lesson')) {
       const data = new FormData(form);
-      const lesson = { day, title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: Number(data.get('repeat')) };
+      const id = form.dataset.lesson, list = lessons(s.things), edit = list.find((x) => x.id === id);
+      if (id && !edit) { editingLesson = ''; paint(); return; }
+      const lesson = { day: edit?.day ?? day, title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: Number(data.get('repeat')) };
       const error = form.querySelector('p')!;
       if (!text) { field.focus(); return; }
       if (!validLesson(lesson)) { error.textContent = 'เวลาเลิกต้องอยู่หลังเวลาเริ่ม'; return; }
-      const conflict = lessons(s.things).find((x) => overlaps(lesson, x));
+      const conflict = list.find((x) => x.id !== id && overlaps(lesson, x));
       if (conflict) { error.textContent = `คาบนี้ชนกับ ${conflict.title}`; return; }
-      things(put(s.things, 'lesson:' + uid(), lesson, now));
+      editingLesson = '';
+      things(put(s.things, 'lesson:' + (id || uid()), lesson, now));
       return;
     }
     if (!text) { field.focus(); return; }
@@ -231,7 +247,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   });
   box.addEventListener('beforetoggle', (e) => {
     if ((e as ToggleEvent).newState !== 'open') { if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur(); return; }
-    day = today(); tab = first?.tab ?? 'day'; dressing = !!first?.dress; books.reset(); if (tab === 'books') { open = undefined; if (first?.job && bookOf(h.save().things, first.job)) books.open(first.job); } else open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
+    editingLesson = ''; day = today(); tab = first?.tab ?? 'day'; dressing = !!first?.dress; books.reset(); school.reset(); if (tab === 'books') { open = undefined; if (first?.job && bookOf(h.save().things, first.job)) books.open(first.job); } else open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
   });
   box.addEventListener('toggle', () => { body.scrollTop = 0; });
   const show = (at: NonNullable<typeof first>): void => { first = at; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); };

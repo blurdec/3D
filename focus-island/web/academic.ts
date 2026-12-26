@@ -2,16 +2,8 @@ import { codeOf } from '../src/group';
 import { count } from '../src/jobs';
 import { dayKey } from '../src/stats';
 
-export function gradeAverage(rows: readonly (readonly [number, number])[], scale: number): number | undefined {
-  if (!Number.isFinite(scale) || scale <= 0) return;
-  let points = 0, credits = 0;
-  for (const [weight, grade] of rows) {
-    if (!Number.isFinite(weight) || weight <= 0 || !Number.isFinite(grade) || grade < 0 || grade > scale) return;
-    points += weight * grade;
-    credits += weight;
-  }
-  return credits ? points / credits : undefined;
-}
+import { gradeAverage } from '../src/academic';
+export { gradeAverage } from '../src/academic';
 
 export function academic(box: HTMLElement): void {
   const form = box.querySelector('form')!, result = form.querySelector('output')!;
