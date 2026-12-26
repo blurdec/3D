@@ -1160,3 +1160,66 @@ describe('errors from pages', () => {
   });
   test('only from our own pages', async () => { expect((await call('POST', '/fault', { text: 'x' }, undefined, { Origin: 'https://evil.example' })).status).toBe(403); });
 });
+
+describe('premium sandbox', () => {
+  test('keeps prices private and records sandbox payments without issuing paid access', async () => {
+    const owner = await signIn({ sub: '8101' }), tester = await signIn({ sub: '8102' }), outsider = await signIn({ sub: '8103' });
+    await run(`UPDATE users SET role='owner' WHERE id='${owner.user.id}'`);
+    const admin = (body: Body) => call('POST','/office/premium',body,owner.cookie);
+    const preview = (cookie?: string) => call('GET','/premium/preview',undefined,cookie);
+    const sandbox = (body: Body, cookie = tester.cookie) => call('POST','/premium/sandbox',body,cookie);
+    expect((await preview()).status).toBe(401);
+    expect((await preview(outsider.cookie)).status).toBe(404);
+    expect((await call('GET','/office/premium',undefined,tester.cookie)).status).toBe(403);
+    expect((await call('POST','/office/premium',{action:'settings',preview:true,salesRequested:true},owner.cookie,{Origin:'https://wrong.example'})).status).toBe(403);
+    expect((await admin({action:'tester',user:tester.user.id,enabled:true})).status).toBe(200);
+    expect((await preview(tester.cookie)).status).toBe(404);
+    expect((await admin({action:'settings',preview:true,salesRequested:true})).body.live).toBe(false);
+    expect((await admin({action:'product',id:'island-plus',name:'Island Plus',kind:'membership',tier:'island-plus',enabled:true})).status).toBe(200);
+    expect((await admin({action:'price',id:'plus-test',product:'island-plus',period:1,amount:5900,enabled:true})).status).toBe(200);
+    expect((await admin({action:'price',id:'plus-test',product:'island-plus',period:1,amount:1,enabled:true})).status).toBe(409);
+    const purchase = {action:'simulate',id:'my-order',price:'plus-test',amount:1,user:owner.user.id,environment:'live'};
+    expect((await sandbox(purchase,outsider.cookie)).status).toBe(404);
+    const pair = await Promise.all([sandbox(purchase),sandbox(purchase)]);
+    expect(pair.map(a => a.status)).toEqual([200,200]);
+    expect(pair[0]!.body.order).toBe(pair[1]!.body.order);
+    const snapshot = (await call('GET','/office/premium',undefined,owner.cookie)).body;
+    expect(snapshot.orders).toEqual([expect.objectContaining({minor_units:5900,environment:'sandbox',user_id:tester.user.id})]);
+    expect(snapshot.payments).toEqual([expect.objectContaining({minor_units:5900,provider:'sandbox'})]);
+    expect((await preview(tester.cookie)).body).toMatchObject({tier:'free',betaTier:'island-plus',live:false});
+    const renew = {action:'renew',subscription:'my-order',id:'next-period'};
+    expect((await sandbox(renew)).status).toBe(200);
+    expect((await sandbox(renew)).status).toBe(200);
+    expect((await sandbox({action:'cancel',id:'my-order'})).status).toBe(200);
+    expect((await sandbox({...renew,id:'no-more'})).status).toBe(409);
+    expect((await preview(tester.cookie)).body.betaTier).toBe('island-plus');
+    expect((await sandbox({action:'refund',id:'my-order'})).status).toBe(200);
+    expect((await sandbox({action:'restore'})).body).toMatchObject({tier:'free',betaTier:null});
+    expect((await preview(outsider.cookie)).status).toBe(404);
+  });
+
+  test('separates time-limited beta codes from permanent Early Islander awards', async () => {
+    const owner = await signIn({sub:'8111'}), tester = await signIn({sub:'8112'}), second = await signIn({sub:'8113'});
+    await run(`UPDATE users SET role='owner' WHERE id='${owner.user.id}'`);
+    const admin = (body: Body) => call('POST','/office/premium',body,owner.cookie);
+    const now = Date.now();
+    await admin({action:'settings',preview:true,salesRequested:false});
+    for (const person of [tester,second]) await admin({action:'tester',user:person.user.id,enabled:true});
+    await admin({action:'product',id:'early-islander',name:'Early Islander',kind:'badge',enabled:true});
+    expect((await admin({action:'grant',id:'launch-badge',user:tester.user.id,product:'early-islander',days:1,award:true})).status).toBe(200);
+    expect((await admin({action:'offer',id:'one-code',kind:'redeem',product:'early-islander',code:'TEST-EARLY-001',start:now-1000,end:now+60000,max:1,enabled:true})).status).toBe(200);
+    const claim = {action:'redeem',code:'TEST-EARLY-001'};
+    expect((await call('POST','/premium/sandbox',claim,tester.cookie)).status).toBe(200);
+    expect((await call('POST','/premium/sandbox',claim,tester.cookie)).status).toBe(200);
+    expect((await call('POST','/premium/sandbox',claim,second.cookie)).status).toBe(409);
+    const path = '/premium/preview';
+    expect((await call('GET',path,undefined,tester.cookie)).body.entitlements).toEqual(expect.arrayContaining([
+      expect.objectContaining({source:'award',ends_at:null}),
+      expect.objectContaining({source:'beta',ends_at:expect.any(Number)}),
+    ]));
+    await run(`UPDATE commerce_entitlements SET starts_at=${now-2000},ends_at=${now-1000} WHERE source='beta'`);
+    expect((await call('GET',path,undefined,tester.cookie)).body.entitlements).toEqual([
+      expect.objectContaining({source:'award',ends_at:null}),
+    ]);
+  });
+});

@@ -1,3 +1,5 @@
+import { premiumOffice, premiumPreview, premiumSandbox } from './premium';
+import { premiumPanel } from './premium-panel';
 /* Accounts, saving, public cards, and the pages for everyone (web.ts). The game itself is a plain file. */
 import { isBot } from '../src/bots';
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
@@ -170,6 +172,18 @@ async function api(request: Request, env: Env, path: string, live: DurableObject
     if (path === '/waiting/join') await open(env, 'waiting');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return json(await waiting(request, env, call, found?.user));
+  }
+  if (['/premium/preview', '/premium/sandbox', '/premium/panel', '/office/premium', '/office/premium/panel'].includes(path)) {
+    const { user } = await userOf(request, env);
+    const db = env.DB;
+    if (call === 'GET /premium/preview') return json(await premiumPreview(db, user));
+    if (call === 'POST /premium/sandbox') return json(await premiumSandbox(request, db, user));
+    if (call === 'GET /premium/panel') {
+      await premiumPreview(db, user);
+      return premiumPanel(false);
+    }
+    if (call === 'GET /office/premium/panel' && user.role === 'owner') return premiumPanel(true);
+    return json(await premiumOffice(request, db, call, user));
   }
   if (path === '/office' || path.startsWith('/office/')) {
     const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
