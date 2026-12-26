@@ -182,7 +182,7 @@ function flat(): boolean {
 function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
 
 /** Test mode has no account, so its rounds never reach a real one. */
-const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintAccountLink(); paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
 
 /** Deep focus: the time and the companion, and nothing else until the round is over. */
@@ -207,6 +207,12 @@ const groups = circles(() => save, me, () => !!account?.user, () => paintGroup()
 let paintGroup = (): void => {}, paintFriends = (): void => {}, someone = account?.user?.id;
 /** Friends need an account, so only what is signed in here asks for them. */
 const signedIn = (): boolean => !!account?.user && account.state !== 'closed';
+function paintAccountLink(): void {
+  const link = $('tool-me');
+  const guest = account && !signedIn() && !shown.site.off.includes('login');
+  link.ariaLabel = guest ? 'บัตรกับล็อกอิน' : 'บัตรของฉัน';
+  link.querySelector('span')!.textContent = guest ? 'ล็อกอิน' : 'บัตร';
+}
 const social = befriend(() => save, me, signedIn, () => !!groups.room?.circles.length, () => paintFriends());
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
 function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); }
@@ -238,6 +244,7 @@ function paint(): void {
   paintSubjects(); desk.paint(); plan.paint(); diary.paint(); passport.paint();
   stampSoon();
   paintPal();
+  paintAccountLink();
   paintMe();
   paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();

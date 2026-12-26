@@ -414,12 +414,12 @@
   "id": "no-3d",
   "topic": "fix",
   "th": {
-   "title": "เห็นแต่ตัวจับเวลา ไม่เห็นเกาะ",
-   "body": "ตัวจับเวลายังใช้ได้และนับรอบให้ตามปกติ\n- ถ้าเลือก “ปิด 3D” ไว้ ให้แตะ “เปิดภาพเกาะ” ใต้รูปคู่หู\n- รีเฟรชหน้าเว็บหนึ่งครั้ง\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- บนคอม เปิด “การเร่งด้วยฮาร์ดแวร์” ในการตั้งค่าเบราว์เซอร์"
+   "title": "เกาะเป็นภาพนิ่งหรือไม่แสดงภาพ 3D",
+   "body": "ตัวจับเวลายังใช้ได้และนับรอบให้ตามปกติ\n- ถ้าเลือก “ปิด 3D” ไว้ ให้แตะ “เปิดเกาะ 3D” ใต้รูปคู่หู\n- รีเฟรชหน้าเว็บหนึ่งครั้ง\n- อัปเดตเบราว์เซอร์เป็นรุ่นล่าสุด\n- บนคอม เปิด “การเร่งด้วยฮาร์ดแวร์” ในการตั้งค่าเบราว์เซอร์"
   },
   "en": {
-   "title": "I see the timer but no island",
-   "body": "The timer still works, and your rounds count.\n- If you chose “No 3D”, tap “Show the island” under your companion.\n- Refresh the page once.\n- Update your browser.\n- On a computer, turn on “hardware acceleration” in the settings of your browser."
+   "title": "My island is still or 3D is unavailable",
+   "body": "The timer still works, and your rounds count.\n- If you chose “No 3D”, tap “Show the 3D island” under your companion.\n- Refresh the page once.\n- Update your browser.\n- On a computer, turn on “hardware acceleration” in the settings of your browser."
   },
   "also": "จอดำ จอว่าง 3d webgl blank black"
  },

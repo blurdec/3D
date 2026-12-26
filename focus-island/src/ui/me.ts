@@ -42,7 +42,7 @@ export function setupMe({ save: current, things, story, known, wears }: MeHands,
   const tools = `<div class="row"><button class="btn" type="button" data-do="edit">${icon('pencil')}แต่งบัตร</button><button class="btn" type="button" data-do="picture">${icon('save')}บันทึกรูป</button></div><button class="btn main wide" type="button" data-do="story">${icon('camera')}ทำรูป Story</button>`;
   function guest(): string {
     if (!account) return `${tools}<p class="hint">โหมดทดสอบไม่เชื่อมกับบัญชี</p>`;
-    return `${tools}<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'เก็บเกาะไว้กับบัญชี'}</h3><p class="note">เปิดเครื่องไหนก็เจอเกาะเดิม แต่งบัตรของตัวเอง และแชร์ให้เพื่อนดูได้</p>
+    return `${tools}<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'กำลังเล่นแบบผู้เยี่ยมชม'}</h3><p class="note">เข้าสู่ระบบเพื่อเก็บความคืบหน้าและเล่นต่อบนอุปกรณ์อื่น</p>
 <div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${INSIDE}
 <p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>
 <p class="hint">ล็อกอินแล้วถือว่ารับ<a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p>`;
