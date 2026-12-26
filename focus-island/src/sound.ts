@@ -166,6 +166,12 @@ function start(c: AudioContext, name: Source): void {
 }
 
 /** Fade to this mix. Safe to call at any time with the same mix. */
+// Source trims precede the shared compressor. Keep the user's mixer values intact.
+export function layerGain(name: Source, level: number): number {
+  const trim = name === 'waves' ? 0.71 : name === 'rain' || name === 'drizzle' ? 0.84 : name === 'fire' ? 0.5 : 1;
+  return level ** 2 * (name in BEATS ? 0.16 : 2.2) * trim;
+}
+
 let personalSession = false;
 export function hear(mix: Partial<Record<Source, number>>, personal = personalSession): void {
   want = mix; personalSession = personal;
@@ -177,7 +183,7 @@ export function hear(mix: Partial<Record<Source, number>>, personal = personalSe
   for (const [name, l] of live) {
     const loud = mix[name];
     // Ears hear in steps of double, so the slider is squared. The bare tone is far louder than anything else at the same number.
-    l.gain.gain.setTargetAtTime(loud === undefined ? 0 : loud ** 2 * (name in BEATS ? 0.16 : 2.2), ctx.currentTime, loud === undefined ? 0.4 : l.gain.gain.value < 0.01 && !l.ending ? (name === 'song' ? 1.6 : 0.7) : 0.35);
+    l.gain.gain.setTargetAtTime(loud === undefined ? 0 : layerGain(name, loud), ctx.currentTime, loud === undefined ? 0.4 : l.gain.gain.value < 0.01 && !l.ending ? (name === 'song' ? 1.6 : 0.7) : 0.35);
     if (loud !== undefined) { clearTimeout(l.ending); l.ending = 0; } else l.ending ||= window.setTimeout(l.stop, 3500);
   }
 }

@@ -100,3 +100,6 @@ Group Story exports 1080×1920 without room or member names. Shared focus uses r
 
 ### Semester Wrapped
 Added selectable start month and duration (1–6 months) to statistics and recap images. Previous period starts six months earlier. Selection is transient, not an institutional calendar. Build, typecheck and 19 recap/English tests passed, including a term crossing New Year. Chromium 320 TH and 390 EN both showed four months from August with no horizontal overflow. Export with a populated real account remains unverified.
+
+### Phase 5 – ambient sound
+Measured all 15 ambient MP3s using FFmpeg EBU R128 (see docs/AUDIO-AUDIT.md). Trimmed waves, rain including drizzle, and fireplace before compressor. Build and mixer test passed. Machine measurements only. Listening and device playback checks remain.
