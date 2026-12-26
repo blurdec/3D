@@ -75,7 +75,7 @@ const OLD: Readonly<Record<string, string>> = { '/index.html': '/', '/play.html'
 /** Addresses that open a window of the game. What is in it belongs to whoever is signed in, and the server asks for that itself. */
 const INTO: Readonly<Record<string, string>> = { '/account': 'me', '/settings': 'prefs', '/inventory': 'bag', '/friends': 'friends' };
 /** Words after ? that belong to the game, from links sent while it was still the first page. */
-const GAME = ['friend', 'join', 'debug', 'tour', 'open', 'timer', 'to'];
+const GAME = ['friend', 'join', 'debug', 'tour', 'open', 'timer', 'to', 'go'];
 const OLDHOST = 'focus-island.blurdec.workers.dev';
 
 /** Every address the site wants found, with both languages of each. */
@@ -103,6 +103,7 @@ export async function web(request: Request, env: Env): Promise<Response | undefi
   // Thai has no word of its own in the address.
   if (path.startsWith('/th/')) return send(`${path.slice(3).replace(/^\/+/, '/')}${search}`, 301);
   if (Object.hasOwn(OLD, path)) return send(`${OLD[path]!}${search}`, 301);
+  if (['/login', '/class-schedule', '/en/login', '/en/class-schedule'].includes(path)) return send(`/play?${path.startsWith('/en/') ? 'lang=en&' : ''}open=${path.endsWith('login') ? 'me' : 'plan'}`, 302, { 'X-Robots-Tag': 'noindex' });
   if (Object.hasOwn(INTO, path)) return send(`/play?open=${INTO[path]!}`, 302, { 'X-Robots-Tag': 'noindex' });
   if (path === '/admin') return send('/office', 302, { 'X-Robots-Tag': 'noindex' });
   if ((path === '/' || path === '/en') && GAME.some((k) => url.searchParams.has(k))) return send(`/play${search}`, 302);

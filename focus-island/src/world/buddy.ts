@@ -36,7 +36,8 @@ export interface Buddy {
   /** Where its head is. */
   head(to: THREE.Vector3): THREE.Vector3;
   /** Bring this one here. Someone else says goodbye first. */
-  invite(who: Species, outfit: Outfit, size: number, temper: Temper): void;
+  /** Resolves once it is there, or cannot come. */
+  invite(who: Species, outfit: Outfit, size: number, temper: Temper): Promise<void>;
   /** Stroked on the head. */
   stroke(): void;
   /** Hold one pose and look at the camera, for a photo. Without one, go on with the day. */
@@ -48,6 +49,7 @@ export interface Buddy {
   /** Do this one thing now, and then go on with the day. */
   act(clip: Clip): void;
   readonly doing: Clip | undefined;
+  listen(on: boolean): void;
   /** Someone is here, dressed and ready to be seen. */
   readonly here: boolean;
 }
@@ -56,6 +58,8 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   const group = new THREE.Group();
   group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
+  let listening = false;
+  const dress = (): void => pal?.dress(listening ? { ...outfit, head: { id: 'headphones' } } : outfit, changed);
   const start = (what: Clip | 'Stroll'): void => {
     if (!pal) return;
     if (what === 'Stroll' && !home.walks) what = 'Special';
@@ -64,6 +68,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   };
   function next(mood: Mood): void {
     if (!pal) return;
+    if (listening) { start(mood === 'focus' ? 'Reading' : 'Sitting'); return; }
     if (mood === 'focus') start(pick(HABITS[temper].focus, pal.doing));
     else if (mood === 'paused') start('Sitting');
     else if (night && mood === 'idle') start('Sleeping');
@@ -75,18 +80,25 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       const fresh = await buildPal(who);
       if (want !== who) return;
       pal?.leave();
-      pal = fresh; pal.dress(outfit, changed); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
+      pal = fresh; dress(); pal.listen(listening, still()); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
       group.position.x = home.x; group.position.z = home.z;
       changed();
     } catch (e) { console.error(e); }
   }
+  let coming = Promise.resolve();
   return {
     group,
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.5 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
-      outfit = w; size = s; temper = t; pal?.dress(w, changed);
-      if (want !== who) { want = who; void fetch(); }
-      changed();
+      outfit = w; size = s; temper = t; dress();
+      if (want !== who) { want = who; coming = fetch(); }
+      changed(); return coming;
+    },
+    listen(on) {
+      if (on === listening) return;
+      listening = on; was = undefined; left = 0;
+      if (leg >= 0) { leg = -1; group.position.x = home.x; group.position.z = home.z; }
+      pal?.listen(on, still()); dress(); changed();
     },
     move(dt, mood) {
       if (!pal) return;
@@ -102,7 +114,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
         if (busy && (left -= dt) > 0) return;
         busy = false;
         // Quiet pictures: the right pose for the moment, without the movement.
-        const pose: Clip = mood === 'focus' ? 'Reading' : mood === 'idle' && night ? 'Sleeping' : 'Sitting';
+        const pose: Clip = mood === 'focus' ? 'Reading' : mood === 'idle' && night && !listening ? 'Sleeping' : 'Sitting';
         if (pal.doing !== pose || was === undefined) { pal.play(pose, 0); pal.move(0.4); was = mood; group.scale.setScalar(size); changed(); }
         return;
       }
@@ -117,7 +129,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
         if (pal.done || left <= 0) { busy = false; was = mood; next(mood); }
       }
       pop += (1 - pop) * (1 - Math.exp(-dt * 7)); group.scale.setScalar(size * pop);
-      pal.move(dt);
+      pal.listen(listening, false); pal.move(dt);
     },
     stroke() { pal?.bliss(1.6); if (still()) { pal?.move(0.05); changed(); } },
     pose(clip, from) {

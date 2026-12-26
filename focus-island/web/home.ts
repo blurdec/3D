@@ -1,5 +1,5 @@
 /* The first page: from the sea onto the beach, over the grass, and into the evening. */
-import { mixer } from './gadgets';
+import { mixer, timer } from './gadgets';
 import { animal, ask, asked, esc, icon, PALS, phone, SITE, TAGS, tool, type Both, type Ctx, type Page } from './parts';
 
 /** Rounds, and what they turned the island into (src/island.ts). The pictures are of one real island. */
@@ -29,7 +29,7 @@ const QUESTIONS = (c: Ctx): readonly (readonly [string, string])[] => [
 export const HOME_PAGE: Page = {
   path: '/', kind: 'home', name: { th: 'หน้าแรก', en: 'Home' },
   head: {
-    th: { title: 'Focus Island — เว็บจับเวลาอ่านหนังสือและสร้างเกาะน่ารักฟรี', desc: 'อ่านหนังสือและทำงานไปกับสัตว์คู่หู สร้างเกาะในฝัน จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสะสมความสำเร็จใน Focus Island เล่นฟรีบนเบราว์เซอร์ ไม่ต้องสมัคร' },
+    th: { title: 'Focus Island — เว็บจับเวลาอ่านหนังสือ เลี้ยงสัตว์ และสร้างเกาะฟรี', desc: 'อ่านหนังสือและทำงานไปกับสัตว์คู่หู สร้างเกาะในฝัน จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสะสมความสำเร็จใน Focus Island เล่นฟรีบนเบราว์เซอร์ ไม่ต้องสมัคร' },
     en: { title: 'Focus Island — Free Cozy Study Timer & Productivity Game', desc: 'Stay focused with adorable animal companions, grow your little island, and enjoy relaxing ambient sounds while studying. Free in your browser, no account.' },
   },
   h1: { th: 'อ่านหนังสือครบรอบ เกาะของคุณก็โตขึ้น', en: 'Finish a study round and your island grows' },
@@ -39,9 +39,12 @@ export const HOME_PAGE: Page = {
     { ...tool('Focus Island', HOME_PAGE.head[c.lang].desc, url, c.lang), applicationCategory: 'GameApplication', screenshot: `${SITE}/i/app-home-${c.lang}.webp`, featureList: c.t('จับเวลาโพโมโดโร นับถอยหลัง นับขึ้น, เกาะ 3D ที่โตตามรอบ, สัตว์คู่หู 6 ตัว, เสียงบรรยากาศ, สมุดงาน, เพื่อนและโปสการ์ด', 'Pomodoro, countdown and stopwatch, a 3D island that grows, 6 animal companions, ambient sounds, planner, friends and postcards') },
     asked(QUESTIONS(c)),
   ],
-  body: (c) => `<section class="hero"><div class="say"><h1>${c.t('อ่านหนังสือครบรอบ<br>เกาะของคุณก็โตขึ้น', 'Finish a study round<br>and your island grows')}</h1><p>${HOME_PAGE.lead[c.lang]}</p><div class="acts"><a class="btn main big" href="${c.play}">${icon('play')}${c.t('เริ่มเล่นฟรี', 'Play free')}</a><a class="btn big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=me">${c.t('เข้าสู่ระบบ', 'Sign in')}</a></div></div>
+  body: (c) => `<section class="hero"><div class="say"><h1>${c.t('เกาะเล็ก ๆ ที่เติบโต<br>ไปพร้อมกับคุณ', 'A little island<br>that grows with you')}</h1><p>${c.t('เปลี่ยนทุกนาทีที่ตั้งใจให้กลายเป็นโลกใบเล็กของคุณ อ่านหนังสือไปกับสัตว์คู่หู วางแผนการเรียน และสร้างเกาะในฝันไปด้วยกัน', 'Study with a companion, plan your day and turn each focus round into a piece of your island.')}</p><div class="acts"><a class="btn main big" href="${c.play}">${icon('play')}${c.t('เริ่มสร้างเกาะฟรี', 'Start your island')}</a><a class="btn big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=me">${c.t('เข้าสู่ระบบ', 'Sign in')}</a></div><a class="try" href="#practice">${c.t('ทดลองเล่นโดยไม่สมัครสมาชิก', 'Try without an account')}</a></div>
 <img class="isle" src="/i/isle-1920.webp" srcset="/i/isle-960.webp 960w, /i/isle-1280.webp 1280w, /i/isle-1920.webp 1920w" sizes="(max-width: 700px) 165vw, 100vw" width="1920" height="1080" alt="${c.t('เกาะเล็กในทะเลที่มีปราสาท หมู่บ้าน ประภาคาร และท่าเรือ', 'A small island in the sea with a castle, a village, a lighthouse and a pier')}" fetchpriority="high">
-<div class="crew" data-crew>${PALS.map((p) => { const [kind, name, mood] = p[c.lang]; return `<button type="button" data-say="${esc(c.t(`เราชื่อ${name} เป็น${kind}ที่${mood}`, `I am ${name}, the ${mood} ${kind.toLowerCase()}`))}"><img src="/i/${p.id === 'cat' ? 'cat-read' : p.id === 'bear' || p.id === 'fox' ? `${p.id}-wave` : p.id}.webp" alt="${kind}" width="300" height="400"></button>`; }).join('')}</div></section>
+<div class="crew" data-crew>${PALS.map((p) => { const [kind, name, mood] = p[c.lang]; return `<button type="button" data-friend="${p.id}" data-say="${esc(c.t(`เราชื่อ${name} เป็น${kind}ที่${mood}`, `I am ${name}, the ${mood} ${kind.toLowerCase()}`))}"><img src="/i/${p.id === 'cat' ? 'cat-read' : p.id === 'bear' || p.id === 'fox' ? `${p.id}-wave` : p.id}.webp" alt="${kind}" width="300" height="400"></button>`; }).join('')}</div>
+<div class="meet"><p>${c.t('แตะคู่หูเพื่อทักทาย', 'Tap a companion to say hello')}</p>
+<a href="${c.play}${c.lang === 'en' ? '&' : '?'}open=plan">${c.t('วางแผนวันนี้', 'Plan today')}</a>
+<a href="${c.play}${c.lang === 'en' ? '&' : '?'}open=group">${c.t('อ่านกับเพื่อน', 'Study together')}</a></div></section>
 
 <section class="grow" data-grow><h2>${c.t('ลองเลื่อนดูเกาะโต', 'Slide to watch it grow')}</h2><p class="lead">${c.t('ทุกรอบที่โฟกัสครบได้ต้นไม้ ดอกไม้ หรือหินหนึ่งชิ้น สะสมไปเรื่อยๆ เป็นบ้าน เป็นหมู่บ้าน จนถึงปราสาท ภาพนี้ถ่ายจากเกาะเดียวกันในเกมจริง', 'Every finished round brings a tree, a flower or a rock. In time there is a house, then a village, then a castle. These are pictures of one island, taken in the game.')}</p>
 <figure>${GROWN.map(([r, th, en], i) => `<img src="/i/grow-${r}-1280.webp" srcset="/i/grow-${r}-640.webp 640w, /i/grow-${r}-1280.webp 1280w" sizes="(max-width: 1100px) 100vw, 1060px" alt="${c.t(`เกาะเมื่อครบ ${r} รอบ: ${th}`, `The island after ${r} rounds: ${en}`)}" width="1280" height="720" loading="lazy" decoding="async"${i === 2 ? ' class="on"' : ''}>`).join('')}<figcaption><b data-at>${c.t('60 รอบ', '60 rounds')}</b> <span data-what>${c.t(GROWN[2]![1], GROWN[2]![2])}</span></figcaption></figure>
@@ -50,6 +53,10 @@ export const HOME_PAGE: Page = {
 <section class="round"><h2>${c.t('หนึ่งรอบเป็นแบบนี้', 'This is one round')}</h2><div class="trio">${phone(c, 'home', c.t('หน้าจับเวลา 25 นาที มีแมวใส่แว่นนั่งอยู่บนพรมใต้ต้นไม้', 'The timer at 25 minutes, with a cat in glasses on a rug under a tree'))}<ol><li><b>${c.t('เลือกว่าจะอ่านอะไร', 'Pick what to read')}</b>${c.t('ใส่ชื่องานหรือวิชา หรือข้ามไปเลยก็ได้', 'Name the task or subject, or skip it')}</li><li><b>${c.t('กดเริ่ม แล้ววางมือถือ', 'Press start and put the phone down')}</b>${c.t('คู่หูจะหยิบหนังสือมานั่งอ่านด้วย เปิดเสียงฝนหรือคลื่นคลอไปได้', 'Your companion takes out a book too. Let some rain or waves play along')}</li><li><b>${c.t('ครบเวลา เกาะได้ของใหม่', 'Time is up: the island has something new')}</b>${c.t('ได้เปลือกหอยนาทีละอันไว้ซื้อเสื้อผ้ากับของแต่งเกาะ แล้วค่อยพัก', 'You also get a shell for each minute, for clothes and decorations. Then take a break')}</li></ol></div><p class="more"><a href="${c.to('/how-to-play')}">${c.t('ดูวิธีเล่นทั้งหมด', 'The whole guide')}</a></p></section>
 
 <section class="pals"><h2>${c.t('ใครจะมาอ่านเป็นเพื่อน', 'Who reads with you?')}</h2><ul>${PALS.map((p) => { const [kind, name, mood] = p[c.lang]; return `<li class="${p.id}"><a href="${c.to('/companions')}#${p.id}">${animal(p.id, kind)}<b>${name}</b><span>${c.t(`${kind}${mood}`, `${mood} ${kind.toLowerCase()}`)}</span></a></li>`; }).join('')}</ul></section>
+
+<section id="practice"><h2>${c.t('ลองอ่านด้วยกันสักรอบ', 'Try a study round')}</h2>
+<p class="lead">${c.t('เลือกคู่หูแล้วแตะเพื่อทักทาย รอบทดลองนี้ไม่เพิ่มของบนเกาะ', 'Choose a companion and tap to say hello. Practice rounds do not add island items.')}</p>
+${timer(c, 'pal')}</section>
 
 <section class="dusk"><img src="/i/night-960.webp" srcset="/i/night-960.webp 960w, /i/night-1920.webp 1920w" sizes="100vw" alt="" width="1920" height="1080" loading="lazy" decoding="async"><div class="wide"><div><h2>${c.t('ค่ำแล้ว ลองเปิดเสียงดูไหม', 'Evening. Shall we listen?')}</h2><p class="lead">${c.t('ฝน คลื่น จิ้งหรีด กองไฟ เป็นเสียงอัดจากของจริง แตะเปิดพร้อมกันได้หลายเสียง', 'Rain, waves, crickets and a fire, all real recordings. Tap several to mix them.')}</p></div>${mixer(c, ['rain', 'waves', 'night', 'fire'])}<p class="more"><a href="${c.to('/ambient-sounds')}">${c.t('มีอีก 14 เสียงในหน้าผสมเสียง', '14 more in the sound mixer')}</a></p></div></section>
 

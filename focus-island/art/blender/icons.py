@@ -566,7 +566,36 @@ def reading(k):
                 k.box(s * .054, 0, .012, .098, .14, .03, '#fffdf6', r=.012)
 
 
-ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea, chart, reading,
+def phone(k):
+    """A phone that is still being made: the island on its screen, and a stamp in the corner."""
+    with k.at(0, 0, 0, lean=.06):
+        k.box(0, 0, .04, .6, .11, 1.0, PINK, r=.1)
+        with k.at(0, -.055):
+            k.plate(soft(.49, .84, .06, z=.54), .015, '#cfeaf7', soft=.006)
+            k.plate([(-.235, .16), (.235, .16), (.235, .36), (.1, .39), (-.08, .35), (-.235, .39)], .025, '#8fd0dd', soft=.008)
+            k.plate([(-.17, .36), (.17, .36), (.14, .43), (.04, .47), (-.1, .45)], .04, '#a9d483', soft=.014)
+            k.plate(circle(.055, x=.11, z=.8), .03, BUTTER, soft=.018)
+        k.box(.0, -.085, .45, .12, .06, .1, CREAM, r=.02)
+        with k.at(0, -.085):
+            k.plate([(-.09, .545), (.09, .545), (0, .64)], .06, BERRY, soft=.012)
+        k.box(0, -.055, .985, .14, .015, .02, INK, r=.007)
+    with k.at(.3, -.13, 0):
+        k.plate(star(.17, 0, .17), .07, GOLD, soft=.03)
+
+
+def flask(k):
+    """A round flask with a seedling in it, for what is still being tried."""
+    k.turned(0, 0, .02, [(0, 0), (.2, 0), (.33, .08), (.385, .22), (.36, .36), (.26, .47), (.13, .55), (.115, .62), (.115, .76), (.15, .79), (.15, .83), (0, .83)], '#d4eef6', seg=34, gloss=.95)
+    k.turned(0, 0, .015, [(0, 0), (.21, 0), (.34, .08), (.395, .2), (.392, .25), (0, .25)], '#f3b6cf', seg=34, gloss=.6)
+    for x, y, z, r in ((-.17, -.36, .3, .032), (.12, -.375, .2, .026), (.22, -.3, .33, .02)):
+        k.ball(x, y, z, r, '#ffffff')
+    k.rod([(0, 0, .8), (.01, 0, .92), (0, 0, 1.0)], .024, LEAF)
+    for t in (1, -1):
+        k.ball(t * .1, 0, 1.0 + t * .015, (.11, .045, .06), LEAF)
+    k.rod([(math.cos(i / 24 * TAU) * .125, math.sin(i / 24 * TAU) * .125, .62) for i in range(25)], .02, BERRY, ends=1)
+
+
+ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea, chart, reading, phone, flask,
          fb_bug, fb_look, fb_animal, fb_building, fb_speed, fb_account, fb_other)
 
 if __name__ == '__main__':

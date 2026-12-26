@@ -4,7 +4,7 @@ import { earn, KINDS, type Island } from '../src/island';
 import { put, type Things } from '../src/things';
 import { CAT, fromTown, HOUSE, ISLET, LANES, LOTS, townAt } from '../src/world/layout';
 
-const none: Scene = { stage: 0, items: [], placed: [] };
+const none: Scene = { land: 0, items: [], placed: [] };
 const have = (g: string, n: number, all: Things = {}): Things => Array.from({ length: n }).reduce<Things>((t, _, i) => put(t, `buy:${g}${i}`, { g, p: 1 }, 1), all);
 const grow = (rounds: number, seed = 7): Island => { let i: Island = { seed, rounds: 0, items: [] }; while (i.rounds < rounds) i = earn(i).island; return i; };
 
@@ -36,9 +36,9 @@ describe('where something may stand', () => {
   });
   test('in the village beside the lanes and houses, also those still to come', () => {
     const lot = LOTS[0]!, [x, z] = fromTown(lot.u, lot.v), p = LANES[0]!.points[30]!, [lx, lz] = fromTown(p.u, p.v);
-    expect(whyNot('tub', { x, z, r: 0 }, { ...none, stage: 3 })).toMatch('หมู่บ้าน');
-    expect(whyNot('tub', { x: lx, z: lz, r: 0 }, { ...none, stage: 3 })).toMatch('ถนน');
-    expect(nearest({ x, z, r: 0 }, (p) => !whyNot('tub', p, { ...none, stage: 3 }))).toBeDefined();
+    expect(whyNot('tub', { x, z, r: 0 }, { ...none, land: 3 })).toMatch('หมู่บ้าน');
+    expect(whyNot('tub', { x: lx, z: lz, r: 0 }, { ...none, land: 3 })).toMatch('ถนน');
+    expect(nearest({ x, z, r: 0 }, (p) => !whyNot('tub', p, { ...none, land: 3 }))).toBeDefined();
   });
   test('not on something else, but on a path', () => {
     const scene: Scene = { ...none, placed: [{ id: 'a', g: 'tub', x: 5, z: 6, r: 0 }, { id: 'b', g: 'tilebrick', x: 5, z: 7.5, r: 0 }] };

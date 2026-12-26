@@ -17,12 +17,20 @@ const crew = $('[data-crew]');
 if (crew) {
   const bubble = Object.assign(document.createElement('p'), { className: 'bubble', hidden: true }); bubble.setAttribute('role', 'status'); crew.append(bubble);
   let gone = 0;
+  let speaker: HTMLElement | undefined;
+  const position = (): void => {
+    const b = speaker;
+    if (!b || bubble.hidden) return;
+    // It stays inside the screen, above whoever speaks.
+    const half = bubble.offsetWidth / 2, at = b.offsetLeft + b.offsetWidth / 2; bubble.style.left = `${Math.min(crew.offsetWidth - half - 8, Math.max(half + 8, at))}px`; bubble.style.bottom = `${crew.offsetHeight - b.offsetTop - b.offsetHeight * 0.12}px`;
+  };
+  new ResizeObserver(position).observe(crew);
   crew.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-say]'); if (!b) return;
     b.classList.remove('hop'); void b.offsetWidth; b.classList.add('hop');
     bubble.textContent = b.dataset.say!; bubble.hidden = false;
-    // It stays inside the screen, above whoever speaks.
-    const half = bubble.offsetWidth / 2, at = b.offsetLeft + b.offsetWidth / 2; bubble.style.left = `${Math.min(crew.offsetWidth - half - 8, Math.max(half + 8, at))}px`; bubble.style.bottom = `${crew.offsetHeight - b.offsetTop - b.offsetHeight * 0.12}px`;
+    speaker = b;
+    position();
     clearTimeout(gone); gone = window.setTimeout(() => { bubble.hidden = true; }, 3200);
   });
 }

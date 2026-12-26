@@ -16,8 +16,10 @@ import goods
 import homes
 import houses
 import indoor
+import kit
 import marks
 import nature
+import plots
 import shops
 import toy
 
@@ -68,6 +70,27 @@ LANDMARKS = {
 }
 
 
+def ground(r, tone, up=0.):
+    """A round piece of land `up` high."""
+    def make():
+        k = kit.Kit(9)
+        return k.ball(0, 0, -.12, (r, r * .86, .2 + up), tone, 48)
+    return make
+
+
+N, P = nature.NATURE, plots.PLOTS
+SEA = (ground(2.35, '#a6def0'), W, 0, 0, -.14, 1, 0)
+LAND = {
+    'land_beach': [SEA, (ground(1.95, '#f8e8c9'), W, 0, .05, 0, 1, 0), (P['bigshell'], W, .1, .35, .06, .95, 0), (N['palm'], '#a9da8c', -1.25, .55, .02, 1.05, .4), (N['palm'], '#a9da8c', 1.45, .75, .0, .85, 2.6),
+                   (P['driftwood'], W, 1.05, -.62, .04, .62, .4), (P['plume'], '#fff0d8', -1.45, .0, .02, .9, 0), (P['plume'], '#ffdfe0', 1.62, .15, .0, .8, 1), (P['scallop'], '#ffc2cc', -.85, -.72, .06, 1.35, .4), (P['scallop'], '#ffe6b4', -.3, -1.02, .05, 1.2, -.5), (P['scallop'], '#d9cdf6', .3, -.98, .05, 1.1, .2), (P['seastar'], '#ffb07f', -.05, -.62, .07, 1.1, .3)],
+    'land_meadow': [(ground(2.2, '#a9d67f'), W, 0, 0, 0, 1, 0), (ground(1.55, '#b9e08c', .5), W, 0, .2, 0, 1, 0), (P['sundial'], W, 0, .3, .55, .8, 0), (N['trumpet'], '#f9b4c6', -1.45, .55, .05, .95, 0), (N['raintree'], '#a5d98a', 1.5, .7, .05, .85, 0),
+                    *[(N['tulips'], c, x, y, z, 1.15, x) for c, x, y, z in (('#ffc4d2', -1.2, -.55, .12), ('#ffe08f', -.55, -.95, .16), ('#d9c8fb', .3, -1.05, .14), ('#ffc4d2', .95, -.75, .15), ('#ffffff', 1.5, -.3, .06))],
+                    *[(N['daisy'], c, x, y, z, .9, y) for c, x, y, z in (('#ffffff', -.75, -.35, .42), ('#ffe08f', .72, -.3, .42), ('#ffc4d2', 0, -.55, .4))], (N['lavender'], '#c0aaf0', -1.75, -.05, .05, .9, 0), (N['lavender'], '#c0aaf0', 1.85, .15, .02, .8, 0)],
+    'land_isle': [(ground(1.95, '#a6def0'), W, 0, 0, -.14, 1, 0), (ground(1.35, '#f8e8c9'), W, .42, .12, -.02, 1, 0), (ground(1.12, '#b4de8a', .1), W, .42, .16, 0, 1, 0), (P['moonpost'], W, .3, .42, .16, 1.0, .35), (N['palm'], '#a9da8c', 1.32, .72, .04, .86, 2.9), (N['shrub'], W, -.35, .5, .14, 1.2, 0),
+                  *[(N['slab'], c, x, y, .02, s, x) for c, x, y, s in (('#fdf0dc', -.98, -.5, .85), ('#f9e2cf', -1.32, -.82, .8), ('#f3e6ee', -1.62, -.42, .62))], (N['tulips'], '#ffc4d2', .1, -.5, .12, .95, 0), (N['tulips'], '#ffe08f', .85, -.45, .12, .9, 1), (P['scallop'], '#ffc2cc', .42, -.98, .05, 1.1, .3), (P['seastar'], '#ffb07f', 1.25, -.6, .06, .9, 0)],
+}
+
+
 def lifted(shape, by=1.0):
     """Turned up to the camera, to see all of its wings."""
     def make():
@@ -82,6 +105,8 @@ def parts(name):
     """(shape, colour, x, y, z, scale, turn) of everything in one picture."""
     if name in finds.FINDS:
         return [(lifted(finds.FINDS[name]) if name.startswith('fly_') else finds.FINDS[name], '#ffffff', 0, 0, 0, 1, 0)]
+    if name in LAND:
+        return LAND[name]
     if name.startswith('mark_'):
         return LANDMARKS[name[5:]]
     if name in goods.GOODS:
@@ -99,7 +124,7 @@ def parts(name):
 if __name__ == '__main__':
     names = [*goods.GOODS, *EARNED, *THEMES]
     if len(sys.argv) > 3 and sys.argv[3] != 'all':
-        names = [*[f'fly_{n}' for n in finds.KINDS], *[f'sea_{n}' for n in finds.SEA]] if sys.argv[3] == 'finds' else [f'mark_{n}' for n in LANDMARKS] if sys.argv[3] == 'marks' else list(SECOND) if sys.argv[3] == 'homes' else list(festive.FESTIVE) if sys.argv[3] == 'festive' else sys.argv[3].split(',')
+        names = list(LAND) if sys.argv[3] == 'land' else [*[f'fly_{n}' for n in finds.KINDS], *[f'sea_{n}' for n in finds.SEA]] if sys.argv[3] == 'finds' else [f'mark_{n}' for n in LANDMARKS] if sys.argv[3] == 'marks' else list(SECOND) if sys.argv[3] == 'homes' else list(festive.FESTIVE) if sys.argv[3] == 'festive' else sys.argv[3].split(',')
     COLS, PX, TILT = int(sys.argv[4]) if len(sys.argv) > 4 else 8, int(os.environ.get('PX', 160)), math.radians(28)
     rows, TURN = math.ceil(len(names) / COLS), math.radians(-24)
     toy.reset()

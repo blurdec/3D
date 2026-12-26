@@ -41,7 +41,7 @@ describe('every public page', () => {
   test('only leads to pages and pictures that are there', () => {
     for (const { path, body, page, lang } of every) {
       for (const [, to] of body.matchAll(/href="(\/[^"#?]*)/g)) {
-        if (['/play', '/i/icons.svg', '/i/icons'].includes(to!)) continue;
+        if (['/play', '/i/icons.svg', '/i/icons', '/robots.txt', '/status'].includes(to!)) continue;
         const base = to === '/en' ? '/' : to!.replace(/^\/en\//, '/'); expect(pageOf(base, live), `${path} -> ${to}`).toBeDefined();
       }
       for (const [, src] of body.matchAll(/(?:src|srcset)="(\/i\/[^" ]+)/g)) expect(existsSync(`public${src}`), `${path}: ${src}`).toBe(true);
@@ -126,4 +126,15 @@ describe('the study planner', () => {
     // No free day before the exam at all: it still says something useful.
     expect([...spread([{ name: 'a', parts: 2, exam: '2026-12-03' }], new Set(), '2026-12-02').values()].flat()).toHaveLength(3);
   });
+});
+
+test('the six companions lead to the notebook and study groups in both languages', () => {
+  for (const lang of LANGS) {
+    const { body } = every.find((x) => x.page.path === '/' && x.lang === lang)!;
+    expect(body.match(/data-say=/g)).toHaveLength(6);
+    const play = ctxOf(lang, live).play;
+    for (const target of ['plan', 'group']) {
+      expect(body).toContain(`href="${play}${play.includes('?') ? '&' : '?'}open=${target}"`);
+    }
+  }
 });

@@ -59,7 +59,7 @@ ${page.path === '/' && mark?.google ? `<meta name="google-site-verification" con
 const trailOf = (page: Page, c: Ctx): (readonly [string, string])[] => [[c.t('หน้าแรก', 'Home'), c.to('/')], ...(page.kind === 'post' ? [[c.t('บทความ', 'Articles'), c.to('/blog')] as const] : []), [page.name[c.lang], c.to(page.path)]];
 
 const NAV = ['/features', '/companions', '/ambient-sounds', '/pomodoro', '/blog'] as const;
-const FOOT = [[['สำรวจเกาะ', 'The island'], ['/features', '/companions', '/islands', '/how-to-play', '/install', '/updates', '/roadmap']], [['เครื่องมือฟรี', 'Free tools'], ['/pomodoro', '/study-timer', '/ambient-sounds', '/rain-sounds', '/ocean-waves', '/study-planner', '/study-companion']], [['เกี่ยวกับ', 'About'], ['/about', '/blog', '/faq', '/privacy', '/terms', '/rules']]] as const;
+const FOOT = [[['สำรวจเกาะ', 'The island'], ['/features', '/companions', '/islands', '/how-to-play', '/install', '/updates', '/roadmap']], [['เครื่องมือฟรี', 'Free tools'], ['/pomodoro', '/study-timer', '/ambient-sounds', '/rain-sounds', '/ocean-waves', '/study-planner', '/study-companion', '/study-together', '/exam-countdown', '/gpa-calculator']], [['เกี่ยวกับ', 'About'], ['/about', '/blog', '/faq', '/privacy', '/terms', '/rules']]] as const;
 const nameOf = (path: string, c: Ctx): string => PAGES.find((p) => p.path === path)!.name[c.lang];
 const links = (paths: readonly string[], c: Ctx, now: string): string => paths.map((p) => `<li><a href="${c.to(p)}"${p === now ? ' aria-current="page"' : ''}>${nameOf(p, c)}</a></li>`).join('');
 

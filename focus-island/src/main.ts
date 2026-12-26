@@ -1,3 +1,4 @@
+import { scenery } from './scenery';
 import '@fontsource/mitr/thai-400.css';
 import '@fontsource/mitr/thai-500.css';
 import '@fontsource/mitr/latin-400.css';
@@ -6,6 +7,10 @@ import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
 import { chime, coo, ctx, levels, unlock } from './chime';
+import { count, loaded, startCounting } from './count';
+import { hurry } from './early';
+import { guard } from './guard';
+import { dropFirst, keepFirst } from './ui/first';
 import { broke, watchFaults } from './faults';
 import { refresh } from './live';
 import { live as shown, posted } from './site';
@@ -45,6 +50,7 @@ import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
+import { setupRadio } from './ui/radio';
 import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
@@ -95,13 +101,22 @@ import { decorator, townName, type Decor } from './decor';
 import { WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
-import { THEMES, type ThemeId } from './theme';
+import type { ThemeId } from './theme';
 import { get, put } from './things';
 import { broughtBy } from './island';
 import { daysIn, goalOf, reached, SPANS } from './goals';
 import { bedsOf, type Live } from './garden';
 import { nudge } from './nudge';
+import { far as beyond } from './far';
+import { join, tries } from './trials';
+import { setupTrials } from './ui/trials';
+import { setupDusk } from './ui/dusk';
+import { canFloat, setupFloat } from './ui/float';
+import { setupWait } from './ui/wait';
+import phoneIcon from './ui/icons/phone.webp';
+import flaskIcon from './ui/icons/flask.webp';
 import { plant$, type PlantId } from './plants';
+import { plotOf, withPlot, type PlotId } from './plots';
 import { hide, toast } from './ui/toast';
 import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
@@ -144,8 +159,10 @@ import { PLACES, type Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
-watchFaults();
+guard();
 if (debug) travel();
+startCounting(!debug);
+watchFaults();
 const opening = adopt(await arrive(load()), uid(), Date.now());
 store(opening);
 let save = opening;
@@ -160,15 +177,17 @@ document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newSta
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
 const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : (phase === 'focus' && save.settings.solo ? save.settings.once : save.settings[phase]) * 60_000);
-const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && count('round:begin'), t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
 const stay = awake();
 const beat = pulse(tick);
 
 function set(next: Save): void {
   save = next;
   if (!(stored = store(save)) && !warned) { warned = true; toast('เบราว์เซอร์ไม่ให้บันทึกข้อมูล ความคืบหน้าจะหายเมื่อปิดหน้านี้'); }
-  paint();
+  paint(); far?.follow(save.timer);
 }
+/** Tells the phone when a round is over while this page is closed. Not in test mode, where a round is over at once. */
+const far = debug ? undefined : beyond((t) => (t.phase === 'focus' ? { title: 'ครบรอบแล้ว', body: 'เปิดเกาะดูสิว่าได้อะไรมา แล้วพักสักหน่อยนะ' } : { title: 'หมดเวลาพัก', body: `${nameOfPal(save.pals)}รออยู่ที่เกาะ` }));
 /** True, and says why, when something needs the island and it is not there. */
 let broken = false;
 const on3d = (): void => { setLevel('auto'); location.reload(); };
@@ -181,7 +200,7 @@ function flat(): boolean {
 function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?.soon(); }
 
 /** Test mode has no account, so its rounds never reach a real one. */
-const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
+const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintAccountLink(); paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
 
 /** Deep focus: the time and the companion, and nothing else until the round is over. */
@@ -206,6 +225,12 @@ const groups = circles(() => save, me, () => !!account?.user, () => paintGroup()
 let paintGroup = (): void => {}, paintFriends = (): void => {}, someone = account?.user?.id;
 /** Friends need an account, so only what is signed in here asks for them. */
 const signedIn = (): boolean => !!account?.user && account.state !== 'closed';
+function paintAccountLink(): void {
+  const link = $('tool-me');
+  const guest = account && !signedIn() && !shown.site.off.includes('login');
+  link.ariaLabel = guest ? 'บัตรกับล็อกอิน' : 'บัตรของฉัน';
+  link.querySelector('span')!.textContent = guest ? 'ล็อกอิน' : 'บัตร';
+}
 const social = befriend(() => save, me, signedIn, () => !!groups.room?.circles.length, () => paintFriends());
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
 function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); }
@@ -237,6 +262,7 @@ function paint(): void {
   paintSubjects(); desk.paint(); plan.paint(); diary.paint(); passport.paint();
   stampSoon();
   paintPal();
+  paintAccountLink();
   paintMe();
   paintBag(); post.paint(); paintPrefs(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();
@@ -245,6 +271,7 @@ function paint(): void {
   tour.paint();
   paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase)); paintStill();
   paintSounds();
+  radio.timer(timer, save.subject);
   playSounds();
   beat(timer.status === 'running' || !!tour.timer);
   stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
@@ -296,6 +323,7 @@ function tick(): void {
   if (builder?.on) builder.clock(time);
   if (rooms?.at) rooms.clock(time);
   if (away?.guest) away.clock(time);
+  dusk?.tick(now); float?.tick();
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
@@ -305,16 +333,18 @@ let then: Save | undefined;
 /** A friend's island, while I am there. */
 let away: Away | undefined, cards: Cards | undefined;
 const shownIsland = (): Save => away?.guest?.save ?? then ?? save;
-let trying: ThemeId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
+let trying: GoodId | undefined, tried: Decor | undefined, builder: Builder | undefined, rooms: Rooms | undefined, shop: ReturnType<typeof setupShop> | undefined, garden: ReturnType<typeof setupGarden> | undefined;
 function decor(): Decor {
   const guest = away?.guest, f = feast(), d = decorate(shownIsland(), builder?.dream, !then && f && decorates(save.things) && !(guest && f.id === 'birthday') ? f.id : undefined, builder?.on);
   feasting = f && f.id + f.year;
   if (!trying || guest) return (tried = undefined, d);
-  return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === trying ? tried : (tried = { ...d, theme: trying });
+  const plot = plotOf(trying), land = plot ? withPlot(d.land, plot.id) : d.land, theme = plot ? d.theme : trying.slice('theme_'.length) as ThemeId;
+  return tried?.items === d.items && tried.placed === d.placed && tried.town === d.town && tried.theme === theme && tried.land === land ? tried : (tried = { ...d, theme, land });
 }
 
 function complete(ended: Timer, now: number): void {
   stir(); past.close();
+  if (ended.phase === 'focus') { count('round:done'); count('round:min', ended.minutes); }
   const before = save, focus = ended.phase === 'focus', ready = finish(ended),
     // The next round starts by itself only for someone who is still there, and never after the long break.
     auto = save.settings.auto && !ended.solo && ended.phase !== 'long' && now - ended.endsAt < 15_000, timer = auto ? start(ready, now) : ready, gift = focus ? award(ended.endsAt, ended.minutes, timer) : '';
@@ -424,15 +454,31 @@ const { paint: paintSounds, alone } = setupSounds(() => save.settings, (next) =>
   commit({ settings: { ...save.settings, ...next } });
   if (next.muted === false) chime('rest');
 }, () => playSounds());
+const radio = setupRadio({
+  sound: () => save.settings.sound,
+  set: (sound) => commit({ settings: { ...save.settings, sound } }),
+  companion: () => companion(save.pals),
+  subjects: () => save.subjects,
+  changed: playSounds,
+});
 /** Is the island there? Until then the song is only made ready where the browser already lets it play. */
 let arrived = false;
 function playSounds(): void {
   const { timer, settings } = save;
   for (const kind of ['bell', 'game', 'pet'] as const) levels[kind] = slide(settings.sound, kind);
+  radio.mix(settings.sound, !!alone());
+  world?.listen(radio.listening());
   if (!arrived && ctx?.state !== 'running') return;
-  hear(playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, alone: alone(), rain: rooms?.at ? 0 : air().rain }));
+  const personal = radio.player.active, solo = alone();
+  hear(playing(settings.sound, {
+    running: timer.status === 'running', focus: timer.phase === 'focus', personal,
+    islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(),
+    trying: $('radio').matches(':popover-open') || $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy),
+    away: document.hidden, alone: solo, rain: rooms?.at ? 0 : air().rain,
+  }), personal);
 }
 $('sounds').addEventListener('toggle', playSounds);
+$('radio').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save, (span, ago) => {
   if (span === 'day') { story('today', back(Date.now(), ago)); return; }
@@ -452,17 +498,28 @@ const kept = (): readonly [icon: string, words: string, fine: boolean] => {
     default: return ['check', 'บันทึกในเครื่องนี้แล้ว', true];
   }
 };
-const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l));
+const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l), far, { closed: () => shown.site.off.includes('waiting'), joined: () => tries(save.things) });
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Focus Island', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let indoors = true;
 const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
-shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (t) => { const s = step(save.things, [writeTheme(t, false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false); }, (t) => {
-  if (!(t in THEMES)) return;
+/** Goes with everything said about a piece of land. */
+const dressLand = (at: PlotId): { label: string; run(): void } => ({ label: 'แต่งที่ดิน', run: () => builder!.open(undefined, undefined, at) });
+shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (g) => {
+  const plot = plotOf(g);
+  if (plot) { if (!flat()) { rooms!.out(); world?.visit(PLACES.find((p) => p.id === plot.id)); toast(plot.name, dressLand(plot.id)); } return; }
+  const s = step(save.things, [writeTheme(g.slice('theme_'.length), false)]); if (s) commit({ things: take(save.things, s, Date.now()) }); rooms!.out(); see(false);
+}, (t) => {
+  const plot = plotOf(t);
   if (flat()) return;
-  rooms!.out(); trying = t as ThemeId; paint(); if (!builder!.on) world?.settle(false);
+  rooms!.out(); trying = t; paint(); if (!builder!.on) { if (plot) world?.visit(PLACES.find((p) => p.id === plot.id)); else world?.settle(false); }
   const stop = (): void => { if (trying !== t) return; trying = undefined; paint(); if (!builder!.on) world?.settle(save.near); };
-  toast('กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(`theme_${t}` as 'theme_sea'); } }); window.setTimeout(stop, 7200);
+  toast(plot ? `ลองมี${plot.name}ดูก่อน` : 'กำลังลองธีมนี้บนเกาะ', { label: 'กลับไปที่ร้าน', run: () => { stop(); shop!.open(t); } }); window.setTimeout(stop, plot ? 9000 : 7200);
+}, (g) => {
+  const plot = plotOf(g);
+  if (!plot || !world) return false;
+  rooms!.out(); world.visit(PLACES.find((p) => p.id === plot.id)); toast(`ได้${plot.name}แล้ว`, dressLand(plot.id));
+  return true;
 }, (p) => garden!.open(undefined, p), () => closet.open(), (g) => { void rooms!.go({ room: 'home' }, { spot: spotOf(g)! }); }, (g, on) => {
   const now = Date.now();
   if (on) { commit({ things: wrapIn(save.things, on, g as CoverId, now) }); if (on === 'plan') plan.open(); else diary.open(); }
@@ -508,7 +565,7 @@ const scrap = setupCollect({
     else if (to === 'bakery' || to === 'museum') void rooms!.go({ room: to });
     else if (to === 'passport') $('passport').showPopover();
     else if (to === 'pal') $('pal').showPopover();
-    else if (!flat()) { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
+    else if (!flat()) { const place = PLACES.find((x) => x.id === (VIEW[p.id] ?? (g && plotOf(g)?.id) ?? p.id)); rooms!.out(); if (place) { world?.visit(place); toast(p.name); } else see(false); }
   },
 });
 /** New land is seen from its best known corner. */
@@ -542,7 +599,7 @@ const tellUs = setupTell(told, {
 /** What everyone would like the island to have, and our plan next to it. */
 const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
 const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
-setupRoad({ idea: (id) => ideas.open(id) });
+setupRoad({ idea: (id) => ideas.open(id), go: (door) => into(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
 const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, english }, Date.now());
 const bell = setupBell({ save: () => save, commit, list: ringing, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
@@ -557,12 +614,26 @@ function paintTool(): void {
   red.hidden = !news; say(red, String(news)); green.hidden = !!news || !reading; say(green, String(reading));
   $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : reading ? `เพื่อน มี ${reading} คนกำลังโฟกัส` : 'เพื่อน';
 }
+/** Whoever wants to hear when there is an app. */
+setupWait({ signedIn, closed: () => shown.site.off.includes('waiting'), home: () => $('prefs').showPopover(), tell: toast });
+/** Things that are still being tried. None of them writes into the save. */
+const face = (): string => $('clock').textContent ?? '';
+const float = setupFloat({ time: face, words: () => (save.timer.phase === 'focus' ? workOf(save.things, save.job)?.name || 'โฟกัส' : 'พักสั้น'), running: () => save.timer.status === 'running', press: () => $('go').click() });
+const openFloat = (): void => { void float.open().then((ok) => { if (!ok) toast('เปิดนาฬิกาลอยไม่ได้ในเบราว์เซอร์นี้'); }); };
+const trials = setupTrials({
+  joined: () => tries(save.things), join: (on) => commit({ things: join(save.things, on, Date.now()) }), site: () => shown.site,
+  can: (t) => t !== 'float' || canFloat, turned: (t, on) => { if (t === 'float') { if (on) openFloat(); else float.close(); } }, open: openFloat, ask: (title) => tellUs.open('other', '', 0, title), tell: toast,
+});
+const dusk = setupDusk({
+  want: () => trials.has('dusk') && save.timer.status === 'running' && save.timer.phase === 'focus' && !tour.on && !document.hidden && !document.querySelector(':popover-open') && !document.body.matches('.build, .photo, .bygone, .away'),
+  time: face, dark: (on) => world?.doze(on),
+});
 const paintBag = setupBag([
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
     { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
     { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
-    { picture: radioIcon, name: 'เสียง', go: 'sounds' },
+    { picture: radioIcon, name: 'Island Radio', go: radio.open },
     { picture: chartIcon, name: 'สถิติ', go: 'stats' },
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
@@ -591,6 +662,9 @@ const paintBag = setupBag([
     { picture: flagIcon, name: 'พาเที่ยวเกาะ', go: walk },
     { picture: boardIcon, name: 'กระดานไอเดีย', go: () => ideas.open(), news: () => wall.news.length },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
+    { picture: flaskIcon, name: 'ของทดลอง', go: 'trials' },
+    { picture: screenIcon, name: 'นาฬิกาลอย', go: openFloat, here: () => trials.has('float') },
+    { picture: phoneIcon, name: 'ลงชื่อรอแอป', go: 'wait', here: () => !shown.site.off.includes('waiting') },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ], { picture: bellIcon, ...bell }, kept);
@@ -639,13 +713,15 @@ addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save
 /** Test mode can pick an hour. Everyone else gets the real one. */
 let picked: number | undefined;
 const hour = (): number => picked ?? hourNow();
+/** Painted already. The page itself has set the first colour, but not the rest. */
+let sky: Part | undefined;
 function paintSky(): void {
   const part = partOf(hour()), f = feast();
   playSounds();
   // A festival begins or ends at midnight, also for whoever is still up.
   if (world && feasting !== (f && f.id + f.year)) paint();
-  if (document.body.dataset.sky === part) return;
-  document.body.dataset.sky = part;
+  if (sky === part) return;
+  document.body.dataset.sky = sky = part;
   document.body.style.setProperty('--veil', `rgb(${VEIL[part].join(' ')})`);
   document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = { day: '#8fc4e6', evening: '#b99fc4', night: '#1d2857' }[part];
 }
@@ -684,20 +760,30 @@ function wake(): void {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
+/** What the icon on the home screen opens when it is held down (manifest.webmanifest). */
+const errand = new URLSearchParams(location.search).get('go');
+if (errand) { const to = new URL(location.href); to.searchParams.delete('go'); history.replaceState(null, '', to); }
 const newcomer = debug ? new URLSearchParams(location.search).has('tour') : wantsTour(save) && !/[?&](join|friend|open)=/.test(location.search);
 paint();
 wake();
 if (!debug) setAside(Date.now());
 if (!debug && save.rounds) holdOn();
-offline();
+far?.follow(save.timer);
+/** A new version of the site came while this page was open. It can wait until the round is over. */
+offline(() => {
+  const say = (): boolean => { if (save.timer.status !== 'idle' || document.hidden || document.querySelector(':popover-open')) return false; toast('เกาะมีรุ่นใหม่แล้ว', { label: 'เปิดรุ่นใหม่', run: () => location.reload() }, 12_000); return true; };
+  if (!say()) { const id = setInterval(() => { if (say()) clearInterval(id); }, 15_000); }
+});
 void refresh(paint);
 const leaving = setupMoving(() => save, set);
+if (errand === 'start' && save.timer.status !== 'running') $('go').click();
+else if (errand === 'plan' || errand === 'stats') $(errand).showPopover();
 // Not before it is known that the island did not just move here with everything on it.
 void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':popover-open')) return; if (door && wantsDoor(save, !!account?.user)) door.open(); else tour.start(stepOf(save.things) ?? 0); });
 
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
-if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag') $('bag').showPopover(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group') $(wanted).showPopover(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -719,7 +805,7 @@ let said = -1;
 /** What the companion says after being stroked. */
 const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; coo(companion(s.pals)); return all[(said = said + 1) % all.length]!; };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); });
+const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); }, (g) => shop!.open(g));
 
 /** Two views are kept: close to the companion, or the whole island. */
 function see(near: boolean): void { commit({ near }); world?.settle(near); }
@@ -747,19 +833,29 @@ function welcome(): void {
 
 function paintStill(): void {
   if (still.hidden) return;
+  const image = scenery(save.rounds);
+  if (still.dataset.scene !== image) {
+    still.dataset.scene = image;
+    still.style.setProperty("--island", `url("${image}")`);
+  }
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth());
 }
-const stillThere = (): void => { quietly.show(level() === 'none'); paintStill(); paintLook(); };
+const stillThere = (): void => { dropFirst(true); quietly.show(level() === 'none'); paintStill(); paintLook(); };
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
-leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : import('./world/world'))).then(async (scene) => {
+/** A picture for the next visit, from the place where that begins. */
+function remember(): boolean {
+  if (!world?.home || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
+  keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
+}
+leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws the island */ }) : level() === 'none' ? undefined : (hurry(newcomer || !save.near ? undefined : companion(save.pals)), import('./world/world')))).then(async (scene) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, air, talk, purr, visited: tell, 
+    fresh: newcomer, growth, hour, air, talk, purr, visited: tell, radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
@@ -771,18 +867,21 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor());
+  world.listen(radio.listening());
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
-  requestAnimationFrame(() => view.classList.add('on'));
-  // Nothing can be placed before the island is there.
+  requestAnimationFrame(() => { view.classList.add('on'); dropFirst(); });
   if (wanted === 'build') into('build');
+  // Once what it brings has arrived and nobody is on the way somewhere, and again when the page is left.
+  const soon = (): void => { setTimeout(() => { if (document.hidden || !remember()) soon(); }, 5000); }; soon();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
   console.error(e); broke(e); broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
-  arrived = true; playSounds();
+  arrived = true; playSounds(); loaded();
   if (save.settings.sound.song.on) hintSong(() => save.settings.sound.song.on);
 });
 

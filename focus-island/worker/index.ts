@@ -1,17 +1,23 @@
 /* Accounts, saving, public cards, and the pages for everyone (web.ts). The game itself is a plain file. */
+import { isBot } from '../src/bots';
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
+import { EVERY } from '../src/health';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
 import { feedback } from './feedback';
 import { friendly } from './friends';
 import { verify } from './google';
+import { examine, health, sweep } from './health';
 import { ideas } from './ideas';
 import { groups } from './groups';
 import { fault, office, open, site, siteOf } from './office';
 import { pages } from './pages';
+import { knock, push } from './push';
 import { settle } from './shop';
+import { tally } from './tally';
+import { waiting } from './waiting';
 import { bodyOf, cookie, cookieOf, DAY, hash, json, random, Refused, whole, type Env, type User } from './http';
 import { shownOf } from './shown';
 import { forget, web } from './web';
@@ -124,6 +130,8 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
   if (call === 'GET /site') return site(env);
   if (path.startsWith('/pages/') && request.method === 'GET') return pages(env.DB, path.slice(7));
   if (call === 'POST /fault') return json(await fault(request, env));
+  if (call === 'POST /tally') return json(await tally(request, env));
+  if (call === 'GET /status') return json(await health(env));
   if (call === 'GET /me') {
     // A visitor who is not signed in is no error, so the page can ask this first.
     const found = await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; });
@@ -151,6 +159,16 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     if (request.method !== 'GET' && path !== '/ideas/erase' && path !== '/ideas/seen') await open(env, 'ideas');
     const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
     return json(await ideas(request, env, call, found?.user), found?.renew ? { headers: { 'Set-Cookie': found.renew } } : {});
+  }
+  if (path.startsWith('/push/')) {
+    if (path !== '/push/drop') await open(env, 'push');
+    return push(request, env, call);
+  }
+  if (path.startsWith('/waiting/')) {
+    // Whoever is on the list can always take themselves off it.
+    if (path === '/waiting/join') await open(env, 'waiting');
+    const found = cookieOf(request, COOKIE) ? await userOf(request, env).catch((e: unknown) => { if (e instanceof Refused && e.status === 401) return undefined; throw e; }) : undefined;
+    return json(await waiting(request, env, call, found?.user));
   }
   if (path === '/office' || path.startsWith('/office/')) {
     const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
@@ -212,7 +230,7 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
     .on('#shown', { element: (e) => { e.setInnerContent(JSON.stringify(shut ? 'shut' : shown).replace(/</g, '\\u003c'), { html: true }); } })
     .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   for (const [k, v] of Object.entries({
-    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, noai, noimageai', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     // The page brings the rest of its policy along (see vite.config.ts), but this part only counts here.
     'Content-Security-Policy': "frame-ancestors 'none'",
   })) out.headers.set(k, v);
@@ -220,9 +238,17 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
 }
 
 export default {
+  // Stays awake for most of its minute; the next one is there before a call can be missed.
+  async scheduled(run, env) {
+    const minute = Math.floor(run.scheduledTime / 60_000), and = (work: Promise<void>): Promise<void> => work.catch((e: unknown) => { console.error(e); });
+    // The look comes first, so that it sees notices that nobody has sent.
+    await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env))])]);
+  },
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     try {
+      if (isBot(request.headers.get('User-Agent') ?? '')) throw new Refused(403, 'bots');
+      if (!(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
       if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
       const page = await web(request, env); if (page) return page;

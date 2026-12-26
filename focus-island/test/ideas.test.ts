@@ -46,7 +46,7 @@ describe('the plan and what is new', () => {
     expect(readUpdate({ ...news[0], day: '2026-02-30' })).toBeUndefined(); expect(readUpdate({ ...news[0], sort: 'x' })).toBeUndefined();
   });
   it('puts what is being built first and the newest day on top', () => {
-    expect(along(stops.flatMap((s) => s ?? [])).map(([s]) => s)).toEqual(['doing', 'plan', 'look', 'done']);
+    expect(along(stops.flatMap((s) => s ?? [])).map(([s]) => s)).toEqual(['doing', 'look', 'done']);
     const days = byDay(updates.flatMap((u) => u ?? []), '2026-12-25'); expect(days.map(([d]) => d)).toEqual(['2026-12-25', '2026-12-24']);
   });
 });

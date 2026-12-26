@@ -15,6 +15,9 @@ const PIECES = import.meta.glob<string>('../assets/3d/indoor/in_*.glb', { query:
 const FEAST = import.meta.glob<string>('../assets/3d/festive/*.glb', { query: '?url', import: 'default', eager: true });
 const SHELL = import.meta.glob<string>('../assets/3d/rooms/room_*.glb', { query: '?url', import: 'default', eager: true });
 const kept = new Map<string, Promise<Shapes>>();
+/* What a festival brings is large and only for looks, so on the way in it lets the island and the companion go first. */
+let turn: Promise<unknown> = Promise.resolve();
+export function feastsWait(): () => void { let go = (): void => { /* set below */ }; turn = new Promise<void>((f) => { go = f; }); return go; }
 /** A failed fetch may be tried again. */
 function pack(url: string): Promise<Shapes> {
   let p = kept.get(url);
@@ -42,9 +45,9 @@ function potted(p: PlantId): Promise<Shapes> {
 }
 /** A room, not kept: it is large, and only one is ever open. */
 export const roomShapes = (id: string): Promise<Shapes> => fetchShapes(SHELL[`../assets/3d/rooms/room_${id}.glb`]!);
-const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!), feast: (g) => pack(FEAST[`../assets/3d/festive/fe_${g}.glb`]!) };
+const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!), feast: (g) => turn.then(() => pack(FEAST[`../assets/3d/festive/fe_${g}.glb`]!)) };
 /** Umbrellas, bats, sky lanterns and what falls from the sky. */
-export const airShapes = (): Promise<Shapes> => pack(FEAST['../assets/3d/festive/air.glb']!);
+export const airShapes = (): Promise<Shapes> => turn.then(() => pack(FEAST['../assets/3d/festive/air.glb']!));
 /** Butterflies, whole and in parts, and what the sea brings. */
 export const findShapes = (): Promise<Shapes> => pack(findsFile);
 /** The shape of one thing under its own name, and under `<name>_far`. Others from the same file come along. */

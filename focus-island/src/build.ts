@@ -11,7 +11,7 @@
 import { DYES, good$, GOODS, isGood, stands, type Dye, type GoodId } from './goods';
 import { owned } from './purse';
 import { KINDS, type Item } from './island';
-import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, offLane, outsideTown, PATH, PIER, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
+import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, MUSIC_CORNER, offLane, outsideTown, PATH, PIER, PLOTS, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
 import { get, under, type Things } from './things';
 
 /** One step of the grid, and one step of turning. */
@@ -98,15 +98,16 @@ export function roundMeets(b: Box, o: Round): boolean {
 /** Why something cannot stand here, in words for whoever is trying. */
 export type No = 'ตรงนี้เป็นทะเล' | 'ตรงนี้มีของอยู่แล้ว' | `ตรงนี้เว้นไว้ให้${string}`;
 const KEPT: readonly (Round & { for: string })[] = [
-  { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
+  ...PLOTS.map(({ mark }) => ({ x: mark.x, z: mark.z, r: mark.r, for: mark.name })),
+  { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...MUSIC_CORNER, for: 'Music Corner' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
   { ...BRIDGE.from, r: 1.1, for: 'สะพาน' }, { ...BRIDGE.to, r: 1.1, for: 'สะพาน' }, { x: PIER.x, z: PIER.z, r: 1.2, for: 'ท่าเรือ' }, { x: ISLET.x, z: ISLET.z, r: 1.9, for: 'ประภาคาร' },
 ];
 /** The part of the neighbours' walk that is neither a lane nor paved, in small steps. */
 const TRAIL = WALK.flatMap((a, i) => { const b = WALK[i + 1]; if (!b || i < WALK.length - 12 || i > WALK.length - 10) return []; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as const); });
 const LARGE = Object.entries(SPECIAL).map(([k, s]) => ({ ...s, r: k === 'castle' ? 6.3 : s.r }));
 /** The land and what always stands on it. */
-function land(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean, stage: number): No | undefined {
-  if (points.some(([x, z]) => inland(stage, x, z) < 0.7)) return 'ตรงนี้เป็นทะเล';
+function land(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean, ground: number): No | undefined {
+  if (points.some(([x, z]) => inland(ground, x, z) < 0.7)) return 'ตรงนี้เป็นทะเล';
   const kept = KEPT.find(meets);
   if (kept) return `ตรงนี้เว้นไว้ให้${kept.for}`;
   if (PATH.some((p) => meets({ ...p, r: 0.3 })) || TRAIL.some(([x, z]) => meets({ x, z, r: 0.25 }))) return 'ตรงนี้เว้นไว้ให้ทางเดิน';
@@ -121,20 +122,20 @@ function land(points: readonly (readonly [number, number])[], meets: (o: Round) 
 const at = (u: number, v: number): { x: number; z: number } => { const [x, z] = fromTown(u, v); return { x, z }; };
 
 /** Everything on the island that something new must keep clear of. */
-export interface Scene { stage: number; items: readonly Item[]; placed: readonly Placed[] }
+export interface Scene { /** `landOf` in world/layout.ts. */ land: number; items: readonly Item[]; placed: readonly Placed[] }
 const roundOf = (it: Item): Round => ({ x: it.x, z: it.z, r: KINDS[it.kind].room * 0.72 });
 const middle = (b: Box): (readonly [number, number])[] => { const c = corners(b); return [...c, ...c.map(([x, z], i): [number, number] => { const [a, d] = c[(i + 1) % 4]!; return [(x + a) / 2, (z + d) / 2]; }), [b.x, b.z]]; };
 /** May this stand here? Nothing means yes. `self` is the one being moved. */
-export function whyNot(g: GoodId, p: Pose, { stage, items, placed: others }: Scene, self?: string): No | undefined {
-  const box = boxOf(g, p), flat = !!good$(g).flat, no = land(middle(box), (o) => roundMeets(box, o), stage);
+export function whyNot(g: GoodId, p: Pose, { land: ground, items, placed: others }: Scene, self?: string): No | undefined {
+  const box = boxOf(g, p), flat = !!good$(g).flat, no = land(middle(box), (o) => roundMeets(box, o), ground);
   if (no) return no;
   if (others.some((o) => o.id !== self && !!good$(o.g).flat === flat && boxesMeet(box, boxOf(o.g, o)))) return 'ตรงนี้มีของอยู่แล้ว';
   return !flat && items.some((it) => it.size > 0 && roundMeets(box, roundOf(it))) ? 'ตรงนี้มีของอยู่แล้ว' : undefined;
 }
 /** The same for something the island earned. */
-export function whyNotItem(index: number, p: Pose, { stage, items, placed: others }: Scene): No | undefined {
+export function whyNotItem(index: number, p: Pose, { land: ground, items, placed: others }: Scene): No | undefined {
   const it = items[index]!, r = KINDS[it.kind].room * 0.72, ring = Array.from({ length: 8 }, (_, i): [number, number] => [p.x + Math.cos(i * TURN) * r, p.z + Math.sin(i * TURN) * r]);
-  const no = land([...ring, [p.x, p.z]], (o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + r, stage);
+  const no = land([...ring, [p.x, p.z]], (o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + r, ground);
   if (no) return no;
   if (others.some((o) => !good$(o.g).flat && roundMeets(boxOf(o.g, o), { ...p, r }))) return 'ตรงนี้มีของอยู่แล้ว';
   return items.some((o, i) => i !== index && o.size > 0 && Math.hypot(o.x - p.x, o.z - p.z) < roundOf(o).r + r) ? 'ตรงนี้มีของอยู่แล้ว' : undefined;

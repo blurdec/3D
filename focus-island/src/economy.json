@@ -35,6 +35,7 @@
     "ink_sky": 60, "ink_rose": 60, "ink_leaf": 60, "ink_plum": 70, "ink_cocoa": 70, "ink_sunset": 80,
     "sticker_animals": 160, "sticker_garden": 110, "sticker_sweets": 120, "sticker_study": 90, "sticker_island": 130,
     "theme_sakura": 350, "theme_autumn": 350, "theme_sea": 350,
+    "land_beach": 600, "land_meadow": 900, "land_isle": 1200,
     "seed_tulip": 60, "seed_lavender": 80, "seed_rose": 120, "seed_hydrangea": 150, "seed_bellflower": 110,
     "seed_strawberry": 90, "seed_blueberry": 130, "seed_carrot": 60, "seed_orange": 180,
     "seed_sakura": 160, "seed_sunflower": 140, "seed_pumpkin": 150, "seed_poinsettia": 150

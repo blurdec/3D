@@ -31,11 +31,18 @@ export function setupGroup(us: Together, me: () => { name: string; species: Spec
   }
   const shared = '<p class="hint">เพื่อนในกลุ่มเห็นชื่อนี้ สัตว์คู่หู เวลาโฟกัส และตอนที่กำลังจับเวลา แต่ไม่เห็นวิชาหรืองาน</p>';
 
+  let scene = 'sea';
   function seats(c: Circle, now: number): string {
     const today = dayKey(now), mine = us.room!.me;
-    return `<ul class="seats">${seated(c.mates, today, now).map((m) => {
+    return `<div class="scenery" role="group" aria-label="ฉากห้องอ่าน">
+      <button type="button" data-scene="sea" aria-pressed="${scene === 'sea'}">ริมทะเล</button>
+      <button type="button" data-scene="garden" aria-pressed="${scene === 'garden'}">สวน</button>
+      <button type="button" data-scene="night" aria-pressed="${scene === 'night'}">ใต้แสงดาว</button>
+    </div><ul class="seats" data-place="${scene}">${seated(c.mates, today, now).map((m) => {
       const d = doingNow(m, now), sent = us.room!.sent.includes(m.id);
-      return `<li class="${d}"><span class="seat">${face(m.species)}</span><b>${esc(m.name)}${m.id === mine ? ' <small>(คุณ)</small>' : ''}</b><time data-live="${m.id}">${ticking(minutesOn(m, today, today, now))}</time><small data-state="${m.id}">${state(m, now)}</small>${m.id === mine ? '' : `<button type="button" class="heart" data-cheer="${m.id}" aria-label="${sent ? `ส่งกำลังใจให้ ${esc(m.name)} แล้ววันนี้` : `ส่งกำลังใจให้ ${esc(m.name)}`}" aria-pressed="${sent}"${sent ? ' disabled' : ''}>${icon('heart')}</button>`}</li>`;
+      const species = Object.hasOwn(PHOTOS, m.species) ? m.species : 'cat';
+      const pose = d === 'focus' ? 'read' : d === 'rest' ? 'sleep' : 'wave';
+      return `<li class="${d}"><span class="seat"><img loading="lazy" width="300" height="400" src="/i/${species}-${pose}.webp" alt=""></span><b>${esc(m.name)}${m.id === mine ? ' <small>(คุณ)</small>' : ''}</b><time data-live="${m.id}">${ticking(minutesOn(m, today, today, now))}</time><small data-state="${m.id}">${state(m, now)}</small>${m.id === mine ? '' : `<button type="button" class="heart" data-cheer="${m.id}" aria-label="${sent ? `ส่งกำลังใจให้ ${esc(m.name)} แล้ววันนี้` : `ส่งกำลังใจให้ ${esc(m.name)}`}" aria-pressed="${sent}"${sent ? ' disabled' : ''}>${icon('heart')}</button>`}</li>`;
     }).join('')}</ul>${c.mates.length === 1 ? '<p class="none">ยังมีแค่คุณ กดชวนเพื่อนแล้วส่งลิงก์ไปได้เลย</p>' : ''}`;
   }
   function ranks(c: Circle, now: number): string {
@@ -130,7 +137,8 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : seats
     if (!b) return;
     const { act, cheer, kick } = b.dataset, once = sure;
     sure = '';
-    if (b.dataset.view) { view = b.dataset.view as View; wrong = ''; }
+    if (b.dataset.scene) scene = b.dataset.scene;
+    else if (b.dataset.view) { view = b.dataset.view as View; wrong = ''; }
     else if (b.dataset.which) { which = b.dataset.which; view = 'room'; wrong = ''; }
     else if (b.dataset.span) span = b.dataset.span as typeof span;
     else if (act === 'no') { invited = ''; wrong = ''; }

@@ -16,7 +16,7 @@ export function setupStill(open: () => void): Still {
     box.style.setProperty('--room', `${room}px`); box.classList.toggle('tight', !t.hidden || room < 200); box.classList.toggle('full', room < 90);
   }
   return {
-    show(chosen) { more.innerHTML = `${icon('island')}<span>${chosen ? 'เปิดภาพเกาะ' : 'ทำไมไม่เห็นเกาะ'}</span>`; box.hidden = false; const see = new ResizeObserver(fit); see.observe($('hud')); see.observe($('dock')); see.observe($('roundup')); see.observe($('song-hint')); addEventListener('resize', fit); fit(); },
+    show(chosen) { more.innerHTML = `${icon('island')}<span>${chosen ? 'เปิดเกาะ 3D' : 'ทำไมเกาะเป็นภาพนิ่ง'}</span>`; box.hidden = false; const see = new ResizeObserver(fit); see.observe($('hud')); see.observe($('dock')); see.observe($('roundup')); see.observe($('song-hint')); addEventListener('resize', fit); fit(); },
     paint(who, say, part) { if (box.hidden) return; if (!img.src.endsWith(PHOTOS[who])) img.src = PHOTOS[who]; img.style.background = BACKS[who]; if (words.textContent !== say) words.textContent = say; ring.style.strokeDashoffset = String(1 - part); },
   };
 }

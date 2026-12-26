@@ -1,0 +1,100 @@
+.island-radio {
+  --radio-ink: #263c43;
+  --radio-cream: #fff8e9;
+  --radio-blue: #d4ecf6;
+  --radio-mint: #d9ecdf;
+  --radio-line: #c8d8d2;
+  width: min(480px, calc(100vw - 24px));
+  color: var(--radio-ink);
+  background: var(--radio-cream);
+}
+.radio-bar { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 21px; background: #c6e5ef; border-bottom: 1px solid #accdd9; }
+.radio-bar h2 { font-weight: 600; font-size: 24px; letter-spacing: -.02em; }
+.island-radio .body { padding: 15px; scrollbar-color: #9fbfc1 transparent; }
+.radio-deck { display: grid; grid-template-columns: 46% minmax(0, 1fr); gap: 12px; padding: 10px; border: 1px solid #a5c4d0; border-radius: 24px; background: #b9dce9; box-shadow: inset 0 3px #dff4fa, 0 4px #d1ddd6; }
+.radio-art { position: relative; display: grid; place-items: center; isolation: isolate; aspect-ratio: 1; overflow: hidden; border: 1px solid #9bbfc5; border-radius: 16px; background: radial-gradient(ellipse at 32% 21%, #fff9e9 5%, #d9efde 70%, #b6ddd5); }
+.radio-art > img, .radio-thumb > img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.radio-cassette { position: absolute; top: 58%; left: 12%; width: 62%; height: 37%; display: flex; gap: 12%; justify-content: center; align-items: center; border: 2px solid #537480; border-radius: 13%; background: #c2e3ef; box-shadow: 0 3px #9bbcca, inset 0 -7px #fff0d8; rotate: -9deg; z-index: 1; }
+.radio-cassette i, .radio-reel { aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#567d85 0 20%, #fef0db 20% 30%, #567d85 30% 53%, #fef0db 53% 65%, #567d85 65% 88%, #fef0db 88%); }
+.radio-cassette i { width: 23%; border: 2px solid #78959b; }
+.radio-reel { width: 78%; border: 4px solid #e3f1ea; box-shadow: inset 0 0 0 8px #aacdcc; }
+.radio-pal { position: absolute; top: 1%; right: 1%; width: 75%; height: 87%; }
+.radio-pal img { width: 100%; height: 100%; object-fit: contain; }
+.radio-pal i { position: absolute; top: 18%; left: 23%; width: 55%; height: 30%; border: 3px solid #517684; border-bottom: 0; border-radius: 50% 50% 15% 15%; }
+.radio-pal i::before, .radio-pal i::after { content: ""; position: absolute; bottom: -12%; width: 20%; height: 48%; background: #9cc9d9; border: 2px solid #517684; border-radius: 40%; }
+.radio-pal i::before { left: -11%; }.radio-pal i::after { right: -10%; }
+.radio-face { display: grid; align-content: center; gap: 8px; min-width: 0; }
+.radio-display { position: relative; display: grid; gap: 2px; min-width: 0; padding: 9px 33px 9px 10px; border-radius: 12px; color: #173c40; background: #dfefe7; box-shadow: inset 0 1px 4px #adcaba; }
+.radio-display strong, .radio-display small, .radio-mini-info strong, .radio-mini-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.radio-display small, .radio-mini-info small, .radio-track-title small, .radio-station small { display: block; font-size: 12px; color: #48646a; }
+.radio-eq { position: absolute; right: 8px; bottom: 12px; display: flex; gap: 2px; align-items: end; height: 14px; }
+.radio-eq b { width: 3px; height: 70%; border-radius: 2px; background: #4f867c; transform-origin: bottom; transform: scaleY(.25); }
+.radio-playing .radio-eq b { animation: radio-eq 850ms ease-in-out infinite alternate; }
+.radio-eq b:nth-child(2) { animation-delay: -320ms; }.radio-eq b:nth-child(3) { animation-delay: -500ms; }.radio-eq b:nth-child(4) { animation-delay: -180ms; }
+.radio-playing .radio-art :is(.radio-reel, .radio-cassette i) { animation: radio-spin 3s linear infinite; }
+@keyframes radio-spin { to { rotate: 360deg; } }
+@keyframes radio-eq { to { transform: scaleY(1.25); } }
+.radio-buttons, .radio-fields, .radio-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.island-radio button, .radio-mini button, .radio-buttons a, .radio-cover-input { display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 38px; padding: 5px 10px; border-radius: 12px; background: #e5eee6; color: #264348; font-size: 13px; line-height: 1.35; text-align: center; }
+.island-radio button[aria-pressed="true"], .radio-mini button[aria-pressed="true"] { background: #acd4c9; box-shadow: inset 0 0 0 1px #729b95; }
+.island-radio button:disabled { opacity: .55; cursor: default; }
+.island-radio button:hover, .radio-mini button:hover, .radio-buttons a:hover { filter: brightness(.96); }
+.island-radio button svg, .radio-mini button svg { width: 19px; height: 19px; }
+.island-radio .close { background: #ddf0f6; height: 39px; width: 39px; min-height: 39px; margin: 0; border-radius: 50%; }
+.island-radio .radio-transport { justify-content: space-between; flex-wrap: nowrap; }
+.island-radio .radio-transport button { background: #f8fbf2; flex: 1; min-width: 31px; padding-inline: 4px; }
+.island-radio .radio-transport [data-action="toggle"] { background: #d2ead7; }
+.radio-seek, .radio-volume { display: flex; align-items: center; justify-content: space-between; gap: 5px; font-size: 11px; white-space: nowrap; }
+.island-radio input[type="range"], .radio-mini input[type="range"] { width: 100%; min-width: 0; accent-color: #34766d; }
+.radio-utilities { margin-top: 12px; }
+.radio-tabs { gap: 5px; padding: 9px 0; border-block: 1px solid var(--radio-line); }
+.radio-tabs button { background: #f2ebdc; }
+.radio-details { padding: 9px 0; }
+.radio-details summary, .radio-track summary { cursor: pointer; padding: 4px 7px; color: #31565b; }
+.radio-status { min-height: 0; margin: 0; font-size: 13px; color: #735131; }
+.radio-status:not(:empty) { margin: 8px 0; }
+.radio-library { display: grid; gap: 10px; padding: 10px 0 2px; }
+.radio-library h3 { font-size: 19px; }
+.radio-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.radio-track, .radio-station { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px; border: 1px solid #e2ded0; border-radius: 13px; background: #fffcf3; }
+.radio-track-title { display: flex; min-width: 0; align-items: center; gap: 7px; overflow-wrap: anywhere; }
+.radio-track .radio-buttons { flex: none; }
+.radio-track details[open] { flex: 1; }
+.radio-track details[open] > div { max-width: 170px; flex: auto; }
+.radio-thumb { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; flex: none; background: #d6e3d8; }
+.radio-note { color: #4c6467; font-size: 12px; margin: 0; }
+.radio-drop { display: grid; gap: 2px; padding: 12px; border: 1px dashed #76a49b; border-radius: 12px; background: #e7f2e5; }
+.radio-drop input, .radio-cover-input input { max-width: 100%; font-size: 12px; }
+.radio-cover-input { flex-wrap: wrap; }
+.radio-fields input:not([type="range"]), .radio-fields select, .island-radio select { min-height: 34px; min-width: 0; max-width: 100%; padding: 4px 7px; color: #264348; border: 1px solid #bdcdc3; border-radius: 8px; background: #fffdf5; }
+.radio-fields input { flex: 1; }
+.radio-fields.vertical { display: grid; align-items: stretch; }
+.radio-check { display: flex; gap: 8px; align-items: center; margin-block: 6px; font-size: 13px; }
+.radio-stations { display: grid; gap: 7px; }
+.radio-station { justify-content: start; flex-wrap: wrap; }
+.radio-station img { width: 55px; height: 55px; object-fit: contain; border-radius: 12px; background: #e3efe7; }
+.radio-station p { margin: 2px 0; font-size: 12px; }
+.radio-station > .radio-buttons { width: 100%; }
+.radio-mini { position: fixed; z-index: 3; top: var(--mini-top, auto); left: var(--mini-left, var(--side)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 88px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: min(325px, calc(100vw - 22px)); padding: 6px; border: 1px solid #94b7b9; border-radius: 16px; background: #fff8e9; color: #263c43; box-shadow: var(--lift); }
+.radio-mini.dragged { bottom: auto; }
+.radio-mini[hidden], body:has(#radio:popover-open) .radio-mini, :is(.deep, .photo, .bygone, .build, .away, .touring) .radio-mini { display: none; }
+.radio-mini-info { flex: 1; min-width: 0; cursor: grab; touch-action: none; }
+.radio-mini .radio-thumb { width: 33px; height: 33px; }
+.radio-mini button { min-height: 36px; padding: 4px 7px; }
+.radio-mini-expanded { display: none; width: 100%; gap: 8px; align-items: center; }
+.radio-mini.expanded .radio-mini-expanded { display: flex; }
+.radio-mini-expanded label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+@media (max-width: 760px) {
+  .island-radio { width: auto; }
+  .radio-mini { top: auto; left: auto; right: 10px; }
+  .radio-mini-info { cursor: auto; touch-action: auto; }
+  .radio-mini.expanded { left: 10px; width: auto; padding: 9px; }
+}
+@media (max-width: 380px) {
+  .island-radio .body { padding: 9px; }
+  .radio-deck { grid-template-columns: 39% minmax(0, 1fr); gap: 7px; padding: 7px; }
+  .radio-track:has(details[open]) { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .island-radio *, .radio-mini * { animation: none !important; }
+}

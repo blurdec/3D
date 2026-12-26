@@ -71,7 +71,7 @@ button.text { border: 0; background: none; color: var(--rose); min-height: 44px;
 .hero .acts { justify-content: center; margin-top: 24px; }
 .isle { width: 100%; margin-top: clamp(-120px, -7vw, -30px); -webkit-mask: linear-gradient(#0000, #000 24%, #000 84%, #0000); mask: linear-gradient(#0000, #000 24%, #000 84%, #0000); }
 .crew { position: relative; z-index: 2; display: flex; justify-content: center; align-items: flex-end; max-width: 920px; margin: clamp(-150px, -9vw, -50px) auto 0; padding: 0 10px 22px; }
-.home .hero::after { content: ""; position: absolute; inset: auto 0 0; height: clamp(74px, 11vw, 130px); background: var(--sand); border-radius: 50% 50% 0 0 / 42% 42% 0 0; box-shadow: 0 -7px 0 #ffffffb3, 0 -16px 0 #ffffff4d; }
+.home .meet::before { content: ""; position: absolute; z-index: -1; inset: auto 0 100%; height: clamp(74px, 11vw, 130px); background: var(--sand); border-radius: 50% 50% 0 0 / 42% 42% 0 0; box-shadow: 0 -7px 0 #ffffffb3, 0 -16px 0 #ffffff4d; }
 .crew button { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
 .crew button:nth-child(odd) { translate: 0 10px; }
 .crew img { width: 100%; filter: drop-shadow(0 8px 5px #7a5b2a33); transition: translate .2s; }
@@ -234,7 +234,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 }
 @media (max-width: 640px) {
   body { font-size: 16.5px; } section { padding-top: 60px; }
-  .home .hero::after { height: 96px; } .hero { overflow: hidden; } .isle { width: 178%; max-width: none; margin: -34px 0 0 -46%; } .crew { margin-top: -74px; padding: 0 2px 14px; } .crew button { margin: 0 -2.4%; }
+  .home .meet::before { height: 96px; } .hero { overflow: hidden; } .isle { width: 178%; max-width: none; margin: -34px 0 0 -46%; } .crew { margin-top: -74px; padding: 0 2px 14px; } .crew button { margin: 0 -2.4%; }
   .hero .btn.big { padding: 11px 24px; font-size: 18px; }
   .grow figure { aspect-ratio: 4 / 3; border-radius: 22px; box-shadow: 0 0 0 6px var(--card), 0 12px 24px #7a5b2a30; } .grow figcaption { left: 10px; right: 10px; bottom: 10px; font-size: 15.5px; }
   .pals ul { flex-wrap: wrap; } .pals li { flex: 0 0 33.3%; padding-bottom: 18px; line-height: 1.4; } .pals li img { width: 88%; margin: auto; }
@@ -252,3 +252,26 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .planner .rows { min-height: 78px; }
 @media (max-width: 700px) { .planner .rows { min-height: 146px; } }
 .book h2, [data-plan] h2 { font-size: 20px; }
+
+.hero .meet { position: relative; z-index: 1; background: var(--sand); padding: 0 8px 20px; }
+.meet p { margin: 0 auto 10px; font: 500 16px/1.5 Mali, Mitr, sans-serif; color: var(--soft); }
+.meet a { display: inline-block; padding: 11px 15px; margin: 3px; border-radius: 24px; background: var(--card); color: var(--deep); box-shadow: 0 3px 0 var(--line); }
+.meet a:hover, .meet a:focus-visible { background: var(--leaf); }
+.bubble { pointer-events: none; }
+
+:root { --tap: 44px; --pill: 24px; --step: 8px; --paper-shadow: 0 3px 0 var(--line); --ease: 180ms ease; --label: 500 16px/1.5 Mitr, sans-serif; }
+.hero .try { display: inline-flex; align-items: center; min-height: var(--tap); color: var(--deep); text-underline-offset: 4px; }
+#practice { background: var(--paper); text-align: center; scroll-margin-top: 76px; }
+#practice .clock { margin-top: 20px; }
+[data-greet] { display: block; width: 138px; padding: 0; margin: auto; background: none; border: none; }
+.treats { display: flex; gap: var(--step); justify-content: center; }
+.treats button { min-height: var(--tap); font: var(--label); padding: 0 12px; color: var(--deep); background: var(--card); border: 0; border-radius: var(--pill); box-shadow: var(--paper-shadow); transition: background var(--ease); }
+.treats button:hover { background: var(--leaf); }
+.clock.run .treats { visibility: hidden; }
+
+.school-tool { margin: auto; max-width: 490px; padding: clamp(14px,4vw,30px); background: var(--sand); border-radius: 26px; text-align: center; }
+.school-tool form, .school-tool fieldset { display: grid; gap: 12px; min-width: 0; }
+.school-tool fieldset { border: 1px solid #b89e74; border-radius: 16px; padding: 12px; }
+.school-tool label { text-align: left; font: var(--label); }
+.school-tool input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: 8px; font: inherit; border-radius: 12px; background: var(--card); border: 1px solid #aa9370; }
+.school-tool output { color: var(--deep); font-size: 20px; font-weight: 500; margin-bottom: 10px; }

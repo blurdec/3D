@@ -10,6 +10,25 @@
 <link rel="apple-touch-icon" href="/icon-180.png?v=3">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="robots" content="noindex">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Focus Island">
+<!-- What an iPhone or iPad shows while the page opens from the home screen (art/splash.mjs). -->
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1260x2736.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/splash/1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/1536x2048.png">
+<link rel="apple-touch-startup-image" media="(device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/1620x2160.png">
+<link rel="apple-touch-startup-image" media="(device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/1640x2360.png">
+<link rel="apple-touch-startup-image" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/1668x2388.png">
+<link rel="apple-touch-startup-image" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/splash/2048x2732.png">
 <meta property="og:url" content="https://island.blurdec.homes/">
 <meta property="og:title" content="Focus Island">
 <meta property="og:description" content="โฟกัสครบรอบ เกาะโตขึ้นทุกครั้ง">
@@ -21,6 +40,24 @@
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
+<!-- An image without an address gets a frame from the browser, so this one starts with an empty picture. -->
+<img id="first" class="glimpse" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" aria-hidden="true">
+<script>
+/* Before anything else has come: the right sky (daylight.ts), and the island as it looked last time (ui/first.ts) or, for someone new, a picture of the island they will get. */
+{ const d = new Date(), h = d.getHours() + d.getMinutes() / 60, part = h >= 5.6 && h < 16.6 ? 'day' : h >= 16.6 && h < 19 ? 'evening' : 'night', q = location.search, img = document.getElementById('first');
+  if (!q.includes('debug')) { document.body.dataset.sky = part;
+    try {
+      const save = localStorage.getItem('focus-island');
+      if (localStorage.getItem('focus-island:gear') === 'none') { /* no island is drawn */ }
+      else if (!save) { if (!/[?&](join|friend)=/.test(q)) document.body.dataset.first = ''; }
+      else caches.open('focus-island-first').then((c) => c.match('/first/' + part)).then(async (r) => {
+        if (!r) return;
+        const [w, t, near] = r.headers.get('X-View').split(' ').map(Number), same = w / t / (innerWidth / innerHeight);
+        if (!(same > 0.88 && same < 1.14) || !near !== (JSON.parse(save).near === false)) return;
+        img.src = URL.createObjectURL(await r.blob()); await img.decode(); img.classList.add('on');
+      }).catch(() => {});
+    } catch {} } }
+</script>
 <svg hidden>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.500l4 4 8-9"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
@@ -81,6 +118,7 @@
   <symbol id="i-again" viewBox="0 0 24 24"><path d="M7.800 8.500a3.500 3.500 0 1 0 0 7c3.400 0 5-7 8.400-7a3.500 3.500 0 1 1 0 7c-3.400 0-5-7-8.400-7z"/></symbol>
 </svg>
 
+<aside id="radio-mini" class="radio-mini" aria-label="Island Radio" hidden></aside>
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
 <div class="lens" aria-hidden="true"></div>
@@ -96,6 +134,7 @@
   </div>
 </main>
 
+<button id="dusk" class="dusk" type="button" hidden><b id="dusk-clock"></b><span>แตะเพื่อสว่างขึ้น</span></button>
 <div id="still" class="still" hidden>
   <button type="button" class="ring" popovertarget="pal" aria-label="ดูคู่หู"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="fills" cx="50" cy="50" r="46" pathLength="1"/></svg><img alt="" width="552" height="624"></button>
   <p></p><button type="button" class="more"></button>
@@ -116,11 +155,11 @@
 <button id="friend" class="friend" type="button" popovertarget="pal"><span class="face"><img id="friend-face" alt="" width="552" height="624"></span><span class="who"><b id="friend-name"></b><small id="friend-bond"></small></span></button>
 
 <nav class="tools" aria-label="เมนูหลัก">
-  <button id="song" class="tool" type="button" aria-pressed="true" aria-label="เพลงประจำเกาะ"><svg aria-hidden="true"><use href="#i-music"/></svg><span aria-hidden="true">เพลง</span></button>
+  <button id="song" class="tool" type="button" popovertarget="radio" aria-label="Island Radio"><svg aria-hidden="true"><use href="#i-music"/></svg><span aria-hidden="true">เพลง</span></button>
   <button class="tool" type="button" popovertarget="plan" aria-label="สมุดงาน"><svg aria-hidden="true"><use href="#i-book"/></svg><span aria-hidden="true">สมุดงาน</span></button>
   <button id="tool-friends" class="tool" type="button" popovertarget="friends" aria-label="เพื่อน"><svg aria-hidden="true"><use href="#i-people"/></svg><span aria-hidden="true">เพื่อน</span><i id="friends-count" class="count" aria-hidden="true" hidden></i><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
   <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg><span aria-hidden="true">แผนที่</span></button>
-  <button class="tool" type="button" popovertarget="me" aria-label="บัตรของฉัน"><svg aria-hidden="true"><use href="#i-card"/></svg><span aria-hidden="true">บัตร</span></button>
+  <button id="tool-me" class="tool" type="button" popovertarget="me" aria-label="บัตรของฉัน"><svg aria-hidden="true"><use href="#i-card"/></svg><span aria-hidden="true">บัตร</span></button>
   <button class="tool" type="button" popovertarget="bag" aria-label="กระเป๋า"><svg aria-hidden="true"><use href="#i-bag"/></svg><span aria-hidden="true">กระเป๋า</span><i id="bag-count" class="count" aria-hidden="true" hidden></i></button>
 </nav>
 
@@ -200,6 +239,16 @@
   <header class="bar"><h2 id="board-title">กระดานของเกาะ</h2><button class="close" type="button" popovertarget="board" popovertargetaction="hide" aria-label="ปิดกระดานของเกาะ"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="duo pick" role="group" aria-label="หน้าต่าง"><button type="button" data-swap="board" aria-pressed="true">ไอเดียของทุกคน</button><button type="button" data-swap="road" aria-pressed="false">แผนของเรา</button></div>
   <div id="board-body" class="body"></div>
+</section>
+
+<section id="wait" class="win sheet" data-tone="pink" popover aria-labelledby="wait-title">
+  <header class="bar"><h2 id="wait-title">ลงชื่อรอแอป</h2><button class="close" type="button" popovertarget="wait" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="wait-body" class="body"></div>
+</section>
+
+<section id="trials" class="win sheet" data-tone="lilac" popover aria-labelledby="trials-title">
+  <header class="bar"><h2 id="trials-title">ของทดลอง</h2><button class="close" type="button" popovertarget="trials" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div id="trials-body" class="body"></div>
 </section>
 
 <section id="road" class="win sheet" data-tone="pink" popover aria-labelledby="road-title">
@@ -312,10 +361,16 @@
   </div>
 </section>
 
+<section id="radio" class="win sheet island-radio" popover aria-labelledby="radio-title">
+  <header class="radio-bar"><h2 id="radio-title">Island Radio</h2><button type="button" class="close" popovertarget="radio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body" id="radio-body"></div>
+</section>
 <section id="sounds" class="win sheet" data-tone="leaf" popover aria-labelledby="sounds-title">
   <header class="bar"><h2 id="sounds-title">เสียง</h2><button class="close" type="button" popovertarget="sounds" popovertargetaction="hide" aria-label="ปิดหน้าต่างเสียง"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body">
+    <button type="button" class="btn" popovertarget="radio">Island Radio</button>
     <ul id="song-row" class="sounds"></ul>
+    <button type="button" class="btn" id="radio-import-from-mixer" popovertarget="radio">เลือกเพลงจากเครื่อง</button>
     <h3 class="part">ชุดเสียงพร้อมฟัง</h3>
     <div id="blends" class="blends" role="group" aria-label="ชุดเสียง"></div>
     <h3 class="part">กำลังผสม</h3>

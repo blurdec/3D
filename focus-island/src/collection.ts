@@ -84,7 +84,7 @@ export function collection(save: Mine, now: number, born?: string): Piece[] {
   for (const k of Object.keys(KINDS) as Kind[]) { const mine = items.flatMap((x, i) => (x.kind === k ? [i] : [])), { name, group } = KINDS[k]; add('nature', k, name, { tree: 'ไหวเบาๆ ตอนลมมา', flower: 'บานอยู่ทั้งปี', rock: 'นั่งพักได้ ไม่ร้อน' }[group], 'ได้แบบสุ่มเมื่อจบรอบ', mine.length > 0, { at: mine.length ? day(mine[0]! + 1) : undefined, n: mine.length }); }
   for (const u of UNLOCKS) add('places', u.id, u.name, 'ส่วนหนึ่งของเกาะที่โตขึ้น', `ครบ ${u.at} รอบ${rounds < u.at ? ` อีก ${u.at - rounds} รอบ` : ''}`, rounds >= u.at, { at: day(u.at), go: 'visit' });
   for (const { s, at } of STALLS) add('places', s, SHOPS[s], 'เปิดในหมู่บ้าน', `ครบ ${at} รอบ${rounds < at ? ` อีก ${at - rounds} รอบ` : ''}`, rounds >= at, { at: day(at) });
-  for (const g of IDS) if (good$(g).shelf === 'house') ware('places', g, 'ซื้อแล้ววางบนเกาะ', 'place');
+  for (const g of IDS) if (good$(g).shelf === 'house') ware('places', g, 'ซื้อแล้ววางบนเกาะ', 'place'); else if (good$(g).shelf === 'land') ware('places', g, 'มีขายในร้านค้า', 'visit');
   const oven = bakedOf(things);
   for (const s of SWEETS) { const c = oven.get(s), sent = first.get(s); add('sweets', s, good$(s).name, good$(s).say, 'อบจากของในสวน', !!c || !!sent, { at: c && sent ? Math.min(c.at, sent) : c?.at ?? sent, n: c?.n, good: s, go: 'bakery', get: 'bakery' }); }
   for (const g of IDS) { const { shelf } = good$(g); if (DECOR.includes(shelf)) ware('decor', g, g === 'planter' ? 'มีให้หนึ่งแปลงตั้งแต่วันแรก' : 'มีขายในร้านค้า', shelf === 'theme' || g === 'planter' ? (g === 'planter' ? 'garden' : 'shop') : 'place'); }

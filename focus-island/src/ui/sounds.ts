@@ -1,4 +1,4 @@
-import { began, ctx } from '../chime';
+import { ctx } from '../chime';
 import type { Settings } from '../save';
 import { BEATS, BLENDS, blend, flip, isOn, KEPT, keepBlend, LAYERS, onLoad, SLIDES, stateOf, type Beat, type BlendId, type Layer, type Slide, type Sound } from '../sound';
 import { $, esc, icon, swap } from './dom';
@@ -38,7 +38,7 @@ const TASTE = 10_000;
 
 /** The sound window: whole mixes to pick, the sounds in the mix with a slider each, and every sound there is. And the song's button, always in sight. */
 export function setupSounds(current: () => Settings, change: (next: Partial<Settings>) => void, again: () => void): { paint: () => void; /** The one sound that is heard by itself now. */ alone: () => Layer | undefined } {
-  const box = $('sounds'), note = $<HTMLButtonElement>('song'), sound = (): Sound => current().sound, set = (next: Partial<Sound>): void => change({ sound: { ...sound(), ...next } });
+  const box = $('sounds'), sound = (): Sound => current().sound, set = (next: Partial<Sound>): void => change({ sound: { ...sound(), ...next } });
   let one: { layer: Layer; solo: boolean } | undefined, timer = 0;
   const only = (next: typeof one): void => { clearTimeout(timer); one = next; if (next && !next.solo) timer = window.setTimeout(() => only(undefined), TASTE); paint(); again(); };
   const row = (id: string, [name, about]: readonly [string, string], flipped: () => void, into: Element): { li: HTMLLIElement; button: HTMLButtonElement } => {
@@ -63,8 +63,6 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
 
   const singing = (): boolean => sound().song.on && !sound().hush;
   const flipSong = (): void => set(sound().hush ? { hush: false, song: { ...sound().song, on: true } } : { song: { ...sound().song, on: !sound().song.on } });
-  // The tap that first lets the page make a sound starts the song. It must not turn it off again.
-  note.onclick = () => { if (!singing() || performance.now() - began > 700) flipSong(); };
   const hush = row('mute', ['ปิดเสียงทั้งหมด', 'เงียบทั้งเกาะ รวมเสียงเตือน'], () => set({ hush: !sound().hush }), $('song-row')).button;
   const song = row('music', ['เพลงประจำเกาะ', 'กล่องดนตรีเบาๆ เล่นตั้งแต่เข้าเว็บ'], flipSong, $('song-row')), quiet = document.createElement('div'), songLoud = slider('เพลงประจำเกาะ', (loud) => set({ song: { ...sound().song, loud } }));
   quiet.className = 'more'; quiet.append(songLoud); song.li.append(quiet);
@@ -137,7 +135,7 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
   let blends = '';
   function paint(): void {
     const s = sound(), { muted } = current();
-    note.ariaPressed = song.button.ariaChecked = String(singing()); quiet.hidden = !singing(); show(songLoud, s.song.loud); hush.ariaChecked = String(s.hush);
+    song.button.ariaChecked = String(singing()); quiet.hidden = !singing(); show(songLoud, s.song.loud); hush.ariaChecked = String(s.hush);
     fond.fill(s.fond); last.fill(s.last.filter((l) => !s.fond.includes(l) && !s.on.includes(l)));
     for (const { layer, li, solo, slide, beats } of lines) {
       li.hidden = !s.on.includes(layer); show(slide, s.loud[layer]);
