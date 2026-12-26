@@ -4,10 +4,12 @@
  * Nothing is taken away from the old address. No page here.
  */
 import { restore } from './backup';
+import { HOME } from './guard';
 import { parse, type Save } from './save';
 import { merge } from './things';
 
-export const OLD = 'https://focus-island.blurdec.workers.dev', HOME = 'https://island.blurdec.homes';
+export { HOME };
+export const OLD = 'https://focus-island.blurdec.workers.dev';
 /** Brought along on purpose, or because someone still uses the old link after everything has moved. */
 const TAGS = { first: '#island=', again: '#island-again=' } as const;
 export type Trip = keyof typeof TAGS;

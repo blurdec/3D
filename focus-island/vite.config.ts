@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { tongues } from './i18n/plugin.ts';
+import { ROBOTS } from './src/bots.ts';
 
 /** Writes /sw.js, with the names of the files it may keep. */
 const worker = (): Plugin => ({
@@ -12,6 +13,12 @@ const worker = (): Plugin => ({
     const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map')).map((f) => `/${f}`).sort();
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('self.__ASSETS__', JSON.stringify(files)) });
   } },
+});
+
+/** Writes /robots.txt from the list the Worker uses too. */
+const robots = (): Plugin => ({
+  name: 'robots', apply: 'build', applyToEnvironment: (e) => e.name === 'client',
+  generateBundle() { this.emitFile({ type: 'asset', fileName: 'robots.txt', source: ROBOTS }); },
 });
 
 /** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in is let in, and only on the island's own page. */
@@ -38,7 +45,7 @@ const built = (() => { try { return `${new Date().toISOString().slice(0, 10)} ${
 
 export default defineConfig({
   define: { __BUILT__: JSON.stringify(built) },
-  plugins: [tongues(), cloudflare(), worker(), policy()],
+  plugins: [tongues(), cloudflare(), worker(), robots(), policy()],
   // 5188 belongs to meet-the-deep, 5290 and 5291 to the globe.
   server: { port: 5390, strictPort: true },
   preview: { port: 5391, strictPort: true },

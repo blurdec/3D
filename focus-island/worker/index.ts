@@ -1,4 +1,5 @@
 /* Accounts, saving and public cards. Everything else on the site is a plain file. */
+import { isBot } from '../src/bots';
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
@@ -225,7 +226,7 @@ async function card(request: Request, env: Env, end: string): Promise<Response> 
     .on('#shown', { element: (e) => { e.setInnerContent(JSON.stringify(shut ? 'shut' : shown).replace(/</g, '\\u003c'), { html: true }); } })
     .transform(new Response(page.body, { status: shown ? 200 : shut ? 503 : 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
   for (const [k, v] of Object.entries({
-    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, noai, noimageai', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
     // The page brings the rest of its policy along (see vite.config.ts), but this part only counts here.
     'Content-Security-Policy': "frame-ancestors 'none'",
   })) out.headers.set(k, v);
@@ -242,6 +243,8 @@ export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     try {
+      if (isBot(request.headers.get('User-Agent') ?? '')) throw new Refused(403, 'bots');
+      if (!(await env.CROWD.limit({ key: request.headers.get('CF-Connecting-IP') ?? 'local' })).success) throw new Refused(429, 'slow down');
       if (pathname.startsWith('/api/')) return await api(request, env, pathname.slice(4));
       if (pathname.startsWith('/c/')) return await card(request, env, pathname.slice(3));
       // Only files that do not exist get here. _headers lets browsers keep everything under /assets for a year, and a

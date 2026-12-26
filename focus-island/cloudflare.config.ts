@@ -18,6 +18,8 @@ export default defineConfig({
       DB: bindings.d1({ id: 'fad09877-ce8b-46ff-97a2-4faf7f980d64', name: 'focus-island' }),
       // Ten tries a minute from one place to make, find or join a group.
       DOOR: bindings.rateLimit({ namespace: '4101', simple: { limit: 10, period: 60 } }),
+      // Every call from one place in a minute. High, because a school or a phone network shares one address among many people.
+      CROWD: bindings.rateLimit({ namespace: '4102', simple: { limit: 600, period: 60 } }),
       // From Google Cloud, Google Auth Platform, Clients. It is public, and only works on https://island.blurdec.homes.
       // While it is empty nobody can sign in.
       GOOGLE_CLIENT_ID: bindings.text<string>('855821522917-0v0i2hah6gh7okjs9s0t0mbtc83n9grl.apps.googleusercontent.com'),

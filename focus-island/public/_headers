@@ -9,6 +9,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  X-Robots-Tag: noai, noimageai
+# Other sites may link here, but not show our pictures, models and music as their own.
+  Cross-Origin-Resource-Policy: same-origin
 # Nobody may show the site inside theirs. What a page itself may load is written into the page (vite.config.ts).
   Content-Security-Policy: frame-ancestors 'none'
 # Without no-transform, Cloudflare puts a visitor counter into the pages, and the privacy page says that nobody else counts.
@@ -32,6 +35,9 @@
   Cache-Control: public, max-age=0, must-revalidate, no-transform
 /rules-en
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+# The picture in link previews, which some chat apps load straight from here.
+/og.jpg
+  ! Cross-Origin-Resource-Policy
 # The old address asks for this one to see that the new address answers.
 /icon.svg
   Access-Control-Allow-Origin: *

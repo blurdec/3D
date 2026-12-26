@@ -12,7 +12,9 @@ import { monthView, weekView } from './ui/charts';
 import { $, say } from './ui/dom';
 import { cardSvg } from './ui/idcard';
 import { tips } from './ui/tips';
+import { guard } from './guard';
 
+guard();
 const shown = JSON.parse($('shown').textContent) as Shown | 'shut' | null;
 if (shown === 'shut') { $('card').hidden = true; $('shut').hidden = false; } else if (shown) {
   const now = Date.now(), days: Days = Object.fromEntries(Object.entries(shown.days).map(([k, [minutes, rounds]]) => [k, { minutes, rounds }])), first = Object.keys(days).sort()[0];

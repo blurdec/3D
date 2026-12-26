@@ -44,7 +44,7 @@ beforeAll(async () => {
   await new Promise<void>((done) => { google.listen(0, '127.0.0.1', done); });
   knocks = createServer((req, res) => { let n = 0; req.on('data', (d: Buffer) => { n += d.length; }); req.on('end', () => { heard.push({ path: req.url!, auth: req.headers.authorization ?? '', ttl: String(req.headers.ttl), length: n }); res.statusCode = answer; res.end(); }); });
   await new Promise<void>((done) => { knocks.listen(0, '127.0.0.1', done); });
-  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }), PUSH_TO: bindings.text(`http://127.0.0.1:${(knocks.address() as AddressInfo).port} https://web.push.apple.com *.notify.windows.com`) } }] });
+  server = createTestServer({ workers: [{ projectDir: './', envOverrides: { GOOGLE_CLIENT_ID: bindings.text(CLIENT), GOOGLE_KEYS: bindings.text(`http://127.0.0.1:${(google.address() as AddressInfo).port}/`), DOOR: bindings.rateLimit({ namespace: '1', simple: { limit: 60, period: 60 } }), CROWD: bindings.rateLimit({ namespace: '2', simple: { limit: 400, period: 60 } }), PUSH_TO: bindings.text(`http://127.0.0.1:${(knocks.address() as AddressInfo).port} https://web.push.apple.com *.notify.windows.com`) } }] });
   await server.listen();
 }, 60_000);
 beforeEach(async () => {
@@ -130,6 +130,26 @@ test('pages say what they may load, and nobody may frame them', async () => {
     expect(text.indexOf('charset')).toBeLessThan(200);
     expect([path, scripts.includes('google')]).toEqual([path, path === '/']);
   }
+});
+
+test('programs that collect for AI get no data, and everyone else still does', async () => {
+  const as = async (agent: string, path: string): Promise<number> => { const r = await fetch(new URL(path, base), { headers: { 'User-Agent': agent } }); await r.text(); return r.status; };
+  for (const agent of ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot', 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'meta-externalagent/1.1', 'Mozilla/5.0 (Linux; Android 5.0) (compatible; Bytespider)', 'CCBot/2.0'])
+    expect([agent, await as(agent, '/api/ideas'), await as(agent, '/c/nobody')]).toEqual([agent, 403, 403]);
+  for (const agent of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'facebookexternalhit/1.1', 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_2 like Mac OS X) AppleWebKit/605.1.15 Safari Line/15.20.0', 'Mozilla/5.0 (Linux; Android 16) Chrome/143.0.0.0 Mobile Safari/537.36 musical_ly BytedanceWebview/d8a21c6', ''])
+    expect([agent, await as(agent, '/api/ideas'), await as(agent, '/c/nobody')]).toEqual([agent, 200, 404]);
+  const robots = await (await fetch(new URL('/robots.txt', base))).text();
+  expect(robots).toMatch(/User-agent: GPTBot\n[\s\S]*User-agent: ClaudeBot\n[\s\S]*\nDisallow: \/\n\nUser-agent: \*\n[^\n]*ai-train=no\nAllow: \/\n$/);
+});
+test('other sites cannot show our files, except the picture for link previews', async () => {
+  const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.arrayBuffer(); return [r.status, r.headers.get('Cross-Origin-Resource-Policy')]; };
+  for (const path of ['/', '/icon-192.png', '/icon.svg']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
+  expect(await get('/og.jpg')).toEqual([200, null]);
+});
+test('too many calls from one place are stopped, and the page itself still opens', async () => {
+  const all = await Promise.all(Array.from({ length: 450 }, () => call('GET', '/me')));
+  expect(all.filter((r) => r.status === 200).length).toBeGreaterThanOrEqual(400); expect(all.find((r) => r.status !== 200)).toMatchObject({ status: 429, body: { error: 'slow down' } });
+  expect((await fetch(new URL('/', base))).status).toBe(200);
 });
 
 test('a missing file is never remembered as missing', async () => {
@@ -296,7 +316,7 @@ describe('the card', () => {
     expect(data).toMatchObject({ name: 'มะลิ', rounds: 3, days: { '2026-11-01': [75, 2], '2026-11-02': [25, 1] } });
     expect(Object.keys(data).sort()).toEqual(['card', 'created', 'days', 'name', 'rounds']);
     expect(p.text).not.toMatch(/secret|ชีวะ|1001/);
-    expect(p.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(p.headers.get('X-Robots-Tag')).toBe('noindex, noai, noimageai');
     await call('POST', '/share', { on: false }, cookie);
     expect((await page(first)).status).toBe(404);
     const second = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;

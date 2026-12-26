@@ -8,6 +8,7 @@ import { wordsOf } from './bulletin';
 import { chime, ctx, unlock } from './chime';
 import { count, loaded, startCounting } from './count';
 import { hurry } from './early';
+import { guard } from './guard';
 import { dropFirst, keepFirst } from './ui/first';
 import { broke, watchFaults } from './faults';
 import { refresh } from './live';
@@ -149,6 +150,7 @@ import { PLACES, type Place } from './world/places';
 import type { Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
+guard();
 if (debug) travel();
 startCounting(!debug);
 watchFaults();
