@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import stiltsFile from '../assets/3d/stilts.glb?url';
 import villageFile from '../assets/3d/village.glb?url';
 import { boxOf, roundMeets, TURN, type Placed, type Standing } from '../build';
 import type { Species } from '../card';
 import { DYES, type Dye } from '../goods';
 import { THEMES, type Theme } from '../theme';
 import { Crowd } from './crowd';
-import { castleAt, dice, fromTown, grown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SEATS, SPECIAL, SQUARE, TOWN, toTown } from './layout';
+import { GRAND, isle, fromTown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, offLane, outsideTown, SEATS, SPECIAL, SQUARE, TOWN, toTown, partsAt, owner } from './here';
+import { dice, grown, noise, NOOKS } from './layout';
 import { buildCastle, homeOf } from './marks';
 import { phone, shared } from './shared';
 import { fetchShapes, toyMaterial, type Shapes } from './toy';
@@ -33,6 +35,7 @@ const NOOK_SIZE = 1, HOME_SIZE = 0.68;
 const first = (u: number, v: number): number => { const [x, z] = fromTown(u, v); return [1, 2, 3].find((s) => outsideTown(s, x, z) < -0.6) ?? 9; };
 
 const PAINTS = Object.keys(DYES) as Dye[];
+const STILTS = [['stilt_1a', 'stilt_1b'], ['stilt_2a', 'stilt_2b'], ['stilt_3a', 'stilt_3b'], ['stilt_4a', 'stilt_4b']] as const;
 const COTS = [['cot_1a', 'cot_1b'], ['cot_2a', 'cot_2b'], ['cot_3a', 'cot_3b'], ['cot_4a', 'cot_4b']] as const;
 
 /** The mouths of the chimneys (art/blender: `chimney`). */
@@ -49,8 +52,9 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
   function open(): void {
     if (asked) return;
     asked = true;
-    fetchShapes(villageFile).then((shapes) => {
-      const all = [...shapes.values()], many = LOTS.length * 2 + 1;
+    // The other island has houses of its own. The small places between them and the fountain are the same.
+    Promise.all([fetchShapes(villageFile), isle ? fetchShapes(stiltsFile) : undefined]).then(([common, own]) => {
+      const shapes: Shapes = own ? new Map([...own, ...[...common].filter(([n]) => /^(nook|fountain)/.test(n))]) : common, all = [...shapes.values()], many = LOTS.length * 2 + 1;
       const b = new THREE.BatchedMesh(many, all.reduce((n, g) => n + g.attributes.position!.count, 0), all.reduce((n, g) => n + g.index!.count, 0), material);
       for (const [name, g] of shapes) { ids.set(name, b.addGeometry(g)); tall.set(name, g.boundingBox!.max.y); }
       for (let i = 0; i < many; i++) { b.addInstance(0); b.setVisibleAt(i, false); b.setColorAt(i, color.set('#ffffff')); }
@@ -85,7 +89,7 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
   const near = (u: number, v: number, r: number): boolean => LOTS.some((l) => Math.hypot(l.u - u, l.v - v) < r) || Math.hypot(u - SQUARE.u, v - SQUARE.v) < SQUARE.r + r * 0.4 || Object.values(SPECIAL).some((k) => Math.hypot(k.u - u, k.v - v) < k.r - 0.2 + r * 0.2);
   const free = (gap: number, r: number) => (u: number, v: number): boolean => offLane(3, u, v) > gap && !near(u, v, r) && inPond(u, v) < -0.6;
   const { raintree: greens, trumpet: pinks, pine: firs } = THEMES.spring.tones, { petals } = THEMES.spring;
-  const half = phone ? 0.6 : 1, hill = (n: number, tones: readonly string[]): Bit[] => Array.from({ length: n }, () => { const a = roll() * 6.3, r = 7.4 + roll() * 4.6, u = Math.sin(a) * r, v = -3 + Math.cos(a) * r; return { u, v, turn: a, size: 0.8 + roll() * 0.55, stage: first(u, v), tone: pick(tones) }; }).filter((b) => b.stage < 4 && offLane(3, b.u, b.v) > 0.6 && !near(b.u, b.v, 1.9));
+  const half = phone ? 0.6 : 1, hill = (n: number, tones: readonly string[]): Bit[] => Array.from({ length: n }, () => { const a = roll() * 6.3, r = 7.4 + roll() * 4.6, u = GRAND.u + Math.sin(a) * r, v = GRAND.v + Math.cos(a) * r; return { u, v, turn: a, size: 0.8 + roll() * 0.55, stage: first(u, v), tone: pick(tones) }; }).filter((b) => b.stage < 4 && offLane(3, b.u, b.v) > 0.6 && !near(b.u, b.v, 1.9));
   const swaying = toyMaterial(0.011), low = toyMaterial(0.12);
   /** How much ground each kind takes, so it steps aside when something is put there. */
   const ROOM: Readonly<Record<string, number>> = { raintree: 0.62, trumpet: 0.55, pine: 0.45, shrub: 0.35, daisy: 0.3, lavender: 0.3, tulips: 0.2, seat: 0.4, lanepost: -9 };
@@ -101,7 +105,7 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
     layer('lavender', spots(Math.round(60 * half), 6000, free(0.3, 1.6), () => 0.8 + roll() * 0.5, ['#c0aaf0', '#aab4f3', '#e3b2ec']), low, 15, { cast: false }),
     layer('tulips', spots(Math.round(120 * half), 8000, (u, v) => { const d = offLane(3, u, v); return d > 0.22 && d < 0.9 && !near(u, v, 1.4) && inPond(u, v) < -0.4; }, () => 0.9 + roll() * 0.4, petals), low, 15, { cast: false }),
     layer('bud', spots(Math.round(1500 * half), 20000, (u, v) => offLane(3, u, v) > 0.1 && !near(u, v, 1.1) && inPond(u, v) < -0.3 && noise(u * 0.3 + 3, v * 0.3) > 0.45, () => 1 + roll() * 0.9, petals), low, 24, { cast: false }),
-    layer('tuft', spots(Math.round(2600 * half), 30000, (u, v) => offLane(3, u, v) > 0.06 && inPond(u, v) < -0.2 && Math.hypot(u, v + 3) > 5.6, () => 1 + roll() * 0.9, THEMES.spring.tufts), low, 24, { cast: false, far: false }),
+    layer('tuft', spots(Math.round(2600 * half), 30000, (u, v) => offLane(3, u, v) > 0.06 && inPond(u, v) < -0.2 && Math.hypot(u - GRAND.u, v - GRAND.v) > 5.6, () => 1 + roll() * 0.9, THEMES.spring.tufts), low, 24, { cast: false, far: false }),
     layer('pebble', kerb, material, 20, { cast: false }),
     layer('lanepost', fixed(LANTERNS), material, 18),
     layer('seat', fixed(SEATS), material, 18),
@@ -138,9 +142,9 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
     if (stage) put('fountain', SQUARE.u, meadow(SQUARE.u, SQUARE.v), SQUARE.v, 0.3, 0.78, 0.78, '#ffffff');
     for (const { b, v } of houses) {
       if (v <= 0) continue;
-      const l = LOTS[b.at]!, own = OWN.get(b.lot), bigger = 0.9 + b.tier * 0.045, more = (b.look.r ?? 0) * TURN, turn = l.turn + more;
+      const l = LOTS[b.at]!, own = owner(b.lot), bigger = 0.9 + b.tier * 0.045, more = (b.look.r ?? 0) * TURN, turn = l.turn + more;
       if (typeof own === 'number') { home(own, b.at, more, HOME_SIZE * bigger, v); heights.set(b.at, 2.6 * v); continue; }
-      const name = l.nook ? `nook_${String(b.style % NOOKS.length).padStart(2, '0')}` : own ?? COTS[b.tier - 1]![b.style % 2]!, size = l.nook ? NOOK_SIZE : own ? bigger : 0.95 + ((b.style * 7 + b.tone) % 9) * 0.012, wide = size * (0.8 + 0.2 * Math.min(1, v));
+      const name = l.nook ? `nook_${String(b.style % NOOKS.length).padStart(2, '0')}` : own ?? (isle ? STILTS : COTS)[b.tier - 1]![b.style % 2]!, size = l.nook ? NOOK_SIZE : own ? bigger : 0.95 + ((b.style * 7 + b.tone) % 9) * 0.012, wide = size * (0.8 + 0.2 * Math.min(1, v));
       heights.set(b.at, (tall.get(name) ?? 2) * size * v);
       const top = FLUES[name];
       if (top && v >= 1 && smokers < SMOKERS && (b.lot * 7) % 5 < 3) { const c = Math.cos(turn), n = Math.sin(turn), at = lights + smokers++ * PUFFS; for (let j = 0; j < PUFFS; j++) seat.set([l.u + (top[0] * c + top[2] * n) * size, l.y + top[1] * size, l.v + (top[2] * c - top[0] * n) * size], (at + j) * 3); }
@@ -193,10 +197,10 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
         if (away !== w.away) { w.away = away; batch.setGeometryIdAt(i, away ? w.far : w.near); }
       }
     },
-    castle(rounds, newest) { const n = castleAt(rounds); keepOf.show(n, newest); keep = n ? KEEP_Y - TOWN.y + (n < 9 ? 5.5 : n < 11 ? 8 : 12.4) * (n === 1 ? newest : 1) : 0; },
+    castle(rounds, newest) { const n = partsAt(rounds); keepOf.show(n, newest); keep = n ? KEEP_Y - TOWN.y + (isle ? [4, 6.4, 8, 10, 10, 10, 13, 13][n - 1]! : n < 9 ? 5.5 : n < 11 ? 8 : 12.4) * (n === 1 ? newest : 1) : 0; },
     roof(x, z) {
       const [u, v] = toTown(x, z);
-      let top = Math.hypot(u - SPECIAL.castle.u, v - SPECIAL.castle.v) < 6.4 ? keep && keep - 4 : 0;
+      let top = Math.hypot(u - GRAND.u, v - GRAND.v) < 6.4 ? keep && keep - 4 : 0;
       LOTS.forEach((l, i) => { const h = heights.get(i); if (h && Math.hypot(u - l.u, v - l.v) < 1.9) top = Math.max(top, h); });
       return top;
     },

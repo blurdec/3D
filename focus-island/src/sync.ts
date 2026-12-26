@@ -74,7 +74,7 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   const other = r.island ? parse(JSON.stringify(r.island)) : undefined;
   let island: Island = other && other.rounds >= save.rounds ? other : save;
   // Rounds from another device earn their things here, in the same way.
-  while (island.rounds < next.length) island = earn(island, settledOn(save.things, island.items)).island;
+  while (island.rounds < next.length) island = earn(island, settledOn(save.things, island)).island;
 
   /* What was sent has arrived, unless it changed again meanwhile. What came back is right, unless something newer waits here. */
   const things: Record<string, Thing> = { ...save.things }, told = new Map(sent.things?.map(([k, , t]) => [k, t]));

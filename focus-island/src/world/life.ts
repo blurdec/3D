@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Festival } from '../seasons';
-import { dice, fromTown, height, stageAt } from './layout';
+import { fromTown, stageAt, seabed } from './here';
+import { dice, height } from './layout';
 import { phone, shared } from './shared';
 import { airShapes } from './shapes';
 import { toyMaterial, type Shapes } from './toy';
@@ -66,7 +67,7 @@ export function buildLife(shapes: Shapes): Life {
       if (wings.visible) {
         flies.forEach((f, i) => {
           const t = time * f.v + f.a, x = f.x + Math.sin(t) * f.r + Math.sin(t * 2.3) * 0.25, z = f.z + Math.cos(t * 0.8) * f.r, dx = Math.cos(t) * f.r + Math.cos(t * 2.3) * 0.57, dz = -Math.sin(t * 0.8) * f.r * 0.8;
-          o.position.set(x, Math.max(0.3, height(0, f.x, f.z)) + f.h + Math.sin(t * 3.1) * 0.16, z); o.rotation.set(0.25, Math.atan2(-dx, -dz), 0, 'YXZ'); o.scale.setScalar(1.05);
+          o.position.set(x, Math.max(0.3, height(seabed(), f.x, f.z)) + f.h + Math.sin(t * 3.1) * 0.16, z); o.rotation.set(0.25, Math.atan2(-dx, -dz), 0, 'YXZ'); o.scale.setScalar(1.05);
           flap(wings, i, 0.35 + Math.sin(time * 13 + f.a) * 0.8, 0.008);
         });
         wings.instanceMatrix.needsUpdate = true;

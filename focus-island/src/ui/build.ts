@@ -8,7 +8,8 @@ import { nameOfPal, neighbours } from '../pal';
 import { PLOTS, type PlotId } from '../plots';
 import type { Save } from '../save';
 import type { ThemeId } from '../theme';
-import { fromTown, LOTS, nameOf, OWN, plotsOf, stageAt } from '../world/layout';
+import { whereOf, type Where } from '../where';
+import { nameOf, ownerOf, plan, plotsOf, share, type Isle } from '../world/layout';
 import type { Target, World } from '../world/world';
 import { $, esc, icon, say } from './dom';
 import { shot } from './shots';
@@ -24,23 +25,25 @@ export interface Builder {
   /** The time that is left, while a round runs. */
   clock(text: string): void;
 }
-interface Hands { world(): World | undefined; /** Says why when there is no scene. */ none(): boolean; save(): Save; decor(): Decor; commit(next: Partial<Save>): void; /** Show the island again: the real one or the dream. */ again(): void; shop(at?: GoodId | Shelf): void }
+interface Hands { world(): World | undefined; /** Says why when there is no scene. */ none(): boolean; save(): Save; decor(): Decor; /** The island that is on the screen. */ isle(): Isle; commit(next: Partial<Save>): void; /** Show the island again: the real one or the dream. */ again(): void; shop(at?: GoodId | Shelf): void }
 const THEME_NAMES: Record<ThemeId, string> = { spring: 'ฤดูใบไม้ผลิ', sakura: 'ซากุระ', autumn: 'ใบไม้ร่วง', sea: 'เมืองริมทะเล' };
 const DATE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** Where the camera looks while arranging. */
-type Where = 'home' | 'town' | PlotId;
+type Part = 'home' | 'town' | PlotId;
 type Hand = { pose: Pose; from: Pose | undefined; no: string | undefined } & ({ g: GoodId; id: string; c?: Dye; was?: Dye } | { item: number });
 
 /** Arranging the island: a tray of things below, the island above it, and whatever is in hand. */
-export function setupBuild({ world, none, save, decor, commit, again, shop }: Hands): Builder {
+export function setupBuild({ world, none, save, decor, isle, commit, again, shop }: Hands): Builder {
   const page = $('build'), panel = $('build-panel'), menu = $('build-menu'), menuBody = $('build-menu-body'), why = $('build-why'), sign = $<HTMLButtonElement>('build-name'), field = $<HTMLInputElement>('build-field'), back = $<HTMLButtonElement>('build-undo'), forth = $<HTMLButtonElement>('build-redo');
-  let on = false, dream = false, where: Where = 'home', hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
+  let on = false, dream = false, where: Part = 'home', hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
 
+  /** The names of what is arranged here. */
+  const at$ = (dreamed = dream): Where => whereOf(isle(), dreamed), lots = () => plan(isle()).LOTS, stage = (): number => plan(isle()).stageAt(share(isle(), save().rounds)), owner = (n: number) => ownerOf(isle(), n);
   const scene = (): Scene => { const d = decor(); return { land: d.land, items: d.items, placed: d.placed }; };
   /** Every part of the island there is now, in the order the button goes through them. */
-  const parts = (): [Where, string][] => { const { land } = decor(); return [['home', 'หน้าเกาะ'], ...(stageAt(save().rounds) ? [['town', 'หมู่บ้าน'] as [Where, string]] : []), ...PLOTS.flatMap((p, i): [Where, string][] => (plotsOf(land) >> i & 1 ? [[p.id, p.name]] : []))]; };
-  const next = (): [Where, string] => { const all = parts(); return all[(all.findIndex(([w]) => w === where) + 1) % all.length]!; };
-  function look(to: Where): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
+  const parts = (): [Part, string][] => { const { land } = decor(); return [['home', 'หน้าเกาะ'], ...(stage() ? [['town', 'หมู่บ้าน'] as [Part, string]] : []), ...PLOTS.flatMap((p, i): [Part, string][] => (plotsOf(land) >> i & 1 ? [[p.id, p.name]] : []))]; };
+  const next = (): [Part, string] => { const all = parts(); return all[(all.findIndex(([w]) => w === where) + 1) % all.length]!; };
+  function look(to: Part): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
   const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.id));
   function hold(): void {
     if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
@@ -66,7 +69,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     const spot = near ?? { ...world()!.spot, r: 0 }, s = scene(), at = nearest(spot, (p) => !('item' in what ? whyNotItem(what.item, p, s) : whyNot(what.g, p, s)));
     if (!at) { toast('แถวนี้ไม่มีที่ว่างแล้ว ลองเลื่อนไปที่อื่น'); return; }
     lot = undefined; swapping = false; world()?.mark([]);
-    hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, dream, what.g) }) };
+    hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, at$(), what.g) }) };
     hold(); paint();
   }
   function pick(on: Target): void {
@@ -75,7 +78,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     const d = decor();
     if ('put' in on) { const p = d.placed.find((o) => o.id === on.put); if (p) { const pose = { x: p.x, z: p.z, r: p.r }; hand = { g: p.g, id: p.id, ...(p.c && { c: p.c, was: p.c }), pose, from: pose, no: undefined }; } }
     else if ('item' in on) { const it = d.items[on.item]!, pose = { x: it.x, z: it.z, r: 0 }; hand = { item: on.item, pose, from: pose, no: undefined }; }
-    else { lot = on.lot; world()?.mark([], sites(save().things, dream)(lot)); }
+    else { lot = on.lot; world()?.mark([], sites(save().things, at$())(lot)); }
     hold(); paint();
   }
   function place(): void {
@@ -83,9 +86,9 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     if (hand.no) { why.classList.remove('shake'); void why.offsetWidth; why.classList.add('shake'); return; }
     const h = hand, { pose } = h, fresh = !h.from;
     hand = undefined;
-    if ('item' in h) { const moved = !h.from || h.from.x !== pose.x || h.from.z !== pose.z || h.from.r !== pose.r; if (moved) write([writeMove(h.item, pose, dream)]); drop(); return; }
+    if ('item' in h) { const moved = !h.from || h.from.x !== pose.x || h.from.z !== pose.z || h.from.r !== pose.r; if (moved) write([writeMove(h.item, pose, at$())]); drop(); return; }
     const now: Placed = { id: h.id, g: h.g, ...pose, ...(h.c && { c: h.c }) }, before = last;
-    write([writePut(now, dream)]); drop();
+    write([writePut(now, at$())]); drop();
     // Paths and fences go on where the last piece ended.
     if (!fresh || !(good$(h.g).flat || good$(h.g).pack) || (!dream && !(spare(save().things).get(h.g) ?? 0))) { last = undefined; return; }
     const [w] = good$(h.g).size, near = before && before.g === h.g && Math.hypot(before.x - now.x, before.z - now.z) < 1.6, dx = near ? now.x - before.x : Math.cos(now.r * TURN) * w, dz = near ? now.z - before.z : -Math.sin(now.r * TURN) * w;
@@ -94,15 +97,15 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function store(): void {
     if (!hand) return;
     const h = hand; hand = undefined; last = undefined;
-    if (h.from) write([('item' in h ? writeMove(h.item, 'away', dream) : writeAway(h.id, dream))]);
+    if (h.from) write([('item' in h ? writeMove(h.item, 'away', at$()) : writeAway(h.id, at$()))]);
     drop();
   }
   /** The building that belongs to the lot at this place, whether it stands yet or not. */
-  const ownerOf = (place: number): number => { const to = sites(save().things, dream); return LOTS.findIndex((_, i) => to(i) === place); };
-  const choices = (): number[] => { const at = sites(save().things, dream)(lot!), stage = stageAt(save().rounds); return LOTS.flatMap((l, i) => (i !== at && l.stage <= stage && l.nook === LOTS[lot!]!.nook ? [i] : [])); };
+  const ownerOf = (place: number): number => { const to = sites(save().things, at$()); return lots().findIndex((_, i) => to(i) === place); };
+  const choices = (): number[] => { const at = sites(save().things, at$())(lot!), now = stage(); return lots().flatMap((l, i) => (i !== at && l.stage <= now && l.nook === lots()[lot!]!.nook ? [i] : [])); };
   function swap(place: number): void {
-    const to = sites(save().things, dream), mine = lot!;
-    swapping = false; write(writeSwap(mine, ownerOf(place), to, dream)); lot = mine; world()?.mark([], place); paint();
+    const to = sites(save().things, at$()), mine = lot!;
+    swapping = false; write(writeSwap(mine, ownerOf(place), to, at$())); lot = mine; world()?.mark([], place); paint();
   }
 
   /* ---- what the panel shows ---- */
@@ -124,7 +127,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function building(n: number): string {
     const b = decor().town.find((t) => t.lot === n);
     if (!b) return tray();
-    const s = save(), name = nameOf(typeof OWN.get(n) === 'undefined' ? b : { ...b, tier: 1 }, neighbours(s.pals).map((w) => nameOfPal(s.pals, w))), home = typeof OWN.get(n) === 'number', look = lookOf(s.things, n, dream), nook = LOTS[n]!.nook;
+    const s = save(), name = nameOf(typeof owner(n) === 'undefined' ? b : { ...b, tier: 1 }, neighbours(s.pals).map((w) => nameOfPal(s.pals, w)), isle()), home = typeof owner(n) === 'number', look = lookOf(s.things, n, at$()), nook = lots()[n]!.nook;
     if (swapping) return `<p class="hint"><b>${esc(name)}</b> แตะวงสีขาวที่อยากย้ายไป</p><div class="row">${act$('noswap', 'ยกเลิก', 'close')}</div>`;
     const sides = home || nook ? '' : `<div class="pick" role="group" aria-label="ทาสีส่วนไหน"><button type="button" data-do="roof" aria-pressed="${!wall}">หลังคา</button><button type="button" data-do="wall" aria-pressed="${wall}">ผนัง</button></div>`;
     const now = wall && !nook ? look.w : look.c;
@@ -141,7 +144,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
       fit();
     }
     back.disabled = !done.length; forth.disabled = !undone.length;
-    page.classList.toggle('dream', dream); say($('build-sign'), dream ? 'เกาะฝัน' : townName(save().things) || 'ตั้งชื่อเกาะ');
+    page.classList.toggle('dream', dream); say($('build-sign'), dream ? 'เกาะฝัน' : townName(save().things, isle()) || 'ตั้งชื่อเกาะ');
     paintMenu();
   }
   /** Keep what matters above the panel, or beside it. */
@@ -154,7 +157,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   /* ---- the menu ---- */
   function paintMenu(): void {
     if (!menu.matches(':popover-open')) return;
-    const { things } = save(), mine = themesOf(things, dream), now = decor().theme;
+    const { things } = save(), mine = themesOf(things, at$()), now = decor().theme;
     const plans = Array.from({ length: SLOTS }, (_, i) => { const p = planAt(things, i); return `<li><span><b>แบบที่ ${i + 1}</b><small>${p ? `${DATE.format(p.at)} · วางไว้ ${p.count} ชิ้น` : 'ยังว่างอยู่'}</small></span>${p ? `<button type="button" class="btn" data-plan="${i}">ใช้</button>` : ''}<button type="button" class="btn" data-keep="${i}">${p ? 'บันทึกทับ' : 'บันทึก'}</button></li>`; }).join('');
     const html = `<div class="pick" role="group" aria-label="กำลังแต่งเกาะไหน"><button type="button" data-do="real" aria-pressed="${!dream}">เกาะจริง</button><button type="button" data-do="dream" aria-pressed="${dream}">เกาะฝัน</button></div>
 <p class="soft">${dream ? 'ลองวางได้ทุกอย่างโดยไม่ใช้เปลือกหอย เกาะจริงไม่เปลี่ยนจนกว่าจะกดใช้' : 'เกาะฝันมีของครบทุกชิ้นให้ลองวางฟรี ไม่กระทบเกาะจริง'}</p>
@@ -169,23 +172,23 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     drop(); done = []; undone = []; dream = next;
     // The first dream begins where the real island is.
     const { things } = save();
-    if (dream && !Object.keys(things).some((k) => k.startsWith('dream:'))) { const s = layOut(things, lines(things, false), true); if (s) commit({ things: go(things, s, Date.now()) }); }
+    if (dream && !Object.keys(things).some((k) => k.startsWith(at$(true)))) { const s = layOut(things, lines(things, at$(false)), at$(true)); if (s) commit({ things: go(things, s, Date.now()) }); }
     again(); if (!parts().some(([w]) => w === where)) look('home'); paint();
   }
   menuBody.onclick = (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset, { things } = save();
     if (!d) return;
     if (d.do === 'real' || d.do === 'dream') visit(d.do === 'dream');
-    else if (d.theme) { if (themesOf(things, dream).includes(d.theme as ThemeId)) write([writeTheme(d.theme, dream)]); else { menu.hidePopover(); shop(`theme_${d.theme}` as GoodId); } }
-    else if (d.keep) { commit({ things: savePlan(things, Number(d.keep), dream, Date.now()) }); toast(`บันทึกเป็นแบบที่ ${Number(d.keep) + 1} แล้ว`); }
+    else if (d.theme) { if (themesOf(things, at$()).includes(d.theme as ThemeId)) write([writeTheme(d.theme, at$())]); else { menu.hidePopover(); shop(`theme_${d.theme}` as GoodId); } }
+    else if (d.keep) { commit({ things: savePlan(things, Number(d.keep), at$(), Date.now()) }); toast(`บันทึกเป็นแบบที่ ${Number(d.keep) + 1} แล้ว`); }
     else if (d.plan || d.do === 'clear' || d.do === 'copy') {
       drop();
-      const s = layOut(things, d.plan ? planAt(things, Number(d.plan))?.lines ?? [] : d.do === 'copy' ? lines(things, false) : lines(things, dream).filter((l) => !l.startsWith('p ')), dream);
+      const s = layOut(things, d.plan ? planAt(things, Number(d.plan))?.lines ?? [] : d.do === 'copy' ? lines(things, at$(false)) : lines(things, at$()).filter((l) => !l.startsWith('p ')), at$());
       if (s) { act(s); toast(d.plan ? `ใช้แบบที่ ${Number(d.plan) + 1} แล้ว` : d.do === 'copy' ? 'เกาะฝันเหมือนเกาะจริงแล้ว' : 'เก็บของเข้ากระเป๋าแล้ว', { label: 'เอากลับ', run: () => rewind(false) }); }
     } else if (d.do === 'use') {
-      const plan = lines(things, true), s = layOut(things, plan, false);
+      const lay = lines(things, at$(true)), s = layOut(things, lay, at$(false));
       visit(false); if (s) act(s);
-      const missing = plan.filter((l) => l.startsWith('p ')).length - decor().placed.length;
+      const missing = lay.filter((l) => l.startsWith('p ')).length - decor().placed.length;
       menu.hidePopover();
       if (missing > 0) toast(`ใช้กับเกาะจริงแล้ว ยังขาด ${missing} ชิ้นที่ยังไม่ได้ซื้อ`, { label: 'ไปร้านค้า', run: () => shop() });
       else if (s) toast('ใช้กับเกาะจริงแล้ว', { label: 'เอากลับ', run: () => rewind(false) }); else toast('เกาะจริงเหมือนเกาะฝันอยู่แล้ว');
@@ -203,7 +206,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     else if (d.dye !== undefined) {
       const c = (d.dye || undefined) as Dye | undefined;
       if (hand && 'g' in hand && c) { hand = { ...hand, c }; hold(); paint(); }
-      else if (lot !== undefined) { const { c: roof, w, r } = lookOf(save().things, lot, dream), side = wall && !LOTS[lot]!.nook, C = side ? roof : c, W = side ? c : w; write([writeLook(lot, { ...(C && { c: C }), ...(W && { w: W }), ...(r && { r }) }, dream)]); }
+      else if (lot !== undefined) { const { c: roof, w, r } = lookOf(save().things, lot, at$()), side = wall && !lots()[lot]!.nook, C = side ? roof : c, W = side ? c : w; write([writeLook(lot, { ...(C && { c: C }), ...(W && { w: W }), ...(r && { r }) }, at$())]); }
     }
     else switch (d.do) {
       case 'turn': turn(); break;
@@ -213,9 +216,9 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
       case 'shop': shop(); break;
       case 'next': look(next()[0]); paint(); break;
       case 'roof': case 'wall': wall = d.do === 'wall'; paint(); break;
-      case 'turnhouse': if (lot !== undefined) { const l = lookOf(save().things, lot, dream); write([writeLook(lot, { ...l, r: ((l.r ?? 0) + 1) % 8 }, dream)]); } break;
-      case 'swap': swapping = true; world()?.mark(choices(), sites(save().things, dream)(lot!)); paint(); break;
-      case 'noswap': swapping = false; world()?.mark([], sites(save().things, dream)(lot!)); paint(); break;
+      case 'turnhouse': if (lot !== undefined) { const l = lookOf(save().things, lot, at$()); write([writeLook(lot, { ...l, r: ((l.r ?? 0) + 1) % 8 }, at$())]); } break;
+      case 'swap': swapping = true; world()?.mark(choices(), sites(save().things, at$())(lot!)); paint(); break;
+      case 'noswap': swapping = false; world()?.mark([], sites(save().things, at$())(lot!)); paint(); break;
     }
   };
   // Tiles stay square to each other, everything else turns by an eighth.
@@ -223,7 +226,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   const ears = {
     tap(on: Target | undefined, x: number, z: number): void {
       if (swapping) {
-        const free = choices(), near = free.map((i) => { const l = LOTS[i]!, [a, b] = fromTown(l.u, l.v); return [i, Math.hypot(a - x, b - z)] as const; }).sort((a, b) => a[1] - b[1])[0], tapped = on && 'lot' in on ? sites(save().things, dream)(on.lot) : -1;
+        const free = choices(), near = free.map((i) => { const l = lots()[i]!, [a, b] = plan(isle()).fromTown(l.u, l.v); return [i, Math.hypot(a - x, b - z)] as const; }).sort((a, b) => a[1] - b[1])[0], tapped = on && 'lot' in on ? sites(save().things, at$())(on.lot) : -1;
         if (free.includes(tapped)) swap(tapped); else if (near && near[1] < 2.2) swap(near[0]);
         return;
       }
@@ -234,9 +237,9 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   };
   back.onclick = () => rewind(false); forth.onclick = () => rewind(true);
   $('build-done').onclick = shut;
-  sign.onclick = () => { if (dream) { menu.showPopover(); return; } sign.hidden = true; field.hidden = false; field.value = townName(save().things); field.focus(); field.select(); };
+  sign.onclick = () => { if (dream) { menu.showPopover(); return; } sign.hidden = true; field.hidden = false; field.value = townName(save().things, isle()); field.focus(); field.select(); };
   field.maxLength = TOWN_NAME;
-  const named = (keep: boolean): void => { if (field.hidden) return; const name = field.value.trim(); field.hidden = true; sign.hidden = false; if (keep && name !== townName(save().things)) commit({ things: rename(save().things, name, Date.now()) }); };
+  const named = (keep: boolean): void => { if (field.hidden) return; const name = field.value.trim(); field.hidden = true; sign.hidden = false; if (keep && name !== townName(save().things, isle())) commit({ things: rename(save().things, name, Date.now(), isle()) }); };
   field.onblur = () => named(true);
   field.onkeydown = (e) => { if (e.isComposing) return; if (e.key === 'Enter') field.blur(); if (e.key === 'Escape') { e.stopPropagation(); named(false); sign.focus(); } };
   addEventListener('keydown', (e) => {

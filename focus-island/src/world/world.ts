@@ -24,12 +24,13 @@ import { buildFeast } from './feast';
 import { buildFolk } from './folk';
 import { buildGhost, buildGoods, dyeOf } from './goods';
 import { buildInside, type Inside, type Visit } from './inside';
-import { CAT, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
+import { GRAND, ISLET, isle, fromTown, KEEP_Y, LOTS, partsAt, owner, seabed } from './here';
+import { CAT, grown as grownOf, height, inland, plotsOf } from './layout';
 import { buildLife } from './life';
 import { buildLighting } from './lighting';
-import { EARNED, type Earned, type Mark } from './marks';
+import { earnedOn, type Earned, type Mark } from './marks';
 import { buildOcean } from './ocean';
-import { PLACES, type Place } from './places';
+import { placesOn, type Place } from './places';
 import { buildPlots } from './plots';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
@@ -125,7 +126,7 @@ export interface Ways {
 }
 
 /** Which building has which room behind its door. */
-const DOORS: Readonly<Record<string, RoomId>> = { house: 'home', lighthouse: 'lighthouse', library: 'library' };
+const DOORS: Readonly<Record<string, RoomId>> = { house: 'home', house2: 'home', lighthouse: 'lighthouse', library: 'library' };
 const SOLD_ROOMS = new Map(ROOM_IDS.flatMap((id) => { const { by } = room$(id); return 'good' in by ? [[by.good, id] as const] : []; }));
 const SHOP_ROOMS = new Set(ROOM_IDS.flatMap((id) => { const { by } = room$(id); return 'shop' in by ? [by.shop as string] : []; }));
 
@@ -143,14 +144,14 @@ function shore(stage: number): THREE.Vector3[] {
  * closed still gets its moment.
  */
 export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
-  const enter = feastsWait();
+  const enter = feastsWait(), PLACES = placesOn(isle), EARNED = earnedOn(isle);
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
-  const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
+  const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(seabed(), x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
@@ -166,9 +167,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const AROUND = Array.from({ length: 24 }, (_, i) => new THREE.Vector3(CAT.x + Math.cos(i * Math.PI / 6) * 21, i < 12 ? 0 : 7, CAT.z + Math.sin(i * Math.PI / 6) * 21));
   function frame(rounds: number, smooth: boolean): void {
     const s = grownOf(land), rim = shore(land), up = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z), tops = [up(0, 5, 0)];
-    if (rounds >= 20) tops.push(up(19.4, 8.4, -9));
+    if (isle) { if (rounds >= 15) tops.push(up(ISLET.x, 2.6, ISLET.z)); } else if (rounds >= 20) tops.push(up(19.4, 8.4, -9));
     if (s) for (const [u, v] of [[-14, 21], [14, 21], [-14, 8], [14, 8]] as const) { const [x, z] = fromTown(u, v); tops.push(up(x, 5, z)); }
-    if (s > 1) { const [x, z] = fromTown(SPECIAL.castle.u, SPECIAL.castle.v); tops.push(up(x, KEEP_Y + 2 + castleAt(rounds) * 0.85, z)); }
+    if (s > 1) { const [x, z] = fromTown(GRAND.u, GRAND.v); tops.push(up(x, KEEP_Y + 2 + partsAt(rounds) * (isle ? 1.3 : 0.85), z)); }
     stage.frame([...rim, ...tops], smooth);
     all = [...rim, ...tops.map((p) => p.clone().setY(p.y + 2)), ...(s > 1 ? rim.map((p) => p.clone().multiplyScalar(0.9).setY(12)) : [])];
     lighting.cover(low ? AROUND : all);
@@ -236,7 +237,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
         show(); wait = 6.4;
         gsap.delayedCall(4.4, () => { if (shown) stains.paint(shown.rounds, land, decor); });
       }
-    } else if (grownOf(land) && castleAt(before.rounds) !== castleAt(next.rounds)) frame(next.rounds, lively);
+    } else if (grownOf(land) && partsAt(before.rounds) !== partsAt(next.rounds)) frame(next.rounds, lively);
     dress(false);
     if (next.items !== before?.items) {
       if (lively) decor.items.forEach((item, i) => {
@@ -250,7 +251,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     }
     props.stones(next.rounds >= 10 ? 17 : next.rounds >= 5 ? 9 : 0);
     stains.paint(next.rounds, wait ? was : to, decor);
-    if (lively && castleAt(next.rounds) > castleAt(before.rounds)) {
+    if (lively && partsAt(next.rounds) > partsAt(before.rounds)) {
       const s = { v: 0 }, show = (): void => { village.castle(next.rounds, s.v); shadows(); };
       show(); gsap.to(s, { v: 1, duration: 2.6, delay: 0.7 + wait, ease: 'power3.out', onUpdate: show });
     } else village.castle(next.rounds, 1);
@@ -259,8 +260,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       const was = new Map(blocks.map((x) => [x.b.lot, x])), fresh: { b: Standing; v: number }[] = [];
       blocks = town.map((b) => { const old = was.get(b.lot); if (old && old.b.tier === b.tier) { old.b = b; return old; } const x = { b, v: 0 }; fresh.push(x); return x; });
       // A small building sinks away before the larger one takes its place. A shop or a home only grows.
-      for (const x of fresh) if (OWN.has(x.b.lot) && was.has(x.b.lot)) x.v = 0.82;
-      const going = fresh.flatMap((x) => { const old = was.get(x.b.lot); return old && !OWN.has(x.b.lot) ? [old] : []; }), show = (): void => { village.buildings([...blocks, ...going.filter((g) => g.v > 0)]); shadows(); };
+      for (const x of fresh) if (owner(x.b.lot) !== undefined && was.has(x.b.lot)) x.v = 0.82;
+      const going = fresh.flatMap((x) => { const old = was.get(x.b.lot); return old && owner(x.b.lot) === undefined ? [old] : []; }), show = (): void => { village.buildings([...blocks, ...going.filter((g) => g.v > 0)]); shadows(); };
       for (const g of going) gsap.to(g, { v: 0, duration: 0.5, delay: 0.3 + wait, ease: 'power2.in', onUpdate: show });
       fresh.forEach((x, i) => {
         const l = LOTS[x.b.at]!, [px, pz] = fromTown(l.u, l.v);
@@ -365,7 +366,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     // A shop or a home of the village, unless something large is in front of it.
     let door: { to: Door; at: THREE.Vector3; far: number } | undefined;
     for (const { b } of blocks) {
-      const own = OWN.get(b.lot), l = LOTS[b.at]!, [x, z] = fromTown(l.u, l.v), who = typeof own === 'number' ? company.neighbours[own] : undefined;
+      const own = owner(b.lot), l = LOTS[b.at]!, [x, z] = fromTown(l.u, l.v), who = typeof own === 'number' ? company.neighbours[own] : undefined;
       if (!(who || (own && SHOP_ROOMS.has(String(own)))) || !ray.intersectSphere(ball.set(above.set(x, l.y + 1, z), 1.3), point)) continue;
       const far = point.distanceTo(ray.origin);
       if (!door || far < door.far) door = { to: who ? { room: 'home', who } : { room: own as RoomId }, at: new THREE.Vector3(x, l.y + 1, z), far };
@@ -393,7 +394,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     for (const g of growing) if (g.v >= 1 && !now.some((n) => n.id === g.id && n.v >= 1)) { const p = dressed?.placed.find((o) => o.id === g.id); if (p && !stage.still) burst.at(p.x, terrain.ground(p.x, p.z) + 0.3, p.z); }
     growing = now; garden.grow(now);
   }
-  const eye = new THREE.Vector3(), ground = height(0, CAT.x, CAT.z);
+  const eye = new THREE.Vector3(), ground = height(seabed(), CAT.x, CAT.z);
   stage.hero = { x: CAT.x - 0.22, y: ground + 0.72, z: CAT.z, tilt: 0.24, turn: -0.12, high: 2.15, wide: 2.05 };
   sync(); const here = meet(first, opening.rounds);
   // The first time ever it opens on the whole island and comes down to the companion. After that, whoever comes to focus is there at once.

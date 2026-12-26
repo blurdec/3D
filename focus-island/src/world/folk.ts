@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
 import { turnTo } from './buddy';
-import { fromTown, GUEST as SEAT, height, LANES, settled, stageAt, townAt, WALK } from './layout';
+import { isle, fromTown, LANES, stageAt, townAt, WALK } from './here';
+import { GUEST as SEAT, height, settled } from './layout';
 import { buildPal, type Clip, type Pal } from './pals';
 import { phone } from './shared';
 import type { Outfit } from '../wardrobe';
@@ -24,7 +25,7 @@ export function buildFolk(changed: () => void, still: () => boolean): Folk {
     come(who, rounds, outfits) {
       stage = stageAt(rounds); looks = outfits;
       for (const o of all) o.pal?.dress(outfits[o.who], changed);
-      const now = who.slice(0, Math.min(MOST, settled(townAt(rounds))));
+      const now = who.slice(0, Math.min(MOST, isle ? [0, 2, 4, 5][stage]! : settled(townAt(rounds))));
       if (now.join() === all.map((o) => o.who).join()) return;
       for (const o of all) o.pal?.leave();
       all = now.map((w, i) => { const route = ROUTES[i]!(); return { who: w, route, at: Math.floor(route.length * (0.25 + i * 0.13)), way: 1, rest: 0, seated: false }; });
