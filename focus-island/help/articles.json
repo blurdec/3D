@@ -34,11 +34,11 @@
   "topic": "start",
   "th": {
    "title": "เปลี่ยนภาษาได้ที่ไหน",
-   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนลงไปที่ “ภาษา” เลือกไทยหรือ English ได้เลย หน้าเว็บจะโหลดใหม่หนึ่งครั้ง รอบที่จับเวลาอยู่ไม่หาย"
+   "body": "เปิดกระเป๋า แล้วแตะตั้งค่า แล้วเลื่อนลงไปที่ “ภาษา” เลือกไทยหรือ English ได้เลย หน้าเว็บจะโหลดใหม่หนึ่งครั้ง รอบที่จับเวลาอยู่ไม่หาย"
   },
   "en": {
    "title": "Where do I change the language?",
-   "body": "Open the bag → Settings and scroll down to “Language”. The page loads once more. A round that is running goes on."
+   "body": "Open the bag, then Settings and scroll down to “Language”. The page loads once more. A round that is running goes on."
   },
   "go": "prefs",
   "also": "ภาษาอังกฤษ english thai ไทย"
@@ -48,11 +48,11 @@
   "topic": "start",
   "th": {
    "title": "อยากให้เกาะมีอะไรเพิ่ม บอกที่ไหน",
-   "body": "กระเป๋า → กระดานไอเดีย อ่านได้ทุกคน ส่วนการปักไอเดีย กดหัวใจ และคุยใต้ไอเดียต้องล็อกอินก่อน\n\n- กดหัวใจให้เรื่องที่อยากได้เหมือนกัน เรื่องที่คนอยากได้มากอยู่บนสุด\n- เปิด “บอกฉันเมื่อเรื่องนี้ขยับ” แล้วจะรู้เมื่อเรากำลังทำหรือทำเสร็จ\n- หน้า “แผนของเรา” บอกว่ากำลังทำอะไรอยู่\n\nทุกคนอ่านกระดานได้ เรื่องส่วนตัวหรือปัญหาการใช้งาน ส่งที่กระเป๋า → ส่งความเห็น"
+   "body": "กระดานไอเดียอยู่ในกระเป๋า อ่านได้ทุกคน ส่วนการปักไอเดีย กดหัวใจ และคุยใต้ไอเดียต้องล็อกอินก่อน\n\n- กดหัวใจให้เรื่องที่อยากได้เหมือนกัน เรื่องที่คนอยากได้มากอยู่บนสุด\n- เปิด “บอกฉันเมื่อเรื่องนี้ขยับ” แล้วจะรู้เมื่อเรากำลังทำหรือทำเสร็จ\n- หน้า “แผนของเรา” บอกว่ากำลังทำอะไรอยู่\n\nทุกคนอ่านกระดานได้ เรื่องส่วนตัวหรือปัญหาการใช้งาน ส่งที่กระเป๋า แล้วแตะส่งความเห็น"
   },
   "en": {
    "title": "Where can I ask for something new?",
-   "body": "Open the bag → Idea board. Anyone can read it. To pin up an idea, give a heart or comment, sign in first.\n\n- Give a heart to what you want too. The ideas most people want are at the top.\n- Turn on “Tell me when this moves” to hear when we start on it and when it is done.\n- “Our plan” shows what we are working on.\n\nEveryone can read the board. For something private, or a problem, use the bag → Feedback."
+   "body": "Open the bag, then the Idea board. Anyone can read it. To pin up an idea, give a heart or comment, sign in first.\n\n- Give a heart to what you want too. The ideas most people want are at the top.\n- Turn on “Tell me when this moves” to hear when we start on it and when it is done.\n- “Our plan” shows what we are working on.\n\nEveryone can read the board. For something private, or a problem, use Feedback in the bag."
   },
   "go": "board",
   "also": "เสนอ ขอเพิ่ม ฟีเจอร์ โหวต แผน request feature vote roadmap"
@@ -76,11 +76,11 @@
   "topic": "timer",
   "th": {
    "title": "เปลี่ยนเวลาโฟกัสและพัก",
-   "body": "แตะที่ตัวเลขเวลา หรือเปิดกระเป๋า → ตั้งเวลา แล้วปรับเวลาโฟกัส พักสั้น และพักยาว\n\nรอบที่กำลังเดินอยู่ใช้เวลาเดิมจนจบ เวลาใหม่เริ่มใช้ในรอบถัดไป"
+   "body": "แตะที่ตัวเลขเวลา หรือเปิดกระเป๋า แล้วแตะตั้งเวลา แล้วปรับเวลาโฟกัส พักสั้น และพักยาว\n\nรอบที่กำลังเดินอยู่ใช้เวลาเดิมจนจบ เวลาใหม่เริ่มใช้ในรอบถัดไป"
   },
   "en": {
    "title": "Changing how long you focus and rest",
-   "body": "Tap the numbers of the clock, or open the bag → Timer. There you can set the focus time, the short break and the long break.\n\nA round that is already running keeps its time. The new one counts from the next round."
+   "body": "Tap the numbers of the clock, or open the bag, then Timer. There you can set the focus time, the short break and the long break.\n\nA round that is already running keeps its time. The new one counts from the next round."
   },
   "go": "times",
   "also": "นาที 25 50 ปรับเวลา ตั้งเวลา minutes length"
@@ -131,11 +131,11 @@
   "topic": "timer",
   "th": {
    "title": "ไม่มีเสียงหรือไม่มีแจ้งเตือน",
-   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า → ตั้งค่า ถ้าโทรศัพท์หยุดหน้าเว็บไว้ตอนปิดจอ การแจ้งเตือนอาจไม่เด้ง"
+   "body": "- เสียงดังได้หลังจากแตะหน้าเว็บครั้งแรก เพราะเบราว์เซอร์ไม่ให้เล่นเสียงก่อนนั้น\n- เปิดหน้าต่างเสียง (รูปโน้ตดนตรี) แล้วดูว่าไม่ได้ปิดเสียงไว้\n- บน iPhone ให้เช็กสวิตช์ปิดเสียงข้างเครื่อง\n- การแจ้งเตือนเปิดได้ที่กระเป๋า แล้วแตะตั้งค่า ถ้าโทรศัพท์หยุดหน้าเว็บไว้ตอนปิดจอ การแจ้งเตือนอาจไม่เด้ง"
   },
   "en": {
    "title": "There is no sound, or no notification",
-   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag → Settings. If the phone puts the page to sleep while the screen is off, a notification may not appear."
+   "body": "- Browsers play sound only after you have tapped the page once.\n- Open the sound window (the music note) and check that sound is not turned off.\n- On an iPhone, check the silent switch on the side.\n- You can turn on notifications in the bag, under Settings. If the phone puts the page to sleep while the screen is off, a notification may not appear."
   },
   "go": "sounds",
   "also": "เงียบ เพลง ปิดเสียง mute music alarm",
@@ -174,11 +174,11 @@
   "topic": "pal",
   "th": {
    "title": "แต่งตัวให้น้อง",
-   "body": "เปิดกระเป๋า → ตู้เสื้อผ้า ลองได้ก่อนซื้อ ซื้อหนึ่งครั้งใส่ได้ทุกตัว และเปลี่ยนสีได้"
+   "body": "เปิดกระเป๋า แล้วแตะตู้เสื้อผ้า ลองได้ก่อนซื้อ ซื้อหนึ่งครั้งใส่ได้ทุกตัว และเปลี่ยนสีได้"
   },
   "en": {
    "title": "Dressing up your companion",
-   "body": "Open the bag → Wardrobe. You can try things on before you buy. What you buy once fits every animal, and you can change its colour."
+   "body": "Open the bag, then Wardrobe. You can try things on before you buy. What you buy once fits every animal, and you can change its colour."
   },
   "go": "closet",
   "also": "เสื้อผ้า หมวก ชุด clothes outfit"
@@ -217,11 +217,11 @@
   "topic": "isle",
   "th": {
    "title": "จัดเกาะ ย้ายและหมุนของ",
-   "body": "1. เปิดกระเป๋า → แต่งเกาะ\n2. เลือกของแล้วลากไปวาง ถ้าวางตรงนั้นไม่ได้จะมีข้อความบอก\n3. ใช้ปุ่มหมุน เปลี่ยนสี หรือเก็บเข้ากระเป๋า กดย้อนกลับได้\n\nอยากลองก่อน ให้เปิด “เกาะฝัน” ที่มีของให้ครบทุกชิ้น และไม่กระทบเกาะจริง"
+   "body": "1. เปิดกระเป๋า แล้วแตะแต่งเกาะ\n2. เลือกของแล้วลากไปวาง ถ้าวางตรงนั้นไม่ได้จะมีข้อความบอก\n3. ใช้ปุ่มหมุน เปลี่ยนสี หรือเก็บเข้ากระเป๋า กดย้อนกลับได้\n\nอยากลองก่อน ให้เปิด “เกาะฝัน” ที่มีของให้ครบทุกชิ้น และไม่กระทบเกาะจริง"
   },
   "en": {
    "title": "Arranging, moving and turning things",
-   "body": "1. Open the bag → Decorate.\n2. Pick something and drag it to its place. A note tells you when it does not fit there.\n3. Turn it, change its colour or put it away with the buttons. You can undo each step.\n\nTo try things first, open the “Dream island”. It has every piece, and your real island stays as it is."
+   "body": "1. Open the bag, then Decorate.\n2. Pick something and drag it to its place. A note tells you when it does not fit there.\n3. Turn it, change its colour or put it away with the buttons. You can undo each step.\n\nTo try things first, open the “Dream island”. It has every piece, and your real island stays as it is."
   },
   "go": "build",
   "also": "วาง ย้าย หมุน ตกแต่ง decorate place rotate"
@@ -301,11 +301,11 @@
   "topic": "phone",
   "th": {
    "title": "เครื่องร้อนหรือภาพกระตุก",
-   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนไปที่ “ภาพบนเกาะ”\n- เลือก “เบา” ถ้าภาพกระตุก\n- เลือก “ประหยัดแบต” ถ้าเครื่องร้อนหรือแบตหมดเร็ว\n- เลือก “ปิด 3D” ถ้ายังช้าอยู่ จะเหลือตัวจับเวลากับคู่หู รอบและของรางวัลนับตามปกติ\n\nปิดแท็บอื่นที่เปิดค้างไว้ก็ช่วยได้ ฉากบนเกาะหยุดวาดเองเมื่อสลับไปแท็บอื่น"
+   "body": "เปิดกระเป๋า แล้วแตะตั้งค่า แล้วเลื่อนไปที่ “ภาพบนเกาะ”\n- เลือก “เบา” ถ้าภาพกระตุก\n- เลือก “ประหยัดแบต” ถ้าเครื่องร้อนหรือแบตหมดเร็ว\n- เลือก “ปิด 3D” ถ้ายังช้าอยู่ จะเหลือตัวจับเวลากับคู่หู รอบและของรางวัลนับตามปกติ\n\nปิดแท็บอื่นที่เปิดค้างไว้ก็ช่วยได้ ฉากบนเกาะหยุดวาดเองเมื่อสลับไปแท็บอื่น"
   },
   "en": {
    "title": "My device gets warm, or the picture is not smooth",
-   "body": "Open the bag → Settings and scroll to “How the island looks”.\n- Choose “Light” if the picture is not smooth.\n- Choose “Battery saver” if the device gets warm or the battery drains fast.\n- Choose “No 3D” if it is still slow. The timer and your companion stay, and rounds and rewards count as usual.\n\nClosing other tabs helps too. The island is not drawn while you are in another tab."
+   "body": "Open the bag, then Settings and scroll to “How the island looks”.\n- Choose “Light” if the picture is not smooth.\n- Choose “Battery saver” if the device gets warm or the battery drains fast.\n- Choose “No 3D” if it is still slow. The timer and your companion stay, and rounds and rewards count as usual.\n\nClosing other tabs helps too. The island is not drawn while you are in another tab."
   },
   "go": "prefs",
   "also": "ช้า แลค กระตุก แบต ร้อน lag battery slow"
@@ -344,11 +344,11 @@
   "topic": "safe",
   "th": {
    "title": "สำรองและกู้คืนข้อมูล",
-   "body": "เปิดกระเป๋า → ตั้งค่า แล้วเลื่อนไปที่ “ข้อมูลของคุณ”\n- สำรองลงไฟล์: เก็บไฟล์นี้ไว้ในที่ปลอดภัย\n- กู้คืนจากไฟล์: รอบในไฟล์จะรวมกับที่มีอยู่ ไม่มีอะไรหาย\n\nรูปในอัลบั้มอยู่ในเครื่องนี้เท่านั้น ไม่รวมในไฟล์สำรอง ให้บันทึกรูปที่ชอบแยกไว้"
+   "body": "เปิดกระเป๋า แล้วแตะตั้งค่า แล้วเลื่อนไปที่ “ข้อมูลของคุณ”\n- สำรองลงไฟล์: เก็บไฟล์นี้ไว้ในที่ปลอดภัย\n- กู้คืนจากไฟล์: รอบในไฟล์จะรวมกับที่มีอยู่ ไม่มีอะไรหาย\n\nรูปในอัลบั้มอยู่ในเครื่องนี้เท่านั้น ไม่รวมในไฟล์สำรอง ให้บันทึกรูปที่ชอบแยกไว้"
   },
   "en": {
    "title": "Backing up and restoring",
-   "body": "Open the bag → Settings and scroll to “Your data”.\n- Back up to a file: keep the file somewhere safe.\n- Restore from a file: its rounds are added to what you have. Nothing is lost.\n\nPictures in the album stay on this device and are not in the file. Save the ones you like separately."
+   "body": "Open the bag, then Settings and scroll to “Your data”.\n- Back up to a file: keep the file somewhere safe.\n- Restore from a file: its rounds are added to what you have. Nothing is lost.\n\nPictures in the album stay on this device and are not in the file. Save the ones you like separately."
   },
   "go": "prefs",
   "also": "แบ็กอัป ไฟล์ ย้ายเครื่อง export import restore"
@@ -372,11 +372,11 @@
   "topic": "safe",
   "th": {
    "title": "ดูว่าล็อกอินค้างที่เครื่องไหน",
-   "body": "เปิดกระเป๋า → บัตรของฉัน แล้วแตะ “เครื่องที่ล็อกอินอยู่”\n- เห็นชนิดของเครื่องและเวลาที่ใช้ล่าสุด\n- แตะ “ให้ออก” ที่เครื่องไหน เครื่องนั้นจะหลุดจากบัญชีทันที\n- ถ้าทำมือถือหาย ให้เปลี่ยนรหัสผ่านบัญชี Google ด้วย\n\nเกาะที่เก็บอยู่ในเครื่องนั้นไม่ถูกลบ แต่จะไม่ส่งและไม่รับข้อมูลกับบัญชีอีก"
+   "body": "เปิดกระเป๋า แล้วแตะบัตรของฉัน แล้วแตะ “เครื่องที่ล็อกอินอยู่”\n- เห็นชนิดของเครื่องและเวลาที่ใช้ล่าสุด\n- แตะ “ให้ออก” ที่เครื่องไหน เครื่องนั้นจะหลุดจากบัญชีทันที\n- ถ้าทำมือถือหาย ให้เปลี่ยนรหัสผ่านบัญชี Google ด้วย\n\nเกาะที่เก็บอยู่ในเครื่องนั้นไม่ถูกลบ แต่จะไม่ส่งและไม่รับข้อมูลกับบัญชีอีก"
   },
   "en": {
    "title": "See where you are signed in",
-   "body": "Open the bag → My card and tap “Where you’re signed in”.\n- You see the kind of device and when it was last used.\n- Tap “Sign out” next to a device, and it leaves your account at once.\n- If you lost your phone, change the password of your Google account too.\n\nThe island stored on that device is not deleted, but it no longer sends anything to your account or gets anything from it."
+   "body": "Open the bag, then My card and tap “Where you’re signed in”.\n- You see the kind of device and when it was last used.\n- Tap “Sign out” next to a device, and it leaves your account at once.\n- If you lost your phone, change the password of your Google account too.\n\nThe island stored on that device is not deleted, but it no longer sends anything to your account or gets anything from it."
   },
   "go": "me",
   "also": "มือถือหาย ออกจากระบบ อุปกรณ์ devices lost phone"

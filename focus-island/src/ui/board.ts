@@ -24,13 +24,13 @@ export function setupBoard(wall: Board, on: Hooks): { paint(): void; open(id?: s
   const blank = (): Put => ({ kind: 'idea', title: '', text: '', named: false });
   let draft: Put = (() => { try { const d = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Partial<Put> | null; return d && isAbout(d.kind) ? { kind: d.kind, title: String(d.title ?? ''), text: String(d.text ?? ''), named: d.named === true } : blank(); } catch { return blank(); } })();
   const store = (): void => { try { if (draft.title || draft.text) localStorage.setItem(HOME, JSON.stringify(draft)); else localStorage.removeItem(HOME); } catch { /* it stays for as long as the page does */ } };
-  const back = (text: string): string => `<button type="button" class="text back" data-k="back" data-home>${icon('left')}<span>${text}</span></button>`;
+  const back = (text: string): string => `<button type="button" class="text back" data-k="back" data-home>${icon('paw')}<span>${text}</span></button>`;
   const ended = (i: Idea): boolean => i.step === 'done' || i.step === 'shut';
 
   /** The heart of an idea: how many want it, and whether I do. */
   const heart = (i: Idea): string => `<button type="button" class="want" data-k="w-${i.id}" data-want="${i.id}" aria-pressed="${!!i.want}" aria-label="อยากได้ด้วย ตอนนี้ ${i.votes} คน"${ended(i) || on.closed() ? ' disabled' : ''}>${icon('heart')}<b>${i.votes}</b></button>`;
   const row = (i: Idea): string => `<li>${`<button type="button" class="idea" data-k="i-${i.id}" data-one="${i.id}">${shot(plantOf(i))}<span><b>${esc(i.title)}</b><small><i data-step="${i.step}">${STEPS[i.step]}</i>${i.words ? ` ${i.words} ความเห็น` : ''}</small></span></button>`}${heart(i)}</li>`;
-  const moved = (t: Told): string => `<li><button type="button" data-k="n-${t.id}" data-one="${t.id}"><span>${esc(t.title)}<small>${STEPS[t.step]}</small></span>${icon('right')}</button></li>`;
+  const moved = (t: Told): string => `<li><button type="button" data-k="n-${t.id}" data-one="${t.id}"><span>${esc(t.title)}<small>${STEPS[t.step]}</small></span></button></li>`;
   const choice = (name: 'kind' | 'step', label: string, all: readonly (readonly [string, string])[]): string => `<label class="field">${label}<select name="${name}" data-k="${name}">${all.map(([v, n]) => `<option value="${v}"${sift[name] === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
 
   function home(): string {

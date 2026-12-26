@@ -6,14 +6,14 @@
 <meta name="theme-color" content="#a5d5ee">
 <meta name="description" content="ตัวจับเวลา Pomodoro ที่มีเกาะ 3D โตขึ้นทุกครั้งที่คุณโฟกัสครบรอบ">
 <title>Focus Island</title>
-<link rel="icon" href="/icon.svg">
-<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon.svg?v=3">
+<link rel="apple-touch-icon" href="/icon-180.png?v=3">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="robots" content="noindex">
 <meta property="og:url" content="https://island.blurdec.homes/">
 <meta property="og:title" content="Focus Island">
 <meta property="og:description" content="โฟกัสครบรอบ เกาะโตขึ้นทุกครั้ง">
-<meta property="og:image" content="https://island.blurdec.homes/og.jpg?v=2">
+<meta property="og:image" content="https://island.blurdec.homes/og.jpg?v=3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="แมว หมา กระต่าย หมี จิ้งจอก และแพนด้า นั่งด้วยกันบนเกาะ">
@@ -34,11 +34,11 @@
   <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.500C9.500 4.800 6 4.800 3.500 5.800v12.700c2.500-1 6-1 8.500.8 2.500-1.800 6-1.800 8.500-.8V5.800C18 4.800 14.500 4.800 12 6.500zM12 6.500v12.800"/></symbol>
   <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.500 11.500L12 4.500l8.500 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.500c4.500-5 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2 6 6.500 11z"/><circle cx="12" cy="9.500" r="2.300"/></symbol>
-  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4.500 11.500L9 16M5 11.500h9.500a5 5 0 0 1 0 10H12"/></symbol>
-  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l4.500 4.500L15 16M19 11.500H9.500a5 5 0 0 0 0 10H12"/></symbol>
-  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/></symbol>
+  <symbol id="i-tilt-l" viewBox="0 0 24 24"><rect x="7" y="7.500" width="10" height="10" rx="2.200" transform="rotate(-18 12 12.500)"/><path d="M3.500 9.500a9 9 0 0 1 3-5"/></symbol>
+  <symbol id="i-tilt-r" viewBox="0 0 24 24"><rect x="7" y="7.500" width="10" height="10" rx="2.200" transform="rotate(18 12 12.500)"/><path d="M20.500 9.500a9 9 0 0 0-3-5"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><path d="M12 4.500a7.500 7.500 0 1 0 7.500 7.500"/><path d="M17.300 6.700h.01" stroke-width="3.400"/><rect x="9.300" y="9.300" width="5.400" height="5.400" rx="1.300"/></symbol>
   <symbol id="i-box" viewBox="0 0 24 24"><path d="M4 9.500h16v8.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 9.500l2-5h12l2 5M9.500 13.500h5"/></symbol>
-  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><rect x="3.500" y="10" width="9" height="9" rx="2.200"/><path d="M12 5h1.500M17 5h1.500a2 2 0 0 1 2 2M20.500 10v1M17 14h1.500a2 2 0 0 0 1.500-.7"/></symbol>
   <symbol id="i-dots" viewBox="0 0 24 24"><path d="M5.500 12h.01M12 12h.01M18.500 12h.01" stroke-width="3.400"/></symbol>
   <symbol id="i-map" viewBox="0 0 24 24"><path d="M4 6.500l5-2 6 2 5-2v13l-5 2-6-2-5 2zM9 4.500v13M15 6.500v13"/></symbol>
   <symbol id="i-beat" viewBox="0 0 24 24"><path d="M4.500 14v-1.500a7.500 7.500 0 0 1 15 0V14M4.500 14.500h3v5h-1.500a1.500 1.500 0 0 1-1.500-1.500zM19.500 14.500h-3v5H18a1.500 1.500 0 0 0 1.500-1.500z"/></symbol>
@@ -60,16 +60,14 @@
   <symbol id="i-cafe" viewBox="0 0 24 24"><path d="M4.500 9.500h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.500 11h1.500a2.300 2.300 0 0 1 0 4.600h-1.700M8 6.500c-1-1.300 1-1.800 0-3M12 6.500c-1-1.300 1-1.800 0-3"/></symbol>
   <symbol id="i-noise" viewBox="0 0 24 24"><path d="M3 12h1.500M7 8.500v7M10.300 5.500v13M13.700 9v6M17 6.500v11M20.500 10.500v3"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.500 5.100 5.500.8-4 3.900 1 5.500-5-2.600-5 2.600 1-5.500-4-3.900 5.500-.8z"/></symbol>
-  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.500 6.500L9 12l5.500 5.500"/></symbol>
-  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.500 6.500L15 12l-5.500 5.500"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.800" cy="10.800" r="6.300"/><path d="M15.600 15.600L20 20"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 19.500C5.500 15 3.500 12 3.500 9A4.300 4.300 0 0 1 12 7.500 4.300 4.300 0 0 1 20.500 9c0 3-2 6-8.500 10.500z"/></symbol>
   <symbol id="i-card" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10.800" r="1.900"/><path d="M5.900 16c.5-1.700 1.700-2.500 3.100-2.500s2.600.8 3.100 2.500M14.500 10h3M14.500 13.500h3"/></symbol>
-  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4.500v10M8 11l4 4 4-4M5 18.500h14"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 6.500A1.500 1.500 0 0 1 6.500 5h9L19 8.500v9a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 17.500zM8.500 5v4h6V5M8 19v-5h8v5"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4.500 8.500h3l1.700-2.500h5.600l1.700 2.500h3a1.500 1.500 0 0 1 1.500 1.500v7.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 17.500V10a1.500 1.500 0 0 1 1.500-1.500z"/><circle cx="12" cy="13.200" r="3.200"/></symbol>
-  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.500V4.500M8 8l4-4 4 4M6.500 11.500v7h11v-7"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="17" cy="6" r="2.400"/><circle cx="7" cy="12" r="2.400"/><circle cx="17" cy="18" r="2.400"/><path d="M9.200 10.800l5.700-3.500M9.200 13.200l5.700 3.500"/></symbol>
   <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.4-3.600 2.700-5.500 6-5.500s5.600 1.900 6 5.500M15.500 5.600a3.200 3.200 0 0 1 0 5.800M17.500 13.900c2 .7 3.200 2.400 3.500 5.100"/></symbol>
   <symbol id="i-island" viewBox="0 0 24 24"><path d="M4 16.500c1.500-2.500 4.500-4 8-4s6.500 1.500 8 4M12 12.500c-.3-2.500 0-4.500 1-6.500M13 6c-2-1.600-4.200-1.400-5.600.4M13 6c.2-2 1.800-3 4-2.600M13 6c1.800-.2 3.400.8 3.800 2.800M3 20c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0"/></symbol>
   <symbol id="i-paw" viewBox="0 0 24 24"><path d="M12 12.500c-2.800 0-5 2.300-5 4.700 0 1.600 1.200 2.500 2.600 2.300 1-.2 1.600-.5 2.400-.5s1.400.3 2.400.5c1.400.2 2.600-.7 2.600-2.300 0-2.400-2.200-4.700-5-4.700z"/><ellipse cx="5.500" cy="11" rx="1.600" ry="2.100"/><ellipse cx="9.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="14.500" cy="6.800" rx="1.700" ry="2.300"/><ellipse cx="18.500" cy="11" rx="1.600" ry="2.100"/></symbol>
@@ -80,7 +78,7 @@
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 20.500V4.500M6 5c4-2 7 2 12 0v8.500c-5 2-8-2-12 0"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><rect x="6.500" y="3.500" width="11" height="17" rx="2.500"/><path d="M10.500 17.500h3"/></symbol>
-  <symbol id="i-again" viewBox="0 0 24 24"><path d="M5 12a7 7 0 0 1 12-4.900L19 9M19 4.500V9h-4.500M19 12a7 7 0 0 1-12 4.900L5 15M5 19.500V15h4.500"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path d="M7.800 8.500a3.500 3.500 0 1 0 0 7c3.400 0 5-7 8.400-7a3.500 3.500 0 1 1 0 7c-3.400 0-5-7-8.400-7z"/></symbol>
 </svg>
 
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
@@ -230,7 +228,7 @@
     </dl>
     <div id="stats-goals" class="goals"></div>
     <div id="stats-tabs" class="pick" role="group" aria-label="ช่วงเวลา"><button type="button" value="day">วัน</button><button type="button" value="week">สัปดาห์</button><button type="button" value="month">เดือน</button><button type="button" value="year">ปี</button><button type="button" value="all">ทั้งหมด</button></div>
-    <div class="when"><button id="stats-prev" type="button" aria-label="ก่อนหน้า"><svg aria-hidden="true"><use href="#i-left"/></svg></button><h3 aria-live="polite"><span id="stats-title-now"></span><small id="stats-sum"></small></h3><button id="stats-next" type="button" aria-label="ถัดไป"><svg aria-hidden="true"><use href="#i-right"/></svg></button></div>
+    <div class="when"><button id="stats-prev" type="button" aria-label="ก่อนหน้า">ก่อน</button><h3 aria-live="polite"><span id="stats-title-now"></span><small id="stats-sum"></small></h3><button id="stats-next" type="button" aria-label="ถัดไป">ถัดไป</button></div>
     <div class="charts"><div id="stats-page"></div><p id="tip" class="tip" hidden></p></div>
   </div>
 </section>
@@ -355,8 +353,9 @@
   <header id="build-top" class="build-top">
     <button id="build-done" class="chip" type="button">เสร็จ</button>
     <div class="town"><button id="build-name" class="sign" type="button"><span id="build-sign"></span><svg aria-hidden="true"><use href="#i-pencil"/></svg></button><input id="build-field" class="sign" type="text" aria-label="ชื่อเกาะ" autocomplete="off" hidden><small id="build-clock" class="chip tiny"></small></div>
-    <div class="chip trio"><button id="build-undo" type="button" aria-label="ย้อนกลับ"><svg aria-hidden="true"><use href="#i-undo"/></svg></button><button id="build-redo" type="button" aria-label="ทำซ้ำ"><svg aria-hidden="true"><use href="#i-redo"/></svg></button><button type="button" popovertarget="build-menu" aria-label="ธีมและแบบที่บันทึกไว้"><svg aria-hidden="true"><use href="#i-dots"/></svg></button></div>
+    <div class="chip trio"><button type="button" popovertarget="build-menu" aria-label="ธีมและแบบที่บันทึกไว้"><svg aria-hidden="true"><use href="#i-dots"/></svg></button></div>
   </header>
+  <div id="build-steps" class="chip trio"><button id="build-undo" type="button" >ย้อน</button><button id="build-redo" type="button" >ทำใหม่</button></div>
   <p id="build-why" class="build-why" role="status" hidden></p>
   <div id="build-panel" class="build-panel"></div>
 </section>
@@ -367,7 +366,7 @@
 
 <section id="inside" class="inside-page" aria-labelledby="inside-name" hidden>
   <header id="inside-top" class="build-top">
-    <button id="inside-out" class="chip out" type="button"><svg aria-hidden="true"><use href="#i-left"/></svg>ออก</button>
+    <button id="inside-out" class="chip out" type="button"><svg aria-hidden="true"><use href="#i-paw"/></svg>ออก</button>
     <div class="town"><h2 id="inside-name" class="sign" tabindex="-1"></h2><small id="inside-clock" class="chip tiny"></small></div>
     <span class="balance"></span>
   </header>

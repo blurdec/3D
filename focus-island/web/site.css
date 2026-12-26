@@ -144,8 +144,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .asks details { border-bottom: 1px solid var(--line); }
 .asks summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 15px 4px; font-size: 18px; font-weight: 500; cursor: pointer; list-style: none; line-height: 1.5; }
 .asks summary::-webkit-details-marker { display: none; }
-.asks summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-right: 6px; border: solid var(--rose); border-width: 0 2.4px 2.4px 0; rotate: 45deg; transition: rotate .2s; }
-.asks [open] summary::after { rotate: -135deg; }
+.asks summary::after { content: ""; flex: none; width: 16px; height: 16px; margin-right: 4px; background: linear-gradient(var(--rose) 0 0) center / 100% 2.4px no-repeat, linear-gradient(var(--rose) 0 0) center / 2.4px 100% no-repeat; transition: rotate .2s; }
+.asks [open] summary::after { rotate: 45deg; }
 .asks details > div { padding: 0 4px 20px; } .asks p + p { margin-top: 8px; }
 
 /* The mixer */
@@ -162,7 +162,8 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 .blends { display: flex; flex-wrap: wrap; gap: 9px; }
 .blends button, .picks button { min-height: 46px; padding: 8px 18px; border: 0; border-radius: 999px; background: #fbdde8; color: #6d2145; font-weight: 500; }
 .mixfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 22px; }
-.mixfoot select { min-height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); }
+.mixfoot select, select { appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23746f74' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h.01M12 12h.01M18 12h.01'/%3E%3C/svg%3E") right 10px center / 18px no-repeat; } input::-webkit-inner-spin-button { display: none; } input[type=number] { appearance: textfield; }
+.mixfoot select { min-height: 46px; padding: 0 36px 0 12px; border: 1px solid var(--line); border-radius: 14px; background-color: var(--card); color: var(--ink); }
 .mixfoot .btn { color: var(--ink); }
 
 /* Timers */

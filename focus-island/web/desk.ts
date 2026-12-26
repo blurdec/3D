@@ -26,7 +26,7 @@ export function setupSeek(o: Room) {
     try { await o.call('PUT', '/office/page', { kind, id, rev, page }); editing = undefined; wrong = ''; o.tell(done); o.again(); await load(); } catch (e) { wrong = o.trouble(e); o.paint(); }
   }
   const back = (more: string): string => `${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}<div class="row">${more ? `<button class="btn" type="button" data-seek="drop">${sure ? 'แน่ใจ ทำเลย' : more}</button>` : ''}<button class="btn" type="button" data-seek="back">ยกเลิก</button><button class="btn main" type="submit">ขึ้นเว็บ</button></div>`;
-  const looks = (path: string, title: string, desc: string): string => `<div class="serp" aria-label="ตัวอย่างในผลค้นหา"><small>${esc(SITE.replace('https://', ''))}${esc(path === '/' ? '' : path.replaceAll('/', ' › '))}</small><b>${esc(title)}</b><p>${esc(desc)}</p></div>`;
+  const looks = (path: string, title: string, desc: string): string => `<div class="serp" aria-label="ตัวอย่างในผลค้นหา"><small>${esc(SITE.replace('https://', ''))}${esc(path === '/' ? '' : path.replaceAll('/', ' / '))}</small><b>${esc(title)}</b><p>${esc(desc)}</p></div>`;
 
   function form(): string {
     const { what, id } = editing!;

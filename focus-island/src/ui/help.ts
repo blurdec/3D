@@ -20,8 +20,8 @@ export function setupHelp(on: Hooks): { open(id?: string): void } {
   const box = $('help'), body = $('help-body');
   let topic: Topic | undefined, one = '', from = 0, looked = '';
   const pages = shelf('help', () => import('../../help/articles.json'), readArticle, () => paint()), all = (): readonly Article[] => pages.all ?? [];
-  const rows = (list: readonly Article[]): string => `<ul class="leaves">${list.map((a) => `<li><button type="button" data-k="a-${a.id}" data-one="${a.id}"><span>${esc(wordsIn(a, english).title)}</span>${icon('right')}</button></li>`).join('')}</ul>`;
-  const back = (text: string): string => `<button type="button" class="text back" data-k="back" data-back>${icon('left')}${text}</button>`;
+  const rows = (list: readonly Article[]): string => `<ul class="leaves">${list.map((a) => `<li><button type="button" data-k="a-${a.id}" data-one="${a.id}"><span>${esc(wordsIn(a, english).title)}</span></button></li>`).join('')}</ul>`;
+  const back = (text: string): string => `<button type="button" class="text back" data-k="back" data-back>${icon('paw')}${text}</button>`;
   const ask = (text: string): string => `<div class="asked"><p>${text}</p><button type="button" class="btn" data-k="ask" data-ask>ถามคนทำเกาะ</button></div>`;
 
   function found(): string {

@@ -10,7 +10,7 @@ import { back, dayKey, long } from '../stats';
 import { get, put } from '../things';
 import { dayKind, KINDS, skyOf } from '../weather';
 import { artOf } from './arts';
-import { $, esc, icon, swap } from './dom';
+import { $, esc, swap } from './dom';
 import paperIcon from './icons/paper.webp';
 import { BACKS, PHOTOS } from './portraits';
 import { shot } from './shots';
@@ -54,7 +54,7 @@ export function setupPaper(h: { save(): Save; commit(next: Partial<Save>): void;
     const days = Math.max(...i.days.map((d) => d.minutes), 1), same = i.from.getMonth() === i.to.getMonth(), newest = i.no === last, name = esc(nameOfPal(save.pals, i.who));
     const next = nextUnlock(save.rounds), feast = coming(now, h.born(), 1)[0], exam = examsOf(save.things).find((e) => e.day >= dayKey(now)), soon = feast && Math.round((feast.from - now) / 86_400_000) <= 30 ? feast : undefined;
     const ads = newest ? [...(exam ? [[esc(exam.name), until(exam.day, dayKey(now))]] : []), ...(next ? [[next.name, `อีก ${next.togo} รอบ`]] : []), ...(soon ? [[FESTIVALS[soon.id].name, `เริ่ม ${MONTH.format(soon.from)}`]] : [])] : [];
-    return `<nav class="issues" aria-label="เลือกฉบับ"><button type="button" class="leafing" data-k="back" data-go="${i.no - 1}" aria-label="ฉบับก่อนหน้า"${i.no > 1 ? '' : ' disabled'}>${icon('left')}</button><p>ฉบับที่ ${i.no}${newest ? ' <b>ล่าสุด</b>' : ''}</p><button type="button" class="leafing" data-k="on" data-go="${i.no + 1}" aria-label="ฉบับถัดไป"${newest ? ' disabled' : ''}>${icon('right')}</button></nav>
+    return `<nav class="issues" aria-label="เลือกฉบับ"><button type="button" class="leafing" data-k="back" data-go="${i.no - 1}" aria-label="ฉบับก่อนหน้า"${i.no > 1 ? '' : ' disabled'}>ก่อน</button><p>ฉบับที่ ${i.no}${newest ? ' <b>ล่าสุด</b>' : ''}</p><button type="button" class="leafing" data-k="on" data-go="${i.no + 1}" aria-label="ฉบับถัดไป"${newest ? ' disabled' : ''}>ถัดไป</button></nav>
 <article class="gazette">
 <header><h3 tabindex="-1">${esc(nameOfPaper(h.town()))}</h3><p><span>${same ? DAY.format(i.from) : MONTH.format(i.from)}–${YEAR.format(i.to)}</span><span>ราคา 0 เปลือกหอย</span></p></header>
 <section class="lede"><h4>${esc(i.lead.title)}</h4><figure>${art(i.lead.art)}</figure><p>${esc(i.lead.body)}</p></section>

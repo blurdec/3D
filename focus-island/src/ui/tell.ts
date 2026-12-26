@@ -52,7 +52,7 @@ export function setupTell(post: Letters, on: Hooks): { paint(): void; open(topic
   const blank = (topic: Topic): Draft => ({ topic, title: '', text: '', score: 0, page: PLACED.has(topic) ? page : '', email: '', device: NEEDS_DEVICE.has(topic), quiet: false });
   let draft: Draft | undefined = (() => { try { const d = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Draft | null; return d && isTopic(d.topic) ? { ...blank(d.topic), ...d } : undefined; } catch { return undefined; } })();
   const store = (): void => { try { if (draft && (draft.title || draft.text)) localStorage.setItem(HOME, JSON.stringify(draft)); else localStorage.removeItem(HOME); } catch { /* it stays for as long as the page does */ } };
-  const back = (text: string): string => `<button type="button" class="text back" data-go="home">${icon('left')}${text}</button>`;
+  const back = (text: string): string => `<button type="button" class="text back" data-go="home">${icon('paw')}${text}</button>`;
   const state = (s: Sent): string => (s.fresh ? '<i>มีคำตอบ</i>' : `<i class="step">${STEPS[s.step]}</i>`);
 
   function home(): string {

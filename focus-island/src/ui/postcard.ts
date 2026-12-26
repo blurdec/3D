@@ -45,7 +45,7 @@ ${wrong ? `<p class="wrong" role="alert">${wrong}</p>` : ''}<button type="button
   function gifts(): string {
     const mine = giftable(h.save().things), left = purseLeft(), wares = GIVEN.flatMap((g) => { const p = priceOf(g); return p !== undefined && FOR_SALE.includes(g) ? [{ g, p }] : []; }).sort((a, b) => a.p - b.p);
     const tile = (g: GoodId, small: string, off = false): string => `<li><button type="button" data-k="g${g}" data-gift="${g}"${off ? ' disabled' : ''}>${shot(g)}<b>${good$(g).name}</b><small>${small}</small></button></li>`;
-    return `<div class="till"><button type="button" class="text back" data-do="card">${icon('left')}กลับไปที่โปสการ์ด</button><span class="purse">${shells(left)}</span></div>
+    return `<div class="till"><button type="button" class="text back" data-do="card">${icon('paw')}กลับไปที่โปสการ์ด</button><span class="purse">${shells(left)}</span></div>
 <h3 class="part first" tabindex="-1">จากกระเป๋า</h3>${mine.length ? `<ul class="gifts">${mine.map(({ good, n }) => tile(good, `มี ${n}`)).join('')}</ul>` : '<p class="hint flat">ขนมที่อบกับดอกไม้ที่เก็บจากสวนจะอยู่ตรงนี้</p>'}
 <h3 class="part">จากร้านค้า</h3><ul class="gifts">${wares.map(({ g, p }) => tile(g, shells(p), p > left)).join('')}</ul>`;
   }

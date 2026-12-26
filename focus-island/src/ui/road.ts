@@ -4,7 +4,7 @@ import { along, readStop, type Stop } from '../road';
 import { shelf } from '../shelf';
 import { english } from '../tongue';
 import { artOf } from './arts';
-import { $, esc, icon, swap } from './dom';
+import { $, esc, swap } from './dom';
 import flag from './icons/flag.webp';
 
 const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -19,7 +19,7 @@ export function setupRoad(on: { idea(id: string): void }): { paint(): void } {
   let every = false, was = '';
   function stop(s: Stop): string {
     const w = wordsIn(s, english);
-    return `<li>${artOf(s.art)}<div><h4>${esc(w.title)}</h4>${prose(w.body)}${s.part ? `<p class="parts"><progress max="${s.part[1]}" value="${s.part[0]}"></progress><span>เสร็จ ${s.part[0]} จาก ${s.part[1]} ส่วน</span></p>` : ''}${s.day ? `<time datetime="${s.day}">${DAY.format(new Date(`${s.day}T12:00:00`))}</time>` : ''}${s.idea ? `<button type="button" class="text" data-k="i-${s.id}" data-idea="${s.idea}">ดูไอเดียที่เป็นต้นเรื่อง${icon('right')}</button>` : ''}</div></li>`;
+    return `<li>${artOf(s.art)}<div><h4>${esc(w.title)}</h4>${prose(w.body)}${s.part ? `<p class="parts"><progress max="${s.part[1]}" value="${s.part[0]}"></progress><span>เสร็จ ${s.part[0]} จาก ${s.part[1]} ส่วน</span></p>` : ''}${s.day ? `<time datetime="${s.day}">${DAY.format(new Date(`${s.day}T12:00:00`))}</time>` : ''}${s.idea ? `<button type="button" class="text" data-k="i-${s.id}" data-idea="${s.idea}">ดูไอเดียที่เป็นต้นเรื่อง</button>` : ''}</div></li>`;
   }
   function paint(): void {
     if (!box.matches(':popover-open')) return;

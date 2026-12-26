@@ -22,7 +22,7 @@ export function setupLetters(current: () => Save, commit: (next: Partial<Save>) 
     if (!all.length) return `<div class="none"><img src="${mail}" alt="" width="192" height="192"><p><b>ยังไม่มีจดหมาย</b>โฟกัสครบรอบแรกแล้ว ${esc(nameOfPal(save.pals, companion(save.pals)))}จะเขียนมาหา</p></div>`;
     return `<ul class="post">${all.map((l) => { const read = wasRead(save, l); return `<li><button type="button" data-letter="${l.id}"${read ? '' : ' class="new-mail"'}>${face(l)}<span><b>${l.title}</b><small>${esc(nameOfPal(save.pals, l.who))} · ${DAY.format(l.at)}</small></span>${read ? '' : '<i>ใหม่</i>'}</button></li>`; }).join('')}</ul>`;
   }
-  const sheet = (l: Letter, save: Save): string => `<button type="button" class="text back" data-back>${icon('left')}จดหมายทั้งหมด</button>
+  const sheet = (l: Letter, save: Save): string => `<button type="button" class="text back" data-back>${icon('paw')}จดหมายทั้งหมด</button>
 <article class="letter" style="--stamp:${BACKS[l.who]}"><span class="stamp">${face(l)}</span><time datetime="${new Date(l.at).toISOString()}">${DAY.format(l.at)}</time><h3 tabindex="-1">${l.title}</h3>${l.body.map((p) => `<p>${p}</p>`).join('')}<p>${CLOSING[temperOf(save.things, l.who)]}</p><footer>จาก ${esc(nameOfPal(save.pals, l.who))}</footer></article>`;
 
   function paint(): void {

@@ -44,7 +44,7 @@ export function setupGarden(h: Hands): Garden {
   const beds = (): Bed[] => bedsOf(h.save(), h.live(), debug);
   const nameOf = (p: PlantId): string => plant$(p).name;
   const left = (b: Bed): string => (b.ripe ? 'พร้อมเก็บแล้ว' : b.v >= 0.999 ? 'จบรอบนี้ก็เก็บได้' : `อีก ${Math.ceil(minutesOf(b.plant!) * (1 - b.v) - 1e-6)} นาที`);
-  const back = (words = 'กลับ'): string => `<button type="button" class="text back" data-go="back">${icon('left')}${words}</button>`;
+  const back = (words = 'กลับ'): string => `<button type="button" class="text back" data-go="back">${icon('paw')}${words}</button>`;
   const model = (p: PlantId): string => `<div class="stand"><canvas aria-label="${nameOf(p)} หมุนดูรอบๆ ได้"></canvas></div>`;
 
   /** A planter with what grows in it, as a small picture. */

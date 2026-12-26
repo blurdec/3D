@@ -25,7 +25,7 @@ ${open.length ? `<h3 class="part">เปิดแล้ว</h3><ul class="notes"
   }
   function form(now: number): string {
     const [first, last] = reach(now), when = to(now);
-    return `<button type="button" class="text back" data-do="shelf">${icon('left')}กลับไปที่ชั้น</button>
+    return `<button type="button" class="text back" data-do="shelf">${icon('paw')}กลับไปที่ชั้น</button>
 <form class="field-notes"><label class="ruled"><span>ถึงตัวเราในอนาคต</span><textarea id="capsule-text" data-k="text" maxlength="${JAR.text}" rows="7" placeholder="${ASK[ask % ASK.length]}">${esc(text)}</textarea></label>
 <h3 id="capsule-in" class="part">เปิดอ่านได้อีก</h3><div class="pick" role="group" aria-labelledby="capsule-in">${WAITS.map(([m, words]) => `<button type="button" data-k="w${m}" data-wait="${m}" aria-pressed="${wait === m}">${words}</button>`).join('')}<button type="button" data-k="wd" data-wait="day" aria-pressed="${wait === 'day'}">เลือกวัน</button></div>
 ${wait === 'day' ? `<label class="field"><span>วันที่เปิด</span><input id="capsule-day" data-k="day" type="date" min="${first}" max="${last}" value="${day}"></label>` : ''}<p id="capsule-when" class="hint flat">${when ? `จะเปิดได้วันที่ ${WHOLE.format(noon(when))}` : 'เลือกวันตั้งแต่พรุ่งนี้เป็นต้นไป'}</p>
@@ -33,7 +33,7 @@ ${wait === 'day' ? `<label class="field"><span>วันที่เปิด</s
   }
   function one(j: Jar, popped: boolean): string {
     const since = h.save().log.filter((e) => e.at > j.at), min = since.reduce((n, e) => n + e.min, 0);
-    return `<button type="button" class="text back" data-do="shelf">${icon('left')}กลับไปที่ชั้น</button>
+    return `<button type="button" class="text back" data-do="shelf">${icon('paw')}กลับไปที่ชั้น</button>
 <div class="uncork${popped ? ' pop' : ''}" aria-hidden="true"><img src="${jarIcon}" alt="" width="192" height="192"><img class="lid" src="${jarIcon}" alt="" width="192" height="192"></div>
 <article class="letter oldnote"><time datetime="${new Date(j.at).toISOString()}">${WHOLE.format(j.at)}</time><h3 tabindex="-1">จากเราในวันนั้น</h3>${j.text.split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join('')}</article>
 <p class="hint">${since.length ? `ตั้งแต่วันที่เขียน คุณโฟกัสไปอีก ${since.length.toLocaleString('th-TH')} รอบ รวม ${long(min)}` : 'ตั้งแต่วันที่เขียนยังไม่มีรอบใหม่ แต่คุณก็กลับมาเปิดอ่านแล้ว'}</p>

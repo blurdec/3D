@@ -38,7 +38,7 @@ export async function write(db: D1Database, user: User, b: Loose, now: number): 
   if (typeof id !== 'string' || typeof rev !== 'number' || !Number.isInteger(rev) || rev < 0) throw new Refused(400, 'id');
   const page = b.page === null ? null : KINDS[kind](b.page);
   if (page === undefined || (page && page.id !== id)) throw new Refused(400, 'page');
-  const title = !page ? '' : 'th' in page ? page.th.title : 'to' in page ? `${page.from} → ${page.to}` : 'google' in page ? '' : page.path, value = JSON.stringify(page);
+  const title = !page ? '' : 'th' in page ? page.th.title : 'to' in page ? `${page.from} ไป ${page.to}` : 'google' in page ? '' : page.path, value = JSON.stringify(page);
   const [done] = await db.batch([
     !page ? db.prepare('DELETE FROM pages WHERE kind = ? AND id = ? AND rev = ?').bind(kind, id, rev)
       : rev ? db.prepare('UPDATE pages SET value = ?, at = ?, rev = rev + 1 WHERE kind = ? AND id = ? AND rev = ?').bind(value, now, kind, id, rev)

@@ -31,7 +31,7 @@ export function setupDesk(save: () => Save, commit: (next: Partial<Save>) => voi
       const { things } = save(), have = coversOf(things), on = coverOf(things, book), inks = inksOf(things), ink = inkOf(things);
       const tile = (data: string, picture: string, name: string, pressed: boolean, price?: number): string => `<li><button type="button" ${data}${price === undefined ? ` aria-pressed="${pressed}"` : ' class="shut"'}>${picture}<span>${name}</span>${price === undefined ? '' : `<small>${shells(price)}</small>`}</button></li>`;
       const plain = (data: string, src: string, name: string, pressed: boolean): string => tile(data, `<img src="${src}" alt="" width="192" height="192">`, name, pressed);
-      return `<button type="button" class="text back" data-k="undress" data-undress>${icon('left')}กลับ</button><h3 class="part">ปก${BOOKS[book]}</h3>
+      return `<button type="button" class="text back" data-k="undress" data-undress>${icon('paw')}กลับ</button><h3 class="part">ปก${BOOKS[book]}</h3>
 <ul class="covers">${plain('data-k="cv-" data-cover=""', PLAIN[book], 'ปกเดิม', !on)}${COVER_IDS.map((c) => tile(`data-k="cv-${c}" data-cover="${c}"`, shot(c), cover$(c).name.replace('ปก', ''), c === on, have.includes(c) ? undefined : priceOf(c))).join('')}</ul>
 ${book === 'diary' ? `<h3 class="part">หมึก</h3><ul class="covers">${tile('data-k="ik-" data-ink=""', '<i class="well"></i>', 'ดำนุ่ม', !ink)}${INK_IDS.map((c) => tile(`data-k="ik-${c}" data-ink="${c}"`, shot(c), INKS[c][0].replace('หมึก', ''), c === ink, inks.includes(c) ? undefined : priceOf(c))).join('')}</ul>` : ''}`;
     },

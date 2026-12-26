@@ -54,7 +54,7 @@ ${user.slug ? `<div class="row"><button class="btn main" type="button" data-do="
   const sure = '<h3 class="lead">ลบบัญชีนี้ไหม</h3><p class="note">ข้อมูลบนเซิร์ฟเวอร์และลิงก์บัตรจะหายถาวร เกาะในเครื่องนี้ยังอยู่</p><div class="row"><button class="btn" type="button" data-do="back">ไม่ลบ</button><button class="btn danger" type="button" data-do="remove">ลบบัญชี</button></div>';
   /** Where the account is open, so a phone that is lost or lent can be signed out from here. */
   function places(): string {
-    const back = `<button class="text back" type="button" data-do="back">${icon('left')}<span>บัตรของฉัน</span></button><h3 class="lead" tabindex="-1">เครื่องที่ล็อกอินอยู่</h3>`;
+    const back = `<button class="text back" type="button" data-do="back">${icon('paw')}<span>บัตรของฉัน</span></button><h3 class="lead" tabindex="-1">เครื่องที่ล็อกอินอยู่</h3>`;
     if (!spots) return `${back}<p class="none">กำลังโหลด</p>`;
     if (spots === 'late') return `${back}<p class="none">โหลดไม่ได้ ลองอีกครั้งเมื่อต่อเน็ตแล้ว</p><button class="btn wide" type="button" data-do="spots">ลองอีกครั้ง</button>`;
     const now = Date.now(), others = spots.length - 1;

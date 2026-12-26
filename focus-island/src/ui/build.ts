@@ -108,7 +108,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     const tile = (data: string, pic: string, name: string, n: number): string => `<li><button type="button" ${data} aria-label="วาง${name}${n ? ` เหลือ ${n}` : ''}">${shot(pic)}<span>${name}</span>${n > 1 ? `<i class="count">${n}</i>` : ''}</button></li>`;
     const goods = all.map(([g, n]) => tile(`data-take="${g}"`, g, good$(g).name, n)), mine = [...away].map(([k, list]) => tile(`data-item="${list[0]}"`, k, KINDS[items[list[0]!]!.kind].name, list.length));
     const signs = dream ? `<div class="signs" role="group" aria-label="หมวดของ">${(Object.entries(SHELVES) as [Shelf, string][]).filter(([k]) => !ONCE.includes(k)).map(([k, name]) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${name}</button>`).join('')}</div>` : '';
-    const jump = stageAt(save().rounds) > 0 ? `<button type="button" class="text" data-do="${town ? 'home' : 'town'}">${town ? 'หน้าเกาะ' : 'หมู่บ้าน'}${icon('right')}</button>` : '';
+    const jump = stageAt(save().rounds) > 0 ? `<button type="button" class="text" data-do="${town ? 'home' : 'town'}">${town ? 'หน้าเกาะ' : 'หมู่บ้าน'}</button>` : '';
     return `<div class="over"><p class="hint">${goods.length + mine.length ? 'แตะของในถาดเพื่อวาง หรือแตะของบนเกาะเพื่อย้าย' : 'กระเป๋าว่างอยู่ แตะต้นไม้ บ้าน หรือของบนเกาะเพื่อย้ายได้เลย'}</p>${jump}</div>${signs}<ul class="tray">${mine.join('')}${goods.join('')}${dream ? '' : `<li><button type="button" class="more" data-do="shop">${icon('plus')}<span>ไปร้านค้า</span></button></li>`}</ul>`;
   }
   function inHand(h: Hand): string {

@@ -697,7 +697,7 @@ void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':
 
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
-if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag') $('bag').showPopover(); else if (Object.hasOwn(DOORS, wanted)) into(wanted as Door); }
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag') $('bag').showPopover(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {
@@ -774,6 +774,8 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));
+  // Nothing can be placed before the island is there.
+  if (wanted === 'build') into('build');
   setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
   console.error(e); broke(e); broken = true; stillThere();

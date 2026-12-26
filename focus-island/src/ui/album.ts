@@ -22,7 +22,7 @@ export function setupAlbum(photo: () => void, again: () => void): { add(from: HT
     return `${[...months].map(([m, some]) => `<section><h3>${m}</h3><ul>${some.map((p) => `<li><button type="button" data-picture="${p.id}">${image(p)}<b>${esc(p.words)}</b></button></li>`).join('')}</ul></section>`).join('')}
 <div class="row"><button type="button" class="btn main" data-do="photo">ถ่ายรูปเพิ่ม</button></div><p class="hint">รูปอยู่ในเครื่องนี้เท่านั้น ไม่ติดไปกับบัญชีหรือไฟล์สำรอง มี ${all.length} จาก ${MOST_PICTURES} รูป</p>`;
   }
-  const single = (p: Picture): string => `<button type="button" class="text back" data-do="pages">${icon('left')}ทั้งอัลบั้ม</button>
+  const single = (p: Picture): string => `<button type="button" class="text back" data-do="pages">${icon('paw')}ทั้งอัลบั้ม</button>
 <figure class="enlarged">${image(p, false)}<figcaption><time datetime="${new Date(p.at).toISOString()}">${DATE.format(p.at)}</time></figcaption></figure>
 <label class="field"><span>คำบรรยาย</span><input id="album-words" type="text" maxlength="${WORDS}" value="${esc(p.words)}" autocomplete="off" enterkeyhint="done"></label>
 <div class="row"><button type="button" class="btn" data-do="drop">ลบรูป</button><button type="button" class="btn main" data-do="save">บันทึกลงเครื่อง</button></div>`;

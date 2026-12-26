@@ -36,7 +36,7 @@ export function setupShop(current: () => Save, commit: (next: Partial<Save>) => 
   const most = (g: GoodId): number => (g === 'planter' ? BEDS : good$(g).shelf === 'house' ? 1 : Infinity);
   const left = (): number => purse(current(), Date.now(), debug).left;
 
-  const head = (back?: string): string => `<div class="till">${back ? `<button type="button" class="text back" data-go="${back === 'shelf' ? 'shelf' : back}">${icon('left')}${back === 'shelf' ? 'กลับไปที่ชั้น' : 'กลับ'}</button>` : ''}<button type="button" class="purse" data-go="purse" aria-label="กระเป๋าเงิน มี ${left().toLocaleString('th-TH')} เปลือกหอย">${shells(left())}</button></div>`;
+  const head = (back?: string): string => `<div class="till">${back ? `<button type="button" class="text back" data-go="${back === 'shelf' ? 'shelf' : back}">${icon('paw')}${back === 'shelf' ? 'กลับไปที่ชั้น' : 'กลับ'}</button>` : ''}<button type="button" class="purse" data-go="purse" aria-label="กระเป๋าเงิน มี ${left().toLocaleString('th-TH')} เปลือกหอย">${shells(left())}</button></div>`;
   function shelves(): string {
     const have = owned(current().things), all = FOR_SALE.filter((g) => good$(g).shelf === shelf), rows = Array.from({ length: Math.ceil(all.length / 3) }, (_, i) => all.slice(i * 3, i * 3 + 3));
     return `${head()}<div class="signs" role="group" aria-label="ชั้นวางของ">${SHOWN.map((k) => `<button type="button" data-shelf="${k}" aria-pressed="${k === shelf}">${SHELVES[k]}</button>`).join('')}</div>

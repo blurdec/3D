@@ -2522,7 +2522,6 @@
  "ไอเดียบนกระดาน": "An idea on the board",
  "ความเห็นใต้ไอเดีย": "A comment on an idea",
  "เสร็จ {0} จาก {1} ส่วน": "{0} of {1} parts done",
- "ดูไอเดียที่เป็นต้นเรื่อง{0}": "See the idea it grew from{0}",
  "เปิดแผนไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง": "The plan did not open. Check your internet and try again",
  "กำลังกางแผน": "Unrolling the plan",
  "ดูที่เสร็จแล้วทั้งหมด": "Show everything that is done",
@@ -2809,5 +2808,9 @@
  "มีคนใช้ชื่อนี้แล้ว ลองชื่ออื่นนะ": "That one is taken. Try another",
  "ขอเป็นเพื่อน": "Ask to be friends",
  "ขึ้นหน้าเกาะน่าแวะ": "Show on Islands to visit",
- "ทุกคนเปิดเจอบัตรนี้จากหน้าเว็บได้ ปิดได้ทุกเมื่อ": "Anyone can find this card on the website. Switch it off any time"
+ "ทุกคนเปิดเจอบัตรนี้จากหน้าเว็บได้ ปิดได้ทุกเมื่อ": "Anyone can find this card on the website. Switch it off any time",
+ "ก่อน": "Back",
+ "ดูไอเดียที่เป็นต้นเรื่อง": "See the idea it came from",
+ "ย้อน": "Back",
+ "ทำใหม่": "Redo"
 }
