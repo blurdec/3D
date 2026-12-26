@@ -7,7 +7,20 @@ export let began = Infinity;
 
 /** Browsers allow sound only after a tap or key press, so call this from one. Before one it does no harm: some browsers let a page they know play at once. */
 export function unlock(allowed?: () => void): void {
-  try { if (!ctx) { const c = ctx = new AudioContext(); c.onstatechange = () => { began = c.state === 'running' ? performance.now() : Infinity; if (c.state === 'running') allowed?.(); }; } if (ctx.state !== 'running') void ctx.resume(); } catch { /* no sound on this device */ }
+  try { if (!ctx) { const c = ctx = new AudioContext(); c.onstatechange = () => { began = c.state === 'running' ? performance.now() : Infinity; if (c.state === 'running') allowed?.(); }; } if (ctx.state !== 'running') void ctx.resume().catch(() => {}); } catch { /* no sound on this device */ }
+}
+
+let output: DynamicsCompressorNode | undefined;
+export function mixOutput(context: AudioContext): AudioNode {
+  if (!output) {
+    output = context.createDynamicsCompressor();
+    output.threshold.value = -12; output.knee.value = 8; output.ratio.value = 16;
+    output.attack.value = 0.003; output.release.value = 0.2;
+    const headroom = context.createGain();
+    headroom.gain.value = 0.82;
+    output.connect(headroom).connect(context.destination);
+  }
+  return output;
 }
 
 /** How loud each kind may be, 0 to 1. The mixer sets these. */
@@ -19,7 +32,7 @@ export function chime(kind: keyof typeof NOTES): void {
   const c = ctx, out = c.createGain(), soft = c.createBiquadFilter();
   soft.type = 'lowpass'; soft.frequency.value = 2400;
   out.gain.value = 0.16 * levels.bell ** 2;
-  out.connect(soft).connect(c.destination);
+  out.connect(soft).connect(mixOutput(c));
   NOTES[kind].forEach((hz, i) => {
     const at = c.currentTime + 0.03 + i * 0.19;
     for (const [times, loud, ring] of [[1, 1, 1.5], [3.93, 0.16, 0.22]] as const) {
@@ -41,7 +54,7 @@ function voice(from: number, hz: readonly number[], long: number, loud: number, 
   soft.type = 'lowpass'; soft.frequency.value = dull; o.type = type;
   o.frequency.setValueAtTime(hz[0]!, at); hz.slice(1).forEach((f, i) => o.frequency.exponentialRampToValueAtTime(f, at + (long * (i + 1)) / (hz.length - 1)));
   g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + Math.min(0.02, long / 4)); g.gain.exponentialRampToValueAtTime(0.0001, at + long);
-  o.connect(soft).connect(g).connect(c.destination); o.start(at); o.stop(at + long + 0.02);
+  o.connect(soft).connect(g).connect(mixOutput(c)); o.start(at); o.stop(at + long + 0.02);
 }
 /** The clicks of the game: something paid for, or something set down on the island. */
 export function blip(kind: 'coin' | 'set'): void {

@@ -1,3 +1,4 @@
+import { buildMusicCorner } from './music-corner';
 import type { Level } from '../gear';
 import gsap from 'gsap';
 import * as THREE from 'three';
@@ -83,6 +84,7 @@ export interface World {
   look(spot: Spot | undefined): void;
   /** The companion does this once. */
   act(clip: Clip): void;
+  listen(on: boolean): void;
 }
 /** Something that can be moved: what was put down, what the island earned, or a building of the village by its own lot. */
 export type Target = { put: string } | { item: number } | { lot: number } | { fixed: string };
@@ -102,6 +104,7 @@ export interface Ways {
   purr(): string;
   /** Someone tapped a place. */
   visited(place: Place): void;
+  radio(): void;
   /** What grows in the planters now. */
   beds(): readonly Growing[];
   /** Someone tapped a planter. */
@@ -134,7 +137,7 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, air, mood, talk, purr, visited, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { growth, hour, air, mood, talk, purr, visited, radio, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
@@ -144,7 +147,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
-  scene.add(sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
+  const corner = buildMusicCorner(terrain.ground);
+  corner.settle();
+  scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
@@ -152,7 +157,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
 
   /* Land and lanes. */
   let land = stageAt(opening.rounds), rising: gsap.core.Timeline | undefined;
-  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); village.land(from, to, paved); goods.land(); shadows(); }
+  function settle(from: number, to: number, t: number, paved: number): void { terrain.blend(from, to, t); ocean.blend(from, to, t); props.land(from, to, t); corner.settle(); village.land(from, to, paved); goods.land(); shadows(); }
   let all: THREE.Vector3[] = [], low = false;
   const AROUND = Array.from({ length: 24 }, (_, i) => new THREE.Vector3(CAT.x + Math.cos(i * Math.PI / 6) * 21, i < 12 ? 0 : 7, CAT.z + Math.sin(i * Math.PI / 6) * 21));
   function frame(rounds: number, smooth: boolean): void {
@@ -337,6 +342,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       const s = inside.home && rooms!.spot(ray); if (s) chose(s);
       return !!s;
     }
+    if (corner.hit(ray)) { radio(); return true; }
     if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
     for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
     const on = goods.hit(ray), thing = on && dressed?.placed.find((p) => p.id === on.id), sold = thing && SOLD_ROOMS.get(thing.g);
@@ -435,11 +441,17 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   /** The ground in the middle of the picture. */
   function spot(): { x: number; z: number } { caster.setFromCamera(middle, camera); return footing(caster.ray) ?? { x: 0, z: 0 }; }
   let tour: gsap.core.Tween | undefined;
+  let listening = false;
   const me: World = {
+    listen(on) {
+      if (on === listening) return;
+      listening = on; corner.light(on); buddy.listen(on); rooms?.buddy?.listen(on); stage.touch();
+    },
     get inside() { return !!inside; },
     async enter(v) {
       rooms ??= buildInside(shadows, still);
       await rooms.open(v);
+      rooms.buddy.listen(listening);
       // Build its shaders before it shows, so the curtain opens on a room that already moves.
       await renderer.compileAsync(rooms.scene, rooms.camera).catch(() => {});
       tour?.kill(); bubble.classList.remove('on'); inside = v; lit = -1; stage.enter(rooms);

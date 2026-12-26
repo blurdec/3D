@@ -2,7 +2,7 @@
  * What plays: the island's own song from the moment someone comes in, and while a round runs any mix of recordings
  * from outdoors and indoors, steady noise, and a tone made of two close pitches, one for each ear.
  */
-import { ctx } from './chime';
+import { ctx, mixOutput } from './chime';
 import { RATE, type Loop, type Stereo } from './noise';
 
 /** The recordings in src/sounds, and how many seconds each goes round. They are cut by art/sounds.py, and where they come from is in docs/AUDIO-LICENSES.md. */
@@ -58,12 +58,16 @@ export function sources(s: Sound, focus: boolean): Partial<Record<Source, number
 }
 
 /** Everything that should be heard, given what goes on. */
-export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; /** How hard it rains out there, 0 to 1. */ rain?: number; alone?: Layer | undefined }): Partial<Record<Source, number>> {
+export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; /** How hard it rains out there, 0 to 1. */ rain?: number; alone?: Layer | undefined; personal?: boolean; islandRadio?: 'song' | 'music'; islandLevel?: number }): Partial<Record<Source, number>> {
   if (s.hush) return {};
   if (now.alone) return sources({ ...s, on: [now.alone] }, true);
-  const mix = now.running || now.trying ? sources(s, now.focus || now.trying) : {}, music = slide(s, 'music');
+  const mix = now.running || now.trying || now.personal ? sources(s, now.focus || now.trying) : {}, music = slide(s, 'music');
+  const islandLevel = now.islandLevel ?? 1;
+  if (now.personal || islandLevel === 0) delete mix.music;
+  else if (now.islandRadio === 'music' && s.on.includes('music')) mix.music = s.loud.music * music * islandLevel;
+  else if (mix.music !== undefined) mix.music *= islandLevel;
   // It steps back a little during focus, and altogether for the other music. Nobody wants a song from a page they left.
-  if (s.song.on && !('music' in mix) && (now.running || !now.away)) mix.song = s.song.loud * music * (now.running && now.focus && !now.trying ? 0.8 : 1);
+  if (islandLevel > 0 && !now.personal && s.song.on && !('music' in mix) && (now.running || !now.away)) mix.song = s.song.loud * music * islandLevel * (now.running && now.focus && !now.trying ? 0.8 : 1);
   if (s.song.on && now.rain && !RAINS.some((r) => r in mix) && !now.trying && (now.running || !now.away)) mix.drizzle = 0.3 * now.rain * slide(s, 'nature');
   return mix;
 }
@@ -74,9 +78,22 @@ const FILES = import.meta.glob<string>('./sounds/*.mp3', { query: '?url', import
 export const fileOf = (tape: Tape): string => FILES[`./sounds/${tape}.mp3`]!;
 const isTape = (name: string): name is Tape => Object.hasOwn(TAPES, name);
 
-let worker: Worker | undefined, out: AudioNode | undefined;
+let worker: Worker | undefined;
 /** Where the song was when it stopped. It goes on from there. */
-let spot = 0;
+type IslandTrack = 'song' | 'music';
+const spots: Record<IslandTrack, number> = { song: 0, music: 0 };
+const anchors = new Map<IslandTrack, { from: number; at: number; long: number }>();
+export const islandDuration: Record<IslandTrack, number> = { song: 96, music: 64 };
+export function islandPosition(track: IslandTrack): number {
+  const point = anchors.get(track);
+  return point && ctx ? (point.from + ctx.currentTime - point.at) % point.long : spots[track];
+}
+export function seekIsland(track: IslandTrack, at: number): void {
+  if (!Number.isFinite(at)) return;
+  live.get(track)?.stop();
+  spots[track] = Math.max(0, Math.min(islandDuration[track] - 0.05, at));
+  hear(want);
+}
 let want: Partial<Record<Source, number>> = {};
 const ready = new Map<Loop | Tape, AudioBuffer>(), asked = new Set<Loop | Tape>(), failed = new Map<Tape, number>();
 const live = new Map<Source, { gain: GainNode; stop: () => void; ending: number }>();
@@ -125,6 +142,7 @@ function start(c: AudioContext, name: Source): void {
     const join = c.createChannelMerger(2), apart = BEATS[name as Beat] / 2;
     players = [-apart, apart].map((d, ear) => { const o = c.createOscillator(); o.frequency.value = CARRIER + d; o.connect(join, 0, ear); o.start(); return o; });
     join.connect(gain);
+    ended = () => join.disconnect();
   } else {
     const loop = name === 'drizzle' ? 'rain' : (name as Loop | Tape), buffer = ready.get(loop);
     if (!buffer) { ask(loop); return; }
@@ -134,23 +152,27 @@ function start(c: AudioContext, name: Source): void {
     const long = isTape(loop) ? TAPES[loop] : buffer.duration, first = isTape(loop) ? EDGE : 0;
     // The file has a second of the loop to spare on both sides, so the turn is never at the edge, where MP3 leaves a gap.
     p.loopStart = first; p.loopEnd = first + long;
-    const from = name === 'song' ? spot : Math.random() * long, at = c.currentTime;
+    const isMusic = name === 'song' || name === 'music';
+    const from = isMusic ? spots[name] : Math.random() * long, at = c.currentTime;
     p.start(0, first + from);
-    if (name === 'song') ended = () => { spot = (from + c.currentTime - at) % long; };
+    if (isMusic) {
+      anchors.set(name, { from, at, long });
+      ended = () => { spots[name] = islandPosition(name); anchors.delete(name); };
+    }
     players = [p];
   }
-  if (!out) { const squeeze = c.createDynamicsCompressor(); squeeze.threshold.value = -10; squeeze.connect(c.destination); out = squeeze; }
-  gain.connect(out);
-  live.set(name, { gain, ending: 0, stop: () => { ended(); for (const p of players) p.stop(); gain.disconnect(); live.delete(name); forget(); } });
+  gain.connect(mixOutput(c));
+  live.set(name, { gain, ending: 0, stop: () => { ended(); for (const p of players) { p.stop(); p.disconnect(); } gain.disconnect(); live.delete(name); forget(); } });
 }
 
 /** Fade to this mix. Safe to call at any time with the same mix. */
-export function hear(mix: Partial<Record<Source, number>>): void {
-  want = mix;
+let personalSession = false;
+export function hear(mix: Partial<Record<Source, number>>, personal = personalSession): void {
+  want = mix; personalSession = personal;
   if (!ctx) return; // nothing may play before the first tap; that tap calls again
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   // On an iPhone the sounds someone chose play even with the ring switch off. The song alone respects the switch, and other music goes on.
-  if (session) session.type = Object.keys(mix).some((k) => k !== 'song' && k !== 'drizzle') ? 'playback' : 'song' in mix ? 'ambient' : 'auto';
+  if (session) session.type = personal || Object.keys(mix).some((k) => k !== 'song' && k !== 'drizzle') ? 'playback' : 'song' in mix ? 'ambient' : 'auto';
   for (const name of Object.keys(mix) as Source[]) if (!live.has(name)) start(ctx, name);
   for (const [name, l] of live) {
     const loud = mix[name];

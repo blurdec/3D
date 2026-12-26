@@ -46,7 +46,7 @@ import { setupPlan } from './ui/plan';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
-import { localMusic } from './ui/localMusic';
+import { setupRadio } from './ui/radio';
 import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
 import { setupBag } from './ui/bag';
@@ -254,6 +254,7 @@ function paint(): void {
   tour.paint();
   paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase)); paintStill();
   paintSounds();
+  radio.timer(timer, save.subject);
   playSounds();
   beat(timer.status === 'running' || !!tour.timer);
   stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
@@ -433,21 +434,31 @@ const { paint: paintSounds, alone } = setupSounds(() => save.settings, (next) =>
   commit({ settings: { ...save.settings, ...next } });
   if (next.muted === false) chime('rest');
 }, () => playSounds());
+const radio = setupRadio({
+  sound: () => save.settings.sound,
+  set: (sound) => commit({ settings: { ...save.settings, sound } }),
+  companion: () => companion(save.pals),
+  subjects: () => save.subjects,
+  changed: playSounds,
+});
 /** Is the island there? Until then the song is only made ready where the browser already lets it play. */
-const filePlaying = localMusic(playSounds);
 let arrived = false;
 function playSounds(): void {
   const { timer, settings } = save;
   for (const kind of ['bell', 'game', 'pet'] as const) levels[kind] = slide(settings.sound, kind);
+  radio.mix(settings.sound, !!alone());
+  world?.listen(radio.listening());
   if (!arrived && ctx?.state !== 'running') return;
-  const mix = playing(settings.sound, { running: timer.status === 'running', focus: timer.phase === 'focus', trying: $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy), away: document.hidden, alone: alone(), rain: rooms?.at ? 0 : air().rain });
-  if (filePlaying(alone() ? 0 : slide(settings.sound, 'music'))) {
-    delete mix.song;
-    delete mix.music;
-  }
-  hear(mix);
+  const personal = radio.player.active, solo = alone();
+  hear(playing(settings.sound, {
+    running: timer.status === 'running', focus: timer.phase === 'focus', personal,
+    islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(),
+    trying: $('radio').matches(':popover-open') || $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy),
+    away: document.hidden, alone: solo, rain: rooms?.at ? 0 : air().rain,
+  }), personal);
 }
 $('sounds').addEventListener('toggle', playSounds);
+$('radio').addEventListener('toggle', playSounds);
 
 const paintStats = setupStats(() => save, (span, ago) => {
   if (span === 'day') { story('today', back(Date.now(), ago)); return; }
@@ -577,7 +588,7 @@ const paintBag = setupBag([
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
     { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
     { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
-    { picture: radioIcon, name: 'เสียง', go: 'sounds' },
+    { picture: radioIcon, name: 'Island Radio', go: radio.open },
     { picture: chartIcon, name: 'สถิติ', go: 'stats' },
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
@@ -779,7 +790,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
   const { createWorld } = scene;
   const view = $<HTMLCanvasElement>('view');
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    growth, hour, air, talk, purr, visited: tell, 
+    growth, hour, air, talk, purr, visited: tell, radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
@@ -791,6 +802,7 @@ leaving.then((gone) => (gone ? new Promise<never>(() => { /* the next page draws
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor());
+  world.listen(radio.listening());
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
   requestAnimationFrame(() => view.classList.add('on'));

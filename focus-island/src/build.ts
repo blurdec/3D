@@ -11,7 +11,7 @@
 import { DYES, good$, GOODS, isGood, stands, type Dye, type GoodId } from './goods';
 import { owned } from './purse';
 import { KINDS, type Item } from './island';
-import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, offLane, outsideTown, PATH, PIER, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
+import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, MUSIC_CORNER, offLane, outsideTown, PATH, PIER, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
 import { get, under, type Things } from './things';
 
 /** One step of the grid, and one step of turning. */
@@ -98,7 +98,7 @@ export function roundMeets(b: Box, o: Round): boolean {
 /** Why something cannot stand here, in words for whoever is trying. */
 export type No = 'ตรงนี้เป็นทะเล' | 'ตรงนี้มีของอยู่แล้ว' | `ตรงนี้เว้นไว้ให้${string}`;
 const KEPT: readonly (Round & { for: string })[] = [
-  { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
+  { ...CAT, r: 0.95, for: 'เพื่อนคู่หู' }, { ...MUSIC_CORNER, for: 'Music Corner' }, { ...GUEST, r: 0.45, for: 'เพื่อนบ้าน' }, { x: CAT.x - 0.1, z: CAT.z + 1.2, r: 0.6, for: 'เพื่อนคู่หู' }, { x: 0, z: 0, r: 0.75, for: 'ต้นไม้ประจำรอบ' }, { x: HOUSE.x, z: HOUSE.z, r: 2.05, for: 'บ้าน' },
   { ...BRIDGE.from, r: 1.1, for: 'สะพาน' }, { ...BRIDGE.to, r: 1.1, for: 'สะพาน' }, { x: PIER.x, z: PIER.z, r: 1.2, for: 'ท่าเรือ' }, { x: ISLET.x, z: ISLET.z, r: 1.9, for: 'ประภาคาร' },
 ];
 /** The part of the neighbours' walk that is neither a lane nor paved, in small steps. */

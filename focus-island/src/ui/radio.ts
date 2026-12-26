@@ -1,0 +1,486 @@
+import { Radio, repeats, shuffled, type FocusMusic } from '../radio';
+import { importTrack, keep, list, official, remove, safeCover, stationUrl, type Playlist, type Station, type Track } from '../radio-library';
+import { blend, islandDuration, islandPosition, seekIsland, type Blend, type Sound } from '../sound';
+import type { Timer } from '../timer';
+import type { Species } from '../card';
+import { holdOn } from '../offline';
+import { $, esc, icon, say, swap } from './dom';
+import './radio.css';
+
+const KEY = 'focus-island-radio:preferences';
+const names = ['Morning Study', 'Rainy Afternoon', 'Midnight Focus', 'Cozy Café', 'Exam Week', 'Peaceful Island', 'Coding Session'];
+const tabs = ['Island Radio', 'My Music', 'My Playlists', 'Favorites', 'Recently Played', 'Ambient Sounds', 'External Stations'] as const;
+const mixes: (Blend & { volume: number })[] = [
+  { name: 'Rainy Study', volume: 0.45, on: ['rain'], loud: { rain: 0.30 } },
+  { name: 'Seaside Focus', volume: 0.35, on: ['waves', 'wind'], loud: { waves: 0.40, wind: 0.10 } },
+  { name: 'Cozy Café', volume: 0.40, on: ['cafe'], loud: { cafe: 0.25 } },
+  { name: 'Forest Morning', volume: 0.30, on: ['forest', 'birds'], loud: { forest: 0.30, birds: 0.15 } },
+  { name: 'Midnight Study', volume: 0.25, on: ['night'], loud: { night: 0.15 } },
+];
+type Mix = typeof mixes[number];
+interface Preferences {
+  focus: FocusMusic;
+  subjects: Record<string, { playlist: string; mix: string }>;
+  mixes: Mix[];
+}
+const defaults = (): Preferences => ({ focus: { start: false, break: false, resume: false, duck: false, end: false }, subjects: {}, mixes: [] });
+function preferences(): Preferences {
+  try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Preferences> }; }
+  catch { return defaults(); }
+}
+const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const button = (action: string, label: string, image?: string, pressed?: boolean): string =>
+  `<button type="button" data-action="${esc(action)}" data-k="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${image ? icon(image) : esc(label)}</button>`;
+const option = (id: string, name: string, selected = ''): string => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(name)}</option>`;
+const portrait = (who: Species): string => `/i/${who}-read.webp`;
+
+interface Access {
+  sound(): Sound;
+  set(sound: Sound): void;
+  companion(): Species;
+  subjects(): readonly { id: string; name: string; gone?: unknown }[];
+  changed(): void;
+}
+
+export function setupRadio(access: Access) {
+  const box = $('radio'), mini = $('radio-mini'), body = $('radio-body'), prefs = preferences();
+  const tracks = new Map<string, Track>(), playlists = new Map<string, Playlist>(), stations = new Map<string, Station>([[official.id, official]]);
+  const player = new Radio((id) => tracks.get(id));
+  let tab: typeof tabs[number] = tabs[0], openedList = '', query = '', sort = 'recent', busy = false, message = '', hidden = false, expanded = false;
+  const covers = new Map<Blob, string>();
+  let lastTrack: Track | undefined, builtin: 'song' | 'music' = 'song';
+  let activation = false, ready = false, personalView = true, manualIsland = false, sleepIsland = 0;
+  let islandLevel = 1, islandPausedByFocus = false;
+  let previous: { timer: Timer; subject: string } | undefined, configurationSubject = '';
+
+  const savePrefs = (): void => {
+    try { localStorage.setItem(KEY, JSON.stringify(prefs)); }
+    catch { message = 'บันทึกการตั้งค่าวิทยุไม่ได้'; }
+  };
+  const load = async (): Promise<void> => {
+    try {
+      const [music, sets, links] = await Promise.all([list('tracks'), list('playlists'), list('stations')]);
+      for (const t of music) tracks.set(t.id, t);
+      for (const p of sets) playlists.set(p.id, p);
+      for (const s of links) stations.set(s.id, s);
+      player.restore();
+    } catch { message = 'เปิดคลังในเบราว์เซอร์ไม่ได้'; }
+    finally { ready = true; render(); }
+  };
+  const hasPersonal = (): boolean => player.active;
+  const listening = (): boolean => {
+    const s = access.sound();
+    return !s.hush && s.slides.all > 0 && s.slides.music > 0 && (hasPersonal() ? !player.settings.muted && player.settings.volume > 0 : islandLevel > 0 && (s.song.on || s.on.includes('music')));
+  };
+  const cover = (blob?: Blob): string => {
+    if (!blob) return '';
+    const found = covers.get(blob);
+    if (found) return found;
+    const url = URL.createObjectURL(blob); covers.set(blob, url); return url;
+  };
+  const dropCovers = (): void => {
+    for (const [blob, url] of covers) if (![...box.querySelectorAll<HTMLImageElement>('img'), ...mini.querySelectorAll<HTMLImageElement>('img')].some((img) => img.getAttribute('src') === url)) {
+      URL.revokeObjectURL(url); covers.delete(blob);
+    }
+  };
+  const picture = (blob?: Blob): string => blob ? `<img src="${cover(blob)}" alt="" decoding="async">` : '<span class="radio-reel" aria-hidden="true"></span>';
+  const playlistOptions = (): string => [...playlists.values()].map((p) => option(p.id, p.name)).join('');
+  const allMixes = (): Mix[] => [...new Map([...mixes, ...prefs.mixes].map((m) => [m.name, m])).values()];
+  const chooseMix = (id: string): void => {
+    const mix = allMixes().find((m) => m.name === id);
+    if (mix) { player.configure({ volume: mix.volume, muted: false }); access.set(blend(access.sound(), mix)); }
+  };
+  const builtinOn = (): boolean => islandLevel > 0 && !access.sound().hush && (builtin === 'song' ? access.sound().song.on && !access.sound().on.includes('music') : access.sound().on.includes('music'));
+  function pauseIsland(): void {
+    manualIsland = false; islandPausedByFocus = false;
+    const s = access.sound();
+    access.set({ ...s, song: { ...s.song, on: false }, on: s.on.filter((l) => l !== 'music') });
+  }
+  function playIsland(which: 'song' | 'music'): void {
+    player.pause(true); builtin = which; personalView = false; manualIsland = true; islandLevel = 1; islandPausedByFocus = false;
+    const s = access.sound(), on = s.on.filter((l) => l !== 'music');
+    access.set({ ...s, hush: false, song: { ...s.song, on: which === 'song' }, on: which === 'music' ? [...on, 'music'] : on });
+    render();
+  }
+
+  const genres = 'Lo-fi hip hop · Chill beats';
+  const stationCard = (station: Station): string => {
+    const original = station.id === official.id, id = esc(station.id);
+    return `<article class="radio-station"><img src="${portrait(access.companion())}" alt="" loading="lazy">
+      <div><strong>${esc(station.name)}</strong>${original ? `<small>${genres}</small><p>สถานีทางการสำหรับอ่านหนังสือและทำงาน</p>` : ''}</div>
+      <div class="radio-buttons"><a href="${esc(station.url)}" target="_blank" rel="noopener noreferrer">${original || /(^|\.)youtube\.com$/.test(new URL(station.url).hostname) ? 'Open on YouTube' : 'Open station'}</a>
+      ${button('copy:' + id, 'คัดลอกลิงก์')}${button('stationfav:' + id, 'สถานีโปรด', 'star', station.favorite)}
+      ${original ? '' : button('stationremove:' + id, 'ลบสถานี', 'close')}</div></article>`;
+  };
+  const trackRow = (track: Track, playlist = ''): string => {
+    const id = esc(track.id);
+    return `<li class="radio-track"><div class="radio-track-title"><div class="radio-thumb">${picture(track.cover)}</div><div><strong>${esc(track.title)}</strong><small>${esc(track.artist || 'ไม่ระบุศิลปิน')} · ${clock(track.duration)}</small></div></div>
+      <div class="radio-buttons">${button((playlist ? 'listtrack:' + playlist + ':' : 'track:') + id, 'เล่น', 'play')}${button('fav:' + id, 'เพลงโปรด', 'star', track.favorite)}
+      <details><summary aria-label="ตัวเลือกเพลง">···</summary><div class="radio-buttons">${button('queue:' + id, 'เพิ่มในคิว')}
+      ${playlists.size ? `<select data-add="${id}" aria-label="เพิ่มในเพลย์ลิสต์">${option('', 'เพิ่มในเพลย์ลิสต์')}${playlistOptions()}</select>` : ''}
+      ${button('rename:' + id, 'แก้ชื่อเพลง')}${button('delete:' + id, 'ลบเพลง')}
+      ${playlist ? button('up:' + playlist + ':' + id, 'เลื่อนขึ้น') + button('down:' + playlist + ':' + id, 'เลื่อนลง') + button('detach:' + playlist + ':' + id, 'เอาออกจากเพลย์ลิสต์') : ''}</div></details></div></li>`;
+  };
+  const trackList = (ids: readonly string[], playlist?: string, empty = 'ยังไม่มีเพลงในรายการนี้'): string => {
+    const rows = ids.flatMap((id) => { const t = tracks.get(id); return t ? [trackRow(t, playlist)] : []; });
+    return rows.length ? `<ul class="radio-list">${rows.join('')}</ul>` : `<p class="radio-note">${empty}</p>`;
+  };
+  const trackIds = (): string[] => [...tracks.values()].filter((t) => `${t.title} ${t.artist}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).sort((a, b) => sort === 'title' ? a.title.localeCompare(b.title) : sort === 'artist' ? a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title) : sort === 'duration' ? a.duration - b.duration : b.added - a.added).map((t) => t.id);
+  function library(): string {
+    return `<label class="radio-drop"><strong>นำเข้าเพลง</strong><small>ลากไฟล์มาวาง หรือแตะเพื่อเลือกหลายไฟล์</small>
+      <input type="file" id="radio-files" accept=".mp3,.wav,.m4a,.aac,.ogg,.flac,audio/*" multiple ${busy ? 'disabled' : ''}></label>
+      <p class="radio-note">นำเข้าเฉพาะไฟล์ที่คุณมีสิทธิ์ใช้ เพลงเก็บในเบราว์เซอร์นี้และไม่ถูกอัปโหลด พื้นที่ขึ้นอยู่กับเบราว์เซอร์ การล้างข้อมูลเว็บไซต์อาจลบเพลงทั้งหมด</p>
+      <p id="radio-quota" class="radio-note"></p>
+      <div class="radio-fields"><input id="radio-search" type="text" data-k="music-search" placeholder="ค้นหาเพลงหรือศิลปิน" aria-label="ค้นหาเพลงหรือศิลปิน" value="${esc(query)}">
+      <select id="radio-sort" aria-label="เรียงเพลง">${[['recent', 'เพิ่มล่าสุด'], ['title', 'ชื่อเพลง'], ['artist', 'ศิลปิน'], ['duration', 'ความยาว']].map(([id, name]) => option(id!, name!, sort)).join('')}</select></div>
+      <div id="radio-tracks">${trackList(trackIds())}</div>`;
+  }
+  function playlistCard(p: Playlist): string {
+    return `<li class="radio-track"><div class="radio-track-title"><div class="radio-thumb">${picture(p.cover)}</div><div><strong>${esc(p.name)}</strong><small>${p.tracks.length} · Tracks</small></div></div>
+      <div class="radio-buttons">${button('openlist:' + p.id, 'เปิดเพลย์ลิสต์')}${button('listfav:' + p.id, 'เพลย์ลิสต์โปรด', 'star', p.favorite)}</div></li>`;
+  }
+  function lists(): string {
+    const p = playlists.get(openedList);
+    if (!p) return `<form id="radio-new-list" class="radio-fields"><input name="name" required maxlength="60" list="radio-templates" placeholder="ชื่อเพลย์ลิสต์" aria-label="ชื่อเพลย์ลิสต์">
+      <datalist id="radio-templates">${names.map((n) => option(n, n)).join('')}</datalist><button type="submit">สร้างเพลย์ลิสต์</button></form>
+      <ul class="radio-list">${[...playlists.values()].map(playlistCard).join('')}</ul>`;
+    return `<div class="radio-buttons">${button('backlists', 'เพลย์ลิสต์ทั้งหมด')}${button('playlist:' + p.id, 'เล่น', 'play')}${button('mixlist:' + p.id, 'สุ่มเพลย์ลิสต์')}
+      ${button('listfav:' + p.id, 'เพลย์ลิสต์โปรด', 'star', p.favorite)}</div>
+      <h3>${esc(p.name)}</h3><div class="radio-buttons">${button('listrename:' + p.id, 'เปลี่ยนชื่อ')}${button('listdelete:' + p.id, 'ลบเพลย์ลิสต์')}
+      <label class="radio-cover-input">เลือกภาพปก<input data-cover="${p.id}" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label></div>
+      <label class="radio-fields">เพิ่มเพลง<select data-into="${p.id}">${option('', 'เลือกเพลง')}${[...tracks.values()].filter((t) => !p.tracks.includes(t.id)).map((t) => option(t.id, t.title)).join('')}</select></label>
+      ${trackList(p.tracks, p.id)}`;
+  }
+  function settings(): string {
+    const profile = prefs.subjects[configurationSubject], subjects = access.subjects().filter((s) => !s.gone);
+    const flags: Record<keyof FocusMusic, string> = {
+      start: 'เปิดเพลงเมื่อเริ่มโฟกัส', break: 'พักเพลงเมื่อพักหรือหยุดจับเวลา', resume: 'เล่นต่อเมื่อกลับมาโฟกัส', duck: 'ลดเสียงเพลงเมื่อหมดเวลา', end: 'ปิดเพลงเมื่อจบรอบโฟกัส',
+    };
+    return `<details class="radio-details" data-details="focus"><summary>เพลงระหว่างโฟกัส</summary>
+      ${Object.entries(flags).map(([id, label]) => `<label class="radio-check"><input type="checkbox" data-focus="${id}" ${prefs.focus[id as keyof FocusMusic] ? 'checked' : ''}>${label}</label>`).join('')}
+      <label class="radio-check"><input type="checkbox" id="radio-remember" ${player.settings.remember ? 'checked' : ''}>จำเพลงและตำแหน่งล่าสุด</label>
+      ${subjects.length ? `<label class="radio-fields">วิชา<select id="radio-subject">${option('', 'เลือกวิชา')}${subjects.map((s) => option(s.id, s.name, configurationSubject)).join('')}</select></label>` : ''}
+      ${configurationSubject ? `<label class="radio-fields">เพลย์ลิสต์ประจำวิชา<select id="radio-profile-list">${option('', 'ใช้เพลงล่าสุด')}${[...playlists.values()].map((p) => option(p.id, p.name, profile?.playlist)).join('')}</select></label>
+      <label class="radio-fields">ชุดเสียงประจำวิชา<select id="radio-profile-mix">${option('', 'ใช้ชุดเสียงปัจจุบัน')}${allMixes().map((m) => option(m.name, m.name, profile?.mix)).join('')}</select></label>` : ''}
+    </details>`;
+  }
+  function mixer(): string {
+    return `<div class="radio-buttons">${allMixes().map((m) => button('mix:' + m.name, m.name)).join('')}</div>
+      <form id="radio-new-mix" class="radio-fields"><input name="name" required maxlength="40" list="radio-mix-names" placeholder="ชื่อชุดเสียง" aria-label="ชื่อชุดเสียง"><datalist id="radio-mix-names">${allMixes().map((m) => option(m.name, m.name)).join('')}</datalist><button type="submit">บันทึกชุดที่กำลังฟัง</button></form>
+      <p class="radio-note">เลือกชื่อชุดเดิมเพื่อเก็บระดับเสียงที่ปรับใหม่</p><button type="button" class="radio-pill" popovertarget="sounds">เปิดมิกเซอร์เสียงบรรยากาศ</button>`;
+  }
+
+  function content(): string {
+    if (tab === 'My Music') return library();
+    if (tab === 'My Playlists') return lists();
+    if (tab === 'Favorites') return `<ul class="radio-list">${[...playlists.values()].filter((p) => p.favorite).map(playlistCard).join('')}</ul>${trackList([...tracks.values()].filter((t) => t.favorite).map((t) => t.id))}${[...stations.values()].filter((s) => s.favorite).map(stationCard).join('')}`;
+    if (tab === 'Recently Played') return trackList(player.settings.recent);
+    if (tab === 'External Stations') return `<div class="radio-stations">${[...stations.values()].map(stationCard).join('')}</div>
+      <form id="radio-new-station" class="radio-fields vertical"><input name="name" required maxlength="60" placeholder="ชื่อสถานี" aria-label="ชื่อสถานี"><input name="url" type="url" required maxlength="2000" placeholder="https://" aria-label="ลิงก์ช่องหรือเพลย์ลิสต์"><button type="submit">บันทึกสถานี</button></form>`;
+    if (tab === 'Ambient Sounds') return mixer();
+    return `<div class="radio-buttons">${button('built:song', 'เพลงประจำเกาะ', '', builtin === 'song' && builtinOn() && !player.active)}${button('built:music', 'ดนตรีเบาๆ', '', builtin === 'music' && builtinOn() && !player.active)}${button('expandmini', 'แสดง Mini Player')}</div>
+      ${settings()}${mixer()}`;
+  }
+  const miniMarkup = (): string => `<div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
+    ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
+    <div class="radio-mini-expanded"><label>ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label><button type="button" data-action="mute">ปิดหรือเปิดเสียงเพลง</button></div>`;
+  mini.innerHTML = miniMarkup();
+  function render(): void {
+    if (!box.matches(':popover-open')) { if (body.children.length) body.replaceChildren(); paint(); dropCovers(); return; }
+    const details = [...body.querySelectorAll<HTMLDetailsElement>('details[data-details][open]')].map((e) => e.dataset.details);
+    swap(body, `<div class="radio-deck"><div class="radio-art" data-cover-main></div>
+      <div class="radio-face"><div class="radio-display"><strong data-radio-title></strong><small data-radio-artist></small><span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span></div>
+      <div class="radio-buttons radio-transport">${button('prev', 'ก่อนหน้า')}${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}</div>
+      <div class="radio-seek"><span data-position>0:00</span><input id="radio-seek" type="range" min="0" max="1" step="0.1" aria-label="ตำแหน่งเพลง"><span data-duration>0:00</span></div>
+      <label class="radio-volume">ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label>
+      </div></div>
+      <div class="radio-buttons radio-utilities">${button('mute', 'ปิดเสียงเพลง', '', player.settings.muted)}${button('shuffle', 'สุ่มเพลง', '', player.settings.shuffle)}${button('repeat', ({ off: 'ไม่เล่นซ้ำ', one: 'ซ้ำเพลงเดียว', all: 'ซ้ำทั้งคิว' })[player.settings.repeat])}
+      ${personalView && player.track ? button('fav:' + player.track.id, 'เพลงโปรด', 'star', player.track.favorite) : ''}
+      <select id="radio-sleep" aria-label="ตั้งเวลาปิดเพลง">${option('', 'ตั้งเวลาปิดเพลง')}${option('0', 'ยกเลิกเวลาปิด')}${[15, 30, 60, 90].map((n) => option(String(n), n + ' min')).join('')}</select><span data-sleep></span></div>
+      <details class="radio-details" data-details="queue"><summary>คิวเพลง · ${player.queue.filter((id) => tracks.has(id)).length}</summary><ol class="radio-list">${player.queue.flatMap((id) => { const t = tracks.get(id); return t ? [`<li class="radio-buttons">${button('queued:' + id, t.title)}${button('unqueue:' + id, 'เอาออกจากคิว', 'close')}</li>`] : []; }).join('')}</ol>
+      ${personalView && player.track && playlists.size ? `<select data-add="${player.track.id}" aria-label="เพิ่มในเพลย์ลิสต์">${option('', 'เพิ่มในเพลย์ลิสต์')}${playlistOptions()}</select>` : ''}</details>
+      <nav class="radio-tabs" aria-label="คลังเพลง">${tabs.map((name) => button('tab:' + name, name, '', tab === name)).join('')}</nav>
+      <p class="radio-status" role="status" data-status></p><div class="radio-library">${content()}</div>`);
+    for (const el of body.querySelectorAll<HTMLDetailsElement>('details[data-details]')) el.open = details.includes(el.dataset.details);
+    paint(); dropCovers();
+    const quota = document.getElementById('radio-quota');
+    if (quota && navigator.storage?.estimate) void navigator.storage.estimate().then(({ usage, quota: limit }) => {
+      if (usage !== undefined && limit !== undefined) say(quota, `${Math.round(usage / 1e6)} MB / ${Math.round(limit / 1e6)} MB`);
+    }).catch(() => {});
+  }
+
+  function paint(): void {
+    const t = personalView ? player.track : undefined, song = builtin === 'music' ? 'ดนตรีเบาๆ' : 'เพลงประจำเกาะ', playing = player.active || (!t && builtinOn());
+    const title = t?.title ?? song, artist = t ? t.artist || 'ไม่ระบุศิลปิน' : 'Focus Island';
+    box.classList.toggle('radio-playing', playing); mini.classList.toggle('radio-playing', playing);
+    mini.hidden = hidden || !t;
+    mini.classList.toggle('expanded', expanded);
+    mini.querySelector<HTMLButtonElement>('[data-action=miniexpand]')!.ariaExpanded = String(expanded);
+    const image = t ? picture(t.cover) : `<div class="radio-cassette"><i></i><i></i></div><div class="radio-pal"><img src="${portrait(access.companion())}" alt=""><i></i></div>`;
+    for (const el of [body, mini]) {
+      for (const n of el.querySelectorAll('[data-radio-title]')) say(n, title);
+      for (const n of el.querySelectorAll('[data-radio-artist]')) say(n, artist);
+      const node = el.querySelector<HTMLElement>('[data-cover-main], [data-mini-cover]');
+      const artwork = el === mini ? (t ? picture(t.cover) : '') : image;
+      if (node && node.dataset.artwork !== artwork) { node.innerHTML = artwork; node.dataset.artwork = artwork; }
+      for (const control of el.querySelectorAll<HTMLButtonElement>('[data-action="toggle"]')) {
+        const label = playing ? 'พัก' : 'เล่น', art = playing ? 'pause' : 'play';
+        control.ariaLabel = label; control.title = label;
+        const use = control.querySelector('use'); if (use?.getAttribute('href') !== '#i-' + art) control.innerHTML = icon(art);
+      }
+      for (const slider of el.querySelectorAll<HTMLInputElement>('[data-volume]')) {
+        const value = String(Math.round((t ? player.settings.volume : builtin === 'music' ? access.sound().loud.music : access.sound().song.loud) * 100));
+        if (slider.value !== value) slider.value = value;
+      }
+    }
+    const seeker = body.querySelector<HTMLInputElement>('#radio-seek');
+    if (seeker) {
+      const position = t ? player.position : islandPosition(builtin);
+      const duration = t ? player.duration : islandDuration[builtin];
+      seeker.max = String(duration || 1);
+      if (document.activeElement !== seeker || !seeker.matches(':active')) seeker.value = String(position);
+      say(body.querySelector('[data-position]')!, clock(position));
+      say(body.querySelector('[data-duration]')!, clock(duration));
+      for (const action of ['shuffle', 'repeat']) {
+        const control = body.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+        if (control) control.disabled = !t;
+      }
+      const deadline = t ? player.sleepAt : sleepIsland;
+      say(body.querySelector('[data-sleep]')!, deadline ? clock(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))) : '');
+      const status = message || (player.error === 'play' ? 'เล่นไม่ได้ แตะเล่นอีกครั้งหรือเลือกไฟล์อื่น' : player.error === 'missing' ? 'ไม่พบไฟล์เพลงบนอุปกรณ์นี้' : !ready ? 'กำลังเปิดคลังเพลง' : '');
+      say(body.querySelector('[data-status]')!, status);
+    }
+  }
+  const storeTrack = async (t: Track): Promise<void> => { await keep('tracks', t); tracks.set(t.id, t); player.updateTrack(t); };
+  const storeList = async (p: Playlist): Promise<void> => { await keep('playlists', p); playlists.set(p.id, p); };
+  const storeStation = async (s: Station): Promise<void> => { await keep('stations', s); stations.set(s.id, s); };
+  const addToList = async (p: Playlist | undefined, id: string): Promise<void> => {
+    if (p && tracks.has(id) && !p.tracks.includes(id)) await storeList({ ...p, tracks: [...p.tracks, id] });
+  };
+  async function files(input: FileList | File[]): Promise<void> {
+    if (!input.length || busy) return;
+    busy = true; holdOn(); message = 'กำลังนำเข้าเพลง'; render();
+    let count = 0, failed = 0, quota = false;
+    for (const file of Array.from(input)) {
+      try { const t = await importTrack(file); tracks.set(t.id, t); count++; }
+      catch (e) { failed++; quota ||= e instanceof DOMException && e.name === 'QuotaExceededError'; }
+    }
+    busy = false;
+    message = quota ? 'พื้นที่จัดเก็บไม่พอ เพลงที่นำเข้าสำเร็จยังอยู่' : `นำเข้าสำเร็จ ${count} · เปิดไม่ได้ ${failed}`;
+    render();
+  }
+
+  const show = (): void => {
+    configurationSubject = previous?.subject ?? configurationSubject;
+    if (!box.matches(':popover-open')) box.showPopover();
+  };
+  const play = (id?: string, order?: string[]): void => {
+    hidden = false; personalView = true;
+    void player.play(id, order);
+  };
+  async function action(value: string): Promise<void> {
+    const [kind, id = '', item = ''] = value.split(':');
+    const t = tracks.get(id), p = playlists.get(id), s = stations.get(id);
+    message = '';
+    switch (kind) {
+      case 'tab': tab = tabs.find((x) => x === id) ?? tabs[0]; break;
+      case 'built': playIsland(id === 'music' ? 'music' : 'song'); return;
+      case 'toggle':
+        if (personalView && player.track) { hidden = false; player.toggle(); }
+        else if (builtinOn()) pauseIsland();
+        else playIsland(builtin);
+        break;
+      case 'prev': if (personalView && player.track) void player.step(-1); else playIsland(builtin === 'song' ? 'music' : 'song'); break;
+      case 'next': if (personalView && player.track) void player.step(1); else playIsland(builtin === 'song' ? 'music' : 'song'); break;
+      case 'mute':
+        if (personalView && player.track) player.configure({ muted: !player.settings.muted });
+        else {
+          const sound = access.sound(), loud = sound.loud.music;
+          if (builtin === 'music') access.set({ ...sound, loud: { ...sound.loud, music: loud ? 0 : 0.4 } });
+          else access.set({ ...sound, song: { ...sound.song, loud: sound.song.loud ? 0 : 0.4 } });
+        }
+        break;
+      case 'shuffle': player.shuffle(); break;
+      case 'repeat': player.configure({ repeat: repeats[(repeats.indexOf(player.settings.repeat) + 1) % repeats.length]! }); break;
+      case 'track': play(id, tab === 'My Music' ? trackIds() : tab === 'Recently Played' ? player.settings.recent : [...tracks.values()].filter((r) => r.favorite).map((r) => r.id)); break;
+      case 'queued': play(id); break;
+      case 'listtrack': if (p) play(item, p.tracks); break;
+      case 'queue': player.enqueue(id); break;
+      case 'unqueue': player.dequeue(id); break;
+      case 'fav': if (t) await storeTrack({ ...t, favorite: !t.favorite }); break;
+      case 'rename': if (t) {
+        const title = prompt('ชื่อเพลง', t.title)?.trim().slice(0, 180);
+        if (title) await storeTrack({ ...t, title, artist: prompt('ศิลปิน', t.artist)?.trim().slice(0, 180) ?? t.artist });
+      } break;
+      case 'delete': if (t && confirm('ลบไฟล์นี้จากคลังเพลงบนอุปกรณ์นี้?')) {
+        await remove('tracks', id); tracks.delete(id); player.remove(id);
+        for (const l of playlists.values()) l.tracks = l.tracks.filter((x) => x !== id);
+      } break;
+      case 'openlist': tab = 'My Playlists'; openedList = id; break;
+      case 'backlists': openedList = ''; break;
+      case 'playlist':
+      case 'mixlist': if (p?.tracks.length) {
+        const order = kind === 'mixlist' ? shuffled(p.tracks) : p.tracks; play(order[0], order);
+      } break;
+      case 'listfav': if (p) await storeList({ ...p, favorite: !p.favorite }); break;
+      case 'listrename': if (p) {
+        const name = prompt('ชื่อเพลย์ลิสต์', p.name)?.trim().slice(0, 60);
+        if (name) await storeList({ ...p, name });
+      } break;
+      case 'listdelete': if (p && confirm('ลบเพลย์ลิสต์นี้?')) { await remove('playlists', id); playlists.delete(id); openedList = ''; } break;
+      case 'up':
+      case 'down':
+      case 'detach': if (p) {
+        const ids = [...p.tracks], i = ids.indexOf(item), to = i + (kind === 'up' ? -1 : 1);
+        if (i < 0) break;
+        if (kind === 'detach') ids.splice(i, 1);
+        else if (to >= 0 && to < ids.length) [ids[i], ids[to]] = [ids[to]!, ids[i]!];
+        await storeList({ ...p, tracks: ids });
+      } break;
+      case 'stationfav': if (s) await storeStation({ ...s, favorite: !s.favorite }); break;
+      case 'stationremove': if (s && id !== official.id) { await remove('stations', id); stations.delete(id); } break;
+      case 'copy': if (s) { await navigator.clipboard.writeText(s.url); message = 'คัดลอกลิงก์แล้ว'; } break;
+      case 'mix': chooseMix(value.slice(4)); break;
+      case 'open': show(); break;
+      case 'expandmini': hidden = false; expanded = true; box.hidePopover(); break;
+      case 'miniexpand': expanded = !expanded; break;
+      case 'miniclose': hidden = true; break;
+    }
+    render();
+  }
+
+  const fail = (): void => { message = 'บันทึกหรือเปิดรายการนี้ไม่ได้'; render(); };
+  const click = (e: MouseEvent): void => {
+    const value = (e.target as Element).closest<HTMLButtonElement>('[data-action]')?.dataset.action;
+    if (value) void action(value).catch(fail);
+  };
+  body.onclick = mini.onclick = click;
+  body.onsubmit = (e) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement, data = new FormData(form), name = String(data.get('name') ?? '').trim();
+    if (!name) return;
+    if (form.id === 'radio-new-list') {
+      const id = crypto.randomUUID(); void storeList({ id, name, favorite: false, tracks: [] }).then(() => { openedList = id; render(); }, fail);
+    }
+    if (form.id === 'radio-new-station') {
+      const url = stationUrl(String(data.get('url') ?? ''));
+      if (url) void storeStation({ id: crypto.randomUUID(), name, url, favorite: false }).then(render, fail);
+      else { message = 'ใส่ลิงก์ที่ขึ้นต้นด้วย HTTPS'; paint(); }
+    }
+    if (form.id === 'radio-new-mix') {
+      const sound = access.sound();
+      prefs.mixes = [...prefs.mixes.filter((m) => m.name !== name), { name, on: sound.on, loud: sound.loud, volume: player.settings.volume }];
+      savePrefs(); render();
+    }
+  };
+  const input = (e: Event): void => {
+    const el = e.target as HTMLInputElement;
+    if (el.hasAttribute('data-volume')) {
+      const loud = Number(el.value) / 100;
+      if (personalView && player.track) player.configure({ volume: loud });
+      else {
+        const s = access.sound();
+        access.set(builtin === 'music' ? { ...s, loud: { ...s.loud, music: loud } } : { ...s, song: { ...s.song, loud } });
+      }
+    }
+    if (el.id === 'radio-seek' && personalView && player.track) player.seek(Number(el.value));
+    if (el.id === 'radio-search') { query = el.value; swap($('radio-tracks'), trackList(trackIds())); dropCovers(); }
+  };
+  body.oninput = mini.oninput = input;
+  body.onchange = (e) => {
+    const el = e.target as HTMLInputElement, value = el.value;
+    if (el.id === 'radio-files' && el.files) void files([...el.files]);
+    if (el.id === 'radio-sort') { sort = value; render(); }
+    if (el.id === 'radio-seek' && (!personalView || !player.track)) seekIsland(builtin, Number(value));
+    if (el.id === 'radio-sleep' && value) {
+      if (personalView && player.track) player.sleep(Number(value));
+      else sleepIsland = Number(value) ? Date.now() + Number(value) * 60_000 : 0;
+      el.value = ''; paint();
+    }
+    if (el.id === 'radio-remember') player.configure({ remember: el.checked });
+    if (el.id === 'radio-subject') { configurationSubject = value; render(); }
+    if (el.id === 'radio-profile-list' || el.id === 'radio-profile-mix') {
+      const p = prefs.subjects[configurationSubject] ??= { playlist: '', mix: '' };
+      if (el.id === 'radio-profile-list') p.playlist = value; else p.mix = value;
+      savePrefs();
+    }
+    if (el.dataset.focus) { prefs.focus[el.dataset.focus as keyof FocusMusic] = el.checked; savePrefs(); }
+    if (el.dataset.add && value) void addToList(playlists.get(value), el.dataset.add).then(render, fail);
+    if (el.dataset.into && value) void addToList(playlists.get(el.dataset.into), value).then(render, fail);
+    if (el.dataset.cover && el.files?.[0]) {
+      const p = playlists.get(el.dataset.cover), image = el.files[0];
+      if (p && safeCover(image)) void storeList({ ...p, cover: image }).then(render, fail);
+      else { message = 'เลือกไฟล์ภาพขนาดไม่เกิน 5 MB'; paint(); }
+    }
+  };
+  body.addEventListener('dragover', (e) => { if ((e.target as Element).closest('.radio-drop')) e.preventDefault(); });
+  body.addEventListener('drop', (e) => {
+    if (!(e.target as Element).closest('.radio-drop') || !e.dataTransfer) return;
+    e.preventDefault(); void files([...e.dataTransfer.files]);
+  });
+
+  let drag: { x: number; y: number; left: number; top: number } | undefined;
+  mini.addEventListener('pointerdown', (e) => {
+    if (!matchMedia('(pointer: fine) and (min-width: 761px)').matches || !(e.target as Element).closest('.radio-mini-info')) return;
+    const rect = mini.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top }; mini.setPointerCapture(e.pointerId);
+  });
+  mini.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const top = Math.max(100, Math.min(innerHeight - mini.offsetHeight - 80, drag.top + e.clientY - drag.y));
+    const left = Math.max(12, Math.min(innerWidth - mini.offsetWidth - 12, drag.left + e.clientX - drag.x));
+    const reserved = ['hud', 'friend', 'dock'].map((id) => $(id).getBoundingClientRect());
+    if (reserved.some((r) => left < r.right && left + mini.offsetWidth > r.left && top < r.bottom && top + mini.offsetHeight > r.top)) return;
+    mini.classList.add('dragged');
+    mini.style.setProperty('--mini-left', left + 'px'); mini.style.setProperty('--mini-top', top + 'px');
+  });
+  mini.addEventListener('lostpointercapture', () => { drag = undefined; });
+  addEventListener('resize', () => { mini.classList.remove('dragged'); mini.style.removeProperty('--mini-left'); mini.style.removeProperty('--mini-top'); });
+  $('radio-import-from-mixer').addEventListener('click', () => { tab = 'My Music'; });
+  box.addEventListener('toggle', () => { if (box.matches(':popover-open')) configurationSubject ||= previous?.subject ?? ''; render(); });
+  player.events.addEventListener('change', () => {
+    if (activation !== player.active) { activation = player.active; if (activation) personalView = true; access.changed(); }
+    if (lastTrack !== player.track) { lastTrack = player.track; render(); }
+    else paint();
+  });
+  setInterval(() => {
+    if (sleepIsland && sleepIsland <= Date.now()) {
+      sleepIsland = 0;
+      if (!player.active) pauseIsland();
+    }
+    if (box.matches(':popover-open') && (!personalView || !player.track || !!player.sleepAt)) paint();
+  }, 500);
+  void load();
+
+  return {
+    open: show, player, listening, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
+    mix: (sound: Sound, solo: boolean) => {
+      player.mix(sound, solo);
+      if (box.matches(':popover-open') || !mini.hidden) paint();
+    },
+    timer(timer: Timer, subject: string): void {
+      const was = previous?.timer;
+      previous = { timer, subject };
+      if (!was || !ready || (was.status === timer.status && was.phase === timer.phase)) return;
+      const focus = timer.phase === 'focus' && timer.status === 'running';
+      const wasFocus = was.phase === 'focus' && was.status === 'running';
+      if (focus && !wasFocus) {
+        if (!islandPausedByFocus || prefs.focus.resume || prefs.focus.start) { islandLevel = 1; islandPausedByFocus = false; }
+        const returning = was.status === 'paused' || was.phase !== 'focus';
+        const profile = prefs.subjects[subject];
+        if (profile?.mix && (prefs.focus.start || (returning && prefs.focus.resume))) chooseMix(profile.mix);
+        const playlist = profile && playlists.get(profile.playlist)?.tracks;
+        if (prefs.focus.start && !returning && !playlist?.length && !player.track && !player.queue.length) {
+          const first = trackIds()[0];
+          if (first) play(first, trackIds());
+          else playIsland(builtin);
+        } else player.focus(prefs.focus, playlist, returning);
+      } else if (wasFocus && !focus) {
+        const ended = was.phase !== timer.phase || Date.now() >= was.endsAt;
+        if (prefs.focus.break || (ended && prefs.focus.end)) {
+          islandLevel = 0; islandPausedByFocus = !(ended && prefs.focus.end);
+        } else if (ended && prefs.focus.duck) islandLevel = 0.38;
+        player.boundary(prefs.focus, ended);
+      }
+    },
+  };
+}

@@ -51,6 +51,7 @@ export const height = (land: number, x: number, z: number): number => plan(isleO
 
 /** Where the companion spends its days, and which way it looks. The ground there is level. */
 export const CAT = { x: 1.62, z: 0.02, turn: -0.12 };
+export const MUSIC_CORNER = { x: CAT.x + 0.87, z: CAT.z - 0.90, r: 0.56 };
 const SEAT_Y = 1.34;
 /** Where a neighbour sits down to read along. */
 export const GUEST = { x: CAT.x + 1.28, z: CAT.z + 0.28 };

@@ -53,6 +53,20 @@ describe('sounds', () => {
     expect(playing(s, { running: false, focus: true, trying: false, away: false })).toEqual({ song: 0.45 });
   });
   const now = { running: true, focus: true, trying: false, away: false };
+  it('keeps ambient sources with personal music outside a focus round', () => {
+    const sound = read({ on: ['rain', 'music'], loud: { rain: 0.3 } });
+    const idle = { running: false, focus: false, trying: false, away: false };
+    expect(playing(sound, { ...idle, personal: true })).toEqual({ rain: 0.3 });
+    expect(playing(sound, { ...idle, personal: true, alone: 'waves' })).toEqual({ waves: 0.6 });
+    expect(playing({ ...sound, hush: true }, { ...idle, personal: true })).toEqual({});
+  });
+  it('keeps a manually selected island loop when its window closes', () => {
+    const sound = read({ on: ['music'], loud: { music: 0.4 } });
+    const idle = { running: false, focus: false, trying: false, away: false, islandRadio: 'music' } as const;
+    expect(playing(sound, idle)).toEqual({ music: 0.4 });
+    expect(playing(sound, { ...idle, islandLevel: 0.5 })).toEqual({ music: 0.2 });
+    expect(playing(sound, { ...idle, islandLevel: 0 })).toEqual({});
+  });
   it('turns every kind down by its own slider and by the one for everything, and all of it off', () => {
     const s = read({ on: ['waves', 'music'], slides: { all: 0.5, nature: 0.5 } }), quiet = read({ on: ['waves'], hush: true });
     expect(playing(s, now)).toEqual({ waves: 0.15, music: 0.3 });

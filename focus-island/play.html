@@ -81,6 +81,7 @@
   <symbol id="i-again" viewBox="0 0 24 24"><path d="M7.800 8.500a3.500 3.500 0 1 0 0 7c3.400 0 5-7 8.400-7a3.500 3.500 0 1 1 0 7c-3.400 0-5-7-8.400-7z"/></symbol>
 </svg>
 
+<aside id="radio-mini" class="radio-mini" aria-label="Island Radio" hidden></aside>
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
 <div class="lens" aria-hidden="true"></div>
@@ -116,7 +117,7 @@
 <button id="friend" class="friend" type="button" popovertarget="pal"><span class="face"><img id="friend-face" alt="" width="552" height="624"></span><span class="who"><b id="friend-name"></b><small id="friend-bond"></small></span></button>
 
 <nav class="tools" aria-label="เมนูหลัก">
-  <button id="song" class="tool" type="button" aria-pressed="true" aria-label="เพลงประจำเกาะ"><svg aria-hidden="true"><use href="#i-music"/></svg><span aria-hidden="true">เพลง</span></button>
+  <button id="song" class="tool" type="button" popovertarget="radio" aria-label="Island Radio"><svg aria-hidden="true"><use href="#i-music"/></svg><span aria-hidden="true">เพลง</span></button>
   <button class="tool" type="button" popovertarget="plan" aria-label="สมุดงาน"><svg aria-hidden="true"><use href="#i-book"/></svg><span aria-hidden="true">สมุดงาน</span></button>
   <button id="tool-friends" class="tool" type="button" popovertarget="friends" aria-label="เพื่อน"><svg aria-hidden="true"><use href="#i-people"/></svg><span aria-hidden="true">เพื่อน</span><i id="friends-count" class="count" aria-hidden="true" hidden></i><i id="group-count" class="count" aria-hidden="true" hidden></i></button>
   <button class="tool" type="button" popovertarget="places" aria-label="แผนที่"><svg aria-hidden="true"><use href="#i-map"/></svg><span aria-hidden="true">แผนที่</span></button>
@@ -312,21 +313,16 @@
   </div>
 </section>
 
+<section id="radio" class="win sheet island-radio" popover aria-labelledby="radio-title">
+  <header class="radio-bar"><h2 id="radio-title">Island Radio</h2><button type="button" class="close" popovertarget="radio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body" id="radio-body"></div>
+</section>
 <section id="sounds" class="win sheet" data-tone="leaf" popover aria-labelledby="sounds-title">
   <header class="bar"><h2 id="sounds-title">เสียง</h2><button class="close" type="button" popovertarget="sounds" popovertargetaction="hide" aria-label="ปิดหน้าต่างเสียง"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body">
+    <button type="button" class="btn" popovertarget="radio">Island Radio</button>
     <ul id="song-row" class="sounds"></ul>
-    <div class="local-music">
-      <input id="local-file" type="file" accept="audio/*" hidden>
-      <button id="local-choose" class="btn" type="button">เลือกเพลงจากเครื่อง</button>
-      <p class="hint">เล่นในแท็บนี้เท่านั้น ไม่มีการอัปโหลดเพลง</p>
-      <p id="local-title" role="status"></p>
-      <div id="local-controls" hidden>
-        <audio id="local-player" controls preload="metadata"></audio>
-        <label><input id="local-repeat" type="checkbox"> เล่นซ้ำ</label>
-        <button class="text" type="button" id="local-remove">เอาเพลงออก</button>
-      </div>
-    </div>
+    <button type="button" class="btn" id="radio-import-from-mixer" popovertarget="radio">เลือกเพลงจากเครื่อง</button>
     <h3 class="part">ชุดเสียงพร้อมฟัง</h3>
     <div id="blends" class="blends" role="group" aria-label="ชุดเสียง"></div>
     <h3 class="part">กำลังผสม</h3>

@@ -33,6 +33,7 @@ export interface Pal {
   dress(outfit: Outfit, then?: () => void): void;
   /** Close its eyes in delight for a while, and lean into the hand. */
   bliss(seconds: number): void;
+  listen(on: boolean, still: boolean): void;
   move(dt: number): void;
   /** Take it out of the scene and give back what only it was using. */
   leave(): void;
@@ -78,6 +79,7 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   let wants = '', sewn: THREE.SkinnedMesh[] = [];
   const strip = (): void => { for (const m of sewn) { m.removeFromParent(); m.skeleton.dispose(); } sewn = []; };
   let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, bliss = 0, lean = 0, clock = 0, blink = -1, twitch = 3 + Math.random() * 5;
+  let listening = false;
   action.play();
   const look = (): void => {
     const f = faces.get(doing)!, t = action.time;
@@ -121,12 +123,18 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
     },
     leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); if (fur) (fur.mesh.material as THREE.Material).dispose(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },
     bliss(seconds) { bliss = Math.max(bliss, seconds); },
+    listen(on, still) { listening = on && !still; },
     move(dt) {
       bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));
       wait -= dt; twitch -= dt; blink -= dt;
       if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
       if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
-      mixer.update(dt); look(); fur?.keep();
+      mixer.update(dt);
+      if (listening && doing === 'Sitting') {
+        bones.get('head')?.rotateZ(Math.sin(clock * 2.9) * 0.035);
+        if (Math.sin(clock * 0.8) > 0.87) blink = 0.12;
+      }
+      look(); fur?.keep();
       if (lean > 0.01) bones.get('head')!.rotateZ(lean * Math.sin(clock * 4.4) * 0.07);
     },
   };
