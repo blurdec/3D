@@ -1,11 +1,11 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import goodsFile from '../assets/3d/goods.glb?url';
 import housesFile from '../assets/3d/houses.glb?url';
 import findsFile from '../assets/3d/finds.glb?url';
 import sweetsFile from '../assets/3d/sweets.glb?url';
 import { isShape, type FindShape } from '../finds';
-import { good$, plantIn, type GoodId, type Shelf } from '../goods';
+import { good$, OWN_TONE, plantIn, type GoodId, type Shelf } from '../goods';
 import type { PlantId } from '../plants';
 import { fetchShapes, type Shapes } from './toy';
 
@@ -18,10 +18,27 @@ const kept = new Map<string, Promise<Shapes>>();
 /* What a festival brings is large and only for looks, so on the way in it lets the island and the companion go first. */
 let turn: Promise<unknown> = Promise.resolve();
 export function feastsWait(): () => void { let go = (): void => { /* set below */ }; turn = new Promise<void>((f) => { go = f; }); return go; }
+/**
+ * Blender gave a few things no part that takes another colour. The part with their own tone is turned into one: its points
+ * keep only how they differ from that tone, so in its own colour it looks as it always did.
+ */
+function paintable(all: Shapes): Shapes {
+  for (const [id, hex] of Object.entries(OWN_TONE)) for (const name of [id, `${id}_far`]) {
+    const g = all.get(name);
+    if (!g) continue;
+    const color = g.getAttribute('color'), uv = g.getAttribute('uv'), own = new THREE.Color(hex), top = Math.max(own.r, own.g, own.b);
+    for (let i = 0; i < color.count; i++) {
+      const c = [color.getX(i), color.getY(i), color.getZ(i)] as const, most = Math.max(...c) || 1;
+      if (uv.getX(i) >= 0.5 || Math.hypot(c[0] / most - own.r / top, c[1] / most - own.g / top, c[2] / most - own.b / top) > 0.125) continue;
+      color.setXYZ(i, c[0] / own.r, c[1] / own.g, c[2] / own.b); uv.setX(i, uv.getX(i) + 0.502);
+    }
+  }
+  return all;
+}
 /** A failed fetch may be tried again. */
 function pack(url: string): Promise<Shapes> {
   let p = kept.get(url);
-  if (!p) { p = fetchShapes(url); kept.set(url, p); p.catch(() => kept.delete(url)); }
+  if (!p) { p = fetchShapes(url).then(paintable); kept.set(url, p); p.catch(() => kept.delete(url)); }
   return p;
 }
 /** What was just sown, a sprout, a pot and the planter. */

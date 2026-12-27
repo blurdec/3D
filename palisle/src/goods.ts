@@ -156,5 +156,7 @@ export const packOf = (id: GoodId): number => good$(id).pack ?? 1;
 export const ONCE: readonly Shelf[] = ['theme', 'seed', 'wear', 'paper', 'indoor', 'land'];
 /** Is it put somewhere on the island? */
 export const stands = (id: GoodId): boolean => !ONCE.includes(good$(id).shelf);
+/** The colour of what has none of its own to choose from, until someone paints it: the logs, the clouds, the petals, the inside. */
+export const OWN_TONE: Readonly<Partial<Record<GoodId, string>>> = { campfire: '#e2b684', moonlamp: '#fffaf0', sunflowers: '#ffcc4b', melon: '#f58089' };
 /** The plant in this pot or packet. */
 export const plantIn = (id: string): PlantId | undefined => { const m = /^(?:pot|seed)_(.+)$/.exec(id)?.[1]; return PLANT_IDS.find((p) => p === m); };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { boxOf, TURN, type Placed } from '../build';
 import { colorOf } from '../decor';
-import { good$, type GoodId } from '../goods';
+import { good$, OWN_TONE, type GoodId } from '../goods';
 import { shapesOf } from './shapes';
 import { toyMaterial } from './toy';
 
@@ -25,7 +25,7 @@ export interface Goods {
   /** Goes up whenever any of them changed. */
   readonly turn: number;
 }
-export const dyeOf = (g: GoodId, c?: Placed['c']): string => { const d = c ?? good$(g).dye; return d ? colorOf(d) : '#ffffff'; };
+export const dyeOf = (g: GoodId, c?: Placed['c']): string => { const d = c ?? good$(g).dye; return d ? colorOf(d) : OWN_TONE[g] ?? '#ffffff'; };
 
 export function buildGoods(ground: (x: number, z: number) => number, changed: () => void): Goods {
   const group = new THREE.Group(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), box = new THREE.Box3(), at = new THREE.Vector3(), line = new THREE.Ray();

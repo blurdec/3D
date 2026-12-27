@@ -1567,7 +1567,6 @@
  "ทาส่วนไหน": "What to paint",
  "พื้น": "Floor",
  "ไม่วาง": "Leave empty",
- "ดูในร้าน": "See it in the shop",
  "{0}สั่งอะไรให้{1}ดีไหม": "{0}Shall we order something for {1}?",
  "ชาอุ่นๆ": "Hot tea",
  "อบขนมที่ร้านเบเกอรี่ แล้วเอามากินที่นี่ได้": "Bake something at the bakery, then bring it here",
@@ -3398,5 +3397,9 @@
  "เล่นกับ{0}สนุกจัง": "Playing with {0} is so much fun",
  "วันหลังมาเล่นกันอีกนะ": "Let’s play again another day",
  "เต้น": "Dance",
- "เดินเล่น": "Walk"
+ "เดินเล่น": "Walk",
+ "ลองวาง": "Try it here",
+ "ซื้อ{0}แล้ววางตรงนี้ไหม": "Buy the {0} and put it here?",
+ "หนึ่งชุดมี {0} ชิ้น": "{0} in a set",
+ "ลองวางอยู่ ยังไม่ได้ซื้อ{0}": "Just trying, not bought yet{0}"
 }

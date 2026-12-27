@@ -16,8 +16,9 @@ import { waiting } from '../capsule';
 import type { Which } from '../paper';
 import { bondOf, companion, FOLK, nameOfPal, sizeOf, together } from '../pal';
 import { plant$, PLANT_IDS, type PlantId } from '../plants';
-import { owned } from '../purse';
-import { cozyOf, furnish, homeOf, hoursOf, keeperOf, nameOfRoom, paintHome, piecesFor, settleIn, settlers, shut, SPOT_IDS, SPOTS, spotOf, type Door, type Spot } from '../rooms';
+import { buy, owned } from '../purse';
+import { blip } from '../chime';
+import { cozyOf, furnish, homeOf, hoursOf, keeperOf, nameOfRoom, paintHome, piecesFor, settleIn, settlers, shut, SPOT_IDS, SPOTS, spotOf, type Door, type Home, type Spot } from '../rooms';
 import { debug, type Save, type Settings } from '../save';
 import { flip, LAYERS, type Layer } from '../sound';
 import { temperOf } from '../temper';
@@ -35,6 +36,7 @@ import { shells } from './shop';
 import { roomShot, shot } from './shots';
 import { skyShot } from './sky';
 import { toast } from './toast';
+import { deal, offer } from './tryon';
 import { GAP } from '../tongue';
 
 interface Hands {
@@ -52,7 +54,8 @@ export interface Rooms {
   readonly cozy: boolean;
   /** Who the room is about: the companion, or whoever sits for the picture. */
   readonly who: Species | undefined;
-  go(to: Door, how?: { cozy?: boolean; spot?: Spot }): Promise<void>;
+  /** `attempt` stands there without being bought. */
+  go(to: Door, how?: { cozy?: boolean; spot?: Spot; attempt?: { g: GoodId; c?: Dye } }): Promise<void>;
   /** Straight out, for what needs the island. */
   out(): void;
   /** Out through the door. */
@@ -79,23 +82,29 @@ export function setupInside(h: Hands): Rooms {
   const page = $('inside'), panel = $('inside-panel'), top = $('inside-top'), title = $('inside-name'), curtain = $('curtain');
   let at: Door | undefined, cozy = false, busy = 0, was = '', key = '';
   /** What is chosen in the room: a spot at home, a recipe, who is in the picture, or that the name is being written. */
+  let trial: { g: GoodId; c?: Dye; /** Out of the shop, and back there without it. */ shop: boolean } | undefined, sure = false;
   let spot: Spot | 'paint' | undefined, part: 'wall' | 'floor' = 'wall', sweet: Sweet | undefined, star: Species | undefined, naming = false;
   const { save } = h, now = Date.now, name = (who?: Species): string => esc(nameOfPal(save().pals, who)), whose = (): Species => at?.who ?? companion(save().pals);
 
+  /** The home with what is only tried in its place. */
+  const tried = (h_: Home): Home => { const at_ = trial && spotOf(trial.g); return trial && at_ ? { ...h_, pieces: { ...h_.pieces, [at_]: { g: trial.g, c: trial.c ?? good$(trial.g).dye! } } } : h_; };
   function visit(d: Door): Visit {
     const s = save(), c = h.company(), home = d.room === 'home' ? d.who ?? c.who : undefined, main = d.room === 'studio' && star && settlers(s).includes(star) ? star : c.who, minds = home ?? keeperOf(s, d.room);
-    return { room: d.room, main, outfits: c.outfits, size: main === c.who ? c.size : sizeOf(bondOf(together(s.pals, s.log)[main])), temper: temperOf(s.things, main), ...(home && { home: homeOf(s.things, home) }), ...(minds && minds !== main && { other: minds }), ...(d.room === 'museum' && { show: { ...caught(s, h.born()), best: onShow(collection(s, now(), h.born())).map((p) => ({ g: (p.shape ?? p.good)! })) } }) };
+    return { room: d.room, main, outfits: c.outfits, size: main === c.who ? c.size : sizeOf(bondOf(together(s.pals, s.log)[main])), temper: temperOf(s.things, main), ...(home && { home: tried(homeOf(s.things, home)) }), ...(minds && minds !== main && { other: minds }), ...(d.room === 'museum' && { show: { ...caught(s, h.born()), best: onShow(collection(s, now(), h.born())).map((p) => ({ g: (p.shape ?? p.good)! })) } }) };
   }
   const why = (d: Door): string => { const no = shut(save(), d); return !no ? '' : 'good' in no ? `${nameOfRoom(save(), d)}มีขายในร้านค้า` : 'hours' in no ? `หมอกจะจางเมื่อโฟกัสรวมอีก ${no.hours} ชั่วโมง` : `${nameOfRoom(save(), d)}เปิดเมื่อโฟกัสอีก ${no.togo} รอบ`; };
 
   /* ---- coming and going ---- */
   async function cover(d?: Door): Promise<void> { curtain.innerHTML = d ? `${roomShot(d.room)}<b>${esc(nameOfRoom(save(), d))}</b>` : ''; curtain.classList.add('on'); await wait(190); }
   const uncover = (): void => curtain.classList.remove('on');
-  async function go(to: Door, how: { cozy?: boolean; spot?: Spot } = {}): Promise<void> {
+  async function go(to: Door, how: { cozy?: boolean; spot?: Spot; attempt?: { g: GoodId; c?: Dye } } = {}): Promise<void> {
     const no = why(to), mine = ++busy;
+    trial = undefined; sure = false;
     if (no) { toast(no); return; }
     if (h.none()) return;
     await cover(to);
+    if (mine !== busy) return;
+    if (how.attempt) trial = { ...how.attempt, shop: true };
     try {
       const v = visit(to);
       await h.world()!.enter(v);
@@ -114,7 +123,7 @@ export function setupInside(h: Hands): Rooms {
     page.dataset.room = at!.room; paint(); fit(); title.focus({ preventScroll: true });
   }
   function out(): void {
-    busy++; uncover();
+    busy++; uncover(); trial = undefined; sure = false;
     if (cozyOf(save())) h.commit({ things: settleIn(save().things, undefined, now()) });
     if (!at && !h.world()?.inside) return;
     at = undefined; cozy = false; was = ''; page.hidden = true; document.body.classList.remove('inside');
@@ -123,7 +132,7 @@ export function setupInside(h: Hands): Rooms {
   async function leave(): Promise<void> { const mine = ++busy; await cover(); if (mine !== busy) return; out(); $('go').focus({ preventScroll: true }); }
   function stay(): void {
     const door = at!;
-    cozy = true; h.commit({ things: settleIn(save().things, door, now()) }); h.world()?.look(undefined); show(false); h.hear();
+    cozy = true; trial = undefined; h.commit({ things: settleIn(save().things, door, now()) }); h.world()?.look(undefined); show(false); h.hear();
     $('go').focus({ preventScroll: true });
   }
   /** The room goes in what the panel leaves free. */
@@ -151,12 +160,13 @@ export function setupInside(h: Hands): Rooms {
       return `${open.length > 1 ? `<div class="faces" role="group" aria-label="บ้านของใคร">${[companion(s.pals), ...open.filter((k) => k !== companion(s.pals))].map((k) => face(k, `data-home="${k}"`, k === who)).join('')}</div>` : hint(`${name(who)}อยู่ที่นี่ แต่งห้องได้ตามใจเลย`)}${row(btn('edit', 'แต่งห้อง'), btn('photo', 'ถ่ายรูป'), here())}`;
     }
     const signs = `<div class="signs" role="group" aria-label="ส่วนของห้อง">${[...SPOT_IDS.map((k) => [k, SPOTS[k]]), ['paint', 'สีห้อง']].map(([k, words]) => `<button type="button" data-spot="${k}" aria-pressed="${k === spot}">${words}</button>`).join('')}</div>`, done = btn('done', 'เสร็จ', true);
+    if (trial && spotOf(trial.g) === spot) return `${sure ? '' : signs}${offer(s, trial.g, sure)}${sure ? '' : dots(trial.c ?? good$(trial.g).dye)}${deal(s, trial.g, sure)}`;
     if (spot === 'paint') {
       const c = look[part];
       return `${signs}<div class="pick" role="group" aria-label="ทาส่วนไหน"><button type="button" data-part="wall" aria-pressed="${part === 'wall'}">ผนัง</button><button type="button" data-part="floor" aria-pressed="${part === 'floor'}">พื้น</button></div>${dots(c, `<button type="button" class="plain" data-dye="" aria-pressed="${!c}" aria-label="สีเดิม"></button>`, (d) => PAINT[d])}${row(done)}`;
     }
-    const piece = look.pieces[spot], more = FOR_SALE.some((g) => spotOf(g) === spot && !owned(s.things).has(g) && !piecesFor(s.things, who, spot as Spot).includes(g));
-    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...(more ? [`<li class="more"><button type="button" data-do="buy">${icon('plus')}<span>ดูในร้าน</span></button></li>`] : [])])}${piece ? dots(piece.c) : ''}${row(done)}`;
+    const piece = look.pieces[spot], more = FOR_SALE.filter((g) => spotOf(g) === spot && !owned(s.things).has(g) && !piecesFor(s.things, who, spot as Spot).includes(g));
+    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...more.map((g) => tile(`data-try="${g}"`, shot(g), good$(g).name, { small: shells(priceOf(g)!) }))])}${piece ? dots(piece.c) : ''}${row(done)}`;
   }
   function cafe(): string {
     const s = save(), pal = companion(s.pals), sweets = SWEETS.filter((k) => inBox(s.things, k)), { on } = s.settings.sound;
@@ -257,12 +267,20 @@ export function setupInside(h: Hands): Rooms {
   }
   const look = (s: typeof spot): void => {
     const here = panel.contains(document.activeElement);
-    spot = s; was = ''; paint(); h.world()?.look(s === 'paint' ? undefined : s);
+    spot = s; trial = undefined; sure = false; was = ''; paint(); h.world()?.look(s === 'paint' ? undefined : s);
     if (here && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(s ? `[data-spot=${s}]` : '[data-do=edit]')?.focus({ preventScroll: true });
   };
+  /** Take it away again, and what stood there comes back. */
+  function untry(): void { const t = trial; trial = undefined; sure = false; paint(); if (t?.shop) h.shop(t.g); }
   const DO: Record<string, () => void> = {
     chest: () => $('capsule').showPopover(), 'pin-capsule': () => $('capsule').showPopover(), 'pin-paper': () => $('paper').showPopover(), 'pin-feast': () => $('feast').showPopover(), 'pin-plan': () => $('plan').showPopover(),
-    stay, photo: h.photo, edit: () => look('bed'), done: () => look(undefined), buy: () => { const s = spot; h.shop(FOR_SALE.find((g) => spotOf(g) === s && !owned(save().things).has(g)) ?? 'indoor'); },
+    stay, photo: h.photo, edit: () => look('bed'), done: () => look(undefined), sure: () => { sure = true; paint(); }, unsure: () => { sure = false; paint(); }, untry: () => untry(),
+    pay: () => {
+      const t = trial, things = t && buy(save(), t.g, now(), debug);
+      sure = false;
+      if (!t || !things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
+      trial = undefined; blip('coin'); h.commit({ things: furnish(things, whose(), spotOf(t.g)!, { g: t.g, ...(t.c && { c: t.c }) }, now()) }); paint(); toast(`ได้${good$(t.g).name}แล้ว`);
+    },
     tea: () => { h.world()?.treat(['อุ่นจัง ขอบคุณนะ', 'หอมชาเลย', 'พักกันสักครู่ดีกว่า'][Math.floor(Math.random() * 3)]!); h.world()?.act('Drinking'); },
     group: () => $('group').showPopover(), subjects: () => $('subjects').showPopover(), stats: () => $('stats').showPopover(),
     bake: oven, taste: () => give(sweet!), put: () => h.place(sweet!), garden: () => h.garden(), name: () => { naming = true; was = ''; paint(); const f = $<HTMLInputElement>('hall-name'); f.focus(); f.select(); },
@@ -276,9 +294,12 @@ export function setupInside(h: Hands): Rooms {
     else if (d.home) { if (d.home !== who) void go({ room: 'home', ...(d.home !== companion(s.pals) && { who: d.home as Species }) }); }
     else if (d.spot) look(d.spot as Spot | 'paint');
     else if (d.part) { part = d.part as typeof part; paint(); }
+    else if (d.try) { trial = { g: d.try as GoodId, shop: false }; sure = false; paint(); }
     else if (d.piece !== undefined) h.commit({ things: furnish(s.things, who, spot as Spot, d.piece ? { g: d.piece as GoodId } : undefined, now()) });
     else if (d.dye !== undefined) {
-      const c = (d.dye || undefined) as Dye | undefined, on = spot !== 'paint' && spot ? homeOf(s.things, who).pieces[spot] : undefined;
+      const c = (d.dye || undefined) as Dye | undefined;
+      if (trial) { trial = { ...trial, ...(c && { c }) }; paint(); return; }
+      const on = spot !== 'paint' && spot ? homeOf(s.things, who).pieces[spot] : undefined;
       h.commit({ things: spot === 'paint' ? paintHome(s.things, who, part, c, now()) : furnish(s.things, who, spot!, { g: on!.g, ...(c && { c }) }, now()) });
     }
     else if (isSweet(d.eat)) give(d.eat);
@@ -298,7 +319,7 @@ export function setupInside(h: Hands): Rooms {
   $('inside-out').onclick = () => void leave();
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || page.hidden || document.body.classList.contains('photo') || document.querySelector('.sheet:popover-open')) return;
-    if (naming) { naming = false; (document.activeElement as HTMLElement).blur(); was = ''; paint(); } else if (spot) look(undefined); else void leave();
+    if (sure) { sure = false; paint(); } else if (trial) untry(); else if (naming) { naming = false; (document.activeElement as HTMLElement).blur(); was = ''; paint(); } else if (spot) look(undefined); else void leave();
   });
 
   return {

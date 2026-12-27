@@ -5,6 +5,8 @@ import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
 import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
 import { KINDS } from '../island';
+import { buy } from '../purse';
+import { debug } from '../save';
 import { nameOfPal, neighbours } from '../pal';
 import { PLOTS, type PlotId } from '../plots';
 import type { Save } from '../save';
@@ -14,6 +16,7 @@ import type { Target, World } from '../world/world';
 import { $, esc, icon, say } from './dom';
 import { shot } from './shots';
 import { toast } from './toast';
+import { deal, missing, offer } from './tryon';
 
 export interface Builder {
   readonly on: boolean;
@@ -21,6 +24,8 @@ export interface Builder {
   readonly dream: boolean;
   /** Start arranging, with one of these in hand if asked, or at a piece of land. */
   open(g?: GoodId, c?: Dye, at?: PlotId): void;
+  /** Stand one on the island that is not bought yet. */
+  attempt(g: GoodId, c?: Dye): void;
   paint(): void;
   /** The time that is left, while a round runs. */
   clock(text: string): void;
@@ -30,12 +35,12 @@ const THEME_NAMES: Record<ThemeId, string> = { spring: 'ฤดูใบไม้
 const DATE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** Where the camera looks while arranging. */
 type Where = 'home' | 'town' | PlotId;
-type Hand = { pose: Pose; from: Pose | undefined; no: string | undefined } & ({ g: GoodId; id: string; c?: Dye; was?: Dye } | { item: number });
+type Hand = { pose: Pose; from: Pose | undefined; no: string | undefined } & ({ g: GoodId; id: string; c?: Dye; was?: Dye; /** Only tried: not bought, and not written anywhere. */ trial?: true } | { item: number });
 
 /** Arranging the island: a tray of things below, the island above it, and whatever is in hand. */
 export function setupBuild({ world, none, save, decor, commit, again, shop }: Hands): Builder {
   const page = $('build'), panel = $('build-panel'), menu = $('build-menu'), menuBody = $('build-menu-body'), why = $('build-why'), sign = $<HTMLButtonElement>('build-name'), field = $<HTMLInputElement>('build-field'), back = $<HTMLButtonElement>('build-undo'), forth = $<HTMLButtonElement>('build-redo');
-  let on = false, dream = false, where: Where = 'home', hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat';
+  let on = false, dream = false, where: Where = 'home', hand: Hand | undefined, lot: number | undefined, swapping = false, wall = false, done: Step[] = [], undone: Step[] = [], last: Placed | undefined, was = '', menuWas = '', shelf: Shelf = 'seat', sure = false, came = false;
 
   const scene = (): Scene => { const d = decor(); return { land: d.land, items: d.items, placed: d.placed }; };
   /** Every part of the island there is now, in the order the button goes through them. */
@@ -60,7 +65,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     if (!s) return;
     drop(); (forward ? done : undone).push(s); commit({ things: go(save().things, s, Date.now(), !forward) });
   }
-  function drop(): void { hand = undefined; lot = undefined; swapping = false; hold(); world()?.mark([]); paint(); }
+  function drop(): void { sure = false; hand = undefined; lot = undefined; swapping = false; hold(); world()?.mark([]); paint(); }
 
   /** Take one out of the bag, where there is room for it. */
   function take(what: { g: GoodId; c?: Dye } | { item: number }, near?: Pose): void {
@@ -69,6 +74,26 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     lot = undefined; swapping = false; world()?.mark([]);
     hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, dream, what.g) }) };
     hold(); paint();
+  }
+  function attempt(g: GoodId, c?: Dye): void {
+    last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 });
+    if (hand && 'g' in hand) { hand = { ...hand, trial: true }; paint(); world()?.over({ x: hand.pose.x, z: hand.pose.z, r: Math.max(...good$(g).size) / 2 }); }
+  }
+  /** Give it back. Whoever came out of the shop for it is taken there again. */
+  function untry(): void {
+    if (!hand || !('g' in hand)) return;
+    const { g } = hand;
+    drop(); if (came) shut(); else look(where); shop(g);
+  }
+  /** It is mine now, and stays where it is. */
+  function pay(): void {
+    if (!hand || !('g' in hand) || !hand.trial) return;
+    const { trial: _, ...h } = hand, things = buy(save(), h.g, Date.now(), debug);
+    sure = false;
+    if (!things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
+    came = false; blip('coin'); commit({ things });
+    hand = { ...h, id: fresh(things, false, h.g) }; hand.no = refuse(hand.pose); place();
+    toast(`ได้${good$(h.g).name}แล้ว`);
   }
   function pick(on: Target): void {
     drop();
@@ -82,6 +107,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function place(): void {
     if (!hand) return;
     if (hand.no) { why.classList.remove('shake'); void why.offsetWidth; why.classList.add('shake'); return; }
+    if ('g' in hand && hand.trial) { sure = missing(save(), hand.g) <= 0; paint(); return; }
     const h = hand, { pose } = h, fresh = !h.from;
     blip('set');
     hand = undefined;
@@ -120,7 +146,8 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     return `<div class="over"><p class="hint">${goods.length + mine.length ? 'แตะของในถาดเพื่อวาง หรือแตะของบนเกาะเพื่อย้าย' : 'กระเป๋าว่างอยู่ แตะต้นไม้ บ้าน หรือของบนเกาะเพื่อย้ายได้เลย'}</p>${jump}</div>${signs}<ul class="tray">${mine.join('')}${goods.join('')}${dream ? '' : `<li><button type="button" class="more" data-do="shop">${icon('plus')}<span>ไปร้านค้า</span></button></li>`}</ul>`;
   }
   function inHand(h: Hand): string {
-    const name = 'item' in h ? KINDS[save().items[h.item]!.kind].name : good$(h.g).name, dye = 'g' in h && good$(h.g).dye ? dots(h.c ?? good$(h.g).dye) : '';
+    const name = 'item' in h ? KINDS[save().items[h.item]!.kind].name : good$(h.g).name, dye = 'g' in h ? dots(h.c ?? good$(h.g).dye, good$(h.g).dye ? '' : `<button type="button" class="plain" data-dye="" aria-pressed="${!h.c}" aria-label="สีเดิม"></button>`) : '';
+    if ('g' in h && h.trial) return `${offer(save(), h.g, sure)}${sure ? '' : dye}${deal(save(), h.g, sure, act$('turn', 'หมุน', 'turn'))}`;
     return `<p class="hint"><b>${name}</b> ลากหรือแตะพื้นเพื่อเลือกที่</p>${dye}<div class="row">${h.from ? act$('store', 'เก็บ', 'box') : act$('cancel', 'ยกเลิก', 'close')}${act$('turn', 'หมุน', 'turn')}${act$('place', 'วาง', 'check', true)}</div>`;
   }
   function building(n: number): string {
@@ -204,12 +231,15 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     else if (d.shelf) { shelf = d.shelf as Shelf; paint(); }
     else if (d.dye !== undefined) {
       const c = (d.dye || undefined) as Dye | undefined;
-      if (hand && 'g' in hand && c) { hand = { ...hand, c }; hold(); paint(); }
+      if (hand && 'g' in hand) { const { c: _, ...h } = hand; hand = { ...h, ...(c && { c }) }; hold(); paint(); }
       else if (lot !== undefined) { const { c: roof, w, r } = lookOf(save().things, lot, dream), side = wall && !LOTS[lot]!.nook, C = side ? roof : c, W = side ? c : w; write([writeLook(lot, { ...(C && { c: C }), ...(W && { w: W }), ...(r && { r }) }, dream)]); }
     }
     else switch (d.do) {
       case 'turn': turn(); break;
-      case 'place': place(); break;
+      case 'place': case 'sure': place(); break;
+      case 'unsure': sure = false; paint(); break;
+      case 'pay': pay(); break;
+      case 'untry': untry(); break;
       case 'store': store(); break;
       case 'cancel': last = undefined; drop(); break;
       case 'shop': shop(); break;
@@ -244,18 +274,19 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   addEventListener('keydown', (e) => {
     if (!on || e.target instanceof HTMLInputElement || document.querySelector('.sheet:popover-open')) return;
     const way = ({ ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] } as Record<string, [number, number]>)[e.key];
-    if (e.key === 'Escape') { if (hand || lot !== undefined) { last = undefined; drop(); } else shut(); }
+    if (e.key === 'Escape' && hand && 'g' in hand && hand.trial) { if (sure) { sure = false; paint(); } else untry(); }
+    else if (e.key === 'Escape') { if (hand || lot !== undefined) { last = undefined; drop(); } else shut(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); rewind(e.shiftKey); }
     else if (hand && way) { e.preventDefault(); move(hand.pose.x + way[0], hand.pose.z + way[1]); }
     else if (hand && e.key.toLowerCase() === 'r') turn();
     else if (hand && (e.key === 'Delete' || e.key === 'Backspace')) store();
-    else if (hand && e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) place();
+    else if (hand && e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) { if (sure) pay(); else place(); }
   });
   addEventListener('resize', () => { if (on) requestAnimationFrame(fit); });
 
   function shut(): void {
     if (!on) return;
-    drop(); named(true); on = false; dream = false; last = undefined; done = []; undone = [];
+    drop(); named(true); on = false; dream = false; came = false; last = undefined; done = []; undone = [];
     if (menu.matches(':popover-open')) menu.hidePopover();
     page.hidden = true; document.body.classList.remove('build'); world()?.within(undefined); world()?.arrange(undefined); again();
     document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus();
@@ -269,6 +300,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
       if (at && parts().some(([w]) => w === at)) { look(at); paint(); }
       if (g) { if (dream) visit(false); last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 }); }
     },
+    attempt(g, c) { const was = on; this.open(); if (!on) return; if (dream) visit(false); came = !was; attempt(g, c); },
     paint, clock(text) { say($('build-clock'), text); },
   };
 }

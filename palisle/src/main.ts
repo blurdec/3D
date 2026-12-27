@@ -593,6 +593,9 @@ shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, 
   if (on) { commit({ things: wrapIn(save.things, on, g as CoverId, now) }); if (on === 'plan') plan.open(); else diary.open(); }
   else if (g.startsWith('ink_')) { commit({ things: write(save.things, g as InkId, now) }); diary.open(); }
   else diary.open({ sheet: g.slice('sticker_'.length) as SheetId });
+}, (g, c) => {
+  const spot = spotOf(g);
+  if (spot) void rooms!.go({ room: 'home' }, { spot, attempt: { g, ...(c && { c }) } }); else { rooms!.out(); builder!.attempt(g, c); }
 });
 builder = setupBuild({ world: () => world, none: flat, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
