@@ -164,3 +164,4 @@ One page for everything about shells, and the desk for it in the office. Codes, 
 - Not tested: real Google accounts, physical phones, screen readers, and hearing the pick-up sound. Focus rounds are still reported by the browser, so faked rounds are limited and not impossible.
 - The map and the floating clock in the bag, and groups in the top menu, have pictures of their own now. A test keeps two entries from sharing one.
 - 671 Vitest tests passed with the production build and typecheck.
+- Released as Worker version 52 (`37e157ae`) from `736a18e` at 100%. D1 backed up, migration tried on a copy first, then applied: users 4, things 51 and rounds 4 before and after, `club_pays` empty. Both addresses answer 200, the club endpoints answer 401 to a visitor, and Chromium at 390px on the custom domain showed no error. No shells were given.
