@@ -26,7 +26,8 @@ import { buildFeast } from './feast';
 import { buildFolk } from './folk';
 import { buildGhost, buildGoods, dyeOf } from './goods';
 import { buildInside, type Inside, type Visit } from './inside';
-import { CAT, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
+import { CAT, GUEST as BESIDE, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
+import type { Play } from '../play';
 import { buildLife } from './life';
 import { buildLighting } from './lighting';
 import { EARNED, type Earned, type Mark } from './marks';
@@ -95,10 +96,15 @@ export interface World {
   readonly inside: boolean;
   /** Look at one spot of a home while it is furnished. */
   look(spot: Spot | undefined): void;
+  /** My own companion comes along to someone else's island and stands beside theirs, or goes home again. */
+  chum(v: Chum | undefined): Promise<void>;
+  /** The two of them do this together. */
+  play(p: Play): void;
   /** The companion does this once. */
   act(clip: Clip): void;
   listen(on: boolean): void;
 }
+export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit };
 /** Something that can be moved: what was put down, what the island earned, or a building of the village by its own lot. */
 export type Target = { put: string } | { item: number } | { lot: number } | { fixed: string };
 export interface Ears { tap(on: Target | undefined, x: number, z: number): void; drag(x: number, z: number, over: boolean): void }
@@ -115,6 +121,8 @@ export interface Ways {
   mood(): Mood;
   /** What an animal says when someone taps it. */
   talk(who: Species): string;
+  /** What my own companion says on someone else's island. */
+  chat(): string;
   /** The companion was stroked. Says something once the hand lifts. */
   purr(): string;
   /** Someone tapped a place. */
@@ -154,7 +162,7 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, purr, visited, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
@@ -165,9 +173,12 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
+  /** Mine, when it comes along to a friend. It takes the place where a neighbour would sit. */
+  const chum = buildBuddy(shadows, still, { x: BESIDE.x, z: BESIDE.z, turn: -0.62, walks: true, floor: nest.floor });
+  let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
   corner.settle();
-  scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
+  scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
@@ -320,6 +331,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     stage.touch();
   }
   const crown = (): THREE.Vector3 => { const v = pal().head(new THREE.Vector3()); return v.setY(v.y + 0.42); };
+  const brow = (): THREE.Vector3 => { const v = chum.head(new THREE.Vector3()); return v.setY(v.y + 0.42); };
   let posing = false, hearts = 0;
   /** A small heart that floats up from its head. */
   function heart(): void {
@@ -377,6 +389,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     const found = treasure.hit(ray); if (found) { finds = finds.filter((f) => f.id !== found.id); scatter(); if (!stage.still) burst.at(found.x, found.y, found.z); pick(found.id); return true; }
     if (corner.hit(ray)) { radio(); return true; }
     if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
+    if (along && chum.here && ray.intersectsSphere(ball.set(chum.head(above).setY(above.y - 0.42), 0.62))) { chum.greet(); say(chat(), brow); return true; }
     for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
     const on = goods.hit(ray), thing = on && dressed?.placed.find((p) => p.id === on.id), sold = thing && SOLD_ROOMS.get(thing.g);
     if (thing?.g === 'planter') { tend(thing.id); return true; }
@@ -400,7 +413,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   function follow(): void {
     if (!speaker || !bubble.classList.contains('on')) return;
     above.copy(speaker()).project(stage.view);
-    bubble.style.transform = `translate(${((above.x + 1) / 2) * innerWidth}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
+    // Words near the side of the screen stay on it.
+    const half = bubble.offsetWidth / 2 + 8, x = ((above.x + 1) / 2) * innerWidth;
+    bubble.style.transform = `translate(${Math.max(half, Math.min(innerWidth - half, x))}px, ${((1 - above.y) / 2) * innerHeight}px) translate(-50%, -100%)`;
   }
 
   stage.edges = edges;
@@ -451,7 +466,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     stage.easy = calm();
     for (const { mark } of built.values()) mark?.move?.(time, hour());
     life.move(time, shown?.rounds ?? 0, camera.position);
-    buddy.move(dt, feel); folk.move(dt, feel === 'focus'); follow();
+    buddy.move(dt, feel); if (along) chum.move(dt, feel); folk.move(dt, feel === 'focus' && !along); follow();
     if ((tended -= dt) <= 0) { tended = 0.25; tendAll(); }
     if (garden.move(time, dt, stage.still)) shadows();
     if (weather.move(dt, camera, stage.still)) shadows();
@@ -494,6 +509,28 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     leave() { if (!inside) return; inside = undefined; bubble.classList.remove('on'); posing = false; stage.enter(undefined); rooms!.leave(); lit = -1; },
     look(spot) { rooms?.look(spot); },
     act(clip) { pal().act(clip); },
+    async chum(v) {
+      clearTimeout(turns); along = !!v; buddy.face(v && 0.5); bubble.classList.remove('on');
+      if (!v) { chum.dismiss(); return; }
+      await chum.invite(v.who, v.outfit, v.size, v.temper);
+    },
+    play({ steps, each, words }) {
+      if (!along || !chum.here || inside) return;
+      clearTimeout(turns); tour?.kill();
+      // Whoever walks needs more room in the picture.
+      const walk = steps.some((s) => s.includes('Stroll'));
+      stage.visit({ x: (CAT.x + BESIDE.x) / 2 + (walk ? 0.1 : 0), y: ground + 0.62, z: (CAT.z + BESIDE.z) / 2 + (walk ? 0.6 : 0), away: walk ? 8 : 6, tilt: 0.24 });
+      const step = (i: number): void => {
+        const both = steps[i];
+        if (!along || !both) return;
+        buddy.act(both[0]); chum.act(both[1]);
+        if (i < words.length) say(words[i]!, i % 2 ? brow : crown);
+        turns = window.setTimeout(step, each * 1000, i + 1);
+      };
+      step(0);
+      if (steps.length === 1 && words[1]) turns = window.setTimeout(() => { if (along) say(words[1]!, brow); }, 4400);
+      if (!stage.still) for (let i = 0; i < 3; i++) setTimeout(heart, 500 + i * 200);
+    },
     get spot() { return spot(); },
     arrange(next) {
       tour?.kill(); bubble.classList.remove('on'); ears = next; grab = undefined; stage.slide(!!next); shared.grid.value.z = 0;

@@ -2,6 +2,7 @@ import type { Friend, Isle, Note, Person } from '../friends';
 import type { Species } from '../card';
 import { guest, type Guest } from '../guest';
 import { rankAt } from '../island';
+import { GAMES, isGame, PLAYS, type Game } from '../play';
 import type { Befriend, Snag } from '../social';
 import { $, esc, icon, say } from './dom';
 import { face, stateOf } from './friends';
@@ -11,6 +12,7 @@ type To = { name: string; species: Species } & ({ id: string } | { code: string 
 interface Hands {
   /** Is there a scene to show it in? It says so when there is none. */ ready(): boolean;
   /** Draw this island, or mine again. Done once it is on the screen. */ show(g: Guest | undefined): Promise<void>;
+  /** My companion and theirs do this together. */ play(game: Game): void;
   settle(near: boolean): void; within(box: { x: number; y: number; width: number; height: number } | undefined): void;
   /** Leave whatever else is open. */ begin(): void; done(): void;
   signedIn(): boolean; book(isle: Isle): void; write(to: Person): void; add(code: string): void; report(isle: Isle): void; tell(text: string): void;
@@ -32,7 +34,8 @@ export function setupAway(us: Befriend, h: Hands): Away {
     const { isle } = at, f = friend(), who = isle.who, st = f ? stateOf(f, Date.now()) : '', hearts = isle.likes.toLocaleString('th-TH');
     const html = `<div class="away-who"><span class="mug">${face(who.species)}</span><div><h2 tabindex="-1" id="away-name">${esc(isle.town || `เกาะของ ${who.name}`)}</h2><p>${[isle.town ? `ของ ${esc(who.name)}` : '', rankAt(isle.island.rounds), st].filter(Boolean).join(' · ')}</p></div>
 ${h.signedIn() ? `<button type="button" class="fond" data-do="like" aria-pressed="${isle.liked}" aria-label="ถูกใจเกาะนี้ ตอนนี้ ${hearts} คน">${icon('heart')}<b>${hearts}</b></button>` : ''}</div>
-<div class="row">${isle.friend ? `<button type="button" class="btn" data-do="book">สมุดเยี่ยม${isle.notes.length ? ` ${isle.notes.length}` : ''}</button><button type="button" class="btn main" data-do="write">เขียนโปสการ์ด</button>` : code ? `<button type="button" class="btn main" data-do="add">${h.signedIn() ? 'เพิ่มเป็นเพื่อน' : 'ล็อกอินเพื่อเพิ่มเพื่อน'}</button>` : ''}</div>`;
+<div class="row">${isle.friend ? `<button type="button" class="btn" data-do="book">สมุดเยี่ยม${isle.notes.length ? ` ${isle.notes.length}` : ''}</button><button type="button" class="btn main" data-do="write">เขียนโปสการ์ด</button>` : code ? `<button type="button" class="btn main" data-do="add">${h.signedIn() ? 'เพิ่มเป็นเพื่อน' : 'ล็อกอินเพื่อเพิ่มเพื่อน'}</button>` : ''}</div>
+<small class="plays-name" id="away-plays">เล่นด้วยกัน</small><div class="plays" role="group" aria-labelledby="away-plays">${GAMES.map((g) => `<button type="button" class="btn small" data-do="${g}">${PLAYS[g].name}</button>`).join('')}</div>`;
     if (html !== was) { was = html; const on = (document.activeElement as HTMLElement | null)?.dataset.do; panel.innerHTML = html; if (on) panel.querySelector<HTMLElement>(`[data-do="${on}"]`)?.focus({ preventScroll: true }); }
     const look = $('away-look'); look.ariaPressed = String(near); look.ariaLabel = near ? 'ดูทั้งเกาะ' : `ดู${esc(who.name)}ใกล้ๆ`; look.innerHTML = icon(near ? 'island' : 'paw');
     $('away-flag').hidden = !h.signedIn() || !isle.town;
@@ -54,7 +57,7 @@ ${h.signedIn() ? `<button type="button" class="fond" data-do="like" aria-pressed
     page.hidden = false; document.body.classList.add('away'); paint(); fit();
     await h.show(at);
     if (mine !== busy) return;
-    h.settle(false); uncover(); $('away-name').focus({ preventScroll: true });
+    h.settle(false); uncover(); h.play('hello'); near = true; paint(); $('away-name').focus({ preventScroll: true });
   }
   /** Back to my own island, behind the curtain unless something else needs it `now`. */
   async function home(now = false): Promise<void> {
@@ -72,7 +75,8 @@ ${h.signedIn() ? `<button type="button" class="fond" data-do="like" aria-pressed
     const act = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset.do;
     if (!at || !act) return;
     const { isle } = at;
-    if (act === 'book') h.book(isle);
+    if (isGame(act)) { h.play(act); near = true; paint(); }
+    else if (act === 'book') h.book(isle);
     else if (act === 'write') h.write(isle.who);
     else if (act === 'add') h.add(code);
     else if (act === 'like' && !liking) {

@@ -134,6 +134,7 @@ import { setupPal } from './ui/pal';
 import { setupGroup } from './ui/group';
 import { together as circles } from './together';
 import { befriend } from './social';
+import { PLAYS } from './play';
 import { setupAway, type Away } from './ui/away';
 import { readingNow, setupFriends } from './ui/friends';
 import { setupGuestbook } from './ui/guestbook';
@@ -755,10 +756,14 @@ cards = setupCards(social, { sync: matched, write: (to) => writing.open(to), rep
 away = setupAway(social, {
   ready: () => !flat(), signedIn,
   async show(guest) {
-    void guest; world?.update(shownIsland(), company(), decor());
+    world?.update(shownIsland(), company(), decor());
+    const who = companion(save.pals), came = world?.chum(guest && { who, outfit: outfit(save, who), size: sizeOf(bond(save)), temper: temperOf(save.things, who) }).catch((e: unknown) => console.error(e));
+    // It is dressed and beside the other one when the curtain opens, unless the line is slow.
+    if (guest) await Promise.race([came, new Promise((r) => setTimeout(r, 2500))]);
     // Two frames draw it, and a moment more lets its larger buildings arrive.
     await Promise.race([new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 420)))), new Promise<void>((r) => setTimeout(r, 2500))]);
   },
+  play: (game) => world?.play(PLAYS[game]),
   settle: (near) => world?.settle(near), within: (b) => world?.within(b),
   begin() { past.close(); rooms!.out(); hide(); }, done() { world?.settle(save.near); paint(); $('go').focus({ preventScroll: true }); },
   book: (isle) => book.open(isle), write: (to) => writing.open(to), report: (isle) => report('isle', isle.who.id, isle.town), tell: toast,
@@ -874,6 +879,11 @@ const HELLO: Record<Species, readonly string[]> = {
   cat: ['ง่วงจัง แต่อยากอยู่ด้วย', 'ลูบหัวหน่อยสิ'], dog: ['ไปวิ่งเล่นกันไหม', 'วันนี้อากาศดีเนอะ'], rabbit: ['อ๊ะ ตกใจหมดเลย', 'แครอตที่สวนโตแล้วนะ'],
   bear: ['แวะกินคุกกี้ที่บ้านเราไหม', 'กอดหน่อย'], fox: ['เราเจอทางลัดใหม่ล่ะ', 'ทายสิว่าในกระเป๋ามีอะไร'], panda: ['ไม่ต้องรีบหรอกนะ', 'เดินช้าๆ ก็ถึงเหมือนกัน'],
 };
+/** What my own companion says while it visits. */
+function chat(): string {
+  const theirs = away?.guest?.save, all = [`${nameOfPal(save.pals)}มาเที่ยวด้วยนะ`, theirs ? `เล่นกับ${nameOfPal(theirs.pals)}สนุกจัง` : '', 'วันหลังมาเล่นกันอีกนะ'].filter(Boolean);
+  return all[(said = said + 1) % all.length]!;
+}
 /** What an animal says: the companion something about right now, the others something of their own. */
 function talk(who: Species): string {
   const guest = away?.guest;
@@ -969,7 +979,7 @@ leaving.then((gone) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    fresh: newcomer, growth, hour, air, talk, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
+    fresh: newcomer, growth, hour, air, talk, chat, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
