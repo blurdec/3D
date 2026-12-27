@@ -1,5 +1,5 @@
 /* What each animal is like: chosen by its owner, or its own from birth. It decides what it likes to do, what it says, and how it signs its letters. */
-import { lessons, occurs } from './classes';
+import { schedule } from './classes';
 import { dayList, doneOn, examsOf, plus } from './jobs';
 import type { Species } from './card';
 import { nameOfPal, type Pals } from './pal';
@@ -39,7 +39,7 @@ export function lines(m: Now): string[] {
   const greet = hour >= 23 || hour < 4 ? 'ดึกแล้วนะ อย่าลืมนอนด้วย' : hour < 10 ? 'อรุณสวัสดิ์ วันนี้ฟ้าสวยเลย' : hour < 16.6 ? (m.today ? `วันนี้โฟกัสไป ${long(m.today)}แล้ว เก่งมาก` : 'พร้อมเมื่อไหร่กดเริ่มได้เลย') : m.today ? `วันนี้โฟกัสไป ${long(m.today)}แล้ว เก่งมาก` : 'เย็นนี้อ่านอะไรกันดี';
   const day = dayKey(m.now), tomorrow = plus(day, 1);
   const clock = new Date(m.now), time = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
-  const lesson = lessons(m.things).filter((l) => occurs(l, day) && l.end > time).sort((a, b) => a.start.localeCompare(b.start))[0];
+  const lesson = schedule(m.things, day).find((l) => l.end > time);
   const exam = examsOf(m.things).find((e) => e.day === day || e.day === tomorrow);
   const jobs = dayList(m.things, day, day).filter((j) => !doneOn(j, day)).length;
   const reminders = [

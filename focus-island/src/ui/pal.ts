@@ -1,8 +1,9 @@
 import { SPECIES, type Species } from '../card';
-import { bondOf, choose, companion, FOLK, LEVELS, nameOfPal, NAMES, neighbours, PAL_NAME, together, WEARS } from '../pal';
+import { bondOf, choose, companion, FOLK, LEVELS, memories, nameOfPal, NAMES, neighbours, PAL_NAME, together, WEARS } from '../pal';
 import type { Save } from '../save';
-import { long } from '../stats';
-import { bornOf, NATURE, real, TEMPERS, temperOf, type Temper } from '../temper';
+import { dayKey, long } from '../stats';
+import { noon } from '../jobs';
+import { bornOf, isBirthday, NATURE, real, TEMPERS, temperOf, type Temper } from '../temper';
 import { put } from '../things';
 import { nameOfWear, outfit } from '../wardrobe';
 import { homeAt } from '../world/layout';
@@ -20,11 +21,29 @@ export function setupPal(current: () => Save, commit: (next: Partial<Save>) => v
   let was = '';
   const who_ = (): Species => companion(current().pals);
 
+  function journal(s: Save, who: Species): string {
+    const { first, rounds } = memories(s.pals, s.log, who);
+    const daily = new Map<string, { minutes: number; rounds: number }>();
+    for (const r of rounds) {
+      const key = dayKey(r.at), day = daily.get(key) ?? { minutes: 0, rounds: 0 };
+      day.minutes += r.min; day.rounds++; daily.set(key, day);
+    }
+    const date = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
+    const name = esc(nameOfPal(s.pals, who)), now = Date.now();
+    const anniversary = first && new Date(first).getFullYear() < new Date(now).getFullYear() && isBirthday(dayKey(first).slice(5), now);
+    return `<details class="pal-journal"><summary>บันทึกของ${name}</summary>
+    ${first ? `<p>${`บันทึกแรกที่อยู่ด้วยกัน ${date.format(first)}`}</p>` : '<p>พอเราโฟกัสด้วยกัน จะมีเรื่องมาเขียนในสมุดเล่มนี้</p>'}
+    ${anniversary ? '<p>วันนี้ครบรอบวันที่เราเจอกัน</p>' : ''}
+    ${daily.size ? `<ul>${[...daily].reverse().slice(0, 7).map(([key, row]) => `<li><time datetime="${key}">${date.format(noon(key))}</time><p>เราอยู่เป็นเพื่อนคุณ ${long(row.minutes)} จาก ${row.rounds} รอบ</p></li>`).join('')}</ul>` : ''}
+    </details>`;
+  }
+
   function window_(): string {
     const { pals, log, rounds, things } = current(), temper = temperOf(things, who_()), [bm, bd] = (bornOf(things, who_()) ?? '-').split('-').map(Number), who = companion(pals), all = together(pals, log), b = bondOf(all[who]), on = Object.values(outfit(current(), who)), next = LEVELS[b.level + 1], others = neighbours(pals);
     const home = (k: Species): string => { const i = others.indexOf(k), at = i < 0 ? 0 : homeAt(i); return i < 0 ? 'คู่หูตอนนี้' : rounds >= at ? 'อยู่บนเกาะแล้ว' : `ย้ายมาตอน ${at} รอบ`; };
     return `<div class="pal">${face(who)}<input id="pal-name" maxlength="${PAL_NAME}" autocomplete="off" enterkeyhint="done" aria-label="ชื่อของ${SPECIES[who]}" placeholder="${NAMES[who]}" value="${esc(nameOfPal(pals))}"><p>${NATURE[temper]}</p></div>
 <div class="bond"><div><b>${b.name}</b><span>${b.minutes ? `โฟกัสด้วยกัน ${long(b.minutes)}` : 'ยังไม่เคยโฟกัสด้วยกัน'}</span></div><div class="meter"><i style="width:${(b.share * 100).toFixed(1)}%"></i></div>${next ? `<p>อีก ${long(b.togo!)} เป็น${next.name}${next.gift ? ` และได้${WEARS[next.gift]}` : ''}</p>` : '<p>สนิทกันที่สุดแล้ว</p>'}</div>
+${journal(current(), who)}
 <h3 class="part">แต่งตัว</h3><button type="button" class="btn wide dressed" data-go="closet">${on.length ? `ใส่${on.map((w) => nameOfWear(w.id)).join(' กับ ')}อยู่` : 'ยังไม่ได้ใส่อะไร'}<b>เปิดตู้เสื้อผ้า</b></button>
 ${rounds >= 5 ? '<button type="button" class="btn wide" data-go="home">ไปที่บ้าน</button>\n' : ''}<h3 class="part">นิสัย</h3><div class="wears">${(Object.keys(TEMPERS) as Temper[]).map((t) => `<button type="button" data-temper="${t}" aria-pressed="${t === temper}">${TEMPERS[t]}</button>`).join('')}</div>
 <h3 class="part">วันเกิด</h3><div class="born">${pick('born-day', 'วันที่', Array.from({ length: 31 }, (_, i) => String(i + 1)), bd)}${pick('born-month', 'เดือน', MONTHS, bm)}</div>

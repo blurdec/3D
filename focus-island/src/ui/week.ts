@@ -1,4 +1,5 @@
 import { calendar, type Week } from '../classes';
+import { weeklyCsv } from '../schedule-files';
 import { PHOTOS } from './portraits';
 import type { Species } from '../card';
 
@@ -11,6 +12,10 @@ export async function exportWeek(week: Week, who: Species, format: string): Prom
   const file = 'focus-island-' + week[0]!.day;
   if (format === 'ics') {
     download(new Blob([calendar(week, new Date())], { type: 'text/calendar;charset=utf-8' }), file + '.ics');
+    return;
+  }
+  if (format === 'csv') {
+    download(new Blob([weeklyCsv(week)], { type: 'text/csv;charset=utf-8' }), file + '.csv');
     return;
   }
   const photo = new Image();
@@ -33,7 +38,7 @@ export async function exportWeek(week: Week, who: Species, format: string): Prom
     for (const p of x.periods) {
       ctx.font = '29px Mitr, sans-serif'; ctx.fillText(p.start + ' – ' + p.end, 78, y + 94);
       ctx.fillText(p.title, 338, y + 94, 648);
-      ctx.font = '24px Mitr, sans-serif'; ctx.fillText([p.room, p.teacher].filter(Boolean).join(' · '), 338, y + 126, 648);
+      ctx.font = '24px Mitr, sans-serif'; ctx.fillText([p.room, p.building, p.teacher].filter(Boolean).join(' · '), 338, y + 126, 648);
       y += 78;
     }
     y += 94;

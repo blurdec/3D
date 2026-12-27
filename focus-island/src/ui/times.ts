@@ -1,3 +1,4 @@
+import { focusKey, subjectMinutes } from '../focus-settings';
 import { goalOf, REACH, type Span } from '../goals';
 import { minutes, ONCE, RANGE, single, type Save, type Settings } from '../save';
 import { long } from '../stats';
@@ -12,6 +13,18 @@ const GOALS: Record<Span, string> = { day: 'วันละ', week: 'สัป�
 /** The time window: which way to count, how long each round is, and the goals. */
 export function setupTimes(current: () => Save, commit: (next: Partial<Save>) => void): () => void {
   const change = (next: Partial<Settings>): void => { commit({ settings: { ...current().settings, ...next } }); paint(); };
+  const timing = $<HTMLDetailsElement>('subject-timing'), timingInput = $<HTMLInputElement>('subject-timing-min'), timingStatus = $('subject-timing-status');
+  let target = '';
+  $('subject-timing-form').onsubmit = (e) => {
+    e.preventDefault();
+    const s = current();
+    if (target !== s.subject || !s.subjects.some((item) => item.id === target && !item.gone)) return;
+    const value = timingInput.value;
+    commit({ things: put(s.things, focusKey(target), value ? minutes('focus', Number(value)) : null, Date.now()) });
+    say(timingStatus, 'บันทึกเวลาแล้ว');
+    paint();
+  };
+  $('times').addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newState === 'open') paint(); });
   const ways = [...$('way').querySelectorAll('button')];
   for (const b of ways) b.onclick = () => change({ up: b.value === 'up', solo: b.value === 'solo' });
 
@@ -44,7 +57,11 @@ export function setupTimes(current: () => Save, commit: (next: Partial<Save>) =>
   });
 
   function paint(): void {
-    const { settings, things } = current();
+    const s = current(), { settings, things } = s, subject = s.subjects.find((x) => x.id === s.subject && !x.gone);
+    timing.hidden = !subject || settings.solo || settings.up;
+    if (target !== (subject?.id ?? '')) { target = subject?.id ?? ''; timing.open = false; say(timingStatus, ''); }
+    say($('subject-timing-label'), subject ? `${subject.name} · นาที` : '');
+    if (document.activeElement !== timingInput) timingInput.value = String(subjectMinutes(s) ?? '');
     for (const b of ways) b.ariaPressed = String(b.value === (settings.up ? 'up' : settings.solo ? 'solo' : ''));
     say($('way-hint'), settings.up ? `กดจบรอบเมื่อพอแล้ว ตั้งแต่ ${LEAST} นาทีขึ้นไปได้ของ 1 ชิ้น นับได้นานสุด ${LONGEST / 60} ชั่วโมง` : settings.solo ? 'จับเวลาครั้งเดียว ไม่มีช่วงพัก ครบแล้วได้ของ 1 ชิ้น' : 'โฟกัสสลับพัก ครบทุกรอบได้ของ 1 ชิ้น');
     $('times-note').hidden = settings.solo; $('time-switches').querySelector('li')!.hidden = settings.solo;

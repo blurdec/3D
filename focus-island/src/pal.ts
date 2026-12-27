@@ -36,6 +36,19 @@ export function together(p: Pals, log: readonly { at: number; min: number }[]): 
   for (const e of log) { while (i < p.since.length && p.since[i]![0] <= e.at) who = p.since[i++]![1]; out[who] += e.min; }
   return out;
 }
+/** A known first meeting and the completed rounds that belong to this companion. */
+export function memories(p: Pals, log: readonly { at: number; min: number }[], target: Species): { first?: number; rounds: typeof log } {
+  const rounds: { at: number; min: number }[] = [];
+  let i = 0, who: Species = 'cat', first = p.since.find(([, k]) => k === target)?.[0];
+  for (const round of log) {
+    while (i < p.since.length && p.since[i]![0] <= round.at) who = p.since[i++]![1];
+    if (who !== target) continue;
+    first = Math.min(first ?? round.at, round.at);
+    rounds.push(round);
+  }
+  return { ...(first !== undefined && { first }), rounds };
+}
+
 export interface Bond { level: number; name: string; minutes: number; /** Minutes to the next level, or none left. */ togo: number | undefined; /** 0 to 1 on the way there. */ share: number; gifts: Wear[] }
 export function bondOf(minutes: number): Bond {
   const level = LEVELS.findLastIndex((l) => minutes >= l.min), now = LEVELS[level]!, next = LEVELS[level + 1];

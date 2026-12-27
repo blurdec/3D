@@ -1,3 +1,4 @@
+import { put } from '../things';
 import { backup, restore, table, unpack } from '../backup';
 import { allowNudge, canNudge } from '../nudge';
 import type { Save, Settings } from '../save';
@@ -28,6 +29,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   body.innerHTML = `<h3 class="part first">ระหว่างจับเวลา</h3><ul class="sounds"></ul>
 <h3 class="part">อากาศบนเกาะ</h3><div id="prefs-sky" class="pick" role="group" aria-label="อากาศบนเกาะ"><button type="button" value="">ตามเกาะ</button>${Object.entries(KINDS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p class="hint flat">“ตามเกาะ” เปลี่ยนเองตามเดือนและเวลา ไม่ใช้ตำแหน่งของคุณ</p><ul class="sounds"></ul>
 <h3 class="part">ภาพบนเกาะ</h3><div id="prefs-gear" class="pick three" role="group" aria-label="ภาพบนเกาะ">${Object.entries(LEVELS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p id="prefs-gear-say" class="hint flat"></p><ul class="sounds"></ul>
+<h3 class="part">หน้าต่างเรียน</h3><ul id="prefs-paper" class="sounds"></ul>
 <div id="prefs-app"><h3 class="part">ใช้เป็นแอป</h3><p id="prefs-how" class="hint flat"></p><ol id="prefs-steps"><li><span>เปิดหน้านี้ใน Safari แล้วกดปุ่มแชร์ ${icon('share')}</span></li><li>เลื่อนหา “เพิ่มไปยังหน้าจอโฮม” แล้วกดเพิ่ม</li><li>เปิดจากไอคอนเกาะ ถ้ามีเกาะอยู่แล้วให้ล็อกอินทั้งสองที่</li></ol><button id="prefs-install" class="btn main wide" type="button">ติดตั้ง Focus Island</button><button id="prefs-wait" class="btn wide" type="button">ลงชื่อรอแอปในสโตร์</button></div>
 <h3 class="part">ของทดลอง</h3><button id="prefs-trials" class="btn wide" type="button"></button>
 <h3 class="part">ข้อมูลของคุณ</h3><p id="prefs-kept" class="hint flat"></p><div class="stack"><button class="btn wide" type="button" data-act="save">สำรองลงไฟล์</button><button class="btn wide" type="button" data-act="load">กู้คืนจากไฟล์</button><button class="btn wide" type="button" data-act="table">ส่งออกเป็นตาราง</button></div>
@@ -59,6 +61,11 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   $('prefs-tongue').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Tongue | undefined; if (to && (to === 'en') !== english) speak(to); };
   skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   const feel = flip(body.querySelectorAll('ul')[2]!, 'brush', 'ผิววัสดุหลายแบบ', 'ขนฟู ไม้ หิน ไหมพรม และเซรามิก ปิดได้ถ้าเครื่องช้า', () => { setStuffed(!stuffed()); commit({}); paint(); });
+  const paper = flip($('prefs-paper'), 'moon', 'โหมดมืดสำหรับการเรียน', 'ใช้สีเข้มในสมุด ค้นหา และตั้งเวลา', () => {
+    const { things } = current();
+    commit({ things: put(things, 'plan:dark', things['plan:dark']?.v === true ? null : true, Date.now()) });
+    paint();
+  });
   const helps = flip($('prefs-count'), 'heart', 'นับการใช้งานรวม', asked() ? 'เบราว์เซอร์ของคุณขอไม่ให้นับ เราจึงปิดไว้ให้' : 'เช่น วันนี้มีกี่คนเปิดเว็บ ไม่บอกว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน', () => { setCounting(!counting()); paint(); });
   $('prefs-wait').onclick = () => { box.hidePopover(); $('wait').showPopover(); }; $('prefs-trials').onclick = () => { box.hidePopover(); $('trials').showPopover(); };
   if (!awake && !nudge) { list.previousElementSibling!.remove(); list.remove(); }
@@ -82,6 +89,8 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
 
   function paint(): void {
     const { settings, things } = current(), sky = skyOf(things) ?? '';
+    const dark = things['plan:dark']?.v === true;
+    document.documentElement.toggleAttribute('data-dark-study', dark); paper(dark);
     feel(stuffed()); helps(counting()); party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
     for (const b of $('prefs-gear').querySelectorAll('button')) b.ariaPressed = String(b.value === level());
     $('prefs-gear-say').textContent = ABOUT[level()]; $('prefs-kept').textContent = kept();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bondOf, choose, companion, LEVELS, nameOfPal, neighbours, nobody, readPals, sizeOf, together, wearing, type Pals } from '../src/pal';
+import { memories, bondOf, choose, companion, LEVELS, nameOfPal, neighbours, nobody, readPals, sizeOf, together, wearing, type Pals } from '../src/pal';
 import { parse } from '../src/save';
 
 const at = (n: number): number => 1_700_000_000_000 + n * 1000, log = (...ns: number[]) => ns.map((n) => ({ at: at(n), min: 25 }));
@@ -64,4 +64,12 @@ describe('reading what was stored', () => {
     expect(old).toMatchObject({ seed: 7, rounds: 41, task: 'การบ้าน', near: true, pals: nobody() });
     expect([old.items.length, old.log.length, old.settings.focus]).toEqual([1, 1, 30]);
   });
+});
+
+it('the journal finds each companion’s first record and only the rounds they shared', () => {
+  const pals = { since: [[20, 'fox'], [30, 'cat']] as const, names: {}, wears: {} };
+  const log = [{ at: 10, min: 25 }, { at: 25, min: 30 }, { at: 30, min: 5 }];
+  expect(memories(pals, log, 'fox')).toEqual({ first: 20, rounds: [{ at: 25, min: 30 }] });
+  expect(memories(pals, log, 'cat')).toEqual({ first: 10, rounds: [log[0], log[2]] });
+  expect(memories(pals, log, 'rabbit')).toEqual({ rounds: [] });
 });

@@ -12,7 +12,7 @@ export interface Job {
   id: string; name: string; /** A subject, or none. */ sub: string; /** 0 usual, 1 matters, 2 matters most. */ rank: number;
   /** The day it is for, or none yet. With `every`: the first day. */ day: string;
   /** Weekdays it comes back on, Sunday 0. */ every: readonly number[];
-  /** Rounds it should take, or 0. */ want: number; steps: readonly Step[]; note: string;
+  /** Rounds it should take, or 0. */ want: number; inProgress?: true; steps: readonly Step[]; note: string;
   made: number; /** When it was finished, or 0. One that comes back has `days` instead. */ done: number;
   /** The days it was done, as numbers. */ days: readonly number[];
   /** Taken away, but some rounds still carry its name. */ gone: boolean;
@@ -40,13 +40,13 @@ export function readJob(id: string, v: unknown): Job | undefined {
   if (!name || !id || id.length > 12) return undefined;
   return {
     id, name, sub: text(o.s, 12), rank: whole(o.p, 2), day: real(o.d), every: [...new Set(list(o.w).filter((n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 6))].sort(),
-    want: whole(o.r, MOST.want), steps: list(o.x).flatMap((x) => (Array.isArray(x) && typeof x[0] === 'string' && x[0].trim() ? [{ t: x[0].slice(0, MOST.step), ok: x[1] === 1 }] : [])).slice(0, MOST.steps),
+    ...(o.a === 1 && { inProgress: true as const }), want: whole(o.r, MOST.want), steps: list(o.x).flatMap((x) => (Array.isArray(x) && typeof x[0] === 'string' && x[0].trim() ? [{ t: x[0].slice(0, MOST.step), ok: x[1] === 1 }] : [])).slice(0, MOST.steps),
     note: text(o.m, MOST.note), made: whole(o.at, Number.MAX_SAFE_INTEGER), done: whole(o.f, Number.MAX_SAFE_INTEGER), days: list(o.k).filter((n): n is number => typeof n === 'number' && Number.isInteger(n)).slice(-MOST.days), gone: o.g === 1,
   };
 }
 const write = (j: Job): Loose => (j.gone ? { n: j.name, g: 1 } : {
   n: j.name, at: j.made, ...(j.sub && { s: j.sub }), ...(j.rank && { p: j.rank }), ...(j.day && { d: j.day }), ...(j.every.length && { w: j.every }), ...(j.want && { r: j.want }),
-  ...(j.steps.length && { x: j.steps.map((s) => [s.t, s.ok ? 1 : 0]) }), ...(j.note && { m: j.note }), ...(j.done && { f: j.done }), ...(j.days.length && { k: j.days }),
+  ...(j.inProgress && { a: 1 }), ...(j.steps.length && { x: j.steps.map((s) => [s.t, s.ok ? 1 : 0]) }), ...(j.note && { m: j.note }), ...(j.done && { f: j.done }), ...(j.days.length && { k: j.days }),
 });
 
 const known = new WeakMap<Things, readonly Job[]>();

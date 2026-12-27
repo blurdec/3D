@@ -156,7 +156,7 @@ export function setupInside(h: Hands): Rooms {
       return `${signs}<div class="pick" role="group" aria-label="ทาส่วนไหน"><button type="button" data-part="wall" aria-pressed="${part === 'wall'}">ผนัง</button><button type="button" data-part="floor" aria-pressed="${part === 'floor'}">พื้น</button></div>${dots(c, `<button type="button" class="plain" data-dye="" aria-pressed="${!c}" aria-label="สีเดิม"></button>`, (d) => PAINT[d])}${row(done)}`;
     }
     const piece = look.pieces[spot], more = FOR_SALE.some((g) => spotOf(g) === spot && !owned(s.things).has(g) && !piecesFor(s.things, who, spot as Spot).includes(g));
-    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...(more ? [`<li class="more"><button type="button" data-do="buy">${icon('plus')}<span>ดูในร้าน</span></button></li>`] : [])])}${piece ? dots(piece.c) : ''}${row(done)}`;
+    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...(more ? [`<li class="more"><button type="button" data-do="buy">${icon('plus')}<span>ดูในร้าน</span></button></li>`] : [])])}${piece ? dots(piece.c) : ''}${row(piece && spot === 'bed' ? btn('nap', 'ชวนคู่หูนอน', false, focusing()) : piece && spot === 'table' ? btn('read-here', 'ชวนคู่หูอ่าน', false, focusing()) : '', done)}`;
   }
   function cafe(): string {
     const s = save(), pal = companion(s.pals), sweets = SWEETS.filter((k) => inBox(s.things, k)), { on } = s.settings.sound;
@@ -260,8 +260,15 @@ export function setupInside(h: Hands): Rooms {
     spot = s; was = ''; paint(); h.world()?.look(s === 'paint' ? undefined : s);
     if (here && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(s ? `[data-spot=${s}]` : '[data-do=edit]')?.focus({ preventScroll: true });
   };
+  const focusing = (): boolean => { const { timer } = save(); return timer.phase === 'focus' && timer.status !== 'idle'; };
+  function activity(s: Spot): void {
+    if (at?.room !== 'home' || focusing() || (s !== 'bed' && s !== 'table') || !homeOf(save().things, whose()).pieces[s]) return;
+    h.world()?.treat(s === 'bed' ? 'ขอซุกหมอนหน่อยนะ' : 'มาอ่านข้างโต๊ะด้วยกันนะ');
+    h.world()?.act(s === 'bed' ? 'Sleeping' : 'Reading');
+  }
   const DO: Record<string, () => void> = {
     chest: () => $('capsule').showPopover(), 'pin-capsule': () => $('capsule').showPopover(), 'pin-paper': () => $('paper').showPopover(), 'pin-feast': () => $('feast').showPopover(), 'pin-plan': () => $('plan').showPopover(),
+    nap: () => activity('bed'), 'read-here': () => activity('table'),
     stay, photo: h.photo, edit: () => look('bed'), done: () => look(undefined), buy: () => { const s = spot; h.shop(FOR_SALE.find((g) => spotOf(g) === s && !owned(save().things).has(g)) ?? 'indoor'); },
     tea: () => { h.world()?.treat(['อุ่นจัง ขอบคุณนะ', 'หอมชาเลย', 'พักกันสักครู่ดีกว่า'][Math.floor(Math.random() * 3)]!); h.world()?.act('Drinking'); },
     group: () => $('group').showPopover(), subjects: () => $('subjects').showPopover(), stats: () => $('stats').showPopover(),
@@ -304,7 +311,7 @@ export function setupInside(h: Hands): Rooms {
   return {
     get at() { return at; }, get cozy() { return cozy; }, get who() { return at && visit(at).main; }, go, out, leave: () => void leave(), fit, paint,
     async back() { const door = cozyOf(save()); if (door) await go(door, { cozy: true }); },
-    spot(s) { if (!cozy && at?.room === 'home') look(s); },
+    spot(s) { if (at?.room === 'home') { if (!spot) activity(s); if (!cozy) look(s); } },
     clock(text) { say($('inside-clock'), text); },
   };
 }

@@ -55,7 +55,9 @@ import { setupSubjects } from './ui/subjects';
 import { setupRadio } from './ui/radio';
 import { hintSong, setupSounds } from './ui/sounds';
 import { setupTimes } from './ui/times';
-import { setupBag } from './ui/bag';
+import { subjectMinutes } from './focus-settings';
+import { setupFind } from './ui/find';
+import { setupBag, type Tile } from './ui/bag';
 import { newMail, setupLetters } from './ui/letters';
 import { setupBuild, type Builder } from './ui/build';
 import { setupPhoto } from './ui/photo';
@@ -180,8 +182,21 @@ document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newSta
 
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
-const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : (phase === 'focus' && save.settings.solo ? save.settings.once : save.settings[phase]) * 60_000);
-const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && count('round:begin'), t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const lengthOf = (phase: Phase, subject = save.subject): number => {
+  if (phase === 'focus' && save.settings.up) return 0;
+  if (debug) return 5000;
+  if (phase !== 'focus') return save.settings[phase] * MINUTE;
+  return (save.settings.solo ? save.settings.once : subjectMinutes(save, subject) ?? save.settings.focus) * MINUTE;
+};
+const start = (t: Timer, now: number, subject = save.subject): Timer => {
+  if (t.phase === 'focus') {
+    count('round:begin');
+    if (save.settings.up) return begin(t, LONGEST, LONGEST * MINUTE, now, 'up');
+    if (save.settings.solo) return begin(t, save.settings.once, lengthOf(t.phase, subject), now, 'solo');
+    return begin(t, subjectMinutes(save, subject) ?? save.settings.focus, lengthOf(t.phase, subject), now);
+  }
+  return begin(t, save.settings[t.phase], lengthOf(t.phase, subject), now);
+};
 const stay = awake();
 const beat = pulse(tick);
 
@@ -431,6 +446,12 @@ $('go').onclick = () => {
   hide(); ticket.hide();
   commit({ timer: timer.status === 'running' ? hold(timer, now) : timer.status === 'paused' ? resume(timer, now) : start(timer, now) });
 };
+addEventListener('keydown', (e) => {
+  if (!(e.altKey && e.key === 'Enter') || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing ||
+      !$('door').hidden || !$('tour').hidden || document.querySelector(':popover-open') ||
+      (e.target instanceof Element && e.target.closest('input, textarea, select, button, a, [contenteditable]'))) return;
+  e.preventDefault(); $('go').click();
+});
 $('drop').onclick = () => {
   const before = save.timer, now = Date.now(), whole = before.phase === 'focus' && before.up ? wrap(before, now, MINUTE) : undefined;
   if (whole) { complete(whole, now); return; }
@@ -441,14 +462,21 @@ $('drop').onclick = () => {
 const paintTimes = setupTimes(() => save, commit);
 const desk = setupDesk(() => save, commit, (g) => shop!.open(g)), undo = (text: string, run: () => void): void => toast(text, { label: 'เอากลับ', run });
 const diary = setupDiary({ save: () => save, commit, undo, desk, shop: (g) => shop!.open(g) });
+function focusSubject(id: string): void {
+    if (!save.subjects.some((s) => s.id === id && !s.gone)) return;
+    const now = Date.now(), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer);
+    hide(); ticket.hide();
+    commit({ job: '', subject: id, timer: t.status === 'running' ? t : t.status === 'paused' ? resume(t, now) : start(t, now, id) });
+  }
 const plan = setupPlan({
-  save: () => save, commit, undo, desk,
+  save: () => save, commit, undo, desk, focusSubject,
   /** A break gives way, and a round that is running goes on with this job. */
   focus(id) {
     const now = Date.now(), job = workOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';
     if (!job) return;
     hide();
-    commit({ job: id, ...(save.subjects.some((s) => s.id === job.sub && !s.gone) && { subject: job.sub }), timer: going ? t : t.status === 'paused' ? resume(t, now) : start(t, now) });
+    const subject = save.subjects.some((s) => s.id === job.sub && !s.gone) ? job.sub : save.subject;
+    commit({ job: id, subject, timer: going ? t : t.status === 'paused' ? resume(t, now) : start(t, now, subject) });
     if (going) toast(`รอบนี้นับให้ “${job.name}”`);
   },
   cheer() { if (!away?.guest) world?.cheer(); toast(`ครบทุกงานของวันนี้แล้ว ${nameOfPal(save.pals)}ดีใจด้วย`); },
@@ -634,7 +662,7 @@ const dusk = setupDusk({
   want: () => trials.has('dusk') && save.timer.status === 'running' && save.timer.phase === 'focus' && !tour.on && !document.hidden && !document.querySelector(':popover-open') && !document.body.matches('.build, .photo, .bygone, .away'),
   time: face, dark: (on) => world?.doze(on),
 });
-const paintBag = setupBag([
+const pockets: readonly (readonly [string, readonly Tile[]])[] = [
   ['การเรียน', [
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
     { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
@@ -675,7 +703,24 @@ const paintBag = setupBag([
     { picture: phoneIcon, name: 'ลงชื่อรอแอป', go: 'wait', here: () => !shown.site.off.includes('waiting') },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
-], { picture: bellIcon, ...bell }, kept);
+];
+const paintBag = setupBag(pockets, { picture: bellIcon, ...bell }, kept);
+setupFind({
+  save: () => save,
+  quick: () => [
+    { title: 'วันนี้', aliases: 'planner dashboard', open: () => plan.open() },
+    { title: 'เพิ่มงานของวันนี้', aliases: 'assignment task', open: () => plan.add() },
+    { title: 'ตารางเรียน', aliases: 'class schedule calendar', open: () => plan.open('month') },
+    { title: 'แฟลชการ์ดและเกรด', aliases: 'revision GPA quiz', open: () => plan.open('study') },
+    { title: 'กล่องแจ้งเตือน', open: () => $('bell').showPopover() },
+    { title: 'เลือกวิชา', open: () => $('subjects').showPopover() },
+  ],
+  tools: () => pockets.flatMap(([detail, tiles]) => tiles.filter((t) => t.here?.() ?? true).map(({ name: title, go }) => ({
+    title, detail, open: () => typeof go === 'string' ? $(go).showPopover() : go(),
+  }))),
+  job: (id) => plan.open('day', id), book: (id) => plan.open('books', id), date: (day) => plan.date(day),
+  subject: focusSubject,
+});
 const circle = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } }); paintGroup = circle.paint;
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;

@@ -147,3 +147,23 @@ The actual ambient mixer started all 15 recordings individually in Chromium at 3
 Public email signup and password reset still need an approved provider and working delivery. Cloudflare Workers Free can only send to verified destinations. Firebase Authentication Spark is a candidate for managed verification and recovery, with documented daily limits of 1,000 verification emails and 150 reset emails. No project was created or connected. Before integrating, confirm project ownership and allowed domains, test provider verification and recovery, and keep existing Google identities independent unless the user explicitly links both credentials.
 
 Build, typecheck and all 637 Vitest tests passed after narrowing the room history query. No D1 migration was added.
+
+## ขยายเครื่องมือเรียนจาก main `b779dbd`
+
+ตรวจ branch ที่เกี่ยวข้องแล้ว Branch ของ mobile-study และ Claude ที่เกี่ยวข้องอยู่ในประวัติ main ส่วน island-radio มีประวัติทางเลือกที่ตรวจเทียบแล้วและใช้ระบบวิทยุที่มีใน main ต่อ
+
+การค้นหาใช้รายการจากกระเป๋าเดิมและรายการส่วนตัวในเครื่อง หน้าวันนี้ ตารางเรียน กระดานงาน ชุดบัตร และการตั้งเวลาวิชาใช้ Things เดิมเพื่อซิงก์กับบัญชีและยังเล่นแบบ guest ได้ รอบนี้ไม่มี migration ใหม่
+
+นำเข้า CSV และ ICS จากไฟล์ในเครื่องและให้เลือกคาบก่อนบันทึก การส่งออกของหน้าตารางใช้ข้อมูลตามสัปดาห์ที่เลือก หลังแก้ข้อยกเว้นและวันหยุดแล้ว คาบที่ซ้ำหรือชนกันจะข้ามตอนบันทึก ICS รองรับรายการเวลาแบบไม่ระบุ timezone และการซ้ำรายสัปดาห์หรือสัปดาห์เว้นสัปดาห์ตามรูปแบบที่หน้าแจ้ง
+
+โค้ดรอบนี้อยู่ใน branch `focus/academic-workspace` และตรวจด้วย Worker/D1 ทดสอบ เมื่อเริ่มงาน Cloudflare แสดง Worker รุ่น 44 เป็น production ที่รับทราฟฟิกทั้งหมด
+
+Build และ typecheck ผ่าน เทสต์แอป 521 ข้อและ Worker 116 ข้อผ่าน Chromium ตรวจการค้นหา จัดหน้าวันนี้ นำเข้าและส่งออก ตารางงาน เวลาโฟกัสแยกวิชา และ Quiz บนเดสก์ท็อป แท็บเล็ต และมือถือ ตรวจสีเข้ม สมุดคู่หู ปุ่มลัด และกู้ตัวจับเวลาหลังรีโหลดที่ 320, 390 และ 1440 พิกเซล
+
+ตรวจ GLB ที่แอปใช้ 140 ไฟล์และคลิปของสัตว์ทั้งหก ไฟล์ .blend ต้นฉบับเป็นฟอร์แมต v0503 จึงเปิดแก้ด้วย Blender 4.3 ในเครื่องทดสอบไม่ได้
+
+### งานนำเข้าตารางและรูปแฟลชการ์ด
+
+ตัวนำเข้า ICS รองรับเขตเวลา วันสิ้นสุด จำนวนครั้ง วันยกเว้น และการย้ายคาบเฉพาะครั้งในชุดรายสัปดาห์เพิ่มแล้ว เพิ่ม OCR ภาษาไทยและอังกฤษบนอุปกรณ์ และให้แก้ข้อความก่อนบันทึกคาบ รูปแฟลชการ์ดเก็บใน IndexedDB ส่วนข้อความใช้ข้อมูล Things เดิม
+
+Google Calendar เปิดได้เมื่อตั้งค่ารหัส OAuth สำหรับการอ่านปฏิทินหลักของสัปดาห์ที่เลือก ดูวิธีตั้งค่าและขอบเขตการนำเข้าใน [Schedule imports](docs/CALENDAR-AND-OCR.md)
