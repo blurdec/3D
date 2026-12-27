@@ -11,7 +11,7 @@ Baseline `6a4da24`, branch `main`. This checklist distinguishes release checks f
 | 5 | Listen to all 15 recordings | NOT TESTED | Prior machine/browser checks decoded, started and stopped all 15. Tool audio isn't available to this model. Human listening and loop perception remain. |
 | 6 | Login, migration, sync and recovery | FAIL | Local two Chromium contexts with Google stand-in and D1 synced a Guest class. Real Google, account recovery and physical cross-device journeys pending. |
 | 7 | Academic features | NOT TESTED | Main has configurable Today, tasks, schedule (including alternating weeks and exports), exam plans, GPA and flashcard decks. Unit coverage and earlier mobile smoke exist. Separate academic integration branch has work in flight. Full interaction matrix pending. |
-| 8 | Study Together | PASS | Two local guest sessions exercised join, ready, timer, reactions, history and both PNG exports. Real accounts and socket reconnect need separate tests. |
+| 8 | Study Together | PASS | Two local guest sessions exercised join, ready, timer, reactions, history and both PNG exports. After an offline toggle and reload, the same browser rejoined and received a fresh reaction over WebSocket. Real accounts and uninterrupted automatic reconnect still need separate tests. |
 | 9 | Islander ID and Story | NOT TESTED | Existing passport and story renderers, group export 1080×1920 tested. Every template, Thai glyphs and names require a full export review. |
 | 10 | Early Islander, shells and achievements | PASS | Launch configured for 27 Dec 2026 through 26 Feb 2027 Thai time. Server tests cover award uniqueness and boundaries. Existing bell, island, economy and achievement suites cover core logic. |
 | 11 | Premium and entitlements | PASS | Existing D1 tests exercise allowlist, price authority, expiry, refund and simulated renewals. Production sales flag remains off. |
@@ -56,3 +56,11 @@ Baseline `6a4da24`, branch `main`. This checklist distinguishes release checks f
 - 390px Quick Focus preserved the exact deadline when the shortcut re-opened. Round recovery wrote one log entry after expiry across two reloads. The cached game shell reopened offline.
 - Local D1 and Google stand-in verified a guest class across two browser sessions. Two 375px Chromium guest sessions confirmed ready, Shared Timer, one reaction, stopped-round history and the two image exports.
 - SEO results describe local canonical HTML. Production custom domain and genuine crawler coverage are separate release gates. Firebase Spark is an option for email only after project configuration and verification. No paid service or production security setting was changed.
+
+## Open Beta observation
+
+Give 5–10 first-time participants only the site URL. Ask them to start a study session, find local music import, play a recommended sound without a personal track, find an assignment, and invite a friend. Record completion, first click, requests for help and whether the intended sound was audible. Run on their own devices and collect OS/browser with their consent.
+
+## Release result
+
+Build and Typecheck passed and all 638 Vitest tests passed. Worker `cd9364bb` receives 100% traffic. Radio passed on the deployed workers.dev endpoint at 390px. A local simulated audio file 503 produced a visible error and recovered on retry. The custom domain root, play and sitemap still returned 403 from this test network, while robots.txt and workers.dev returned 200. Selling remains off.
