@@ -172,6 +172,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
+  stage.qualityChanged = (work) => { lighting.fine(work.fine); shadows(); };
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   /** Mine, when it comes along to a friend. It takes the place where a neighbour would sit. */
   const chum = buildBuddy(shadows, still, { x: BESIDE.x, z: BESIDE.z, turn: -0.62, walks: true, floor: nest.floor });
@@ -575,7 +576,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     shells(next) { finds = next; scatter(); },
     seek() { const at = treasure.first(); if (at) { tour?.kill(); stage.visit({ ...at, y: at.y + 0.3, away: 7, tilt: 0.5 }); } },
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
-    gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },
+    gear(l) { stage.gear(l); },
     cheer() {
       stage.lively();
       pal().cheer();

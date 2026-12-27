@@ -2,6 +2,8 @@ import { gearOf, level, type Gear, type Level } from '../gear';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import { shared } from './shared';
+import { frameBudget, pixelSteps } from './frame-budget';
+import { screenEdges } from './screen-edges';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const FLATTEST = 1.38; // radians from straight up: the camera always stays well above the sea
@@ -76,6 +78,7 @@ export interface Stage {
   /** How much the picture may ask of the device. */
   gear(l: Level): void;
   readonly work: Gear;
+  qualityChanged: (work: Gear) => void;
   /** Something worth seeing happens: draw smoothly for a while. */
   lively(): void;
   /** Something moved: draw again, and redo the shadows if asked. */
@@ -105,7 +108,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   controls.addEventListener('change', () => { dirty = true; });
   // Taking hold of the view ends any flight.
   controls.addEventListener('start', () => { touched = held = holding = true; idle = 0; glide?.kill(); });
-  controls.addEventListener('end', () => { holding = false; idle = 0; });
+  controls.addEventListener('end', () => { holding = false; idle = 0; me.lively(); });
   let visiting = false, inside: Inside | undefined;
   /**
    * Beside the companion, or at a place, the view turns around what it came for and never slides off it. Only
@@ -208,11 +211,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('pointermove', (e) => {
     const f = fingers.get(e.pointerId);
     if (!f || !inside) return;
-    const was = apart(), dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY;
+    const was = apart(), dx = e.clientX - f.x, dy = e.clientY - f.y; f.x = e.clientX; f.y = e.clientY; me.lively(); dirty = true;
     if (was) inside.zoom(apart() / was); else inside.turn(dx, dy);
   });
   for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, (e) => fingers.delete(e.pointerId));
-  canvas.addEventListener('wheel', (e) => { if (inside) { e.preventDefault(); inside.zoom(Math.exp(-e.deltaY * 0.0012)); } }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { if (inside) { e.preventDefault(); inside.zoom(Math.exp(-e.deltaY * 0.0012)); me.lively(); dirty = true; } }, { passive: false });
   canvas.addEventListener('dblclick', (e) => {
     if (hit || inside) return;
     const to = sight(e).intersectPlane(ground, new THREE.Vector3()), at = controls.target, zoomed = camera.position.distanceTo(at) < far * 0.55;
@@ -228,6 +231,12 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     camera.fov = freeW < freeH ? 44 : 36;
     left = W / 2 - (x0 + freeW / 2); top = H / 2 - (y0 + freeH / 2);
     for (const c of [camera, view()]) { c.aspect = W / H; c.setViewOffset(W, H, left, top, W, H); c.updateProjectionMatrix(); }
+    if (selected === 'auto') {
+      steps = pixelSteps(devicePixelRatio, W, H);
+      step = Math.min(step, steps.length - 1);
+      setRatio();
+    }
+    edgeSample.discard();
     renderer.setSize(W, H, false); told = false; rest = 0;
     inside?.fit(freeW, freeH, H);
     aim(false, true);
@@ -240,63 +249,81 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     fly(at, at.clone().addScaledVector(dir, d), long); snug = d; held = false;
   }
 
-  /* Phones that cannot keep up get fewer pixels. One step at a time, and only if the last step helped. */
-  let gear = gearOf(level()), steps: number[] = [], step = 0, count = 0, spent = 0, before = 0, settled = false;
-  /** Someone who chose for themselves gets just that. */
-  function dress(l: Level): void {
-    gear = gearOf(l); step = count = spent = before = 0; settled = l !== 'auto';
-    steps = settled ? [Math.min(devicePixelRatio, gear.dots)] : [Math.min(devicePixelRatio, 2), 1.5, 1.25, 1].filter((v, i, all) => i === 0 || v < all[0]!);
+  let selected = level(), gear = gearOf(selected), steps: number[] = [], step = 0;
+  const budget = frameBudget();
+  // Three requires WebGL 2, but its public type also includes WebGL 1.
+  const edgeSample = screenEdges(renderer.getContext() as WebGL2RenderingContext);
+  function setRatio(): void {
+    const ratio = selected === 'auto' ? steps[step]! : Math.min(devicePixelRatio, gear.dots);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    shared.light.value = gear.light;
+    budget.reset();
+    dirty = true;
   }
-  dress(level());
-  const setRatio = (): void => { shared.light.value = gear.light || step > 0; renderer.setPixelRatio(steps[step]!); dirty = true; };
-  setRatio();
-  function watch(dt: number): void {
-    if (settled || dt > 0.25) return;
-    spent += dt; if (++count < 90) return;
-    const mean = spent / count; count = spent = 0;
-    if (before && mean > before * 0.92) { step--; settled = true; setRatio(); return; }
-    if (mean < 1 / 50 || step === steps.length - 1) { before = 0; return; }
-    before = mean; step++; setRatio();
+  function dress(next: Level): void {
+    selected = next;
+    gear = gearOf(next);
+    steps = pixelSteps(devicePixelRatio, W, H);
+    step = 0;
+    setRatio();
+  }
+  dress(selected);
+  function watch(ms: number): void {
+    if (selected !== 'auto' || step >= steps.length - 1 || !budget.lower(ms)) return;
+    step++;
+    // Shadow passes are expensive even after reducing canvas resolution.
+    const auto = gearOf('auto');
+    gear = { ...auto, light: true, fine: step > 1 ? 0.25 : 0.5, shade: step > 1 ? 0.3 : 0.18 };
+    setRatio();
+    me.qualityChanged(gear);
   }
 
-  /* The bars of a phone's browser take these colours, so the scene seems to go on behind them. Reading the picture
-     back makes the graphics card wait, so only do it once the camera rests, and now and then as the sky changes. */
   const seen = new THREE.Vector3(), looked = new THREE.Quaternion();
   let rest = 0, told = false;
-  function row(y: number): Shade {
-    const gl = renderer.getContext(), w = gl.drawingBufferWidth, px = new Uint8Array(w * 4), sum = [0, 0, 0];
-    gl.readPixels(0, y, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4]! += px[i]! / w;
-    return [sum[0]!, sum[1]!, sum[2]!];
-  }
   /** Is it time to read the edges of the next picture? */
   function due(dt: number): boolean {
     const c = view();
-    if (seen.distanceToSquared(c.position) > 1e-4 || looked.angleTo(c.quaternion) > 0.002) { seen.copy(c.position); looked.copy(c.quaternion); rest = 0; told = false; return false; }
+    if (seen.distanceToSquared(c.position) > 1e-4 || looked.angleTo(c.quaternion) > 0.002) { seen.copy(c.position); looked.copy(c.quaternion); edgeSample.discard(); rest = 0; told = false; return false; }
     rest += dt;
     return told ? rest > 30 : rest > 0.35;
   }
 
   const work: ((f: Frame) => void)[] = [];
-  let time = 0, spare = 0, lull = 0, dozing = false;
+  let time = 0, spare = 0, lull = 0, dozing = false, animateUntil = 0, lastFrame = 0, throttled = false;
+  let shadowDirty = true, lastShadow = -Infinity;
   function draw(_: number, ms: number): void {
     if (document.hidden || dozing) return;
-    // Thirty pictures a second while nobody touches anything: a phone stays cool for a whole round.
-    spare += ms; lull = holding || glide?.isActive() ? 0 : lull + ms;
-    if (spare < (lull ? Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy) : gear.busy)) return;
+    const now = performance.now();
+    const active = holding || glide?.isActive() || now < animateUntil;
+    spare += ms; lull = active ? 0 : lull + ms;
+    // Focus's quiet view and battery saving keep their slower cadence.
+    const interval = active ? gear.busy : Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy);
+    if (interval && !throttled) budget.reset();
+    throttled = interval > 0;
+    if (spare < interval) return;
     ms = spare; spare = 0;
     const dt = Math.min(ms / 1000, 0.1);
-    if (!quiet.matches) { time += dt; dirty = true; if (!me.easy) watch(ms / 1000); }
+    if (!quiet.matches) { time += dt; dirty = true; }
     if (!inside) {
       idle = holding ? 0 : idle + ms / 1000; stay();
       if (held && idle > 3 && !near && !visiting && !sliding && !glide?.isActive() && camera.position.distanceTo(controls.target) < 20 && me.lost()) me.visit();
     }
     for (const fn of work) fn({ time, dt });
-    const read = due(ms / 1000);
-    if (!dirty && !read) return;
+    const read = due(ms / 1000), colors = edgeSample.poll();
+    if (colors) me.edges(...colors);
+    const shade = shadowDirty && now - lastShadow >= gear.shade * 1000;
+    if (!dirty && !read && !shade) return;
     dirty = false;
+    // Measure real elapsed time, including compositor/GPU backpressure, independently of GSAP's clock.
+    if (lastFrame && !throttled && !quiet.matches) watch(now - lastFrame);
+    lastFrame = now;
+    if (shade) {
+      lastShadow = now;
+      shadowDirty = false;
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(inside?.scene ?? scene, view());
-    if (read) { rest = 0; told = true; if (!renderer.getContext().isContextLost()) me.edges(row(renderer.getContext().drawingBufferHeight - 1), row(0)); }
+    if (read) { rest = 0; told = edgeSample.start(); }
   }
   /** Stay near the land, and above whatever stands under the camera. */
   function stay(): void {
@@ -307,15 +334,19 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const low = me.floor(camera.position.x, camera.position.z);
     if (camera.position.y < low) { camera.position.y = low; camera.lookAt(c); dirty = true; }
   }
-  const nap = (): void => { if (document.hidden || dozing) gsap.ticker.sleep(); else gsap.ticker.wake(); };
+  const nap = (): void => {
+    lastFrame = spare = 0;
+    budget.reset();
+    if (document.hidden || dozing) { edgeSample.discard(); gsap.ticker.sleep(); } else gsap.ticker.wake();
+  };
   document.addEventListener('visibilitychange', nap);
   const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
   addEventListener('resize', layout);
-  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => { me.revived(); me.touch(true); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); edgeSample.discard(); });
+  canvas.addEventListener('webglcontextrestored', () => { lastShadow = -Infinity; me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, lost: () => false,
+    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, qualityChanged: () => {}, lost: () => false,
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     doze(on) { dozing = on; nap(); },
     get held() { return held; },
@@ -326,7 +357,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     enter(next) {
       if (next) glide?.kill();
       inside = next; fingers.clear(); hand = undefined; grip(); layout();
-      dirty = true; renderer.shadowMap.needsUpdate = true;
+      dirty = shadowDirty = true; lastShadow = -Infinity;
     },
     slide(on) {
       sliding = on;
@@ -389,8 +420,8 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(inside?.scene ?? scene, view());
       return out;
     },
-    gear(l) { dress(l); setRatio(); }, get work() { return gear; }, lively() { lull = 0; },
-    touch(shadows = false) { dirty = true; if (shadows) renderer.shadowMap.needsUpdate = true; },
+    gear(l) { dress(l); me.qualityChanged(gear); }, get work() { return gear; }, lively() { animateUntil = performance.now() + 1500; },
+    touch(shadows = false) { dirty = true; if (shadows) shadowDirty = true; },
     each(fn) { work.push(fn); },
   };
   gsap.ticker.add(draw);

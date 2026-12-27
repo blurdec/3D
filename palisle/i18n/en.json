@@ -2454,7 +2454,7 @@
  "เบา": "Light",
  "ประหยัดแบต": "Battery saver",
  "ปิด 3D": "No 3D",
- "ปรับความคมชัดเองตามแรงของเครื่อง": "Finds the sharpness your device can keep up with",
+ "ปรับความคมชัดและเงาเพื่อให้ภาพเคลื่อนไหวลื่น โดยตั้งเป้า 60 FPS": "Adjusts sharpness and shadows for smoother motion, targeting 60 FPS",
  "คมชัดที่สุด เหมาะกับเครื่องแรง": "As sharp as it gets, for a fast device",
  "ลดความคมชัดลงนิดหน่อย": "A little less sharp",
  "ลดความคมชัดและเงา เหมาะกับเครื่องช้า": "Less sharp, with simpler shadows, for a slow device",
