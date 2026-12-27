@@ -1,5 +1,15 @@
 # งานที่เหลือ
 
+## สถานะปัจจุบันก่อน Open Beta
+
+รายการด้านล่างเป็นบันทึกตามช่วงเวลา ใช้ [MASTER-PLAN.md](../MASTER-PLAN.md) เป็น Checklist ล่าสุด และ [FEATURE-AUDIT.md](../FEATURE-AUDIT.md) สำหรับเทียบกับโค้ดจริง
+
+- Custom domain ยังตอบ 403 จากเครือข่ายทดสอบ แม้ Worker และ Cloudflare Trace ตอบ 200 ต้องยืนยันผ่านเครือข่ายอื่นและ Search Console ก่อนเปิดตัว
+- Radio, ป้าย Early Islander, ของขวัญ 100 Shells, Planner, สำรับ, Shared Timer, Reaction, History และภาพหมู่มีโค้ดใช้งานแล้ว การทดสอบบัญชีจริงและมือถือจริงยังค้าง
+- Quick Focus, Backup และสรุปสัปดาห์มีอยู่ ส่วน Reminder ตามวิชาและ Quiet Hours, Focus Templates แบบรวม, Custom Home และการทดสอบ Open Beta กับผู้ใช้ใหม่ยังค้าง
+- มีงาน Academic เพิ่มเติมใน branch `focus/academic-integration` ที่ยังไม่ได้รวมกับ main
+- ฟังเสียงจริงทั้ง 15 ไฟล์และเชื่อมผู้ให้บริการอีเมลยังค้าง การขายจริงยังปิด
+
 แก้ล่าสุด 26 ธันวาคม 2569 (UTC)
 
 ## 1. เว็บจริง
