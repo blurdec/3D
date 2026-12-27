@@ -55,7 +55,7 @@ export function tell(db: D1Database, b: Loose, mate: Row, now: number): D1Prepar
 }
 
 /** Everything they may see: their groups, who is in them, and the cheers that came in. */
-async function room(db: D1Database, mate: Row, day: string, now: number): Promise<{ room: Room; cheers: { name: string; species: string }[] }> {
+async function room(db: D1Database, mate: Row, day: string, now: number, historyId: string | null): Promise<{ room: Room; cheers: { name: string; species: string }[] }> {
   const from = dateOf(Date.parse(day) - (LIMITS.days - 1) * DAY), mine = 'SELECT circle FROM members WHERE mate = ?1';
   const [circles, mates, days, sent, cheers, history, reactions] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT c.* FROM members m JOIN circles c ON c.id = m.circle WHERE m.mate = ?1 ORDER BY m.joined, c.id`).bind(mate.id),
@@ -64,7 +64,7 @@ async function room(db: D1Database, mate: Row, day: string, now: number): Promis
     db.prepare('SELECT mate FROM cheers WHERE sender = ? AND day = ?').bind(mate.id, day),
     db.prepare('SELECT a.name, a.species FROM cheers c JOIN mates a ON a.id = c.sender WHERE c.mate = ? AND c.seen = 0').bind(mate.id),
     db.prepare(`SELECT circle, starts_at AS starts, ends_at AS ends, stopped_at AS stopped
-      FROM room_rounds WHERE circle IN (${mine}) ORDER BY ends_at DESC`).bind(mate.id),
+      FROM room_rounds WHERE circle = ?2 AND circle IN (${mine}) ORDER BY ends_at DESC`).bind(mate.id,historyId),
     db.prepare(`SELECT circle,kind,COUNT(*) AS count FROM room_reactions WHERE circle IN (${mine}) AND at>?2
       GROUP BY circle,kind`).bind(mate.id,now-60_000),
   ]);
@@ -78,7 +78,7 @@ async function room(db: D1Database, mate: Row, day: string, now: number): Promis
       now, me: mate.id, sent: sent!.results.map((r) => r.mate as string),
       circles: (circles!.results as unknown as (Omit<Circle, 'mates'> & { focus_until?: number })[]).map(({ id, code: c, name, note, goal, focus_until }) => ({
         id, code: c, name, note, goal, ...(focus_until && focus_until > now ? { focusUntil: focus_until } : {}),
-        history: (history!.results as unknown as (RoomRound & { circle: string })[]).flatMap(({circle,...round}) => circle===id ? [round] : []),
+        ...(id === historyId && { history: (history!.results as unknown as (RoomRound & { circle: string })[]).map(({ starts, ends, stopped }) => ({ starts, ends, stopped })) }),
         reactions: (reactions!.results as unknown as {circle:string;kind:Reaction;count:number}[]).flatMap(({circle,...reaction}) => circle===id ? [reaction] : []),
         mates: people.filter((p) => p.circle === id).map((p): Mate => ({ ready: p.ready_until > now, id: p.id, name: p.name, species: p.species as Species, doing: p.doing, since: p.since, until: p.until, seen: p.seen, days: by.get(p.id) ?? {} })),
       })),
@@ -201,5 +201,6 @@ export async function groups(request: Request, env: Env, call: string, user: Use
       await live.getByName(changed).fetch('https://room/', { method: 'POST', headers: { author: mate.id, removed: what === 'leave' ? mate.id : what === 'kick' ? String(b.mate) : '' } });
     } catch { /* committed already, ordinary polling recovers */ }
   }
-  return json(await room(db, mate, day, now), { headers: headers() });
+  const historyId = typeof b.history === 'string' && b.history.length <= 64 ? b.history : null;
+  return json(await room(db, mate, day, now, historyId), { headers: headers() });
 }

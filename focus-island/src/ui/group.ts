@@ -110,7 +110,8 @@ ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${ot
   }
   function activity(c: Circle): string {
     const format = new Intl.DateTimeFormat(english ? 'en' : 'th', { dateStyle:'medium', timeStyle:'short' });
-    const rows = c.history ?? [];
+    const rows = c.history;
+    if (!rows) return '<p role="status">กำลังโหลด</p>';
     return rows.length ? `<ul class="room-rounds">${rows.map(r => `<li><time datetime="${new Date(r.starts).toISOString()}">${format.format(r.starts)}</time>
       <small>${r.stopped ? 'หยุดก่อนกำหนด' : r.ends <= us.clock ? 'ครบเวลา' : 'กำลังจับเวลา'} · ${Math.round((r.ends-r.starts)/60000)} นาที</small></li>`).join('')}</ul>` : '<p>ห้องนี้ยังไม่มีประวัติจับเวลาร่วม</p>';
   }
@@ -136,6 +137,7 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : view 
     if (!box.matches(':popover-open')) return;
     const c = circle();
     us.listen(c?.id ?? '');
+    us.history(view === 'history' && !invited ? c?.id ?? '' : '');
     if (c && !which) which = c.id;
     const html = invited ? door() : c ? `${us.trouble ? `<p class="wrong">${SAYS[us.trouble]}</p>` : ''}${inside(c, now)}` : room ? door() : us.trouble ? `<p class="none">${SAYS[us.trouble]}</p><button class="btn wide" type="button" data-act="again">ลองใหม่</button>` : '<p class="none">กำลังโหลด</p>';
     // The running times are written every second on their own, so they never count as a change.

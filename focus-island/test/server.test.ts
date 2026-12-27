@@ -421,7 +421,9 @@ describe('reading together', () => {
     expect((await now(guest.cookie)).body.room.circles[0].focusUntil).toBe(end);
     expect((await focus(15, owner.cookie)).status).toBe(409);
     expect((await focus(0, owner.cookie)).status).toBe(200);
-    const circle = (await now(guest.cookie)).body.room.circles[0];
+    expect((await now(guest.cookie)).body.room.circles[0]).not.toHaveProperty('history');
+    expect((await now(guest.cookie,{history:'other-room'})).body.room.circles[0]).not.toHaveProperty('history');
+    const circle = (await now(guest.cookie,{history:id})).body.room.circles[0];
     expect(circle).not.toHaveProperty('focusUntil');
     expect(circle.history).toEqual([expect.objectContaining({ends:end, stopped:expect.any(Number)})]);
     const react = (kind: string, cookie?: string) => call('POST','/groups/react',{id,kind},cookie);

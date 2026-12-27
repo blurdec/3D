@@ -29,6 +29,7 @@ export interface Together {
   /** Ask more often while the window is open. */
   watch(open: boolean): void;
   listen(id: string): void;
+  history(id: string): void;
   /** Someone signed in or out here, so the groups are another person's. */
   again(): void;
   act(what: Call, body?: Record<string, unknown>): Promise<Trouble>;
@@ -47,14 +48,14 @@ export function together(current: () => Save, who: () => { name: string; species
   }
   const problem = (why: unknown): Trouble => (['code', 'full', 'groups', 'slow down', 'closed', 'focus-running'] as const).find((w) => w === why) ?? 'server';
 
-  let writing = 0, pending = false;
+  let writing = 0, pending = false, historyId = '';
   async function act(what: Call, body: Record<string, unknown> = {}): Promise<Trouble> {
     if (what === 'now' && writing) { pending = true; return ''; }
     if (what !== 'now') writing++;
     const mine = ++turn, said = telling(current(), Date.now()), words = worded(said);
     asked = Date.now();
     try {
-      const r = await call(what, { ...said, who: who(), ...body });
+      const r = await call(what, { ...said, who: who(), ...(historyId && { history: historyId }), ...body });
       if (r.status !== 200) { if (what === 'now') { trouble = r.body.error === 'closed' ? 'closed' : 'server'; changed(); } return problem(r.body.error); }
       // A slower answer to an older question must not undo a newer one.
       if (mine === turn) { room = r.body.room as Room; if (typeof room.now === 'number') offset = room.now - (asked + Date.now()) / 2; if (what === 'now' || what === 'new' || what === 'join') told = words; }
@@ -118,8 +119,13 @@ export function together(current: () => Save, who: () => { name: string; species
     get room() { return room; }, get trouble() { return trouble; },
     report,
     listen,
-    watch(next) { open = next; if (!open) listen(''); if (open && Date.now() - asked > 3000) void act('now'); else plan(); },
-    again() { listen(''); room = undefined; told = ''; turn++; if (signedIn()) void act('now'); else { remember(false); clearTimeout(id); changed(); } },
+    history(next) {
+      if (historyId === next) return;
+      historyId = next;
+      if (next) void act('now');
+    },
+    watch(next) { open = next; if (!open) { listen(''); historyId = ''; } if (open && Date.now() - asked > 3000) void act('now'); else plan(); },
+    again() { listen(''); historyId = ''; room = undefined; told = ''; turn++; if (signedIn()) void act('now'); else { remember(false); clearTimeout(id); changed(); } },
     act,
     async look(code) {
       try { const r = await call('look', { code }); return r.status === 200 ? (r.body as { name: string; count: number; goal: number }) : problem(r.body.error); } catch { return 'offline'; }
