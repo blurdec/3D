@@ -550,6 +550,42 @@ def chart(k):
         k.rod([(s * .3, .02, .16), (s * .4, -.04, 0)], .035, OAK)
 
 
+def islemap(k):
+    """A map folded in three: the island in its sea, a dotted way across it and a pin."""
+    sea, land = '#bfe3f2', LEAF
+    for i, t in enumerate((.3, -.3, .3)):
+        with k.at((i - 1) * .345, 0, 0, t):
+            k.box(0, 0, .1, .362, .05, .78, '#fffaf0', r=.02)
+            with k.at(0, -.025):
+                k.plate(soft(.315, .69, .03, z=.49), .014, sea, soft=.005)
+                for w, h, d, c, r in ((.24, .23, .03, '#f6dfae', .012), (.18, .17, .05, land, .015)):
+                    # Half an oval on each side and the middle between them, so the folds run through one island.
+                    side = 1 if i == 0 else -1
+                    half = [(side * (.158 - w * math.sin(t / 14 * math.pi)), .48 + h * math.cos(t / 14 * math.pi)) for t in range(15)]
+                    k.plate(half if i != 1 else [(-.158, .48 - h), (.158, .48 - h), (.158, .48 + h), (0, .5 + h), (-.158, .48 + h)], d, c, soft=r)
+    for x, z in ((-.27, .4), (-.17, .37), (-.07, .4), (.02, .46), (.1, .53)):
+        k.ball(x, -.13, z, .026, '#fffaf0')
+    with k.at(.17, -.2):
+        k.plate(circle(.125, z=.86), .1, BERRY, soft=.045)
+        k.plate([(-.1, .8), (.1, .8), (.012, .6), (-.012, .6)], .08, BERRY, soft=.03)
+        k.plate(circle(.05, z=.86), .13, '#fffaf0', soft=.02)
+
+
+def afloat(k):
+    """A clock in a small window of its own that hovers over a bigger page."""
+    k.box(-.06, .1, .1, .9, .07, .66, '#8fb9dc', r=.05)
+    with k.at(-.06, .065):
+        k.plate(soft(.8, .56, .04, z=.43), .015, '#dff1fb', soft=.006)
+        for i, w in enumerate((.3, .22, .26)):
+            k.plate(soft(w, .045, .02, x=-.34 + w / 2, z=.6 - i * .11), .02, '#a9cfe4', soft=.006)
+    k.box(.16, -.12, .32, .68, .1, .62, PINK, r=.09)
+    with k.at(.16, -.17):
+        k.plate(circle(.225, z=.63), .03, '#fffaf0', soft=.012)
+        k.rod([(0, -.05, .63), (0, -.05, .77)], .02, INK, ends=1)
+        k.rod([(0, -.05, .63), (.095, -.05, .59)], .02, BERRY, ends=1)
+        k.ball(0, -.05, .63, .028, GOLD)
+
+
 def reading(k):
     """Reading together: a round table with cushions around it, a lamp and open books."""
     for a, c in ((.25, BLUE), (1.45, PINK), (2.9, MINT), (4.05, BUTTER), (5.35, LAV)):
@@ -595,7 +631,7 @@ def flask(k):
     k.rod([(math.cos(i / 24 * TAU) * .125, math.sin(i / 24 * TAU) * .125, .62) for i in range(25)], .02, BERRY, ends=1)
 
 
-ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, saver, postbox, kiosk, flag, lamp_idea, chart, reading, phone, flask,
+ICONS = (board, doorbell, years, scrapbook, present, mail, camera, gear, alarm, radio, idcard, shell, stall, shovel, can, hanger, basket, notebook, diary, friends, passport, calendar, postcard, paper, jar, album, screen, afloat, islemap, saver, postbox, kiosk, flag, lamp_idea, chart, reading, phone, flask,
          fb_bug, fb_look, fb_animal, fb_building, fb_speed, fb_account, fb_other)
 
 if __name__ == '__main__':

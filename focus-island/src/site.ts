@@ -2,6 +2,7 @@
  * and whether the parts that need the server are open. The files of the site come first and this goes on top of them.
  * The server keeps it (worker/office.ts), every page asks for it (live.ts), and both check it here. No page here. */
 import { line } from './card';
+import { CLOSED, PARTS, RATE_IDS, rate, readClub, type Club } from './club';
 import economy from './economy.json';
 import seasons from './seasons.json';
 import { isReach, isTrial, type Reach, type Trial } from './trials';
@@ -23,8 +24,10 @@ export interface Site {
   off: readonly Switch[];
   /** Who gets the unfinished things. One that is not here is for the people who joined. */
   trials: Readonly<Partial<Record<Trial, Reach>>>;
+  /** Shell Club (club.ts). Closed until the owner opens it. */
+  club: Club;
 }
-export const BLANK: Site = { notices: [], moved: {}, made: [], prices: {}, was: {}, off: [], trials: {} };
+export const BLANK: Site = { notices: [], moved: {}, made: [], prices: {}, was: {}, off: [], trials: {}, club: CLOSED };
 /** The one this page goes by. The server never sets it, and hands its own to whoever needs it. */
 export const live: { site: Site } = { site: BLANK };
 
@@ -70,6 +73,7 @@ export function readSite(v: unknown): Site {
     was: Object.fromEntries(Object.entries(bag(o.was)).filter((x): x is [string, [number, number]] => Object.hasOwn(PRICES, x[0]) && Array.isArray(x[1]) && x[1].length === 2 && num(x[1][0], MOST.price) && num(x[1][1], Number.MAX_SAFE_INTEGER))),
     off: SWITCHES.filter((s) => Array.isArray(o.off) && o.off.includes(s)),
     trials: Object.fromEntries(Object.entries(bag(o.trials)).filter((x): x is [Trial, Reach] => isTrial(x[0]) && isReach(x[1]) && x[1] !== 'test')),
+    club: readClub(o.club),
   };
 }
 
@@ -87,7 +91,7 @@ export function after(old: Site, next: Site, now: number): Site {
 }
 
 /** What someone changed, for the book of the office. */
-export type Change = readonly [what: 'notice' | 'fest' | 'price' | 'switch' | 'trial', name: string, before: string, after: string];
+export type Change = readonly [what: 'notice' | 'fest' | 'price' | 'switch' | 'trial' | 'club' | 'rate' | 'event', name: string, before: string, after: string];
 export function changes(a: Site, b: Site): Change[] {
   const out: Change[] = [], both = (x: object, y: object): string[] => [...new Set([...Object.keys(x), ...Object.keys(y)])];
   const by = (all: readonly (Notice | Made)[]): Record<string, Notice | Made> => Object.fromEntries(all.map((n) => [n.id, n]));
@@ -98,6 +102,10 @@ export function changes(a: Site, b: Site): Change[] {
   for (const g of both(a.prices, b.prices)) if (costs(a, g) !== costs(b, g)) out.push(['price', g, String(costs(a, g)), String(costs(b, g))]);
   for (const s of SWITCHES) if (a.off.includes(s) !== b.off.includes(s)) out.push(['switch', s, a.off.includes(s) ? 'off' : 'on', b.off.includes(s) ? 'off' : 'on']);
   for (const t of both(a.trials, b.trials)) if (a.trials[t as Trial] !== b.trials[t as Trial]) out.push(['trial', t, a.trials[t as Trial] ?? 'test', b.trials[t as Trial] ?? 'test']);
+  for (const p of PARTS) if (a.club.on.includes(p) !== b.club.on.includes(p)) out.push(['club', p, a.club.on.includes(p) ? 'on' : 'off', b.club.on.includes(p) ? 'on' : 'off']);
+  for (const r of RATE_IDS) if (rate(a.club, r) !== rate(b.club, r)) out.push(['rate', r, String(rate(a.club, r)), String(rate(b.club, r))]);
+  const v = [a, b].map((s) => Object.fromEntries(s.club.events.map((e) => [e.id, e]))) as [Record<string, Club['events'][number]>, Record<string, Club['events'][number]>];
+  for (const id of both(...v)) { const x = v[0][id], y = v[1][id], p = x ? JSON.stringify(x) : '', q = y ? JSON.stringify(y) : ''; if (p !== q) out.push(['event', (y ?? x)!.title, p, q]); }
   return out;
 }
 /** What was put up for today, the newest first. */

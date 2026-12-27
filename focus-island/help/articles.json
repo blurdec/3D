@@ -231,14 +231,28 @@
   "topic": "isle",
   "th": {
    "title": "เปลือกหอยใช้ทำอะไร",
-   "body": "ใช้ซื้อของแต่งเกาะ อาคาร เฟอร์นิเจอร์ เมล็ดพันธุ์ และเสื้อผ้าในร้านค้า\n\nได้จากการโฟกัสและรางวัลรายวัน สมัครครั้งแรกรับของขวัญต้อนรับ 100 อันได้ในกล่องแจ้งเตือน ไม่มีขายด้วยเงินจริง และไม่มีวันหมดอายุ"
+   "body": "ใช้ซื้อของแต่งเกาะ อาคาร เฟอร์นิเจอร์ เมล็ดพันธุ์ และเสื้อผ้าในร้านค้า\n\nได้จากการโฟกัสเป็นหลัก รางวัลรายวัน และกิจกรรมใน Shell Club ช่วงที่เปิด สมัครครั้งแรกรับของขวัญต้อนรับ 100 อันได้ในกล่องแจ้งเตือน ไม่มีขายด้วยเงินจริง และไม่มีวันหมดอายุ"
   },
   "en": {
    "title": "What are shells for?",
-   "body": "You spend them in the shop on decorations, buildings, furniture, seeds and clothes.\n\nThey come from focusing and from the daily reward, and a welcome present of 100 waits in your notifications when you first sign up. They are not sold for real money, and they never expire."
+   "body": "You spend them in the shop on decorations, buildings, furniture, seeds and clothes.\n\nThey come mostly from focusing, then from the daily reward and from Shell Club while its activities are open. A welcome present of 100 waits in your notifications when you first sign up. They are not sold for real money, and they never expire."
   },
   "go": "shop",
   "also": "เงิน เหรียญ ซื้อ ร้านค้า coins money price"
+ },
+ {
+  "id": "club",
+  "topic": "isle",
+  "th": {
+   "title": "Shell Club คืออะไร",
+   "body": "หน้าเดียวที่รวมเรื่องเปลือกหอยไว้ เปิดจากกระเป๋า ร้านค้า หรือหน้าของฉัน ดูได้ว่ามีเท่าไร มาจากไหน ใช้กับอะไร และมาต่อเนื่องกี่วันแล้ว\n\nบางช่วงทีมงานจะเปิดของเพิ่ม เปิดอยู่เมื่อไรจะเห็นในหน้านี้เอง\n\n- ภารกิจวันละ 3 ข้อ เริ่มใหม่เที่ยงคืนเวลาไทย และความท้าทายที่เริ่มใหม่ทุกวันจันทร์\n- เปลือกหอยบนชายหาด แตะเก็บได้วันละครั้งต่อจุด\n- ของฝากจากเพื่อนคู่ใจหลังโฟกัส\n- โค้ดของขวัญและจดหมายจากทีม Focus Island\n\nต้องเข้าสู่ระบบก่อนจึงรับได้ รับแล้วเห็นเหมือนกันทุกเครื่อง ทุกอย่างฟรี และทีมงานจะไม่ขอรหัสผ่านหรือเงินเพื่อแลกกับโค้ด"
+  },
+  "en": {
+   "title": "What is Shell Club?",
+   "body": "One page for everything about shells. Open it from your bag, the shop or your own page. It shows how many you have, where they came from, what you spent them on, and how many days in a row you have come by.\n\nNow and then the team opens more. Whatever is open shows up on this page by itself.\n\n- 3 missions a day, new at midnight Thailand time, and challenges that begin again every Monday\n- Shells on the beach, to be picked once each day\n- Little things your companion brings after a round\n- Gift codes, and letters from the Focus Island team\n\nYou need to be signed in to collect. What you collect is the same on all your devices. All of it is free, and the team will never ask for a password or money in return for a code."
+  },
+  "go": "club",
+  "also": "โค้ด โค๊ด รหัสของขวัญ ภารกิจ เควส กล่องของขวัญ redeem code mission quest gift mailbox"
  },
  {
   "id": "build",

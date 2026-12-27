@@ -7,9 +7,11 @@ import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
 import { BUY } from '../src/economy';
 import { EVERY } from '../src/health';
+import { PAY } from '../src/club';
 import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
 import { feedback } from './feedback';
+import { club, tidy } from './club';
 import { friendly } from './friends';
 import { verify } from './google';
 import { examine, health, sweep } from './health';
@@ -102,7 +104,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const notes = Array.isArray(b.things) ? b.things : [];
   if (notes.length > NOTES) throw new Refused(413, 'things');
   // A clock that runs ahead must not keep its values the newest for ever.
-  const all = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : [])), kept = all.filter(([k]) => ![BUY, GAVE, GIFT].some((p) => k.startsWith(p))), buys = all.filter(([k]) => k.startsWith(BUY));
+  const all = notes.flatMap((n) => (Array.isArray(n) && fits(n[0], n[1]) && typeof n[2] === 'number' && n[2] > 0 ? [[n[0] as string, JSON.stringify(n[1]), Math.min(Math.round(n[2]), now + 300_000)] as const] : [])), kept = all.filter(([k]) => ![BUY, GAVE, GIFT, PAY].some((p) => k.startsWith(p))), buys = all.filter(([k]) => k.startsWith(BUY));
   if (kept.length) work.push(db.prepare(`INSERT INTO things (user, name, value, at, seq)
     SELECT ?1, value->>0, value->>1, value->>2, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM json_each(?2)
     WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
@@ -186,6 +188,10 @@ async function api(request: Request, env: Env, path: string, live: DurableObject
     if (call === 'GET /office/premium/panel' && user.role === 'owner') return premiumPanel(true);
     return json(await premiumOffice(request, db, call, user));
   }
+  if (path === '/club' || path.startsWith('/club/')) {
+    const { user, renew } = await userOf(request, env);
+    return json(await club(request, env, call, user), renew ? { headers: { 'Set-Cookie': renew } } : {});
+  }
   if (path === '/office' || path.startsWith('/office/')) {
     const { user, renew } = await userOf(request, env), answer = await office(request, env, call, user);
     return answer instanceof Response ? answer : json(answer, renew ? { headers: { 'Set-Cookie': renew } } : {});
@@ -258,7 +264,7 @@ export default {
   async scheduled(run, env) {
     const minute = Math.floor(run.scheduledTime / 60_000), and = (work: Promise<void>): Promise<void> => work.catch((e: unknown) => { console.error(e); });
     // The look comes first, so that it sees notices that nobody has sent.
-    await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env))])]);
+    await Promise.all([...(minute % EVERY ? [] : [and(examine(env))]), knock(env, run.scheduledTime + 57_000), ...(minute % 1440 ? [] : [and(sweep(env)), and(tidy(env))])]);
   },
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);

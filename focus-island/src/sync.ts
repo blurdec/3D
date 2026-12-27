@@ -5,6 +5,7 @@
  */
 import { settledOn } from './build';
 import type { Card } from './card';
+import { PAY } from './club';
 import { BUY } from './economy';
 import { earn, type Island } from './island';
 import { readPals, type Pals } from './pal';
@@ -34,7 +35,7 @@ export function ask(save: Save, a: Account): Ask {
   if (!a.prefs) return base;
   const fresh = save.log.filter((e) => !e.up), rounds = fresh.slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0, e.job ?? ''] as const), prefs = prefsOf(save);
   // What was bought is paid with rounds, so it goes along once all of those do.
-  const things = Object.entries(save.things).filter(([k, x]) => !x.up && !(fresh.length > PAGE && k.startsWith(BUY))).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
+  const things = Object.entries(save.things).filter(([k, x]) => !x.up && !k.startsWith(PAY) && !(fresh.length > PAGE && k.startsWith(BUY))).slice(0, NOTES).map(([k, x]): Note => [k, x.v, x.t]);
   return { ...base, ...(rounds.length && { rounds }), ...(save.rounds > a.isle && { island: { seed: save.seed, rounds: save.rounds, items: save.items } }), ...(!same(prefs, a.prefs) && { prefs }), ...(things.length && { things }) };
 }
 /** True when there is something to send. */
@@ -81,6 +82,8 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   const things: Record<string, Thing> = { ...save.things }, told = new Map(sent.things?.map(([k, , t]) => [k, t]));
   // Whoever joins an island that is in use keeps its name and its goals: what was typed here as a guest only fills a gap.
   if (first) for (const k of Object.keys(things)) if (/^(town:name|tour|goal:)/.test(k) && !things[k]!.up) things[k] = { v: things[k]!.v, t: 1 };
+  // What a club paid belongs to the account it paid. One that was closed takes it along.
+  if (first) for (const k of Object.keys(things)) if (k.startsWith(PAY)) delete things[k];
   for (const [k, t] of told) if (things[k]?.t === t) things[k] = { v: things[k].v, t, up: true };
   for (const k of r.refused ?? []) if (told.has(k)) delete things[k];
   for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || x.up || t >= x.t)) things[k] = { v, t, up: true }; }

@@ -1252,3 +1252,156 @@ test('awards Early Islander once within the two calendar months in Bangkok', asy
   expect(desk.launch).toEqual({starts_at:start,ends_at:end});
   expect(desk.entitlements).toEqual([expect.objectContaining({source:'award',ends_at:null,user_id:early.user.id})]);
 });
+
+describe('Shell Club', () => {
+  type Db = { prepare(q: string): { bind(...a: unknown[]): { run(): Promise<unknown>; first<T>(): Promise<T | null> }; run(): Promise<unknown>; first<T>(): Promise<T | null> } };
+  const db = async (): Promise<Db> => ((await server.getWorker().getEnv()) as { DB: Db }).DB, ALL = ['codes', 'mail', 'sea', 'pal', 'day', 'week', 'once', 'fest'];
+  const bkk = (t: number): string => new Date(t + 7 * 3_600_000).toISOString().slice(0, 10), HOUR = 3_600_000;
+  const n = async (q: string): Promise<number> => (await (await db()).prepare(q).first<{ n: number }>())!.n;
+  /** An owner with the club open, and what else the office set. */
+  async function boss(club: Body = {}): Promise<string> {
+    const o = await signIn({ sub: '9000', given_name: 'เจ้าของ' });
+    await (await db()).prepare("UPDATE users SET role = 'owner' WHERE id = ?").bind(o.user.id).run();
+    const { rev, site } = (await call('GET', '/office', undefined, o.cookie)).body;
+    expect((await call('PUT', '/office/site', { rev, site: { ...site, club: { on: ALL, ...club } } }, o.cookie)).status).toBe(200);
+    return o.cookie;
+  }
+  /** Rounds that end `ago` minutes back, each of `min`. */
+  const focus = async (cookie: string, list: [ago: number, min: number, job?: string, sub?: string][], things: unknown[] = []): Promise<Body> => { const now = Date.now(); return (await call('POST', '/sync', { cursor: 0, seen: 0, things, rounds: list.map(([ago, min, job = '', sub = '']) => { const at = now - ago * 60_000; return [at, new Date(at).toISOString().slice(0, 10), min, sub, 0, job]; }) }, cookie)).body; };
+  const see = async (cookie: string): Promise<Body> => { const r = await call('GET', '/club', undefined, cookie); expect(r.status).toBe(200); return r.body.club as Body; };
+  const give = { shells: 40, goods: [], badge: '', starts: 1.7e12, ends: Date.now() + 9 * DAY };
+  const sent = async (o: string, more: Body = {}): Promise<Told> => call('POST', '/office/club/mail', { id: Math.random().toString(36).slice(2, 14).padEnd(12, '0'), title: 'ขอบคุณ', body: 'จากทีมเกาะ', art: 'gift', ...give, for: { kind: 'all' }, sure: (await call('POST', '/office/club/count', { for: more.for ?? { kind: 'all' }, starts: more.starts ?? give.starts }, o)).body.n, ...more }, o);
+  const made = async (o: string, more: Body = {}): Promise<Told> => call('POST', '/office/club/code', { name: 'ฤดูร้อน', code: 'SUMMER-27', ...give, most: 100, each: 1, for: { kind: 'all' }, sure: (await call('POST', '/office/club/count', { for: more.for ?? { kind: 'all' } }, o)).body.n, ...more }, o);
+
+  test('is closed until the owner opens it, and needs an account', async () => {
+    const { cookie } = await signIn();
+    expect((await call('GET', '/club')).status).toBe(401);
+    const s = await see(cookie); for (const k of ['sea', 'pal', 'day3', 'week3', 'once', 'fests', 'mail', 'codes']) expect([k, s[k]]).toEqual([k, undefined]);
+    for (const [path, body] of [['take', { source: 'once', ref: 'tour', key: '1' }], ['sea', { id: 0 }], ['pal', {}], ['code', { code: 'SUMMER27' }], ['mail', { all: true }]] as const) expect([path, (await call('POST', `/club/${path}`, body, cookie)).status]).toEqual([path, 503]);
+    expect((await call('POST', '/club/pal', {}, cookie, { Origin: 'https://evil.example' })).status).toBe(403);
+  });
+  test('only an owner hands anything out, at every door', async () => {
+    const o = await boss(), { cookie, user } = await signIn({ sub: '2' });
+    const doors = [['GET', '/office/club'], ['GET', '/office/club/book'], ['GET', '/office/club/codes?lot=x'], ['GET', `/office/club/person?id=${user.id}`], ['POST', '/office/club/count'], ['POST', '/office/club/code'], ['POST', '/office/club/mail'], ['POST', '/office/club/stop']] as const;
+    for (const role of ['', 'mod', 'editor']) {
+      await (await db()).prepare('UPDATE users SET role = ? WHERE id = ?').bind(role, user.id).run();
+      for (const [m, p] of doors) expect([role, p, (await call(m, p, { for: { kind: 'all' } }, cookie)).status]).toEqual([role, p, 403]);
+    }
+    for (const [m, p] of doors) expect([p, (await call(m, p)).status]).toEqual([p, 401]);
+    // An editor saves the site, and the club stays as the owner left it.
+    const { rev, site } = (await call('GET', '/office', undefined, cookie)).body, r = await call('PUT', '/office/site', { rev, site: { ...site, off: ['ideas'], club: { on: [], rates: { cap: 500 } } } }, cookie);
+    expect([r.status, r.body.site.off, r.body.site.club.on.length, r.body.site.club.rates]).toEqual([200, ['ideas'], 8, {}]);
+    expect((await call('GET', '/office/club', undefined, o)).status).toBe(200);
+  });
+  test('what a browser says it was paid counts for nothing', async () => {
+    await boss(); const { cookie } = await signIn();
+    await call('POST', '/sync', { cursor: 0, seen: 0, things: [['pay:mail:x', { p: { 1: 9999 } }, Date.now()], ['buy:abc', { g: 'tub', p: economy.prices.tub }, Date.now()]] }, cookie);
+    expect(await n("SELECT COUNT(*) AS n FROM things WHERE name LIKE 'pay:%' OR name LIKE 'buy:%'")).toBe(0);
+  });
+  test('a job of the day is paid once, however many ask together', async () => {
+    await boss(); const { cookie } = await signIn(), day = bkk(Date.now());
+    // Early in the morning in Bangkok there is no room for 25 minutes yet: the day is set back then.
+    await focus(cookie, [[1, 25]]);
+    const s = await see(cookie), t = (s.day3 as Body[]).find((x) => x.key === 'f25')!; expect(s.day3).toHaveLength(4); expect([t.have, t.need, t.pay]).toEqual([25, 25, 10]);
+    const other = (await signIn()).cookie, all = await Promise.all(Array.from({ length: 8 }, (_, i) => call('POST', '/club/take', { source: 'day', ref: day, key: 'f25' }, i % 2 ? cookie : other)));
+    expect(all.map((r) => r.status).sort()).toEqual([200, ...Array(7).fill(409)]); expect(all.find((r) => r.status === 200)!.body.got).toEqual({ shells: 10, goods: [], badge: '' });
+    expect(await n('SELECT COUNT(*) AS n FROM club_pays')).toBe(1);
+    // It comes to every device, and pays for something in the shop: 25 for the time, 10 for the first round, and 10 from the club.
+    const got = await focus(other, []); expect((got.things as unknown[][]).filter((x) => String(x[0]).startsWith('pay:')).map((x) => [x[0], x[1]])).toEqual([[`pay:day:${day}`, { p: { f25: 10 }, g: {}, b: {} }]]);
+    // Not done, not there, not today.
+    for (const [b, status] of [[{ source: 'day', ref: day, key: 'all' }, 409], [{ source: 'day', ref: '2026-01-01', key: 'f25' }, 404], [{ source: 'day', ref: day, key: 'nope' }, 404], [{ source: 'mail', ref: 'x', key: '1' }, 400]] as const) expect((await call('POST', '/club/take', b, cookie)).status).toBe(status);
+  });
+  test('the board and the beach do not change when someone asks again', async () => {
+    await boss(); const { cookie } = await signIn(), a = await see(cookie), b = await see((await signIn()).cookie);
+    expect(b.sea).toEqual(a.sea); expect((b.day3 as Body[]).map((t) => t.key)).toEqual((a.day3 as Body[]).map((t) => t.key)); expect(b.week3).toEqual(a.week3);
+    expect(a.sea.length).toBeGreaterThanOrEqual(3); expect(a.sea.length).toBeLessThanOrEqual(5); expect(a.sea.every((x: Body) => x.at >= 0 && x.at <= 1 && x.shells === undefined)).toBe(true);
+    const day = a.day as string, picks = await Promise.all([0, 0, 0, 1].map((id) => call('POST', '/club/sea', { id, day }, cookie)));
+    expect(picks.map((r) => r.status).sort()).toEqual([200, 200, 409, 409]);
+    for (const p of picks) if (p.status === 200) { expect(p.body.got.shells).toBeGreaterThanOrEqual(1); expect(p.body.got.shells).toBeLessThanOrEqual(3); }
+    expect((await call('POST', '/club/sea', { id: 9, day }, cookie)).status).toBe(404); expect((await call('POST', '/club/sea', { id: 2, day: '2026-01-01' }, cookie)).status).toBe(404);
+    expect((await see(cookie)).sea.filter((x: Body) => x.shells).length).toBe(2);
+  });
+  test('the small things of a day stop at the limit', async () => {
+    await boss({ rates: { cap: 4, seaLow: 3, seaHigh: 3 } }); const { cookie } = await signIn(), { day } = await see(cookie);
+    const got = []; for (const id of [0, 1, 2]) got.push(await call('POST', '/club/sea', { id, day }, cookie));
+    expect(got.map((r) => [r.status, r.body.got?.shells ?? r.body.error])).toEqual([[200, 3], [200, 1], [409, 'cap']]); expect((await see(cookie)).cap).toEqual({ most: 4, got: 4 });
+  });
+  test('the companion brings something after a long enough round, a few times a day', async () => {
+    await boss({ rates: { palLuck: 100, cap: 500 } }); const { cookie } = await signIn(), day = bkk(Date.now());
+    expect((await call('POST', '/club/pal', {}, cookie)).status).toBe(409);
+    await focus(cookie, [[1, 20], [22, 20], [43, 20], [64, 5]]); const today = await n(`SELECT COUNT(*) AS n FROM rounds WHERE min = 20 AND date(at / 1000 + 25200, 'unixepoch') = '${day}'`);
+    expect((await see(cookie)).pal).toEqual({ ready: Math.min(2, today), left: 2 });
+    const all = await Promise.all(Array.from({ length: 6 }, () => call('POST', '/club/pal', {}, cookie))), good = all.filter((r) => r.status === 200);
+    expect(good.length).toBeLessThanOrEqual(2); while (good.length < Math.min(2, today)) good.push(await call('POST', '/club/pal', {}, cookie));
+    for (const r of good) { expect(r.status).toBe(200); expect(r.body.got.shells).toBeGreaterThanOrEqual(5); expect(r.body.got.shells).toBeLessThanOrEqual(15); expect(r.body.got.goods).toHaveLength(1); }
+    expect((await call('POST', '/club/pal', {}, cookie)).status).toBe(409); expect(await n('SELECT COUNT(*) AS n FROM club_pays')).toBe(good.length);
+  });
+  test('its birthday is once in a year, also when someone sets another day', async () => {
+    await boss(); const { cookie } = await signIn(), day = bkk(Date.now()), born = (who: string) => focus(cookie, [], [[`pal:${who}:born`, day.slice(5), Date.now()]]);
+    expect((await call('POST', '/club/pal', { born: true }, cookie)).status).toBe(409); await born('cat');
+    expect((await call('POST', '/club/pal', { born: true }, cookie)).body.got).toEqual({ shells: 30, goods: ['cake'], badge: '' }); await born('dog'); expect((await call('POST', '/club/pal', { born: true }, cookie)).status).toBe(409);
+  });
+  test('a job that was only ticked off pays nothing, one that was worked on does', async () => {
+    const o = await boss({ events: [{ id: 'eabc12', on: true, from: bkk(Date.now()), to: bkk(Date.now()), title: 'งาน', body: 'งาน', aims: [{ what: 'tasks', need: 2, pay: 5 }], pay: 5, good: 'starlamp', badge: 'fest' }] }); void o;
+    const { cookie } = await signIn(), t = Date.now(), job = (id: string): unknown[] => [`job:${id}`, { t: 'อ่าน', f: t }, t];
+    const first = async (): Promise<Body> => ((await see(cookie)).fests as Body[])[0]!.tasks[0];
+    await focus(cookie, [], [job('aaaaaaaaa'), job('bbbbbbbbb'), job('ccccccccc')]); expect((await first()).have).toBe(0);
+    await focus(cookie, [[1, 5, 'aaaaaaaaa'], [10, 25, 'bbbbbbbbb']]); expect((await first()).have).toBe(1);
+    await focus(cookie, [[60, 12, 'ccccccccc']]); expect((await first()).have).toBe(2);
+    const day = bkk(t); void day; expect((await call('POST', '/club/take', { source: 'fest', ref: 'eabc12', key: 'tasks' }, cookie)).body.got.shells).toBe(5);
+    expect((await call('POST', '/club/take', { source: 'fest', ref: 'eabc12', key: 'all' }, cookie)).body.got).toEqual({ shells: 5, goods: ['starlamp'], badge: 'fest' });
+  });
+  test('the first time of things is paid once, and what is not done waits', async () => {
+    await boss(); const { cookie } = await signIn();
+    expect(((await see(cookie)).once as Body[]).find((t) => t.ref === 'tour')).toMatchObject({ have: 0, need: 1, pay: 20 });
+    await focus(cookie, [], [['tour', 'done', Date.now()], ['town:name', 'เกาะทดลอง', Date.now()], ['bed:1', { s: 'daisy', at: Date.now() }, Date.now()]]);
+    const take = (ref: string) => call('POST', '/club/take', { source: 'once', ref, key: '1' }, cookie);
+    expect((await Promise.all(['tour', 'tour', 'plant', 'names', 'pals'].map(take))).map((r) => r.status).sort()).toEqual([200, 200, 409, 409, 409]);
+  });
+  test('a code: wrong, early, over, used, full, and for someone else', async () => {
+    const o = await boss(), a = (await signIn({ sub: '11' })), b = (await signIn({ sub: '12' })), use = (code: string, c = a.cookie) => call('POST', '/club/code', { code }, c);
+    expect((await made(o)).body.codes).toEqual(['SUMMER27']); expect((await made(o)).status).toBe(409);
+    expect([(await use('NOPE1')).status, (await use('')).status]).toEqual([404, 404]);
+    expect((await use(' summer 27 ')).body.got).toEqual({ shells: 40, goods: [], badge: '' }); expect((await use('SUMMER27')).body.error).toBe('used');
+    await made(o, { code: 'LATER1', starts: Date.now() + DAY }); expect((await use('LATER1')).body.error).toBe('early');
+    await made(o, { code: 'GONE1' }); await (await db()).prepare("UPDATE club_codes SET ends = starts + 5 WHERE code = 'GONE1'").run(); expect((await use('GONE1')).body.error).toBe('over');
+    await made(o, { code: 'ONLYB1', for: { kind: 'ids', ids: [b.user.id] } }); expect((await use('ONLYB1')).body.error).toBe('not you'); expect((await use('ONLYB1', b.cookie)).status).toBe(200);
+    await made(o, { code: 'LAST1', most: 1 }); expect((await Promise.all([use('LAST1'), use('LAST1', b.cookie), use('LAST1'), use('LAST1', b.cookie)])).map((r) => r.status).sort()).toEqual([200, 409, 409, 409]);
+    expect(await n("SELECT used AS n FROM club_codes WHERE code = 'LAST1'")).toBe(1);
+    const stop = (await call('GET', '/office/club', undefined, o)).body.codes.find((c: Body) => c.code === 'LATER1'); await call('POST', '/office/club/stop', { what: 'code', id: stop.lot }, o); expect((await use('LATER1')).status).toBe(404);
+  });
+  test('several codes of one kind open once for one account', async () => {
+    const o = await boss(), { cookie } = await signIn(), { codes } = (await made(o, { code: '', count: 5, most: 1, shells: 10, goods: ['starlamp'] })).body; expect(new Set(codes).size).toBe(5); expect(codes[0]).toMatch(/^[A-Z2-9]{12}$/);
+    const all = await Promise.all((codes as string[]).map((code) => call('POST', '/club/code', { code }, cookie))); expect(all.map((r) => r.status).sort()).toEqual([200, 409, 409, 409, 409]);
+    expect(await n('SELECT SUM(used) AS n FROM club_codes')).toBe(1);
+  });
+  test('letters: read, taken one by one or together, once each', async () => {
+    const o = await boss(), a = await signIn({ sub: '11' }), c2 = (await signIn({ sub: '11' })).cookie, b = await signIn({ sub: '12' });
+    expect((await sent(o)).status).toBe(200); expect((await sent(o, { goods: ['starlamp'], badge: 'thanks', shells: 5, for: { kind: 'ids', ids: [a.user.id] } })).status).toBe(200); await sent(o, { shells: 0, title: 'แค่คำ' }); await sent(o, { starts: Date.now() + DAY, title: 'พรุ่งนี้' });
+    expect((await see(b.cookie)).mail.map((m: Body) => m.title).sort()).toEqual(['ขอบคุณ', 'แค่คำ'].sort()); const mine = (await see(a.cookie)).mail as Body[]; expect(mine).toHaveLength(3); expect(mine.every((m) => !m.read && !m.got)).toBe(true);
+    await call('POST', '/club/read', { id: mine[0]!.id }, a.cookie); expect((await see(a.cookie)).mail.filter((m: Body) => m.read)).toHaveLength(1);
+    const secret = mine.find((m) => m.badge)!; expect((await call('POST', '/club/mail', { id: secret.id }, b.cookie)).status).toBe(404);
+    const all = await Promise.all([a.cookie, c2, a.cookie, c2].map((c) => call('POST', '/club/mail', { all: true }, c))), got = all.filter((r) => r.status === 200).map((r) => r.body.got); expect(got.reduce((s, g) => s + g.shells, 0)).toBe(45); expect(got.flatMap((g) => g.goods)).toEqual(['starlamp']);
+    expect((await call('POST', '/club/mail', { id: secret.id }, a.cookie)).body.error).toBe('done');
+    await (await db()).prepare('UPDATE club_mail SET ends = ? WHERE starts < ends - 1 AND starts < 1.75e12').bind(Date.now() - HOUR).run(); expect((await call('POST', '/club/mail', { id: (await see(b.cookie)).mail.find((m: Body) => m.shells).id }, b.cookie)).body.error).toBe('over');
+  });
+  test('the office counts first, and a letter pressed twice goes once', async () => {
+    const o = await boss(); for (const s of ['11', '12', '13', '14', '15']) await signIn({ sub: s });
+    expect((await call('POST', '/office/club/count', { for: { kind: 'all' } }, o)).body.n).toBe(6); expect((await sent(o, { sure: 1 })).status).toBe(409); expect((await sent(o, { sure: undefined })).status).toBe(409);
+    const id = 'abcabcabcabc'; expect((await Promise.all([sent(o, { id }), sent(o, { id })])).map((r) => r.status)).toEqual([200, 200]); expect(await n('SELECT COUNT(*) AS n FROM club_mail')).toBe(1);
+    for (const bad of [{ shells: -1 }, { shells: 99999 }, { shells: 1.5 }, { ends: 5 }, { title: '' }, { for: { kind: 'x' } }, { for: { kind: 'ids', ids: [] } }, { id: 'x' }]) expect([bad, (await sent(o, { sure: 6, ...bad })).status]).toEqual([bad, 400]);
+    const count = async (f: Body): Promise<number> => (await call('POST', '/office/club/count', { for: f }, o)).body.n; expect([await count({ kind: 'new', a: 7 }), await count({ kind: 'old', a: 7 }), await count({ kind: 'beta' }), await count({ kind: 'group', a: 1 })]).toEqual([6, 0, 0, 0]);
+    expect((await call('GET', '/office', undefined, o)).body.book.filter((b: Body) => b.what === 'club')).toHaveLength(1);
+  });
+  test('one account in the office adds up, and leaves with everything', async () => {
+    const o = await boss(), a = await signIn({ sub: '11' }); await focus(a.cookie, [[1, 25]]); await sent(o); await call('POST', '/club/mail', { all: true }, a.cookie);
+    expect((await call('GET', `/office/club/person?id=${a.user.id}`, undefined, o)).body).toMatchObject({ earned: 105, spent: 0, club: 40, left: 105 });
+    const { lines } = (await call('GET', `/office/club/book?user=${a.user.id}`, undefined, o)).body; expect(lines).toHaveLength(1); expect(lines[0]).toMatchObject({ source: 'mail', shells: 40, giver: 'ขอบคุณ · เจ้าของ' });
+    expect((await call('DELETE', '/me', {}, a.cookie)).status).toBe(200); expect(await n('SELECT (SELECT COUNT(*) FROM club_pays) + (SELECT COUNT(*) FROM club_days) + (SELECT COUNT(*) FROM club_read) AS n')).toBe(0);
+  });
+  test('a present buys something, and no more than it is worth', async () => {
+    const o = await boss(), a = await signIn({ sub: '11' }); await sent(o, { shells: 70 }); await call('POST', '/club/mail', { all: true }, a.cookie);
+    const p = economy.prices.tub, buy = (id: string): unknown[] => [`buy:${id}`, { g: 'tub', p }, Date.now()], r = await focus(a.cookie, [], Array.from({ length: 3 }, (_, i) => buy(`x${i}`))), can = Math.floor(70 / p);
+    expect((r.refused ?? []).length).toBe(3 - Math.min(3, can)); expect(await n("SELECT COUNT(*) AS n FROM things WHERE name LIKE 'buy:%'")).toBe(Math.min(3, can));
+  });
+});

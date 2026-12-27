@@ -1,3 +1,4 @@
+import { buildTreasure, type Find } from './treasure';
 import { buildMusicCorner } from './music-corner';
 import type { Level } from '../gear';
 import gsap from 'gsap';
@@ -71,6 +72,10 @@ export interface World {
   pose(clip: Clip | undefined): void;
   /** Show things inside this part of the screen only, or on all of it again. */
   within(box: { x: number; y: number; width: number; height: number } | undefined): void;
+  /** The shells of the day that still lie on the beach. */
+  shells(finds: readonly Find[]): void;
+  /** Goes to the first of them. */
+  seek(): void;
   /** The companion got something nice, and says so. */
   treat(words: string): void;
   /** A picture of the part of the screen inside `box`, `wide` dots across. */
@@ -115,6 +120,8 @@ export interface Ways {
   /** Someone tapped a place. */
   visited(place: Place): void;
   radio(): void;
+  /** Someone picked up this shell of the day. */
+  pick(id: number): void;
   /** What grows in the planters now. */
   beds(): readonly Growing[];
   /** Someone tapped a planter. */
@@ -147,20 +154,20 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, purr, visited, radio, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, purr, visited, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   const corner = buildMusicCorner(terrain.ground);
   corner.settle();
-  scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, feast.group, weather.group);
+  scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
@@ -195,6 +202,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
 
   let shown: Island | undefined, want = opening, company = first, ready = false, decor = look, dressed: Decor | undefined;
   /** Whatever someone put down, moved, painted or gave another theme. */
+  /** They move over when something is put where they lie. */
+  let finds: readonly Find[] = [];
+  const scatter = (): void => { if (dressed) treasure.lay(finds, land, dressed.items, dressed.placed); };
   function dress(lively: boolean): void {
     const was = dressed, theme = THEMES[decor.theme];
     dressed = decor;
@@ -207,7 +217,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
         gsap.to(s, { v: 1, duration: 0.7, ease: 'elastic.out(1, 0.5)', onStart: () => burst.at(o.x, terrain.ground(o.x, o.z), o.z), onUpdate: () => { goods.pose(o.id, s.v); shadows(); } });
       }
     }
-    village.dress(decor.placed, theme);
+    village.dress(decor.placed, theme); scatter();
     if (!was || was.feast !== decor.feast) { life.season(decor.feast && FESTIVALS[decor.feast]); feast.show(decor.feast); }
   }
   /** The same, while nothing new was earned. */
@@ -364,6 +374,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       const s = inside.home && rooms!.spot(ray); if (s) chose(s);
       return !!s;
     }
+    const found = treasure.hit(ray); if (found) { finds = finds.filter((f) => f.id !== found.id); scatter(); if (!stage.still) burst.at(found.x, found.y, found.z); pick(found.id); return true; }
     if (corner.hit(ray)) { radio(); return true; }
     if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
     for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
@@ -445,6 +456,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     if (garden.move(time, dt, stage.still)) shadows();
     if (weather.move(dt, camera, stage.still)) shadows();
     feast.move(time, dt, feel === 'focus', stage.still);
+    treasure.move(time, stage.still);
     village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); plots.watch(eye, scale); goods.watch(eye, scale);
     if (ears) { const { x, z } = held ?? spot(); shared.grid.value.set(x, z, 1); if (ghost.move(dt, stage.still)) shadows(); }
     closer();
@@ -523,6 +535,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     get home() { return stage.home; },
     picture: (wide) => stage.picture(wide),
     snap: (box, wide) => stage.snap(box, wide), portrait: (wide, high) => stage.portrait(wide, high),
+    shells(next) { finds = next; scatter(); },
+    seek() { const at = treasure.first(); if (at) { tour?.kill(); stage.visit({ ...at, y: at.y + 0.3, away: 7, tilt: 0.5 }); } },
     treat(words) { pal().greet(); say(words, crown); if (!stage.still) for (let i = 0; i < 4; i++) setTimeout(heart, i * 160); },
     gear(l) { stage.gear(l); lighting.fine(stage.work.fine); shadows(); },
     cheer() {

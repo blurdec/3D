@@ -6,7 +6,7 @@ import '@fontsource/mitr/latin-500.css';
 import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
-import { chime, coo, ctx, levels, unlock } from './chime';
+import { chime, coo, ctx, levels, unlock, blip } from './chime';
 import { count, loaded, startCounting } from './count';
 import { hurry } from './early';
 import { guard } from './guard';
@@ -35,6 +35,10 @@ import { setupCollect } from './ui/collect';
 import { slotOf } from './wardrobe';
 import { setupDaily } from './ui/daily';
 import { mark, streak } from './daily';
+import { posts, waiting as ripeIn } from './club';
+import { clubhouse } from './clubhouse';
+import { PHOTOS } from './ui/portraits';
+import { bringWords, setupClub, type Side } from './ui/club';
 import { setupFeast } from './ui/feast';
 import { $, say } from './ui/dom';
 import type { TaleId } from './ui/tales';
@@ -73,6 +77,8 @@ import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
 import chartIcon from './ui/icons/chart.webp';
+import mapIcon from './ui/icons/islemap.webp';
+import afloatIcon from './ui/icons/afloat.webp';
 import readingIcon from './ui/icons/reading.webp';
 import alarmIcon from './ui/icons/alarm.webp';
 import albumIcon from './ui/icons/album.webp';
@@ -237,7 +243,46 @@ function paintAccountLink(): void {
 }
 const social = befriend(() => save, me, signedIn, () => !!groups.room?.circles.length, () => paintFriends());
 /** A guest's groups follow them into the account. Whoever leaves takes theirs along. */
-function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); }
+function sameOne(): void { if (account?.user?.id === someone) return; if (someone) name(''); someone = account?.user?.id; groups.again(); social.again(); house.again(); void house.glance(true); }
+/** Shell Club. What it gives is decided by the server and comes with the account. */
+const house = clubhouse(signedIn, () => matched(), () => paintClub());
+let clubbed = '';
+function paintClub(): void {
+  club.paint(); paintBag(); paintShore();
+  const s = house.state, gifts = s ? posts(s) : [], box = $('gift-line'), say_ = gifts.length ? `ของขวัญจากทีมเกาะ ${gifts.length} ชิ้น` : '';
+  box.hidden = !gifts.length; if (clubbed !== say_) { clubbed = say_; box.querySelector('b')!.textContent = say_; }
+}
+/** The shells of the day lie on the beach while nobody reads. Without the island they lie under the picture. */
+function paintShore(): void {
+  const s = house.state, open = s?.sea && s.now && house.now() < s.next && !away?.guest && !then && !(save.timer.phase === 'focus' && save.timer.status !== 'idle') ? s.sea.filter((x) => x.shells === undefined && !picking.has(x.id)) : [];
+  world?.shells(open);
+  const box = $('shore'), html = !still.hidden ? open.map((x) => `<button type="button" data-find="${x.id}" style="--x:${x.at}" aria-label="เก็บเปลือกหอย"><img src="${shellIcon}" alt="" width="192" height="192"></button>`).join('') : '';
+  if (box.dataset.was !== html) { box.dataset.was = html; box.innerHTML = html; } box.hidden = !html;
+  const p = s?.pal, wait = p ? p.ready + Number(!!p.born) : 0, bring = $('bring'), show = wait > 0 && !tour.on && !away?.guest && !(save.timer.phase === 'focus' && save.timer.status !== 'idle');
+  if (show && bring.hidden) { const words = p!.born ? `วันนี้วันเกิด${nameOfPal(save.pals)}` : bringWords(save, brought++); bring.innerHTML = `<span class="carry"><img class="face" src="${PHOTOS[companion(save.pals)]}" alt="" width="552" height="624"><img class="box" src="${presentIcon}" alt="" width="192" height="192"></span><span class="said"></span>`; bring.querySelector('.said')!.textContent = words; if (still.hidden && world && !document.querySelector(':popover-open')) world.treat(words); }
+  bring.hidden = !show; if (show) clear();
+}
+let brought = 0;
+/** Right above the buttons, or above the ticket of the round while that is there. */
+const clear = (): void => { const t = $('roundup'); $('bring').style.setProperty('--up', `${innerHeight - (t.hidden ? $('dock') : t).getBoundingClientRect().top + (t.hidden && !still.hidden ? 60 : 10)}px`); };
+{ const see = new ResizeObserver(clear); see.observe($('dock')); see.observe($('roundup')); addEventListener('resize', clear); }
+const picking = new Set<number>();
+/** Picks up one shell. The server knows how many it was, and that it is only once. */
+async function pickUp(id: number): Promise<void> {
+  const day = house.state?.day; if (!day || picking.has(id)) return;
+  picking.add(id); chime('rest'); paintShore();
+  const { got, error } = await house.act('sea', { id, day }); picking.delete(id); paintShore();
+  if (error) { club.oops(error); return; }
+  const all = house.state?.sea ?? [], left = all.filter((x) => x.shells === undefined).length;
+  toast(got?.shells ? `ได้ ${got.shells} เปลือกหอย · ${left ? `เหลืออีก ${left} จุด` : 'ครบแล้วของวันนี้'}` : 'วันนี้รับรางวัลเล็กๆ ครบแล้ว', undefined, left ? 1800 : 4000);
+}
+$('shore').addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-find]'); if (b) void pickUp(Number(b.dataset.find)); });
+$('bring').addEventListener('click', () => { $('bring').hidden = true; void club.gift(); });
+const club = setupClub({
+  save: () => save, club: house, loose: debug, guest: () => !!account && !signedIn() && !shown.site.off.includes('login'), tell: toast, coin: () => { if (!save.settings.muted) blip('coin'); }, cheer: () => world?.treat(bringWords(save, brought++)),
+  go: (to) => { if (to !== 'beach') into(to as Door); else { rooms!.out(); if (still.hidden) world?.seek(); else $('shore').querySelector('button')?.focus(); } },
+});
+document.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-club]'); if (!b) return; b.closest<HTMLElement>('.sheet')?.hidePopover(); club.open(b.dataset.club as Side); });
 /** How friends find this person: the server is the only one who knows. */
 const known = (): { code?: string } => { const code = signedIn() ? social.social?.code : ''; return code ? { code } : {}; };
 /** Making a picture to share. Its parts come when it is first asked for. */
@@ -254,7 +299,7 @@ function story(tale?: TaleId, day?: Date): void {
 let card: Promise<void> | undefined;
 $('me').addEventListener('beforetoggle', () => {
   // This fails after a new version came out while the page was open: the old file is gone.
-  card ??= import('./ui/me').then(({ setupMe }) => { paintMe = setupMe({ save: () => save, things: (things) => commit({ things }), story: () => story('passport'), known, wears: (who) => (world ? outfit(save, who) : {}) }, account); }, (e: unknown) => { card = undefined; console.error(e); toast('เปิดบัตรไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
+  card ??= import('./ui/me').then(({ setupMe }) => { paintMe = setupMe({ save: () => save, things: (things) => commit({ things }), story: () => story('passport'), known, codes: () => !!house.state?.codes, wears: (who) => (world ? outfit(save, who) : {}) }, account); }, (e: unknown) => { card = undefined; console.error(e); toast('เปิดบัตรไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
 });
 
 function paint(): void {
@@ -268,7 +313,7 @@ function paint(): void {
   paintPal();
   paintAccountLink();
   paintMe();
-  paintBag(); post.paint(); paintPrefs(); paintDaily(); paintFeast(); scrap.paint(); paper.paint(); capsule.paint();
+  paintBag(); post.paint(); paintPrefs(); paintDaily(); paintFeast(); paintClub(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();
   world?.update(shownIsland(), company(), decor());
   builder?.paint(); shop?.paint(); garden?.paint(); closet.paint(); rooms?.paint();
@@ -388,6 +433,7 @@ function complete(ended: Timer, now: number): void {
       ...(!debug && !shown.site.off.includes('feedback') && save.rounds % 50 === 12 && { ask: (score: number) => tellUs.open('other', '', score) }),
     });
   } else toast(words, act ?? (focus ? write : undefined));
+  if (focus) void house.glance(true);
   if (save.settings.nudge && !late) void nudge(focus ? 'ครบรอบแล้ว' : 'หมดเวลาพัก', focus ? words : `${nameOfPal(save.pals)}รออยู่ที่เกาะ`);
 }
 
@@ -606,8 +652,8 @@ const wall = ideaBoard(signedIn, () => { ideas.paint(); paintBag(); });
 const ideas = setupBoard(wall, { signedIn, closed: () => shown.site.off.includes('ideas'), login: () => $('me').showPopover(), letter: () => tellUs.open(), report: (kind, ref, words) => report(kind, ref, words), tell: toast });
 setupRoad({ idea: (id) => ideas.open(id), go: (door) => into(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
-const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, hello: !account ? undefined : !account.user ? 'join' : signedIn() && !save.things[WELCOME] ? 'take' : undefined, english }, Date.now());
-const bell = setupBell({ save: () => save, commit, list: ringing, hello: () => { if (!signedIn() || save.things[WELCOME]) return; commit({ things: put(save.things, WELCOME, 1, Date.now()) }); toast(`ได้ ${RATES.hello} เปลือกหอยแล้ว เอาไปใช้ที่ร้านค้าได้เลย`); }, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else $(to).showPopover(); } });
+const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, hello: !account ? undefined : !account.user ? 'join' : signedIn() && !save.things[WELCOME] ? 'take' : undefined, english, club: house.state && { gifts: posts(house.state).map((m) => ({ id: m.id, title: ((english && m.en) || m).title })), ready: ripeIn(house.state), day: house.state.day } }, Date.now());
+const bell = setupBell({ save: () => save, commit, list: ringing, hello: () => { if (!signedIn() || save.things[WELCOME]) return; commit({ things: put(save.things, WELCOME, 1, Date.now()) }); toast(`ได้ ${RATES.hello} เปลือกหอยแล้ว เอาไปใช้ที่ร้านค้าได้เลย`); }, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else if (to === 'club' || to === 'club:gifts') club.open(to === 'club' ? 'day' : 'gifts'); else $(to).showPopover(); } });
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
@@ -644,8 +690,8 @@ const paintBag = setupBag([
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
   ['เกาะของเรา', [
-    { picture: chartIcon, name: 'แผนที่', go: 'places' },
-    { picture: shellIcon, name: 'รางวัลรายวัน', go: 'daily' },
+    { picture: mapIcon, name: 'แผนที่', go: 'places' },
+    { picture: shellIcon, name: 'Shell Club', go: 'club', news: () => club.news() },
     { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
@@ -671,7 +717,7 @@ const paintBag = setupBag([
     { picture: boardIcon, name: 'กระดานไอเดีย', go: () => ideas.open(), news: () => wall.news.length },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: flaskIcon, name: 'ของทดลอง', go: 'trials' },
-    { picture: screenIcon, name: 'นาฬิกาลอย', go: openFloat, here: () => trials.has('float') },
+    { picture: afloatIcon, name: 'นาฬิกาลอย', go: openFloat, here: () => trials.has('float') },
     { picture: phoneIcon, name: 'ลงชื่อรอแอป', go: 'wait', here: () => !shown.site.off.includes('waiting') },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
@@ -765,7 +811,7 @@ function wake(): void {
   paintSky();
   tick();
   void refresh(paint);
-  told.glance(); wall.glance();
+  told.glance(); wall.glance(); void house.glance();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); playSounds(); });
 
@@ -832,6 +878,8 @@ function attend(say = true): void {
 }
 // Once whoever is new stands at the door, or has begun the walk.
 setTimeout(() => { attend(false); setInterval(attend, 20_000); }, 1500);
+// Now and then, and right away when a part of the club opens. Never while a round runs.
+setInterval(() => { if (!document.hidden && !(save.timer.phase === 'focus' && save.timer.status === 'running')) void house.glance(); }, 30_000);
 const greeting = (): void => { void updates.load().then(() => { const t = firstTime(save, ringing(), Date.now()); if (t) commit({ things: t }); paintBag(); welcome(); }); };
 /** Says once what the office announced, what is new on the site, or that a festival has begun. Never during a round. */
 function welcome(): void {
@@ -868,7 +916,7 @@ function paintStill(): void {
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth(), status === 'idle' ? 'wave' : status === 'running' && phase === 'focus' ? 'read' : 'sleep');
 }
-const stillThere = (): void => { dropFirst(true); quietly.show(level() === 'none'); paintStill(); paintLook(); };
+const stillThere = (): void => { dropFirst(true); setTimeout(paintShore); quietly.show(level() === 'none'); paintStill(); paintLook(); };
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
@@ -892,7 +940,7 @@ leaving.then((gone) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    fresh: newcomer, growth, hour, air, talk, purr, visited: tell, radio: () => setTimeout(radio.open),
+    fresh: newcomer, growth, hour, air, talk, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
@@ -903,7 +951,7 @@ leaving.then((gone) => {
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
-  world.update(save, company(), decor());
+  world.update(save, company(), decor()); paintShore();
   world.listen(radio.listening());
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();

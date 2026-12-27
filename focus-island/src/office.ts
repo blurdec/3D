@@ -31,6 +31,8 @@ import { COVERS, FIT, readPost } from '../web/kept';
 import { TAGS, type Post } from '../web/parts';
 import blog from '../help/blog.json';
 import { setupSeek } from '../web/desk';
+import { PARTS as CLUB_PARTS, type ClubPart, type Rate } from './club';
+import { PART_NAMES, RATE_NAMES, setupClubDesk, toldClub } from './office-club';
 
 interface Fault { id: string; text: string; place: string; browser: string; first: number; last: number; count: number }
 interface Note { id: number; at: number; what: string; name: string | null; detail: unknown }
@@ -47,9 +49,9 @@ async function call<T>(method: 'GET' | 'PUT' | 'POST', path: string, body?: unkn
   return said;
 }
 
-const TABS = { letters: 'ความเห็น', ideas: 'ไอเดีย', reports: 'รับแจ้ง', road: 'แผน', news: 'อัปเดต', blog: 'บล็อก', seo: 'ค้นเจอ', notices: 'ประกาศ', help: 'ช่วยเหลือ', fests: 'เทศกาล', prices: 'ราคา', numbers: 'ตัวเลข', app: 'แอป', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
+const TABS = { letters: 'ความเห็น', ideas: 'ไอเดีย', reports: 'รับแจ้ง', road: 'แผน', news: 'อัปเดต', blog: 'บล็อก', seo: 'ค้นเจอ', notices: 'ประกาศ', help: 'ช่วยเหลือ', club: 'Shell Club', fests: 'เทศกาล', prices: 'ราคา', numbers: 'ตัวเลข', app: 'แอป', care: 'ดูแล', people: 'ผู้ใช้', book: 'สมุดจด' } as const;
 type Tab = keyof typeof TABS;
-const FOR: Record<Tab, Right> = { letters: 'voice', ideas: 'voice', reports: 'voice', road: 'site', news: 'site', blog: 'site', seo: 'site', notices: 'site', help: 'site', fests: 'site', prices: 'site', numbers: 'care', app: 'people', care: 'care', people: 'people', book: 'book' };
+const FOR: Record<Tab, Right> = { letters: 'voice', ideas: 'voice', reports: 'voice', road: 'site', news: 'site', blog: 'site', seo: 'site', notices: 'site', help: 'site', club: 'gifts', fests: 'site', prices: 'site', numbers: 'care', app: 'people', care: 'care', people: 'people', book: 'book' };
 const mine_ = (): Tab[] => (Object.keys(TABS) as Tab[]).filter((t) => may(data.me.role, FOR[t]));
 const PARTS: Record<Switch, [string, string]> = { push: ['แจ้งเตือนตอนปิดเว็บ', 'ปิดแล้วไม่รับรอบใหม่ รอบที่ฝากไว้แล้วยังส่งจนครบ'], waiting: ['ลงชื่อรอแอป', 'ปิดแล้วลงชื่อใหม่ไม่ได้ คนที่ลงไว้ยังถอนชื่อได้'], ideas: ['กระดานไอเดีย', 'ปิดแล้วเขียนและโหวตไม่ได้ ของที่อยู่บนกระดานยังอ่านได้'], feedback: ['ตู้รับความเห็น', 'ปิดแล้วส่งเรื่องใหม่ไม่ได้ เรื่องที่ส่งไว้ยังเปิดอ่านได้'], login: ['ล็อกอิน', 'ปิดแล้วคนใหม่เข้าไม่ได้ คนที่เข้าอยู่ใช้ต่อได้'], groups: ['กลุ่มอ่านด้วยกัน', 'ปิดแล้วเห็นว่าปิดปรับปรุง ข้อมูลกลุ่มยังอยู่'], friends: ['เพื่อนกับไปรษณีย์', 'ปิดแล้วเพิ่มเพื่อน เยี่ยมเกาะ และส่งโปสการ์ดไม่ได้ ของเดิมไม่หาย'], cards: ['ลิงก์บัตรที่แชร์', 'ปิดแล้วลิงก์ทุกใบขึ้นว่าปิดปรับปรุง'] };
 const ROLES: Record<string, string> = { '': 'ผู้ใช้', mod: 'ผู้ดูแลชุมชน', editor: 'คนดูแลเนื้อหา', owner: 'เจ้าของ' };
@@ -244,7 +246,7 @@ ${[...by].map(([s, all]) => `<h2 class="part">${SHELVES[s]}</h2><ul class="goods
 /* How the site is used. The first part counts browsers without knowing whose they are, the second the accounts. */
 let used: { rows: Row[]; letters: { kind: string; n: number }[]; waiting: { n: number; fresh: number } } | undefined;
 async function counted(): Promise<void> { try { used = await call<NonNullable<typeof used>>('GET', '/office/numbers'); paint(); } catch (e) { tell(trouble(e)); } }
-const USES: Record<Use, string> = { stats: 'สถิติ', plan: 'วางแผน', diary: 'ไดอารี่', sounds: 'เสียง', times: 'ตั้งเวลา', subjects: 'วิชา', shop: 'ร้านค้า', closet: 'ตู้เสื้อผ้า', garden: 'สวน', build: 'จัดเกาะ', photo: 'ถ่ายรูป', places: 'แผนที่', pal: 'คู่หู', letters: 'จดหมาย', feast: 'เทศกาล', me: 'บัตรของฉัน', group: 'กลุ่ม', friends: 'เพื่อน', collect: 'ของสะสม', passport: 'สมุดตราประทับ', paper: 'ข่าวเกาะ', capsule: 'แคปซูลเวลา', moving: 'ย้ายเกาะ', album: 'อัลบั้ม', recap: 'สรุปเดือน', board: 'กระดานไอเดีย', road: 'แผนของเรา', help: 'ช่วยเหลือ', tell: 'ส่งความเห็น', bell: 'กล่องแจ้งเตือน', prefs: 'ตั้งค่า', wait: 'รอแอป', trials: 'ของทดลอง', daily: 'รางวัลรายวัน' };
+const USES: Record<Use, string> = { stats: 'สถิติ', plan: 'วางแผน', diary: 'ไดอารี่', sounds: 'เสียง', times: 'ตั้งเวลา', subjects: 'วิชา', shop: 'ร้านค้า', closet: 'ตู้เสื้อผ้า', garden: 'สวน', build: 'จัดเกาะ', photo: 'ถ่ายรูป', places: 'แผนที่', pal: 'คู่หู', letters: 'จดหมาย', feast: 'เทศกาล', me: 'บัตรของฉัน', group: 'กลุ่ม', friends: 'เพื่อน', collect: 'ของสะสม', passport: 'สมุดตราประทับ', paper: 'ข่าวเกาะ', capsule: 'แคปซูลเวลา', moving: 'ย้ายเกาะ', album: 'อัลบั้ม', recap: 'สรุปเดือน', board: 'กระดานไอเดีย', road: 'แผนของเรา', help: 'ช่วยเหลือ', tell: 'ส่งความเห็น', bell: 'กล่องแจ้งเตือน', prefs: 'ตั้งค่า', wait: 'รอแอป', trials: 'ของทดลอง', daily: 'รางวัลรายวัน', club: 'Shell Club' };
 const DEVICES: Record<Device, string> = { phone: 'มือถือ', tablet: 'แท็บเล็ต', computer: 'คอมพิวเตอร์' };
 const LOADS: Record<Wait, string> = { quick: 'ไม่ถึง 2 วิ', fair: '2–4 วิ', slow: '4–8 วิ', long: 'เกิน 8 วิ' };
 const n_ = (n: number): string => n.toLocaleString('th-TH'), pc = (part: number, of: number): string => { const x = share(part, of); return x === undefined ? '–' : `${x}%`; };
@@ -359,18 +361,19 @@ let mine = '';
 /* The book: who did what. */
 function told_(n: Note): string {
   const d = n.detail;
-  if (n.what === 'site' && Array.isArray(d)) return (d as Change[]).map(([what, name, was, now]) => (what === 'price' ? `ราคา${esc(name in PRICES ? good$(name as GoodId).name : name)} ${esc(was)} เป็น ${esc(now)}` : what === 'trial' && isTrial(name) ? `${TRIALS[name].name}: ${REACH[now as Reach] ?? ''}` : what === 'switch' ? `${now === 'off' ? 'ปิด' : 'เปิด'}${PARTS[name as Switch]?.[0] ?? esc(name)}` : `${!was ? (what === 'fest' && name in FESTS ? 'แก้' : 'เพิ่ม') : !now ? (what === 'fest' && name in FESTS ? 'คืนค่าเดิม' : 'ลบ') : 'แก้'}${what === 'notice' ? 'ประกาศ' : 'เทศกาล'} “${esc(FESTS[name]?.name ?? name)}”`)).join('<br>');
+  if (n.what === 'site' && Array.isArray(d)) return (d as Change[]).map(([what, name, was, now]) => (what === 'club' ? `${now === 'on' ? 'เปิด' : 'ปิด'}${PART_NAMES[name as ClubPart]?.[0] ?? esc(name)}ใน Shell Club` : what === 'rate' ? `${RATE_NAMES[name as Rate] ?? esc(name)} ${esc(was)} เป็น ${esc(now)}` : what === 'event' ? `${!was ? 'เพิ่ม' : !now ? 'ลบ' : 'แก้'}กิจกรรม “${esc(name)}”` : what === 'price' ? `ราคา${esc(name in PRICES ? good$(name as GoodId).name : name)} ${esc(was)} เป็น ${esc(now)}` : what === 'trial' && isTrial(name) ? `${TRIALS[name].name}: ${REACH[now as Reach] ?? ''}` : what === 'switch' ? `${now === 'off' ? 'ปิด' : 'เปิด'}${PARTS[name as Switch]?.[0] ?? esc(name)}` : `${!was ? (what === 'fest' && name in FESTS ? 'แก้' : 'เพิ่ม') : !now ? (what === 'fest' && name in FESTS ? 'คืนค่าเดิม' : 'ลบ') : 'แก้'}${what === 'notice' ? 'ประกาศ' : 'เทศกาล'} “${esc(FESTS[name]?.name ?? name)}”`)).join('<br>');
   const who = Array.isArray(d) ? String(d[0]) : String(d), name = people?.list.find((p) => p.id === who)?.name, whom = name ? ` “${esc(name)}”` : '';
   if (n.what === 'letter' && Array.isArray(d)) { const [, kind, act, more] = d.map(String); return `เรื่อง${TOPICS[kind as keyof typeof TOPICS] ?? ''} ${act === 'step' ? `เปลี่ยนเป็น “${STEPS[more as Step] ?? ''}”` : act === 'say' ? 'ตอบคนส่ง' : act === 'keep' ? 'เปลี่ยนคนดูแล' : 'ลบ'}`; }
   if (n.what === 'page' && Array.isArray(d)) { const [kind, id, act, title] = d.map(String); if (kind === 'seo' || kind === 'move' || kind === 'mark') return seek_.told(kind, id!, act!, title ?? ''); return `${{ write: 'เขียน', hide: 'ซ่อน', drop: 'เลิกใช้' }[act ?? ''] ?? ''}${CALLED[kind as Shelved]?.[1] ?? ''}${title ? ` “${esc(title)}”` : ''}`; }
   if (n.what === 'idea' && Array.isArray(d)) { const [, act, title, more] = d.map(String), it = title ? `ไอเดีย “${esc(title)}”` : 'ไอเดียหนึ่งเรื่อง'; return ({ post: `ปักประกาศ “${esc(title ?? '')}” บนกระดาน`, step: `เปลี่ยน${it} เป็น “${IDEA_STEPS[more as IdeaStep] ?? ''}”`, say: `ตอบใต้${it}`, pin: `${more === 'on' ? 'ปักหมุด' : 'เอาหมุดออกจาก'}${it}`, join: `รวม${it} เข้ากับ “${esc(more ?? '')}”`, drop: `ลบ${it}`, wipe: `ลบความเห็นใต้${it}` } as Record<string, string>)[act ?? ''] ?? ''; }
   if (n.what === 'incident' && Array.isArray(d)) return `${{ on: 'เขียนเรื่องที่เกิดขึ้น', over: 'บอกว่าแก้แล้ว', drop: 'ลบเรื่องที่เกิดขึ้น' }[String(d[0])] ?? ''} “${esc(String(d[1]))}”`;
+  if (n.what === 'club' && Array.isArray(d)) return toldClub(d);
   if (n.what === 'waiting') return 'ลบหนึ่งอีเมลจากรายชื่อรอแอป';
   return n.what === 'role' && Array.isArray(d) ? `เปลี่ยนบทบาท${whom} เป็น${ROLES[String(d[2])] ?? ''}` : n.what === 'unshare' ? `ปิดลิงก์บัตร${whom}` : n.what === 'signout' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}ออกจากทุกเครื่อง` : n.what === 'unmute' ? `ให้${whom ? `${whom} ` : 'ผู้ใช้'}กลับมาเขียนได้` : n.what === 'report' && Array.isArray(d) ? (d[2] === 'fine' ? `อ่าน${ABOUT[d[1] as Kind] ?? 'เรื่อง'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''} แล้วไม่มีปัญหา` : `ลบ${ABOUT[d[1] as Kind] ?? 'ข้อความ'}ที่มีคนแจ้ง${whom ? ` ของ${whom}` : ''}${d[2] === 'mute' ? ' และปิดการเขียน' : ''}`) : n.what === 'fixed' ? `แก้ปัญหาแล้ว <code>${esc(String(d))}</code>` : esc(n.what);
 }
 const book = (): string => (data.book!.length ? `<ol class="logbook">${data.book!.map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join('')}</ol>` : '<p class="empty">ยังไม่มีใครแก้อะไร</p>');
 
-const PAGES: Record<Tab, () => string> = { letters, ideas, notices, help: () => shelfOf('help'), road: () => shelfOf('road'), news: () => shelfOf('news'), blog: () => shelfOf('blog'), seo: () => seek_.view(), fests, prices, numbers: figures, care, app, reports, people: folk, book };
+const PAGES: Record<Tab, () => string> = { letters, ideas, notices, help: () => shelfOf('help'), road: () => shelfOf('road'), news: () => shelfOf('news'), blog: () => shelfOf('blog'), seo: () => seek_.view(), club: () => giving.view(), fests, prices, numbers: figures, care, app, reports, people: folk, book };
 function paint(): void {
   const n = edited().length, all = mine_(), many: Partial<Record<Tab, number>> = { care: data.faults?.length, reports: data.reports?.length, letters: data.letters };
   if (!all.includes(tab)) tab = all[0]!;
@@ -381,12 +384,14 @@ function paint(): void {
   if (tab === 'care' && !condition) void examined();
   if (isShelved(tab) && !kept[tab]) void readPages(tab);
   if (tab === 'seo') seek_.need();
+  if (tab === 'club') giving.need();
   swap(tabs, all.map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${many[t] ? `<small>${many[t]}</small>` : ''}</button>`).join(''));
   swap(desk, (data.me.role === 'owner' ? '<p><a href="/api/office/premium/panel">Premium Sandbox</a></p>' : '') + PAGES[tab]());
   // A form has its own buttons, and the bar would lie over them.
-  bar.hidden = !n || !!editing; say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
+  bar.hidden = !n || !!editing || (tab === 'club' && giving.writing); say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
 }
 const seek_ = setupSeek({ desk, call, tell, trouble, paint: () => { if (tab === 'seo') paint(); }, field, short, book: () => (data.book ?? []).filter((n) => n.what === 'page' && Array.isArray(n.detail) && ['seo', 'move', 'mark', 'blog'].includes(String(n.detail[0]))).slice(0, 12).map((n) => `<li><time>${TIME.format(n.at)}</time><b>${esc(n.name ?? 'บัญชีที่ลบแล้ว')}</b><p>${told_(n)}</p></li>`).join(''), again: () => void again() });
+const giving = setupClubDesk({ call, tell, trouble, why: (e) => (e instanceof Failed ? e.why : ''), paint: () => { if (tab === 'club') paint(); }, draft: () => draft, live: () => data.site, change: (next) => change(next), again: () => void again() });
 const change = (next: Partial<Site>): void => { draft = readSite({ ...draft, ...next }); paint(); };
 const close = (): void => { editing = undefined; grown = undefined; wrong = ''; sure = ''; };
 
@@ -423,15 +428,17 @@ async function save(): Promise<void> {
 function join(base: Site, my: Site, theirs: Site): Site {
   const list = <T extends { id: string }>(b: readonly T[], m: readonly T[], t: readonly T[]): T[] => { const same = (x?: T, y?: T): boolean => JSON.stringify(x) === JSON.stringify(y), at = (all: readonly T[], id: string): T | undefined => all.find((x) => x.id === id); return [...new Set([...m, ...t].map((x) => x.id))].flatMap((id) => (same(at(m, id), at(b, id)) ? at(t, id) : at(m, id)) ?? []); };
   const map = <T>(b: Readonly<Record<string, T>>, m: Readonly<Record<string, T>>, t: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries([...new Set([...Object.keys(b), ...Object.keys(m), ...Object.keys(t)])].flatMap((k) => { const v = JSON.stringify(m[k]) === JSON.stringify(b[k]) ? t[k] : m[k]; return v === undefined ? [] : [[k, v]]; }));
-  return readSite({ notices: list(base.notices, my.notices, theirs.notices), made: list(base.made, my.made, theirs.made), moved: map(base.moved, my.moved, theirs.moved), prices: map(base.prices, my.prices, theirs.prices), was: theirs.was, off: SWITCHES.filter((s) => (my.off.includes(s) === base.off.includes(s) ? theirs : my).off.includes(s)), trials: map(base.trials as Record<string, Reach>, my.trials as Record<string, Reach>, theirs.trials as Record<string, Reach>) });
+  return readSite({ notices: list(base.notices, my.notices, theirs.notices), made: list(base.made, my.made, theirs.made), moved: map(base.moved, my.moved, theirs.moved), prices: map(base.prices, my.prices, theirs.prices), was: theirs.was, off: SWITCHES.filter((s) => (my.off.includes(s) === base.off.includes(s) ? theirs : my).off.includes(s)), trials: map(base.trials as Record<string, Reach>, my.trials as Record<string, Reach>, theirs.trials as Record<string, Reach>),
+    club: { on: CLUB_PARTS.filter((p) => (my.club.on.includes(p) === base.club.on.includes(p) ? theirs : my).club.on.includes(p)), rates: map(base.club.rates as Record<string, number>, my.club.rates as Record<string, number>, theirs.club.rates as Record<string, number>), events: list(base.club.events, my.club.events, theirs.club.events) } });
 }
 
 $('bar-save').onclick = () => void save();
 $('bar-drop').onclick = () => { draft = data.site; close(); paint(); };
-tabs.onclick = (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined; if (!t) return; tab = t; close(); seek_.close(); joining = undefined; if ((t === 'people' || t === 'book') && !people && data.me.role === 'owner') void load(); paint(); scrollTo({ top: 0 }); };
+tabs.onclick = (e) => { const t = (e.target as Element).closest<HTMLElement>('[data-tab]')?.dataset.tab as Tab | undefined; if (!t) return; tab = t; close(); seek_.close(); giving.close(); joining = undefined; if ((t === 'people' || t === 'book') && !people && data.me.role === 'owner') void load(); paint(); scrollTo({ top: 0 }); };
 desk.addEventListener('submit', (e) => {
   e.preventDefault();
   if (tab === 'seo') { seek_.submit(e.target as HTMLFormElement); return; }
+  if (tab === 'club') { giving.submit(e.target as HTMLFormElement); return; }
   const to = (e.target as HTMLElement).dataset.say;
   if (to) { const field = (e.target as HTMLElement).querySelector('textarea')!, act = (e.submitter as HTMLButtonElement | null)?.value === 'note' ? 'note' : 'say', words = field.value.trim(); if (!words) { field.focus(); return; } field.value = ''; void onLetter(to, { do: act, text: words }, act === 'note' ? 'เก็บโน้ตแล้ว' : 'ส่งคำตอบแล้ว').then((ok) => { if (!ok) field.value = words; }); return; }
   const under = (e.target as HTMLElement).dataset.answer;
@@ -474,6 +481,7 @@ function paintForm(): void { const form = desk.querySelector('form')!, was = for
 desk.addEventListener('click', (e) => {
   const b = (e.target as Element).closest<HTMLElement>('button'); if (!b) return;
   if (tab === 'seo') { seek_.click(b); return; }
+  if (tab === 'club') { giving.click(b); return; }
   const { edit, id = '', fest, reset, fixed, person, do: what, act } = b.dataset, part = b.dataset.switch as Switch | undefined;
   if (edit) { close(); editing = { what: edit as 'notice', id }; paint(); desk.querySelector<HTMLElement>('input')?.focus(); scrollTo({ top: 0 }); }
   else if (fest) { if (fest in FESTS) { const old = draft.moved[fest]; change({ moved: { ...draft.moved, [fest]: { ...old, on: !(old?.on ?? true) } } }); } else change({ made: draft.made.map((m) => (m.id === fest ? { ...m, on: !m.on } : m)) }); }
@@ -521,7 +529,8 @@ let wait = 0;
 desk.addEventListener('input', (e) => {
   const x = e.target as HTMLInputElement, kind = x.dataset.find;
   if (x.dataset.fit) { const h = desk.querySelector<HTMLElement>(`[data-of="${x.name}"]`)!, n = x.value.length, fit = Number(x.dataset.fit); h.textContent = `${n} จาก ${fit} ตัวอักษรที่ Google มักแสดง`; h.toggleAttribute('data-over', n > fit); }
-  if (kind === 'price') { find = x.value; paint(); }
+  if (tab === 'club') giving.input(x);
+  else if (kind === 'price') { find = x.value; paint(); }
   else if (kind === 'letter') { sort = { ...sort, q: x.value }; clearTimeout(wait); wait = window.setTimeout(() => void sift(), 300); }
   else if (kind === 'idea') { look = { ...look, q: x.value }; clearTimeout(wait); wait = window.setTimeout(() => void gather(), 300); }
   else if (kind === 'person') { seek = x.value; clearTimeout(wait); wait = window.setTimeout(() => void load(), 300); }
@@ -529,7 +538,8 @@ desk.addEventListener('input', (e) => {
 });
 desk.addEventListener('change', (e) => {
   const x = e.target as HTMLInputElement | HTMLSelectElement;
-  if (x.dataset.price) {
+  if (tab === 'club') giving.change(x);
+  else if (x.dataset.price) {
     const good = x.dataset.price, n = Number(x.value);
     if (Number.isInteger(n) && n >= 1 && n <= MOST.price) change({ prices: { ...draft.prices, [good]: n } }); else { x.value = String(costs(draft, good)); tell(`ราคาเป็นเลขเต็ม 1 ถึง ${MOST.price.toLocaleString('th-TH')}`); }
   } else if (x.dataset.sift) { sort = { ...sort, [x.dataset.sift]: x.value }; mail = undefined; paint(); }

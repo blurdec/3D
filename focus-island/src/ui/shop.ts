@@ -1,3 +1,4 @@
+import type { Source } from '../club';
 import { blip } from '../chime';
 import { BEDS } from '../build';
 import { FOR_SALE, priceOf, RATES, type Line } from '../economy';
@@ -10,6 +11,7 @@ import { debug, type Save } from '../save';
 import { dayKey } from '../stats';
 import { $, icon } from './dom';
 import shell from './icons/shell.webp';
+import { live as site } from '../site';
 import { shot } from './shots';
 import { tabletop } from './tabletop';
 import { toast } from './toast';
@@ -20,7 +22,20 @@ export interface Shop {
   open(at?: GoodId | Shelf): void;
 }
 export const shells = (n: number): string => `<span class="shells"><img src="${shell}" alt="เปลือกหอย" width="192" height="192">${n.toLocaleString('th-TH')}</span>`;
-const WHAT: Record<Line['what'], (l: Line) => string> = { round: () => 'เวลาโฟกัส', hello: () => 'ของขวัญต้อนรับ', day: () => 'ครบเป้าหมายรายวัน', week: () => 'ครบเป้าหมายรายสัปดาห์', milestone: (l) => (l.n === 1 ? 'โฟกัสรอบแรก' : `โฟกัสครบ ${l.n!.toLocaleString('th-TH')} รอบ`), hours: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} ชั่วโมง`, visit: (l) => `มาต่อเนื่องวันที่ ${l.n!.toLocaleString('th-TH')}`, days: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} วัน`, buy: (l) => good$(l.good!).name, gift: (l) => `ส่ง${good$(l.good!).name}ให้เพื่อน` };
+const CLUB: Record<Source, string> = { day: 'ภารกิจประจำวัน', week: 'ความท้าทายประจำสัปดาห์', sea: 'เปลือกหอยบนชายหาด', pal: 'ของฝากจากเพื่อนคู่ใจ', once: 'รางวัลครั้งแรกและวันครบรอบ', fest: 'ภารกิจเทศกาล', code: 'โค้ดของขวัญ', mail: 'ของขวัญจากจดหมาย' };
+const WHAT: Record<Line['what'], (l: Line) => string> = { club: (l) => CLUB[l.of!], round: () => 'เวลาโฟกัส', hello: () => 'ของขวัญต้อนรับ', day: () => 'ครบเป้าหมายรายวัน', week: () => 'ครบเป้าหมายรายสัปดาห์', milestone: (l) => (l.n === 1 ? 'โฟกัสรอบแรก' : `โฟกัสครบ ${l.n!.toLocaleString('th-TH')} รอบ`), hours: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} ชั่วโมง`, visit: (l) => `มาต่อเนื่องวันที่ ${l.n!.toLocaleString('th-TH')}`, days: (l) => `ตรา ${l.n!.toLocaleString('th-TH')} วัน`, buy: (l) => good$(l.good!).name, gift: (l) => `ส่ง${good$(l.good!).name}ให้เพื่อน` };
+export const whatFor = (l: Line): string => WHAT[l.what](l);
+/** Every shell that came and went, by day, the newest first. */
+export function ledger(lines: readonly Line[], days: number): string {
+  const by = new Map<string, Line[]>();
+  for (const l of [...lines].reverse()) { const k = dayKey(l.at); by.set(k, [...(by.get(k) ?? []), l]); }
+  const list = [...by.values()].slice(0, days).map((day) => {
+    const time = day.filter((l) => l.what === 'round').reduce((s, l) => s + l.shells, 0), rows = [...(time ? [['เวลาโฟกัส', time] as const] : []), ...day.filter((l) => l.what !== 'round').map((l) => [whatFor(l), l.shells] as const)];
+    return `<section><h4>${DAY.format(day[0]!.at)}</h4><dl>${rows.map(([name, n]) => `<div><dt>${name}</dt><dd${n < 0 ? ' class="out"' : ''}>${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('th-TH')}</dd></div>`).join('')}</dl></section>`;
+  }).join('');
+  return `<div class="ledger">${list || '<p class="soft mid">ยังไม่มีรายการ โฟกัสครบรอบแรกแล้วจะได้เปลือกหอยทันที</p>'}</div>${by.size > days ? '<button type="button" class="btn wide" data-do="more">ดูวันก่อนหน้า</button>' : ''}`;
+}
+const codes = (): boolean => site.site.club.on.includes('codes');
 const MONTH = new Intl.DateTimeFormat('th-TH', { month: 'short' });
 /** The months a plant can be sown in, if not all. */
 export const months = (p: PlantId): string => { const { season } = plant$(p); return season ? season.map((m) => MONTH.format(new Date(2026, m - 1, 1))).join('–') : ''; };
@@ -56,14 +71,8 @@ ${rows.map((r) => `<ul class="plank">${r.map((g) => { const n = have.get(g) ?? 0
     return `${head('shelf')}${picture}<div class="ware">${about}${dots}</div>${stepper}${short > 0 && !mine && !full ? `<p class="soft mid">โฟกัสอีก ${Math.ceil(short / RATES.minute)} นาทีก็พอแล้ว</p>` : ''}<div class="row">${theme || (land && !mine) ? '<button type="button" class="btn" data-do="peek">ลองดูบนเกาะ</button>' : ''}${action}</div>`;
   }
   function wallet(): string {
-    const { lines } = purse(current(), Date.now(), debug), by = new Map<string, Line[]>();
-    for (const l of [...lines].reverse()) { const k = dayKey(l.at); by.set(k, [...(by.get(k) ?? []), l]); }
-    const list = [...by.values()].slice(0, days).map((day) => {
-      const time = day.filter((l) => l.what === 'round').reduce((s, l) => s + l.shells, 0), rows = [...(time ? [['เวลาโฟกัส', time] as const] : []), ...day.filter((l) => l.what !== 'round').map((l) => [WHAT[l.what](l), l.shells] as const)];
-      return `<section><h4>${DAY.format(day[0]!.at)}</h4><dl>${rows.map(([name, n]) => `<div><dt>${name}</dt><dd${n < 0 ? ' class="out"' : ''}>${n < 0 ? '−' : '+'}${Math.abs(n).toLocaleString('th-TH')}</dd></div>`).join('')}</dl></section>`;
-    }).join('');
     return `${head('shelf')}<div class="ware"><h3 tabindex="-1">มี ${left().toLocaleString('th-TH')} เปลือกหอย</h3><p>โฟกัส 1 นาทีได้ ${RATES.minute} เปลือกหอย ครบเป้าหมายรายวันได้เพิ่ม ${RATES.goal.day} รายสัปดาห์ได้เพิ่ม ${RATES.goal.week}</p></div>
-<div class="ledger">${list || '<p class="soft mid">ยังไม่มีรายการ โฟกัสครบรอบแรกแล้วจะได้เปลือกหอยทันที</p>'}</div>${by.size > days ? '<button type="button" class="btn wide" data-do="more">ดูวันก่อนหน้า</button>' : ''}`;
+<button type="button" class="btn wide" data-club="${codes() ? 'gifts' : 'day'}">${codes() ? 'ใส่โค้ดของขวัญ' : 'ดูรางวัลใน Shell Club'}</button>${ledger(purse(current(), Date.now(), debug).lines, days)}`;
   }
 
   function paint(): void {
