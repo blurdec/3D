@@ -32,17 +32,17 @@ let connection: Promise<IDBDatabase> | undefined;
 let useBuffers = false;
 let blobSupport: Promise<boolean> | undefined;
 
-const pack = async (blob: Blob): Promise<PackedBlob> => ({ bytes: await blob.arrayBuffer(), type: blob.type });
+const pack = async (value: Blob | PackedBlob): Promise<PackedBlob> =>
+  value instanceof Blob ? { bytes: await value.arrayBuffer(), type: value.type } : value;
 const unpack = (value: Blob | PackedBlob): Blob => value instanceof Blob ? value : new Blob([value.bytes], { type: value.type });
 const blobWriteError = (error: unknown): boolean =>
-  error instanceof DOMException && ['UnknownError', 'DataCloneError', 'NotSupportedError'].includes(error.name);
+  error instanceof DOMException && ['UnknownError', 'DataCloneError', 'NotSupportedError', 'AbortError'].includes(error.name);
 
 function picture<T extends Track | Playlist>(value: Picture<T>): T {
   return { ...value, ...(value.cover && { cover: unpack(value.cover) }) } as T;
 }
-async function packPicture<T extends Track | Playlist>(value: T): Promise<Picture<T>> {
-  const { cover, ...rest } = value;
-  return { ...rest, ...(cover && { cover: await pack(cover) }) };
+async function packPicture<T extends Track | Playlist>(value: Picture<T>): Promise<Picture<T>> {
+  return value.cover ? { ...value, cover: await pack(value.cover) } : value;
 }
 
 // Probe separately so a failed Blob write cannot hold up a transaction in the library.
@@ -67,7 +67,8 @@ function supportsBlobs(): Promise<boolean> {
       const tx = request.result.transaction('probe', 'readwrite');
       tx.oncomplete = () => finish(true);
       tx.onabort = tx.onerror = () => finish(false);
-      tx.objectStore('probe').put(new Blob(['1']), 'blob');
+      try { tx.objectStore('probe').put(new Blob(['1']), 'blob'); }
+      catch { finish(false); }
     };
   });
 }
@@ -111,7 +112,7 @@ async function write(stores: Store[], change: (tx: IDBTransaction) => void): Pro
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, 'readwrite');
     tx.oncomplete = () => resolve();
-    tx.onabort = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new DOMException('Radio storage transaction aborted', 'AbortError'));
     tx.onerror = (event) => {
       const error = (event.target as IDBRequest).error ?? tx.error;
       // Abort both records even if the browser does not emit a follow-up abort event.
@@ -137,8 +138,29 @@ export const packed = async (): Promise<Luggage> => {
 export const howMuch = async (): Promise<number> => (await Promise.all((['tracks', 'playlists', 'stations'] as const).map((s) => read<number>(s, (t) => t.count())))).reduce((a, b) => a + b, 0);
 /** Puts it down here. What is here already stays as it is. */
 export async function unpacked(all: Luggage): Promise<void> {
-  const had = await Promise.all(STORES.map((s) => read<IDBValidKey[]>(s, (t) => t.getAllKeys())));
-  await write([...STORES], (tx) => { STORES.forEach((s, i) => { for (const x of all[s]) if (!had[i]!.includes(x.id)) tx.objectStore(s).put(x); }); });
+  const merge = (luggage: Luggage) => write([...STORES], (tx) => {
+    for (const store of STORES) {
+      const table = tx.objectStore(store);
+      const seen = new Set<string>();
+      for (const item of luggage[store]) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        const existing = table.getKey(item.id);
+        existing.onsuccess = () => {
+          if (existing.result !== undefined) return;
+          // A synchronous clone error inside an IndexedDB callback otherwise
+          // aborts with no specific error to feed into the storage fallback.
+          try { table.add(item); } catch { tx.abort(); }
+        };
+      }
+    }
+  });
+  await writeBlobs(() => merge(all), async () => merge({
+    tracks: await Promise.all(all.tracks.map((row) => packPicture<Track>(row))),
+    audio: await Promise.all(all.audio.map(async ({ id, file }) => ({ id, file: await pack(file) }))),
+    playlists: await Promise.all(all.playlists.map((row) => packPicture<Playlist>(row))),
+    stations: all.stations,
+  }));
 }
 
 export async function audioFile(id: string): Promise<Blob | undefined> {
