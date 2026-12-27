@@ -476,7 +476,7 @@ function playSounds(): void {
   const personal = radio.player.active, solo = alone();
   hear(playing(settings.sound, {
     running: timer.status === 'running', focus: timer.phase === 'focus', personal,
-    islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(),
+    islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(), ambient: radio.ambient(),
     trying: $('radio').matches(':popover-open') || $('sounds').matches(':popover-open') || (rooms?.at?.room === 'cafe' && !rooms.cozy),
     away: document.hidden, alone: solo, rain: rooms?.at ? 0 : air().rain,
   }), personal);

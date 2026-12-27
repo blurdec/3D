@@ -1,4 +1,9 @@
 {
+ "หยุดเสียงแนะนำ": "Stop preset sounds",
+ "คลังของฉัน": "My library",
+ "ตัวกรองคลังเพลง": "Library filter",
+ "โหลดเสียงไม่ได้ แตะชุดเสียงเพื่อลองอีกครั้ง": "Could not load the sound. Tap the preset to try again.",
+ "กำลังโหลดเสียง": "Loading sound",
  "การแจ้งเตือนอื่น": "Other notifications",
  "หยุดก่อนกำหนด": "Stopped early",
  "ครบเวลา": "Time completed",

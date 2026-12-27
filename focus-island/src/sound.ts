@@ -58,10 +58,10 @@ export function sources(s: Sound, focus: boolean): Partial<Record<Source, number
 }
 
 /** Everything that should be heard, given what goes on. */
-export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; /** How hard it rains out there, 0 to 1. */ rain?: number; alone?: Layer | undefined; personal?: boolean; islandRadio?: 'song' | 'music'; islandLevel?: number }): Partial<Record<Source, number>> {
+export function playing(s: Sound, now: { running: boolean; focus: boolean; /** The sound window is open, to try them. */ trying: boolean; /** The page is out of sight. */ away: boolean; /** Preset started by a direct Radio action. */ ambient?: boolean; /** How hard it rains out there, 0 to 1. */ rain?: number; alone?: Layer | undefined; personal?: boolean; islandRadio?: 'song' | 'music'; islandLevel?: number }): Partial<Record<Source, number>> {
   if (s.hush) return {};
   if (now.alone) return sources({ ...s, on: [now.alone] }, true);
-  const mix = now.running || now.trying || now.personal ? sources(s, now.focus || now.trying) : {}, music = slide(s, 'music');
+  const mix = now.running || now.trying || now.personal || now.ambient ? sources(s, now.focus || now.trying) : {}, music = slide(s, 'music');
   const islandLevel = now.islandLevel ?? 1;
   if (now.personal || islandLevel === 0) delete mix.music;
   else if (now.islandRadio === 'music' && s.on.includes('music')) mix.music = s.loud.music * music * islandLevel;
