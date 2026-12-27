@@ -25,8 +25,62 @@ export function stationUrl(value: string): string | undefined {
   return undefined;
 }
 
-type Records = { tracks: Track; audio: { id: string; file: Blob }; playlists: Playlist; stations: Station };
+type PackedBlob = { bytes: ArrayBuffer; type: string };
+type Picture<T> = Omit<T, 'cover'> & { cover?: Blob | PackedBlob };
+type Records = { tracks: Picture<Track>; audio: { id: string; file: Blob | PackedBlob }; playlists: Picture<Playlist>; stations: Station };
 let connection: Promise<IDBDatabase> | undefined;
+let useBuffers = false;
+let blobSupport: Promise<boolean> | undefined;
+
+const pack = async (blob: Blob): Promise<PackedBlob> => ({ bytes: await blob.arrayBuffer(), type: blob.type });
+const unpack = (value: Blob | PackedBlob): Blob => value instanceof Blob ? value : new Blob([value.bytes], { type: value.type });
+const blobWriteError = (error: unknown): boolean =>
+  error instanceof DOMException && ['UnknownError', 'DataCloneError', 'NotSupportedError'].includes(error.name);
+
+function picture<T extends Track | Playlist>(value: Picture<T>): T {
+  return { ...value, ...(value.cover && { cover: unpack(value.cover) }) } as T;
+}
+async function packPicture<T extends Track | Playlist>(value: T): Promise<Picture<T>> {
+  const { cover, ...rest } = value;
+  return { ...rest, ...(cover && { cover: await pack(cover) }) };
+}
+
+// Probe separately so a failed Blob write cannot hold up a transaction in the library.
+function supportsBlobs(): Promise<boolean> {
+  return blobSupport ??= new Promise((resolve) => {
+    const name = `${ID}-radio-probe-` + crypto.randomUUID();
+    const request = indexedDB.open(name, 1);
+    let checked = false;
+    const finish = (supported: boolean): void => {
+      if (checked) return;
+      checked = true;
+      clearTimeout(timeout);
+      if (request.readyState === 'done' && !request.error) request.result.close();
+      indexedDB.deleteDatabase(name);
+      resolve(supported);
+    };
+    const timeout = window.setTimeout(() => finish(false), 3_000);
+    request.onerror = request.onblocked = () => finish(false);
+    request.onupgradeneeded = () => request.result.createObjectStore('probe');
+    request.onsuccess = () => {
+      if (checked) { request.result.close(); return; }
+      const tx = request.result.transaction('probe', 'readwrite');
+      tx.oncomplete = () => finish(true);
+      tx.onabort = tx.onerror = () => finish(false);
+      tx.objectStore('probe').put(new Blob(['1']), 'blob');
+    };
+  });
+}
+
+async function writeBlobs(native: () => Promise<void>, buffers: () => Promise<void>): Promise<void> {
+  if (useBuffers || !(await supportsBlobs())) return buffers();
+  try { await native(); }
+  catch (error) {
+    if (!blobWriteError(error)) throw error;
+    await buffers();
+    useBuffers = true;
+  }
+}
 function database(): Promise<IDBDatabase> {
   return connection ??= new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(`${ID}-radio`, 1);
@@ -58,16 +112,26 @@ async function write(stores: Store[], change: (tx: IDBTransaction) => void): Pro
     const tx = db.transaction(stores, 'readwrite');
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
+    tx.onerror = (event) => {
+      const error = (event.target as IDBRequest).error ?? tx.error;
+      // Abort both records even if the browser does not emit a follow-up abort event.
+      try { tx.abort(); } catch { /* already finished */ }
+      reject(error);
+    };
     try { change(tx); } catch (error) { tx.abort(); reject(error); }
   });
 }
 
-export const list = <K extends Exclude<Store, 'audio'>>(store: K): Promise<Records[K][]> => read(store, (table) => table.getAll());
+type Library = { tracks: Track; playlists: Playlist; stations: Station };
+export async function list<K extends keyof Library>(store: K): Promise<Library[K][]> {
+  const rows = await read<Library[K][] | Picture<Track | Playlist>[]>(store, (table) => table.getAll());
+  return (store === 'stations' ? rows : rows.map((row) => picture(row as Picture<Track | Playlist>))) as Library[K][];
+}
 /** Everything here, to take to another address, and how many things that is. */
 export type Luggage = { [K in Store]: Records[K][] };
 const STORES = ['tracks', 'audio', 'playlists', 'stations'] as const;
 export const packed = async (): Promise<Luggage> => {
-  const [tracks, audio, playlists, stations] = await Promise.all([list('tracks'), read<Records['audio'][]>('audio', (t) => t.getAll()), list('playlists'), list('stations')]);
+  const [tracks, audio, playlists, stations] = await Promise.all([read<Records['tracks'][]>('tracks', (t) => t.getAll()), read<Records['audio'][]>('audio', (t) => t.getAll()), read<Records['playlists'][]>('playlists', (t) => t.getAll()), list('stations')]);
   return { tracks, audio, playlists, stations };
 };
 export const howMuch = async (): Promise<number> => (await Promise.all((['tracks', 'playlists', 'stations'] as const).map((s) => read<number>(s, (t) => t.count())))).reduce((a, b) => a + b, 0);
@@ -76,9 +140,15 @@ export async function unpacked(all: Luggage): Promise<void> {
   const had = await Promise.all(STORES.map((s) => read<IDBValidKey[]>(s, (t) => t.getAllKeys())));
   await write([...STORES], (tx) => { STORES.forEach((s, i) => { for (const x of all[s]) if (!had[i]!.includes(x.id)) tx.objectStore(s).put(x); }); });
 }
-export const audioFile = async (id: string): Promise<Blob | undefined> => (await read<Records['audio'] | undefined>('audio', (table) => table.get(id)))?.file;
-export const keep = <K extends Exclude<Store, 'audio'>>(store: K, data: Records[K]): Promise<void> =>
-  write([store], (tx) => { tx.objectStore(store).put(data); });
+
+export async function audioFile(id: string): Promise<Blob | undefined> {
+  const entry = await read<Records['audio'] | undefined>('audio', (table) => table.get(id));
+  return entry && unpack(entry.file);
+}
+export function keep<K extends keyof Library>(store: K, data: Library[K]): Promise<void> {
+  const put = (value: Library[K] | Picture<Track | Playlist>) => write([store], (tx) => { tx.objectStore(store).put(value); });
+  return 'cover' in data && data.cover ? writeBlobs(() => put(data), async () => put(await packPicture(data))) : put(data);
+}
 
 export function remove(store: Exclude<Store, 'audio'>, id: string): Promise<void> {
   return write(store === 'tracks' ? ['tracks', 'audio', 'playlists'] : [store], (tx) => {
@@ -89,7 +159,7 @@ export function remove(store: Exclude<Store, 'audio'>, id: string): Promise<void
     cursor.onsuccess = () => {
       const row = cursor.result;
       if (!row) return;
-      const playlist = row.value as Playlist;
+      const playlist = row.value as Records['playlists'];
       if (playlist.tracks.includes(id)) row.update({ ...playlist, tracks: playlist.tracks.filter((track) => track !== id) });
       row.continue();
     };
@@ -132,9 +202,11 @@ export async function importTrack(file: File): Promise<Track> {
       if (safeCover(cover)) track.cover = cover;
     }
   } catch { /* keep the filename and browser duration */ }
-  await write(['tracks', 'audio'], (tx) => {
-    tx.objectStore('tracks').add(track);
-    tx.objectStore('audio').add({ id: track.id, file: audio });
-  });
+  const storeTrack = (row: Records['tracks'], file: Records['audio']['file']) =>
+    write(['tracks', 'audio'], (tx) => {
+      tx.objectStore('tracks').add(row);
+      tx.objectStore('audio').add({ id: track.id, file });
+    });
+  await writeBlobs(() => storeTrack(track, audio), async () => storeTrack(await packPicture(track), await pack(audio)));
   return track;
 }
