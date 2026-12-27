@@ -215,7 +215,8 @@ export function setupRadio(access: Access) {
       </div></div>
       ${home ? `<section class="radio-quick" aria-label="เริ่มฟัง">${importControl()}
       ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('play')} <span>${esc(recentImport.title)}</span></button>` : ''}
-      <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name, '', ambient() && playingMix?.name === m.name)).join('')}${ambient() ? button('stopmix', 'หยุดเสียงแนะนำ') : ''}</div></section>` : ''}
+      <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name, '', ambient() && playingMix?.name === m.name)).join('')}${ambient() ? button('stopmix', 'หยุดเสียงแนะนำ') : ''}<button type="button" class="radio-own" data-k="own" popovertarget="sounds">${icon('plus')}<span>ผสมเสียงเอง</span></button></div>
+      <h3>วิทยุข้างนอก</h3>${stationCard(official)}<p class="radio-note">เปิดใน YouTube เป็นหน้าใหม่ ไม่ได้เล่นในเกม</p></section>` : ''}
       <p class="radio-status" role="status" data-status></p>
       <details class="radio-details radio-more" data-details="more"><summary>คลังเพลงและการตั้งค่า</summary>
       <nav class="radio-tabs" aria-label="คลังเพลง">${sections.map((name) => button('tab:' + name, name === 'My Music' ? 'คลังของฉัน' : name, '', tab === name || name === 'My Music' && libraryTab(tab))).join('')}</nav>
