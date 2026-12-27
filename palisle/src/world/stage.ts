@@ -270,12 +270,19 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     setRatio();
   }
   dress(selected);
+  /* Loading stutters on any device, so the first moments are not judged. */
+  const SETTLE_MS = 4000;
+  let judged = performance.now() + SETTLE_MS;
   function watch(ms: number): void {
-    if (selected !== 'auto' || step >= steps.length - 1 || !budget.lower(ms)) return;
-    step++;
+    if (selected !== 'auto' || performance.now() < judged) return;
+    if (budget.lower(ms)) {
+      if (step >= steps.length - 1) return;
+      step++;
+    } else if (step && budget.recovered()) step--;
+    else return;
     // Shadow passes are expensive even after reducing canvas resolution.
     const auto = gearOf('auto');
-    gear = { ...auto, light: true, fine: step > 1 ? 0.25 : 0.5, shade: step > 1 ? 0.3 : 0.18 };
+    gear = step ? { ...auto, light: true, fine: step > 1 ? 0.25 : 0.5, shade: step > 1 ? 0.3 : 0.18 } : auto;
     setRatio();
     me.qualityChanged(gear);
   }
@@ -339,6 +346,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const nap = (): void => {
     lastFrame = spare = 0;
     budget.reset();
+    judged = performance.now() + SETTLE_MS;
     if (document.hidden || dozing) { edgeSample.discard(); gsap.ticker.sleep(); } else gsap.ticker.wake();
   };
   document.addEventListener('visibilitychange', nap);

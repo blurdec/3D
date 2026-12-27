@@ -32,4 +32,40 @@ describe('island frame budget', () => {
     const [large] = pixelSteps(3, 2560, 1440);
     expect(large! ** 2 * 2560 * 1440).toBeCloseTo(1_800_000);
   });
+
+  const run = (budget: ReturnType<typeof frameBudget>, ms: number, forMs: number): boolean[] => Array.from({ length: Math.ceil(forMs / ms) }, () => budget.lower(ms));
+
+  test('asks for the detail back after a calm spell, not before', () => {
+    const budget = frameBudget();
+    run(budget, 40, 600);
+    run(budget, 1000 / 60, 3000);
+    expect(budget.recovered()).toBe(false);
+    run(budget, 1000 / 60, 3000);
+    expect(budget.recovered()).toBe(true);
+    expect(budget.recovered()).toBe(false);
+  });
+
+  test('a slow window starts the calm spell again', () => {
+    const budget = frameBudget();
+    run(budget, 1000 / 60, 4000);
+    run(budget, 40, 600);
+    run(budget, 1000 / 60, 2000);
+    expect(budget.recovered()).toBe(false);
+  });
+
+  test('waits longer each time the detail it gave back proves too much', () => {
+    const budget = frameBudget();
+    run(budget, 1000 / 60, 6000);
+    expect(budget.recovered()).toBe(true);
+    run(budget, 40, 600);
+    run(budget, 1000 / 60, 6000);
+    expect(budget.recovered()).toBe(false);
+    run(budget, 1000 / 60, 6000);
+    expect(budget.recovered()).toBe(true);
+  });
+
+  test('never blurs a phone below 1.25 dots, nor a sharp tablet below 1', () => {
+    expect(pixelSteps(3, 430, 870)).toEqual([2, 1.5, 1.25]);
+    expect(Math.min(...pixelSteps(2, 1024, 1366))).toBe(1);
+  });
 });

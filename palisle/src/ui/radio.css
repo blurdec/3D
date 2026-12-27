@@ -26,7 +26,7 @@
 .radio-face { display: grid; align-content: center; gap: 8px; min-width: 0; }
 .radio-display { position: relative; display: grid; gap: 2px; min-width: 0; padding: 9px 33px 9px 10px; border-radius: 12px; color: #173c40; background: #dfefe7; box-shadow: inset 0 1px 4px #adcaba; }
 .radio-display strong, .radio-display small, .radio-mini-info strong, .radio-mini-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.radio-display small, .radio-mini-info small, .radio-track-title small, .radio-station small { display: block; font-size: 12px; color: #48646a; }
+.radio-display small, .radio-mini-info small, .radio-track-title small  { display: block; font-size: 12px; color: #48646a; }
 .radio-eq { position: absolute; right: 8px; bottom: 12px; display: flex; gap: 2px; align-items: end; height: 14px; }
 .radio-eq b { width: 3px; height: 70%; border-radius: 2px; background: #4f867c; transform-origin: bottom; transform: scaleY(.25); }
 .radio-playing .radio-eq b { animation: radio-eq 850ms ease-in-out infinite alternate; }
@@ -56,7 +56,7 @@
 .radio-library { display: grid; gap: 10px; padding: 10px 0 2px; }
 .radio-library h3 { font-size: 19px; }
 .radio-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
-.radio-track, .radio-station { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px; border: 1px solid #e2ded0; border-radius: 13px; background: #fffcf3; }
+.radio-track { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px; border: 1px solid #e2ded0; border-radius: 13px; background: #fffcf3; }
 .radio-track-title { display: flex; min-width: 0; align-items: center; gap: 7px; overflow-wrap: anywhere; }
 .radio-track .radio-buttons { flex: none; }
 .radio-track details[open] { flex: 1; }
@@ -74,11 +74,6 @@
 .radio-fields input { flex: 1; }
 .radio-fields.vertical { display: grid; align-items: stretch; }
 .radio-check { display: flex; gap: 8px; align-items: center; margin-block: 6px; font-size: 13px; }
-.radio-stations { display: grid; gap: 7px; }
-.radio-station { justify-content: start; flex-wrap: wrap; }
-.radio-station img { width: 55px; height: 55px; object-fit: contain; border-radius: 12px; background: #e3efe7; }
-.radio-station p { margin: 2px 0; font-size: 12px; }
-.radio-station > .radio-buttons { width: 100%; }
 .radio-mini { position: fixed; z-index: 3; top: var(--mini-top, auto); left: var(--mini-left, var(--side)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 88px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: min(325px, calc(100vw - 22px)); padding: 6px; border: 1px solid #94b7b9; border-radius: 16px; background: #fff8e9; color: #263c43; box-shadow: var(--lift); }
 .radio-mini.dragged { bottom: auto; }
 .radio-mini[hidden], body:has(#radio:popover-open) .radio-mini, :is(.deep, .photo, .bygone, .build, .away, .touring) .radio-mini { display: none; }
@@ -118,22 +113,9 @@
 .radio-recent-import svg { flex: 0 0 18px; width: 18px; height: 18px; }
 .radio-recent-import span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .island-radio .radio-own { background: #fffdf5; box-shadow: inset 0 0 0 1px #9bbfb4; }
-.radio-station > div:not(.radio-buttons) { flex: 1; min-width: 0; }
 
 /* The library and the settings are the first things under the player, with a picture and a word each. */
 .radio-shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
 .radio-shortcuts button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px #eadfd2; font-size: 14px; line-height: 1.25; text-align: center; }
 .radio-shortcuts svg { width: 22px; height: 22px; }
 .radio-listen { display: inline-flex; align-items: center; gap: 6px; } .radio-listen svg { width: 18px; height: 18px; }
-/* A station from outside, playing on. YouTube asks that its player stays in sight. */
-.station { position: fixed; inset: auto auto calc(max(10px, env(safe-area-inset-bottom)) + 150px) 10px; margin: 0; width: 248px; padding: 8px; border: 0; border-radius: 18px; background: #fffaf3; box-shadow: 0 10px 30px rgb(38 62 84 / .28); color: #4a3f3a; }
-.station header { display: flex; align-items: center; gap: 6px; } .station header b { flex: 1; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.station .close { width: 40px; height: 40px; }
-#station-screen { width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: #2b2422; }
-#station-screen iframe { width: 100%; height: 100%; border: 0; display: block; }
-.station-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
-.station-row button { min-width: 56px; min-height: 40px; border-radius: 20px; background: #f1e7da; }
-.station-row label { flex: 1; display: flex; align-items: center; gap: 6px; } .station-row input { width: 100%; min-width: 0; }
-@media (max-height: 480px) { .station { bottom: 8px; } }
-/* Room to scroll everything out from under it. */
-.radio-live .body { padding-bottom: 320px; }

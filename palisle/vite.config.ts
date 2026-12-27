@@ -35,7 +35,7 @@ const policy = (): Plugin => ({
       'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
       // The old address looks whether the new one answers before it sends anyone there.
       'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://palisle.blurdec.homes'] : [])],
-      'frame-src': island ? ['https://accounts.google.com/gsi/', 'https://www.youtube-nocookie.com'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
+      'frame-src': island ? ['https://accounts.google.com/gsi/'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
     };
     // After the line with the letters used, which has to come early, and before the first script.
     const [charset] = /<meta charset="utf-8">/i.exec(html) ?? []; if (!charset) throw new Error(`${path} does not say its charset`);
