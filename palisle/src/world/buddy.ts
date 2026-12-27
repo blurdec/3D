@@ -62,7 +62,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   const group = new THREE.Group();
   group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
-  let listening = false, toward: number | undefined;
+  let listening = false, toward: number | undefined, request = 0;
   const ahead = (): number => toward ?? home.turn;
   const dress = (): void => pal?.dress(listening ? { ...outfit, head: { id: 'headphones' } } : outfit, changed);
   const start = (what: Clip | 'Stroll'): void => {
@@ -80,10 +80,10 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
     else start(pick(HABITS[temper][mood], pal.doing));
   }
   async function fetch(): Promise<void> {
-    const who = want!;
+    const who = want!, current = ++request;
     try {
       const fresh = await buildPal(who);
-      if (want !== who) return;
+      if (current !== request) { fresh.leave(); return; }
       pal?.leave();
       pal = fresh; dress(); pal.listen(listening, still()); group.add(pal.group); was = undefined; pop = still() ? 1 : 0.6; leg = -1;
       group.position.x = home.x; group.position.z = home.z;
@@ -153,7 +153,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       left = 9; changed();
     },
     face(turn) { toward = turn; if (still()) group.rotation.y = ahead(); changed(); },
-    dismiss() { want = undefined; pal?.leave(); pal = undefined; held = undefined; busy = false; leg = -1; was = undefined; changed(); },
+    dismiss() { request++; want = undefined; pal?.leave(); pal = undefined; held = undefined; busy = false; leg = -1; was = undefined; changed(); },
     get doing() { return pal?.doing; },
     get here() { return !!pal && pal.who === want; },
   };
