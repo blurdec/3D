@@ -71,6 +71,13 @@ describe('a copy in a file', () => {
     const other = read(empty(), 1.73e12), d = restore(other, file);
     expect([d.rounds, d.log.length]).toEqual([9, 9]); expect(d.seed).toBe(a.seed);
   });
+  it('rejects truncated saves and unsupported backup versions before merging', () => {
+    const current = empty(), known = JSON.parse(backup(current, 1));
+    expect(unpack(JSON.stringify({ ...known, version: 2 }))).toBeUndefined();
+    expect(unpack(JSON.stringify({ ...known, save: { ...known.save, log: undefined } }))).toBeUndefined();
+    expect(unpack(JSON.stringify({ ...known, save: { ...known.save, rounds: '12' } }))).toBeUndefined();
+    expect(unpack(backup(current, 1))).toMatchObject({ seed: current.seed, rounds: 0 });
+  });
   it('refuses a file that is not ours', () => { for (const t of ['', '{', '[]', '{"app":"other","save":{}}', '{"app":"focus-island"}', 'null']) expect(unpack(t)).toBeUndefined(); });
 });
 

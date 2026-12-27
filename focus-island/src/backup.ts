@@ -10,8 +10,15 @@ export const backup = (save: Save, now: number): string => JSON.stringify({ app:
 /** The save inside a file, or nothing when it is not one of ours. */
 export function unpack(text: string): Save | undefined {
   try {
-    const f = JSON.parse(text) as { app?: unknown; save?: unknown };
-    return f?.app === 'focus-island' && f.save && typeof f.save === 'object' ? parse(JSON.stringify(f.save)) : undefined;
+    const f = JSON.parse(text) as { app?: unknown; version?: unknown; save?: Partial<Save> } | null;
+    if (f?.app !== 'focus-island' || f.version !== 1) return;
+    const s = f.save;
+    const object = (v: unknown): boolean => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (!s || !Number.isSafeInteger(s.seed) || s.seed! < 1 || s.seed! > 2 ** 31 ||
+        !Number.isSafeInteger(s.rounds) || s.rounds! < 0 || s.rounds! > 1e6 ||
+        !Array.isArray(s.log) || !Array.isArray(s.items) || !Array.isArray(s.subjects) ||
+        !object(s.things) || !object(s.settings) || !object(s.timer)) return;
+    return parse(JSON.stringify(s));
   } catch { return undefined; }
 }
 /**
