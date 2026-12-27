@@ -148,6 +148,8 @@ Public email signup and password reset still need an approved provider and worki
 
 Build, typecheck and all 637 Vitest tests passed after narrowing the room history query. No D1 migration was added.
 
+Early Islander was activated on production for accounts created from 27 December 2026 at 00:00 Bangkok time through the end of 26 February 2027. The welcome gift of 100 shells is the only item visible when opening the notification panel by default. The other notices stay available in a collapsed section. Build and 16 bell and language tests passed. Chromium at 390px verified the default view, claiming the gift, and opening the other notifications.
+
 ## ขยายเครื่องมือเรียนจาก main `b779dbd`
 
 ตรวจ branch ที่เกี่ยวข้องแล้ว Branch ของ mobile-study และ Claude ที่เกี่ยวข้องอยู่ในประวัติ main ส่วน island-radio มีประวัติทางเลือกที่ตรวจเทียบแล้วและใช้ระบบวิทยุที่มีใน main ต่อ
