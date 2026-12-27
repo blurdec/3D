@@ -870,7 +870,7 @@ describe('the public pages', () => {
     await run(`UPDATE hosts SET muted = 1 WHERE user = '${a.user.id}'`); expect((await get(`/f/${code}`)).text).not.toContain('มะลิ');
     r = await get('/f/AAAAAAAA'); expect(r.status).toBe(200); expect(r.text).toContain('มีคนชวนมาเป็นเพื่อนบนเกาะ'); expect((await get('/f/<script>')).status).toBe(404);
     const g = (await call('POST', '/groups/new', { who: { name: 'มะลิ', species: 'cat', status: 'off', until: 0 }, name: 'ติวสอบ', goal: 60, day: new Date().toISOString().slice(0, 10), days: [] }, a.cookie)).body, c = JSON.stringify(g).match(/"code":"([A-Z2-9]{8})"/)?.[1]; expect(c).toBeTruthy();
-    r = await get(`/g/${c}`); expect(r.text).toContain('ชวนมาอ่านด้วยกันในกลุ่ม ติวสอบ'); expect(r.text).toContain('ตอนนี้มี 1 คน'); expect(r.text).toContain(`href="/play?join=${c}"`);
+    r = await get(`/g/${c}`); expect(r.text).toContain('ชวนมาอ่านด้วยกันในกลุ่ม ติวสอบ'); expect(r.head.get('X-Robots-Tag')).toBe('noindex'); expect(r.text).toMatch(/og:image" content="[^"]+\/og\/group-th\.jpg/); expect(r.text).toContain('ตอนนี้มี 1 คน'); expect(r.text).toContain(`href="/play?join=${c}"`);
   });
   test('an island is on the page of islands only while its owner wants that', async () => {
     const a = await signIn({ given_name: 'มะลิ' }), share = (body: Body): Promise<Told> => call('POST', '/share', body, a.cookie), there = async (): Promise<boolean> => (await get('/islands')).text.includes('/c/');
@@ -1404,4 +1404,11 @@ describe('Shell Club', () => {
     const p = economy.prices.tub, buy = (id: string): unknown[] => [`buy:${id}`, { g: 'tub', p }, Date.now()], r = await focus(a.cookie, [], Array.from({ length: 3 }, (_, i) => buy(`x${i}`))), can = Math.floor(70 / p);
     expect((r.refused ?? []).length).toBe(3 - Math.min(3, can)); expect(await n("SELECT COUNT(*) AS n FROM things WHERE name LIKE 'buy:%'")).toBe(Math.min(3, can));
   });
+});
+
+test('email account routes cannot create a local account without an approved provider', async () => {
+  expect((await call('GET','/email-account')).body).toEqual({enabled:false});
+  const r=await call('POST','/email-account',{action:'register',email:'islander@example.invalid',password:'test-only-password'});
+  expect(r.status).toBe(503);
+  expect(r.body.error).toBe('email-disabled');
 });

@@ -1,3 +1,4 @@
+import { reminders } from './study-tools';
 /*
  * The notification box: what happened on the island and around it, worked out from what is kept already, so nothing
  * is written down twice. Only four small things are remembered: when everything was last read, what was read since,
@@ -23,13 +24,14 @@ export const BELLS = {
   friend: { name: 'เพื่อนและจดหมาย', say: 'คำขอเป็นเพื่อน โปสการ์ด และสมุดเยี่ยม' },
   news: { name: 'ข่าวอัปเดต', say: 'เว็บมีอะไรใหม่ และแก้อะไรไปแล้ว' },
   fest: { name: 'เทศกาลและประกาศ', say: 'งานที่เริ่มแล้ว และเวลาปิดปรับปรุง' },
+  study: { name: 'เตือนเรื่องเรียน', say: 'คาบใกล้เริ่ม งานถึงกำหนด และวันสอบ' },
   round: { name: 'สรุปรอบโฟกัส', say: 'รวมเป็นวันละบรรทัด ไม่นับเป็นเรื่องใหม่', quiet: true },
 } as const satisfies Record<string, { name: string; say: string; quiet?: true }>;
 export type Bell = keyof typeof BELLS;
 export const BELL_IDS = Object.keys(BELLS) as Bell[];
 
 /** What it opens: a window, or an idea by its name. */
-export type Goes = 'passport' | 'places' | 'tell' | 'friends' | 'letters' | 'updates' | 'feast' | 'stats' | 'me' | 'club' | 'club:gifts' | /** Takes the welcome present, right there. */ 'hello' | `idea:${string}`;
+export type Goes = 'plan' | 'passport' | 'places' | 'tell' | 'friends' | 'letters' | 'updates' | 'feast' | 'stats' | 'me' | 'club' | 'club:gifts' | /** Takes the welcome present, right there. */ 'hello' | `idea:${string}`;
 export interface Ring {
   id: string; kind: Bell; title: string; body: string; /** `mark:bridge`, `stamp:h10`, or one of the pictures in road.ts as `art:board`. */ art: string; goes?: Goes;
   /** Nothing for what is still waiting. */ at?: number;
@@ -64,6 +66,14 @@ export const bringBack = (all: Things, now: number): Things => (isCleared(all) ?
 /** Everything of the last sixty days that is not turned off or cleared away. What still waits comes first, then the newest. */
 export function rings(s: Sources, now: number): Ring[] {
   const out: Ring[] = [], off = offBells(s.save.things), today = dayKey(now), add = (r: Ring): void => { if (r.keep || !off.has(r.kind) && (r.at === undefined || (r.at > now - 60 * DAY && dayKey(r.at) <= today))) out.push(r); };
+  const upcoming = reminders(s.save.things,now);
+  if (upcoming) {
+    const { lessons, overdue, exams, key } = upcoming;
+    if (lessons.length || overdue.length || exams.length) {
+      const parts = [lessons.length ? `คาบใกล้เริ่ม ${lessons.length}` : '', overdue.length ? `งานถึงกำหนด ${overdue.length}` : '', exams.length ? `สอบใกล้ถึง ${exams.length}` : ''].filter(Boolean);
+      add({id:`study:${key}:${lessons[0]?.start.replace(':','')??'day'}`,kind:'study',title:'เตือนเรื่องเรียน',body:parts.join(' · '),art:'art:board',goes:'plan'});
+    }
+  }
   if (s.hello === 'take') add({ id: 'hello:take', kind: 'fest', title: `ของขวัญต้อนรับ ${RATES.hello} เปลือกหอย`, body: 'ขอบคุณที่มาอยู่ด้วยกัน แตะเพื่อรับเลย', art: 'art:present', goes: 'hello', keep: true });
   if (s.hello === 'join') add({ id: 'hello:join', kind: 'fest', title: `สมัครครั้งแรก รับ ${RATES.hello} เปลือกหอย`, body: 'เข้าสู่ระบบด้วย Google แล้วกลับมารับที่กล่องนี้', art: 'art:present', goes: 'me' });
   for (const g of s.club?.gifts ?? []) add({ id: `gift:${g.id}`, kind: 'fest', title: g.title, body: 'ของขวัญจากทีมเกาะ รออยู่ใน Shell Club', art: 'art:present', goes: 'club:gifts', twice: true });
