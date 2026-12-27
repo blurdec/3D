@@ -43,8 +43,8 @@ section { padding: 72px max(22px, env(safe-area-inset-left)) 0; }
 button.text { border: 0; background: none; color: var(--rose); min-height: 44px; padding: 0 8px; text-decoration: underline; }
 
 /* The way around */
-.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px; padding: 10px max(20px, calc((100% - 1104px) / 2)); background: #e6f4fbf0; }
-.inner .top { background: #f7f1e2f5; }
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 18px; padding: 10px max(20px, calc((100% - 1104px) / 2)); background: #e6f4fb; }
+.inner .top { background: #f7f1e2; }
 .logo { display: flex; align-items: center; min-height: 44px; gap: 9px; color: var(--ink); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .logo img { border-radius: 10px; }
 .top nav { margin-left: auto; }

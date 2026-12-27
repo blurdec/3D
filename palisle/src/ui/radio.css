@@ -64,8 +64,12 @@
 .radio-thumb { width: 42px; height: 42px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; flex: none; background: #d6e3d8; }
 .radio-note { color: #4c6467; font-size: 12px; margin: 0; }
 .radio-drop { display: grid; gap: 2px; padding: 12px; border: 1px dashed #76a49b; border-radius: 12px; background: #e7f2e5; }
-.radio-drop input, .radio-cover-input input { max-width: 100%; font-size: 12px; }
-.radio-cover-input { flex-wrap: wrap; }
+.radio-drop strong { display: flex; align-items: center; gap: 7px; }
+/* The whole label is the button: the browser's own speaks its own language and looks like no other here. */
+.radio-drop, .radio-cover-input { position: relative; cursor: pointer; }
+.radio-drop input, .radio-cover-input input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+:is(.radio-drop, .radio-cover-input):has(input:focus-visible) { outline: 3px solid #34766d; outline-offset: 2px; }
+.radio-drop:has(input:disabled) { opacity: .55; }
 .radio-fields input:not([type="range"]), .radio-fields select, .island-radio select { min-height: 34px; min-width: 0; max-width: 100%; padding: 4px 7px; color: #264348; border: 1px solid #bdcdc3; border-radius: 8px; background: #fffdf5; }
 .radio-fields input { flex: 1; }
 .radio-fields.vertical { display: grid; align-items: stretch; }
@@ -84,6 +88,14 @@
 .radio-mini-expanded { display: none; width: 100%; gap: 8px; align-items: center; }
 .radio-mini.expanded .radio-mini-expanded { display: flex; }
 .radio-mini-expanded label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+/* Beside the picture there is room for the name only. The rest gets the whole width below. */
+.radio-deck { grid-template-columns: 38% minmax(0, 1fr); }
+.radio-face { display: contents; }
+.radio-face > :not(.radio-display) { grid-column: 1 / -1; }
+.radio-display { align-content: center; }
+.radio-display strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
+.island-radio .radio-transport button { min-height: 44px; font-size: 14px; }
+.radio-seek, .radio-volume { gap: 9px; font-size: 13px; }
 @media (max-width: 760px) {
   .island-radio { width: auto; }
   .radio-mini { top: auto; left: auto; right: 10px; }
@@ -92,7 +104,7 @@
 }
 @media (max-width: 380px) {
   .island-radio .body { padding: 9px; }
-  .radio-deck { grid-template-columns: 39% minmax(0, 1fr); gap: 7px; padding: 7px; }
+  .radio-deck { gap: 8px; padding: 8px; }
   .radio-track:has(details[open]) { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -100,7 +112,6 @@
 }
 .radio-quick { display: grid; gap: 8px; margin-block: 12px; }
 .radio-quick h3 { margin: 2px 0 0; font-size: .95rem; }
-.radio-quick .radio-drop { cursor: pointer; }
 .radio-quick .radio-drop svg { width: 18px; height: 18px; vertical-align: middle; }
 .radio-more > summary { min-height: 44px; padding-block: 9px; }
 .radio-recent-import { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 1px solid #9bbfc5; border-radius: 12px; min-width: 0; background: #edf7f3; text-align: start; color: #173c40; }
