@@ -276,10 +276,15 @@ export function setupInside(h: Hands): Rooms {
     chest: () => $('capsule').showPopover(), 'pin-capsule': () => $('capsule').showPopover(), 'pin-paper': () => $('paper').showPopover(), 'pin-feast': () => $('feast').showPopover(), 'pin-plan': () => $('plan').showPopover(),
     stay, photo: h.photo, edit: () => look('bed'), done: () => look(undefined), sure: () => { sure = true; paint(); }, unsure: () => { sure = false; paint(); }, untry: () => untry(),
     pay: () => {
-      const t = trial, things = t && buy(save(), t.g, now(), debug);
+      if (!sure || !trial) return;
+      const t = trial, store = save(), at = now();
       sure = false;
-      if (!t || !things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
-      trial = undefined; blip('coin'); h.commit({ things: furnish(things, whose(), spotOf(t.g)!, { g: t.g, ...(t.c && { c: t.c }) }, now()) }); paint(); toast(`ได้${good$(t.g).name}แล้ว`);
+      if (owned(store.things).has(t.g)) {
+        trial = undefined; toast('มีชิ้นนี้แล้ว เลือกจากถาดได้เลย'); paint(); return;
+      }
+      const things = buy(store, t.g, at, debug);
+      if (!things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
+      trial = undefined; blip('coin'); h.commit({ things: furnish(things, whose(), spotOf(t.g)!, { g: t.g, ...(t.c && { c: t.c }) }, at) }); paint(); toast(`ได้${good$(t.g).name}แล้ว`);
     },
     tea: () => { h.world()?.treat(['อุ่นจัง ขอบคุณนะ', 'หอมชาเลย', 'พักกันสักครู่ดีกว่า'][Math.floor(Math.random() * 3)]!); h.world()?.act('Drinking'); },
     group: () => $('group').showPopover(), subjects: () => $('subjects').showPopover(), stats: () => $('stats').showPopover(),

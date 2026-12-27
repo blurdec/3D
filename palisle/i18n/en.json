@@ -3401,5 +3401,7 @@
  "ลองวาง": "Try it here",
  "ซื้อ{0}แล้ววางตรงนี้ไหม": "Buy the {0} and put it here?",
  "หนึ่งชุดมี {0} ชิ้น": "{0} in a set",
- "ลองวางอยู่ ยังไม่ได้ซื้อ{0}": "Just trying, not bought yet{0}"
+ "ลองวางอยู่ ยังไม่ได้ซื้อ{0}": "Just trying, not bought yet{0}",
+ "มีกระถางครบแล้ว": "You already have the maximum number of planters",
+ "มีชิ้นนี้แล้ว เลือกจากถาดได้เลย": "You already own this item. Pick it from the tray"
 }

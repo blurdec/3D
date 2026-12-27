@@ -1,15 +1,16 @@
 import { blip } from '../chime';
-import { lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { BEDS, lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
 import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
 import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type Shelf } from '../goods';
 import { KINDS } from '../island';
-import { buy } from '../purse';
+import { buy, owned } from '../purse';
 import { debug } from '../save';
 import { nameOfPal, neighbours } from '../pal';
 import { PLOTS, type PlotId } from '../plots';
 import type { Save } from '../save';
+import type { Things } from '../things';
 import type { ThemeId } from '../theme';
 import { fromTown, LOTS, nameOf, OWN, plotsOf, stageAt } from '../world/layout';
 import type { Target, World } from '../world/world';
@@ -47,7 +48,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   const parts = (): [Where, string][] => { const { land } = decor(); return [['home', 'หน้าเกาะ'], ...(stageAt(save().rounds) ? [['town', 'หมู่บ้าน'] as [Where, string]] : []), ...PLOTS.flatMap((p, i): [Where, string][] => (plotsOf(land) >> i & 1 ? [[p.id, p.name]] : []))]; };
   const next = (): [Where, string] => { const all = parts(); return all[(all.findIndex(([w]) => w === where) + 1) % all.length]!; };
   function look(to: Where): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
-  const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.id));
+  const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.trial ? undefined : hand.id));
   function hold(): void {
     if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
     say(why, hand?.no ?? ''); why.hidden = !hand?.no;
@@ -55,11 +56,12 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function move(x: number, z: number, r = hand!.pose.r): void {
     const p = { x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2, r };
     if (!hand || (p.x === hand.pose.x && p.z === hand.pose.z && p.r === hand.pose.r)) return;
+    sure = false;
     hand = { ...hand, pose: p, no: refuse(p) }; hold(); paint();
   }
   /** Write this down as one step that can be taken back. */
   function write(writes: readonly Write[]): boolean { const s = step(save().things, writes); if (s) act(s); return !!s; }
-  function act(s: Step): void { done.push(s); undone = []; commit({ things: go(save().things, s, Date.now()) }); }
+  function act(s: Step, things = save().things, now = Date.now()): void { done.push(s); undone = []; commit({ things: go(things, s, now) }); }
   function rewind(forward: boolean): void {
     const s = (forward ? undone : done).pop();
     if (!s) return;
@@ -68,15 +70,19 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function drop(): void { sure = false; hand = undefined; lot = undefined; swapping = false; hold(); world()?.mark([]); paint(); }
 
   /** Take one out of the bag, where there is room for it. */
-  function take(what: { g: GoodId; c?: Dye } | { item: number }, near?: Pose): void {
+  function take(what: { g: GoodId; c?: Dye } | { item: number }, near?: Pose): boolean {
     const spot = near ?? { ...world()!.spot, r: 0 }, s = scene(), at = nearest(spot, (p) => !('item' in what ? whyNotItem(what.item, p, s) : whyNot(what.g, p, s)));
-    if (!at) { toast('แถวนี้ไม่มีที่ว่างแล้ว ลองเลื่อนไปที่อื่น'); return; }
+    if (!at) { toast('แถวนี้ไม่มีที่ว่างแล้ว ลองเลื่อนไปที่อื่น'); return false; }
     lot = undefined; swapping = false; world()?.mark([]);
     hand = { pose: at, from: undefined, no: undefined, ...('item' in what ? what : { ...what, id: fresh(save().things, dream, what.g) }) };
-    hold(); paint();
+    hold(); paint(); return true;
   }
   function attempt(g: GoodId, c?: Dye): void {
-    last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 });
+    last = undefined;
+    if (!take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 })) {
+      if (came) shut();
+      shop(g); return;
+    }
     if (hand && 'g' in hand) { hand = { ...hand, trial: true }; paint(); world()?.over({ x: hand.pose.x, z: hand.pose.z, r: Math.max(...good$(g).size) / 2 }); }
   }
   /** Give it back. Whoever came out of the shop for it is taken there again. */
@@ -87,12 +93,19 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   }
   /** It is mine now, and stays where it is. */
   function pay(): void {
-    if (!hand || !('g' in hand) || !hand.trial) return;
-    const { trial: _, ...h } = hand, things = buy(save(), h.g, Date.now(), debug);
+    if (!sure || !hand || !('g' in hand) || !hand.trial) return;
     sure = false;
+    const no = refuse(hand.pose);
+    if (no) { hand = { ...hand, no }; hold(); paint(); return; }
+    const { trial: _, ...h } = hand, current = save();
+    if (h.g === 'planter' && (owned(current.things).get('planter') ?? 0) >= BEDS) {
+      untry(); toast('มีกระถางครบแล้ว'); return;
+    }
+    const now = Date.now(), things = buy(current, h.g, now, debug);
     if (!things) { toast('เปลือกหอยไม่พอแล้ว'); paint(); return; }
-    came = false; blip('coin'); commit({ things });
-    hand = { ...h, id: fresh(things, false, h.g) }; hand.no = refuse(hand.pose); place();
+    came = false; blip('coin');
+    hand = { ...h, id: fresh(things, false, h.g), no: undefined };
+    place(things, now);
     toast(`ได้${good$(h.g).name}แล้ว`);
   }
   function pick(on: Target): void {
@@ -104,7 +117,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     else { lot = on.lot; world()?.mark([], sites(save().things, dream)(lot)); }
     hold(); paint();
   }
-  function place(): void {
+  function place(purchased?: Things, at?: number): void {
     if (!hand) return;
     if (hand.no) { why.classList.remove('shake'); void why.offsetWidth; why.classList.add('shake'); return; }
     if ('g' in hand && hand.trial) { sure = missing(save(), hand.g) <= 0; paint(); return; }
@@ -113,7 +126,9 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     hand = undefined;
     if ('item' in h) { const moved = !h.from || h.from.x !== pose.x || h.from.z !== pose.z || h.from.r !== pose.r; if (moved) write([writeMove(h.item, pose, dream)]); drop(); return; }
     const now: Placed = { id: h.id, g: h.g, ...pose, ...(h.c && { c: h.c }) }, before = last;
-    write([writePut(now, dream)]); drop();
+    const s = step(save().things, [writePut(now, dream)]);
+    if (s) act(s, purchased, at);
+    drop();
     // Paths and fences go on where the last piece ended.
     if (!fresh || !(good$(h.g).flat || good$(h.g).pack) || (!dream && !(spare(save().things).get(h.g) ?? 0))) { last = undefined; return; }
     const [w] = good$(h.g).size, near = before && before.g === h.g && Math.hypot(before.x - now.x, before.z - now.z) < 1.6, dx = near ? now.x - before.x : Math.cos(now.r * TURN) * w, dz = near ? now.z - before.z : -Math.sin(now.r * TURN) * w;
