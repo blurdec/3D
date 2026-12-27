@@ -119,3 +119,21 @@
 .radio-recent-import span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .island-radio .radio-own { background: #fffdf5; box-shadow: inset 0 0 0 1px #9bbfb4; }
 .radio-station > div:not(.radio-buttons) { flex: 1; min-width: 0; }
+
+/* The library and the settings are the first things under the player, with a picture and a word each. */
+.radio-shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.radio-shortcuts button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px #eadfd2; font-size: 14px; line-height: 1.25; text-align: center; }
+.radio-shortcuts svg { width: 22px; height: 22px; }
+.radio-listen { display: inline-flex; align-items: center; gap: 6px; } .radio-listen svg { width: 18px; height: 18px; }
+/* A station from outside, playing on. YouTube asks that its player stays in sight. */
+.station { position: fixed; inset: auto auto calc(max(10px, env(safe-area-inset-bottom)) + 150px) 10px; margin: 0; width: 248px; padding: 8px; border: 0; border-radius: 18px; background: #fffaf3; box-shadow: 0 10px 30px rgb(38 62 84 / .28); color: #4a3f3a; }
+.station header { display: flex; align-items: center; gap: 6px; } .station header b { flex: 1; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.station .close { width: 40px; height: 40px; }
+#station-screen { width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: #2b2422; }
+#station-screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+.station-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+.station-row button { min-width: 56px; min-height: 40px; border-radius: 20px; background: #f1e7da; }
+.station-row label { flex: 1; display: flex; align-items: center; gap: 6px; } .station-row input { width: 100%; min-width: 0; }
+@media (max-height: 480px) { .station { bottom: 8px; } }
+/* Room to scroll everything out from under it. */
+.radio-live .body { padding-bottom: 320px; }

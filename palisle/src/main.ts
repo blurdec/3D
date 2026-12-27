@@ -994,6 +994,8 @@ leaving.then((gone) => {
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
   world.update(save, company(), decor()); paintShore();
+  world.onCamera((moved) => { $('home-view').hidden = !moved; });
+  $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
   world.listen(radio.listening());
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();

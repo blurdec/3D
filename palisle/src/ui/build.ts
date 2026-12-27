@@ -1,5 +1,5 @@
 import { blip } from '../chime';
-import { BEDS, lookOf, nearest, sites, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { BEDS, LIFTS, lookOf, nearest, SIZES, sites, sizing, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
 import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
@@ -54,7 +54,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     say(why, hand?.no ?? ''); why.hidden = !hand?.no;
   }
   function move(x: number, z: number, r = hand!.pose.r): void {
-    const p = { x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2, r };
+    const p = { ...hand?.pose, x: Math.round(x * 2) / 2, z: Math.round(z * 2) / 2, r };
     if (!hand || (p.x === hand.pose.x && p.z === hand.pose.z && p.r === hand.pose.r)) return;
     sure = false;
     hand = { ...hand, pose: p, no: refuse(p) }; hold(); paint();
@@ -112,7 +112,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     drop();
     if ('fixed' in on) { toast(`${on.fixed}อยู่ที่เดิมเสมอ ย้ายไม่ได้`); return; }
     const d = decor();
-    if ('put' in on) { const p = d.placed.find((o) => o.id === on.put); if (p) { const pose = { x: p.x, z: p.z, r: p.r }; hand = { g: p.g, id: p.id, ...(p.c && { c: p.c, was: p.c }), pose, from: pose, no: undefined }; } }
+    if ('put' in on) { const p = d.placed.find((o) => o.id === on.put); if (p) { const pose = { x: p.x, z: p.z, r: p.r, ...sizing(p.g, p.s, p.y) }; hand = { g: p.g, id: p.id, ...(p.c && { c: p.c, was: p.c }), pose, from: pose, no: undefined }; } }
     else if ('item' in on) { const it = d.items[on.item]!, pose = { x: it.x, z: it.z, r: 0 }; hand = { item: on.item, pose, from: pose, no: undefined }; }
     else { lot = on.lot; world()?.mark([], sites(save().things, dream)(lot)); }
     hold(); paint();
@@ -148,6 +148,21 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     swapping = false; write(writeSwap(mine, ownerOf(place), to, dream)); lot = mine; world()?.mark([], place); paint();
   }
 
+  /* ---- size and height of the thing in hand ---- */
+  let tuning = false;
+  const SIZE = { s: ['ขนาด', SIZES], y: ['ความสูง', LIFTS] } as const;
+  const shown = (axis: 's' | 'y', v: number): string => (axis === 's' ? `${Math.round(v * 100)}%` : `${Math.round(v * 100) / 100}`);
+  const sliders = (pose: Pose): string => `<div class="adjust">${(['s', 'y'] as const).map((a) => { const [name, [least, most, step]] = SIZE[a], v = pose[a] ?? (a === 's' ? 1 : 0); return `<label class="adjust-line"><span>${name}</span><input type="range" data-size="${a}" min="${least}" max="${most}" step="${step}" value="${v}"><output>${shown(a, v)}</output></label>`; }).join('')}</div>`;
+  /** While the slider is held the thing follows; the panel is drawn again only when it is let go. */
+  const resize = (e: Event): void => {
+    const el = e.target as HTMLInputElement, axis = el.dataset.size as 's' | 'y' | undefined;
+    if (!axis || !hand || !('g' in hand)) return;
+    const { s: _, y: __, ...at } = hand.pose, next = { ...hand.pose, [axis]: Number(el.value) }, pose = { ...at, ...sizing(hand.g, next.s, next.y) };
+    sure = false; hand = { ...hand, pose, no: refuse(pose) }; hold();
+    el.nextElementSibling!.textContent = shown(axis, Number(el.value));
+    if (e.type === 'change') { paint(); panel.querySelector<HTMLElement>(`[data-size="${axis}"]`)?.focus({ preventScroll: true }); }
+  };
+
   /* ---- what the panel shows ---- */
   const dots = (now: Dye | undefined, plain = ''): string => `<div class="dots" role="group" aria-label="สี">${plain}${(Object.entries(DYES) as [Dye, readonly [string, string]][]).map(([k, [name, c]]) => `<button type="button" data-dye="${k}" aria-pressed="${k === now}" aria-label="สี${name}" style="--c:${c}"></button>`).join('')}</div>`;
   const act$ = (what: string, name: string, pic: string, main = false): string => `<button type="button" class="btn${main ? ' main' : ''}" data-do="${what}">${icon(pic)}${name}</button>`;
@@ -162,8 +177,9 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   }
   function inHand(h: Hand): string {
     const name = 'item' in h ? KINDS[save().items[h.item]!.kind].name : good$(h.g).name, dye = 'g' in h ? dots(h.c ?? good$(h.g).dye, good$(h.g).dye ? '' : `<button type="button" class="plain" data-dye="" aria-pressed="${!h.c}" aria-label="สีเดิม"></button>`) : '';
-    if ('g' in h && h.trial) return `${offer(save(), h.g, sure)}${sure ? '' : dye}${deal(save(), h.g, sure, act$('turn', 'หมุน', 'turn'))}`;
-    return `<p class="hint"><b>${name}</b> ลากหรือแตะพื้นเพื่อเลือกที่</p>${dye}<div class="row">${h.from ? act$('store', 'เก็บ', 'box') : act$('cancel', 'ยกเลิก', 'close')}${act$('turn', 'หมุน', 'turn')}${act$('place', 'วาง', 'check', true)}</div>`;
+    const more = 'g' in h && !good$(h.g).flat ? `<button type="button" class="text" data-do="tune" aria-expanded="${tuning}">${tuning ? 'ซ่อนขนาดและความสูง' : 'ปรับขนาดและความสูง'}</button>${tuning ? `${sliders(h.pose)}<button type="button" class="text" data-do="plain">รีเซ็ตขนาดและความสูง</button>` : ''}` : '';
+    if ('g' in h && h.trial) return `${offer(save(), h.g, sure)}${sure ? '' : dye + more}${deal(save(), h.g, sure, act$('turn', 'หมุน', 'turn'))}`;
+    return `<p class="hint"><b>${name}</b> ลากหรือแตะพื้นเพื่อเลือกที่</p>${dye}${more}<div class="row">${h.from ? act$('store', 'เก็บ', 'box') : act$('cancel', 'ยกเลิก', 'close')}${act$('turn', 'หมุน', 'turn')}${act$('place', 'วาง', 'check', true)}</div>`;
   }
   function building(n: number): string {
     const b = decor().town.find((t) => t.lot === n);
@@ -251,6 +267,8 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
     }
     else switch (d.do) {
       case 'turn': turn(); break;
+      case 'tune': tuning = !tuning; paint(); break;
+      case 'plain': if (hand) { const { s: _, y: __, ...pose } = hand.pose; hand = { ...hand, pose, no: refuse(pose) }; sure = false; hold(); paint(); } break;
       case 'place': case 'sure': place(); break;
       case 'unsure': sure = false; paint(); break;
       case 'pay': pay(); break;
@@ -265,6 +283,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
       case 'noswap': swapping = false; world()?.mark([], sites(save().things, dream)(lot!)); paint(); break;
     }
   };
+  panel.oninput = panel.onchange = resize;
   // Tiles stay square to each other, everything else turns by an eighth.
   const turn = (): void => { if (hand) move(hand.pose.x, hand.pose.z, (hand.pose.r + ('g' in hand && good$(hand.g).flat ? 2 : 1)) % 8); };
   const ears = {
@@ -274,7 +293,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
         if (free.includes(tapped)) swap(tapped); else if (near && near[1] < 2.2) swap(near[0]);
         return;
       }
-      const same = hand?.from && hand.from.x === hand.pose.x && hand.from.z === hand.pose.z && hand.from.r === hand.pose.r && ('item' in hand || hand.c === hand.was);
+      const same = hand?.from && hand.from.x === hand.pose.x && hand.from.z === hand.pose.z && hand.from.r === hand.pose.r && hand.from.s === hand.pose.s && hand.from.y === hand.pose.y && ('item' in hand || hand.c === hand.was);
       if (hand && !(on && same)) move(x, z); else if (on) pick(on); else if (lot !== undefined) drop();
     },
     drag(x: number, z: number): void { if (hand) move(x, z); },

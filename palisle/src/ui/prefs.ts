@@ -5,6 +5,7 @@ import { dayKey } from '../stats';
 import { english, PRIVACY, RULES, speak, TERMS, THAI, type Tongue } from '../tongue';
 import { decorate, decorates } from '../seasons';
 import { isKind, keepSky, KINDS, skyOf } from '../weather';
+import { setSnow, snowNow, SNOWS, type Snow } from '../snow';
 import { ABOUT, level, LEVELS, setLevel, type Level } from '../gear';
 import { setStuffed, stuffed } from '../stuffed';
 import { $, icon } from './dom';
@@ -26,7 +27,8 @@ const FAILS: Record<Snag, string> = { refused: 'เบราว์เซอร�
 export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) => void, kept: () => string, tune: (l: Level) => void, far: Far | undefined, app: { closed(): boolean; joined(): boolean }): () => void {
   const box = $('prefs'), body = $('prefs-body'), change = (next: Partial<Settings>): void => { commit({ settings: { ...current().settings, ...next } }); paint(); };
   body.innerHTML = `<h3 class="part first">ระหว่างจับเวลา</h3><ul class="sounds"></ul>
-<h3 class="part">อากาศบนเกาะ</h3><div id="prefs-sky" class="pick" role="group" aria-label="อากาศบนเกาะ"><button type="button" value="">ตามเกาะ</button>${Object.entries(KINDS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p class="hint flat">“ตามเกาะ” เปลี่ยนเองตามเดือนและเวลา ไม่ใช้ตำแหน่งของคุณ</p><ul class="sounds"></ul>
+<h3 class="part">อากาศบนเกาะ</h3><div id="prefs-sky" class="pick" role="group" aria-label="อากาศบนเกาะ"><button type="button" value="">ตามเกาะ</button>${Object.entries(KINDS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p class="hint flat">“ตามเกาะ” เปลี่ยนเองตามเดือนและเวลา ไม่ใช้ตำแหน่งของคุณ</p>
+<h3 class="part">หิมะตอนตก</h3><div id="prefs-snow" class="pick" role="group" aria-label="หิมะตอนตก">${Object.entries(SNOWS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><ul class="sounds"></ul>
 <h3 class="part">ภาพบนเกาะ</h3><div id="prefs-gear" class="pick three" role="group" aria-label="ภาพบนเกาะ">${Object.entries(LEVELS).map(([k, name]) => `<button type="button" value="${k}">${name}</button>`).join('')}</div><p id="prefs-gear-say" class="hint flat"></p><ul class="sounds"></ul>
 <div id="prefs-app"><h3 class="part">ใช้เป็นแอป</h3><p id="prefs-how" class="hint flat"></p><ol id="prefs-steps"><li><span>เปิดหน้านี้ใน Safari แล้วกดปุ่มแชร์ ${icon('share')}</span></li><li>เลื่อนหา “เพิ่มไปยังหน้าจอโฮม” แล้วกดเพิ่ม</li><li>เปิดจากไอคอนเกาะ ถ้ามีเกาะอยู่แล้วให้ล็อกอินทั้งสองที่</li></ol><button id="prefs-install" class="btn main wide" type="button">ติดตั้ง Palisle</button><button id="prefs-wait" class="btn wide" type="button">ลงชื่อรอแอปในสโตร์</button></div>
 <h3 class="part">ของทดลอง</h3><button id="prefs-trials" class="btn wide" type="button"></button>
@@ -57,6 +59,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   const party = flip(body.querySelectorAll('ul')[1]!, 'gift', 'ตกแต่งตามเทศกาล', 'ของตกแต่งชั่วคราว และหมวกของเพื่อนบ้าน', () => { const { things } = current(); commit({ things: decorate(things, !decorates(things), Date.now()) }); paint(); }), skies = $('prefs-sky');
   $('prefs-gear').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Level | undefined; if (!to || to === level()) return; const turn = to === 'none' || level() === 'none'; setLevel(to); if (turn) location.reload(); else { tune(to); paint(); } };
   $('prefs-tongue').onclick = (e) => { const to = (e.target as Element).closest('button')?.value as Tongue | undefined; if (to && (to === 'en') !== english) speak(to); };
+  $('prefs-snow').onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; setSnow(b.value as Snow); paint(); };
   skies.onclick = (e) => { const b = (e.target as Element).closest('button'); if (!b) return; commit({ things: keepSky(current().things, isKind(b.value) ? b.value : undefined, Date.now()) }); paint(); };
   const feel = flip(body.querySelectorAll('ul')[2]!, 'brush', 'ผิววัสดุหลายแบบ', 'ขนฟู ไม้ หิน ไหมพรม และเซรามิก ปิดได้ถ้าเครื่องช้า', () => { setStuffed(!stuffed()); commit({}); paint(); });
   const helps = flip($('prefs-count'), 'heart', 'นับการใช้งานรวม', asked() ? 'เบราว์เซอร์ของคุณขอไม่ให้นับ เราจึงปิดไว้ให้' : 'เช่น วันนี้มีกี่คนเปิดเว็บ ไม่บอกว่าเป็นใคร และไม่มีสิ่งที่คุณเขียน', () => { setCounting(!counting()); paint(); });
@@ -83,6 +86,7 @@ export function setupPrefs(current: () => Save, commit: (next: Partial<Save>) =>
   function paint(): void {
     const { settings, things } = current(), sky = skyOf(things) ?? '';
     feel(stuffed()); helps(counting()); party(decorates(things)); for (const b of skies.querySelectorAll('button')) b.ariaPressed = String(b.value === sky);
+    for (const b of $('prefs-snow').querySelectorAll('button')) b.ariaPressed = String(b.value === snowNow());
     for (const b of $('prefs-gear').querySelectorAll('button')) b.ariaPressed = String(b.value === level());
     $('prefs-gear-say').textContent = ABOUT[level()]; $('prefs-kept').textContent = kept();
     awake?.(settings.awake); nudge?.(settings.nudge && Notification.permission === 'granted'); beyond?.(!!far?.on);

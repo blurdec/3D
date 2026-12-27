@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHARE, snowNow } from '../snow';
 import type { Air } from '../weather';
 import { CAT, dice, height } from './layout';
 import { phone, shared } from './shared';
@@ -14,9 +15,9 @@ const BOX = 'const vec3 BOX = vec3(12., 8., 12.); vec3 around(vec3 p, vec3 mid) 
 const POLE = { x: CAT.x + 0.1, z: CAT.z - 0.66 };
 
 export function buildAir(ground: (x: number, z: number) => number): Weather {
-  const group = new THREE.Group(), roll = dice(404), RAIN = phone ? 760 : 1500, SNOW = phone ? 620 : 1200, RINGS = phone ? 22 : 40, low = height(0, POLE.x, POLE.z);
+  const group = new THREE.Group(), roll = dice(404), RAIN = phone ? 760 : 1500, SNOW_NEAR = phone ? 380 : 560, SNOW_FAR = phone ? 520 : 820, RINGS = phone ? 22 : 40, low = height(0, POLE.x, POLE.z);
   const seeds = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => roll()), 4);
-  const uniforms = { time: shared.time, much: { value: 0 }, wide: { value: 1 }, eye: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, low: shared.low, dry: { value: new THREE.Vector4(POLE.x, low + 1.7, POLE.z, 0) }, dots: { value: 900 } };
+  const uniforms = { time: shared.time, much: { value: 0 }, wide: { value: 1 }, eye: { value: new THREE.Vector3() }, mid: { value: new THREE.Vector3() }, low: shared.low, dry: { value: new THREE.Vector4(POLE.x, low + 1.7, POLE.z, 0) } };
   const soft = { transparent: true, depthWrite: false, fog: false, toneMapped: false } as const;
 
   const plane = new THREE.PlaneGeometry(1, 1), streak = new THREE.InstancedBufferGeometry();
@@ -39,23 +40,36 @@ export function buildAir(ground: (x: number, z: number) => number): Weather {
       }`,
   }));
 
-  const dots = new THREE.BufferGeometry(), at = seeds(SNOW);
-  dots.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SNOW * 3), 3)); dots.setAttribute('seed', new THREE.BufferAttribute(at.array, 4));
-  const snow = new THREE.Points(dots, new THREE.ShaderMaterial({
-    ...soft, uniforms: { ...uniforms, much: { value: 0 } },
-    vertexShader: `attribute vec4 seed; uniform float time, much, wide, dots; uniform vec3 mid; varying float vFade; ${BOX}
-      void main() {
-        float t = time * (.55 + seed.w * .4) * wide, turn = seed.w * 40.;
-        vec3 p = around(seed.xyz * BOX * wide + vec3(sin(time * .5 + turn) * .5 + time * .12, -t, cos(time * .4 + turn) * .4), mid);
-        vec4 v = viewMatrix * vec4(p, 1.); float far = -v.z;
-        vFade = smoothstep(1.2, 3., far) * rim(p, mid) * step(fract(seed.w * 7.), much);
-        gl_Position = projectionMatrix * v; gl_PointSize = clamp((.03 + fract(seed.w * 13.) * .035) * wide * dots / max(far, .1), 1.5, 26.);
-        if (vFade <= 0.) gl_Position = vec4(2., 2., 2., 1.);
-      }`,
-    fragmentShader: `uniform vec3 low; varying float vFade; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(low, vec3(1.), .8), (1. - smoothstep(.28, .5, d)) * vFade * .92);
-        #include <colorspace_fragment>
-      }`,
-  }));
+  /* Snow stays where it is in the world, whatever the camera does: a box of flakes around the place looked at, and a wider, thinner one for when one stands far off. */
+  const flakes = (count: number, size: THREE.Vector3): THREE.Points => {
+    const dots = new THREE.BufferGeometry();
+    dots.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3)); dots.setAttribute('seed', new THREE.BufferAttribute(seeds(count).array, 4));
+    return new THREE.Points(dots, new THREE.ShaderMaterial({
+      ...soft, uniforms: { time: shared.time, low: shared.low, much: fallen, centre, proj, dpr, size: { value: size } },
+      vertexShader: `attribute vec4 seed; uniform float time, much, proj, dpr; uniform vec3 size, centre; varying float vFade;
+        void main() {
+          float t = time * (.22 + seed.w * .2), turn = seed.w * 40.;
+          // One light wind from the west, and each flake sways on its own.
+          vec3 drift = vec3(time * .16 + sin(time * .7 + turn) * .22, -t, time * .05 + cos(time * .55 + turn) * .18);
+          vec3 p = mod(seed.xyz * size + drift - centre + size * .5, size) - size * .5 + centre;
+          vec3 inBox = abs(p - centre) / (size * .5);
+          vec4 v = viewMatrix * vec4(p, 1.); float far = -v.z;
+          gl_Position = projectionMatrix * v;
+          float wide = (.026 + fract(seed.w * 13.) * .026) * proj / max(far, .1);
+          gl_PointSize = clamp(wide, 1.5 * dpr, 6. * dpr);
+          // Nothing right in front of the lens, and specks too small to see fade instead of sparkling.
+          vFade = smoothstep(1.6, 4.5, far) * (1. - smoothstep(.8, 1., max(inBox.x, max(inBox.y, inBox.z)))) * clamp(wide / (1.5 * dpr), .35, 1.) * step(fract(seed.w * 7.), much);
+          if (vFade <= 0.) gl_Position = vec4(2., 2., 2., 1.);
+        }`,
+      fragmentShader: `uniform vec3 low; varying float vFade; void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(low, vec3(1.), .8), (1. - smoothstep(.2, .5, d)) * vFade * .8);
+          #include <colorspace_fragment>
+        }`,
+    }));
+  };
+  const snow = new THREE.Group(), fallen = { value: 0 }, centre = { value: new THREE.Vector3() }, proj = { value: 900 }, dpr = { value: 1 };
+  snow.add(flakes(SNOW_NEAR, new THREE.Vector3(12, 7, 12)), flakes(SNOW_FAR, new THREE.Vector3(34, 11, 34)));
+  for (const o of snow.children) { o.frustumCulled = false; o.renderOrder = 3; }
+  let falling = 0;
 
   const rings = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     ...soft, uniforms: { low: shared.low, much: uniforms.much },
@@ -74,14 +88,23 @@ export function buildAir(ground: (x: number, z: number) => number): Weather {
   return {
     group,
     set(a) {
-      uniforms.much.value = a.rain; (snow.material as THREE.ShaderMaterial).uniforms.much!.value = a.snow;
-      rain.visible = rings.visible = a.rain > 0.02; snow.visible = a.snow > 0.02;
+      uniforms.much.value = a.rain; falling = a.snow; fallen.value = a.snow * SHARE[snowNow()];
+      rain.visible = rings.visible = a.rain > 0.02; snow.visible = fallen.value > 0.02;
       shared.over.value = a.cloud; shared.snow.value = a.snow; shared.wet.value = a.rain; shared.bow.value = a.bow;
       if (a.rain > 0.02 && !asked) { asked = true; airShapes().then((s) => { shade = new THREE.Mesh(s.get('rainshade'), toyMaterial(0, false, false)); shade.castShadow = shade.receiveShadow = true; shade.position.set(POLE.x, low, POLE.z); shade.visible = false; group.add(shade); }, (e: unknown) => { asked = false; console.error(e); }); }
     },
     move(dt, camera, still) {
       const eye = camera.position, look = camera.getWorldDirection(ahead);
-      uniforms.eye.value.copy(eye); uniforms.wide.value = Math.max(1, (eye.y - 1) / 5); uniforms.mid.value.copy(eye).addScaledVector(look, 6.2 * uniforms.wide.value); uniforms.dots.value = innerHeight * Math.min(devicePixelRatio, 2) * 1.6;
+      uniforms.eye.value.copy(eye); uniforms.wide.value = Math.max(1, (eye.y - 1) / 5); uniforms.mid.value.copy(eye).addScaledVector(look, 6.2 * uniforms.wide.value);
+      // The setting may have changed since the sky did.
+      fallen.value = falling * SHARE[snowNow()]; snow.visible = fallen.value > 0.02;
+      if (snow.visible) {
+        const lens = camera as THREE.PerspectiveCamera;
+        dpr.value = Math.min(devicePixelRatio, 2); proj.value = innerHeight * dpr.value / (2 * Math.tan(THREE.MathUtils.degToRad(lens.fov) / 2));
+        // Where the middle of the view meets head height, or some way ahead when one looks up.
+        const reach = look.y < -0.05 ? Math.min(30, Math.max(3, (eye.y - 1.5) / -look.y)) : 8;
+        centre.value.copy(eye).addScaledVector(look, reach); centre.value.y = Math.max(centre.value.y, 2.5);
+      }
       if (rings.visible) {
         const wide = uniforms.wide.value, front = Math.atan2(look.x, look.z);
         drops.forEach((d, i) => {

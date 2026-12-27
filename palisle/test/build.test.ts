@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { arranged, boxesMeet, GRID, lookOf, nearest, placed, roundMeets, settledOn, sites, spare, standing, whyNot, whyNotItem, type Scene } from '../src/build';
 import { earn, KINDS, type Island } from '../src/island';
 import { put, type Things } from '../src/things';
@@ -119,5 +119,22 @@ describe('the village', () => {
     const town = townAt(120), lot = town[0]!.lot, s = standing(town, put({}, `look:${lot}`, { c: 'mint', r: 3 }, 1));
     expect(s.find((x) => x.lot === lot)).toMatchObject({ at: lot, look: { c: 'mint', r: 3 } });
     expect(lookOf(put({}, 'look:1', { c: 'x', r: 'y' }, 1), 1)).toEqual({});
+  });
+});
+
+describe('size and height of what stands', () => {
+  it('is kept inside its limits, takes more room when larger, and travels with a whole arrangement', async () => {
+    const { boxOf, readPut, sizing } = await import('../src/build');
+    const { layOut, lines, writePut } = await import('../src/edit');
+    const { put } = await import('../src/things');
+    expect(sizing('tub', 9, -3)).toEqual({ s: 1.35 });
+    expect(sizing('tub', 1, 0.32)).toEqual({ y: 0.3 });
+    expect(sizing('tub', 'big', Number.NaN)).toEqual({});
+    const p = readPut('a', { g: 'tub', x: 1, z: 1, r: 0, s: 1.2, y: 0.2 })!;
+    expect([p.s, p.y]).toEqual([1.2, 0.2]);
+    expect(boxOf('tub', p).w).toBeGreaterThan(boxOf('tub', { x: 1, z: 1, r: 0 }).w);
+    const [name, v] = writePut(p, true), all = put({}, name, v, 1), plan = lines(all, true);
+    const again = layOut({}, plan, true)!;
+    expect(again[0]![2]).toEqual({ g: 'tub', x: 1, z: 1, r: 0, s: 1.2, y: 0.2 });
   });
 });

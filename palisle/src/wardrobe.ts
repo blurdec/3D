@@ -5,12 +5,13 @@
 import type { Species } from './card';
 import { cloth$, isCloth, type ClothId, type Slot } from './clothes';
 import { DYES, type Dye, type GoodId } from './goods';
+import { fitOf, isPlain, type Fit } from './fit';
 import { bondOf, LEVELS, together, wearing, WEARS, type Wear } from './pal';
 import { owned } from './purse';
 import type { Save } from './save';
 import { get, put, type Things } from './things';
 
-export interface Worn { id: ClothId | Wear; c?: Dye }
+export interface Worn { id: ClothId | Wear; c?: Dye; /** Where it was moved to, when not where it was made. */ f?: Fit }
 export type Outfit = Readonly<Partial<Record<Slot, Worn>>>;
 /** Where the gifts of friendship are worn. */
 export const GIFTS: Readonly<Record<Wear, Slot>> = { scarf: 'neck', bag: 'back', hat: 'head', glasses: 'face' };
@@ -36,6 +37,8 @@ export function outfit({ pals, log, things }: Part, who: Species): Outfit {
     if (w === null) continue;
     if (w && (isCloth(w.id) ? have.has(goodOf(w.id)) : gifts.includes(w.id))) out[slot] = w;
     else if (old && GIFTS[old] === slot) out[slot] = { id: old };
+    const on = out[slot], f = on && fitOf(things, who, slot, on.id);
+    if (on && f && !isPlain(f)) out[slot] = { ...on, f };
   }
   return out;
 }

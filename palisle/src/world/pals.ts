@@ -4,7 +4,7 @@ import type { Species } from '../card';
 import { isCloth, type ClothId, type Slot } from '../clothes';
 import { PALS } from '../early';
 import type { Outfit, Worn } from '../wardrobe';
-import { patternOf, sew, type Pattern } from './sewing';
+import { patternOf, sew, sewnOf, skinOf, spaceOf, tailor, type Pattern, type Sewn } from './sewing';
 import { coat, fillStuff, type Coat } from './stuff';
 import { coatMaterial, fetchModel, plushMaterial, toyMaterial } from './toy';
 
@@ -51,6 +51,12 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
     if (o.name.startsWith('wear_')) o.visible = false;
   }
   group.add(body);
+  // Before anything moves: where the skin and what comes with the animal stand at rest.
+  group.updateMatrixWorld(true);
+  const skin = meshes.find((o): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh && /_(body|far)$/.test(o.name) && !!o.parent), skinSpace = skin && spaceOf(skin);
+  const given = meshes.flatMap((o) => (o.name.startsWith('wear_') && o instanceof THREE.SkinnedMesh ? [{ o, space: spaceOf(o) }] : []));
+  let touch: ReturnType<typeof skinOf> | undefined;
+  const skinNow = (): ReturnType<typeof skinOf> | undefined => (touch ??= skin && skinOf(skin, skinSpace!));
   const bones = new Map<string, THREE.Object3D>();
   body.traverse((o) => { if (!(o instanceof THREE.Mesh)) bones.set(o.name, o); });
   const mixer = new THREE.AnimationMixer(body);
@@ -71,8 +77,11 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   const ears = extra('EarTwitch', /^ear.*quaternion$/), tail = extra('TailWag', /^tail.*quaternion$/);
   const face = [...FACE].map((n) => ({ n, bone: bones.get(n)! }));
 
-  let wants = '', sewn: THREE.SkinnedMesh[] = [];
-  const strip = (): void => { for (const m of sewn) { m.removeFromParent(); m.skeleton.dispose(); } sewn = []; };
+  let wants = '', moved = '[]', sewn: Sewn[] = [], last: Outfit = {};
+  const gifted = new Map<string, Sewn>();
+  /** Everything that is on, moved to where its owner wants it. */
+  const tailorAll = (): void => { for (const w of [...sewn, ...gifted.values()]) { if (w.mesh.visible) tailor(w, last[w.slot]?.f, skinNow); } };
+  const strip = (): void => { for (const { mesh } of sewn) { mesh.removeFromParent(); mesh.skeleton.dispose(); } sewn = []; };
   let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, bliss = 0, lean = 0, clock = 0, blink = -1, twitch = 3 + Math.random() * 5;
   let listening = false;
   action.play();
@@ -103,17 +112,26 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       action = next; doing = clip;
     },
     dress(outfit, then) {
-      const all = Object.entries(outfit) as [Slot, Worn][], key = JSON.stringify(all.sort()), bought = all.filter(([, w]) => isCloth(w.id));
-      if (key === wants) return;
-      wants = key;
+      const all = Object.entries(outfit) as [Slot, Worn][], key = JSON.stringify(all.map(([slot, w]) => [slot, w.id, w.c ?? '']).sort()), bought = all.filter(([, w]) => isCloth(w.id));
+      last = outfit;
+      const now = JSON.stringify(all.flatMap(([slot, w]) => (w.f ? [[slot, w.f]] : [])).sort());
+      // The same clothes, perhaps moved: nothing has to be sewn again.
+      if (key === wants) { if (now !== moved) { moved = now; tailorAll(); then?.(); } return; }
+      wants = key; moved = now;
       // Hairs lie flat wherever something is worn, bought or given.
       const press = (sewnOn: readonly Pattern[]): void => fur?.press([...sewnOn.map((p) => ({ shape: p.shape, root: p.rest[0]!, bones: p.bones })), ...meshes.flatMap((o) => (o.visible && o.name.startsWith('wear_') && o instanceof THREE.SkinnedMesh ? [{ shape: o.geometry, root: o.skeleton.boneInverses[0]!, bones: o.skeleton.bones.map((b) => b.name) }] : []))]);
-      const gifts = (): void => { for (const o of meshes) if (o.name.startsWith('wear_')) o.visible = all.some(([, w]) => o.name === `wear_${w.id}`); };
-      if (!bought.length) { strip(); gifts(); press([]); then?.(); return; }
+      const gifts = (): void => {
+        for (const { o, space } of given) {
+          const on = all.find(([, w]) => o.name === `wear_${w.id}`);
+          o.visible = !!on;
+          if (on && !gifted.has(o.name)) gifted.set(o.name, sewnOf(o, on[0], space));
+        }
+      };
+      if (!bought.length) { strip(); gifts(); press([]); tailorAll(); then?.(); return; }
       // Everything changes at the same moment, so nobody stands there half dressed.
       Promise.all(bought.map(([slot, w]) => patternOf(who, slot, w.id as ClothId, w.c))).then((all) => {
         if (key !== wants) return;
-        strip(); gifts(); press(all); sewn = all.map((p) => sew(p, bones)); body.add(...sewn); then?.();
+        strip(); gifts(); press(all); sewn = all.map((p, i) => sewnOf(sew(p, bones), bought[i]![0], p.space)); body.add(...sewn.map((w) => w.mesh)); tailorAll(); then?.();
       }, (e: unknown) => { console.error(e); if (key === wants) { wants = ''; gifts(); then?.(); } });
     },
     leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); if (fur) (fur.mesh.material as THREE.Material).dispose(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },

@@ -62,13 +62,13 @@ export function buildGoods(ground: (x: number, z: number) => number, changed: ()
     if (!batch) return;
     turn++; o.shown = v > 0.01 && o.p.id !== held && ids.has(o.p.g);
     batch.setVisibleAt(i, o.shown);
-    rest(o.p); batch.setMatrixAt(i, o.m.compose(p, q, s.set(0.85 + 0.15 * v, Math.max(v, 0.01), 0.85 + 0.15 * v)));
+    rest(o.p); p.y += o.p.y ?? 0; const k = o.p.s ?? 1; batch.setMatrixAt(i, o.m.compose(p, q, s.set((0.85 + 0.15 * v) * k, Math.max(v, 0.01) * k, (0.85 + 0.15 * v) * k)));
   }
   function draw(): void {
     if (!batch) return;
     for (let i = 0; i < room; i++) if (i >= all.length) batch.setVisibleAt(i, false);
     turn++;
-    all.forEach((o, i) => { o.high = high.get(o.p.g) ?? 1; if (ids.has(o.p.g)) batch!.setGeometryIdAt(i, ids.get(o.away ? `${o.p.g}_far` : o.p.g)!); batch!.setColorAt(i, color.set(dyeOf(o.p.g, o.p.c))); one(i); });
+    all.forEach((o, i) => { o.high = (high.get(o.p.g) ?? 1) * (o.p.s ?? 1) + (o.p.y ?? 0); if (ids.has(o.p.g)) batch!.setGeometryIdAt(i, ids.get(o.away ? `${o.p.g}_far` : o.p.g)!); batch!.setColorAt(i, color.set(dyeOf(o.p.g, o.p.c))); one(i); });
   }
   return {
     group,
@@ -87,7 +87,7 @@ export function buildGoods(ground: (x: number, z: number) => number, changed: ()
       let moved = false;
       const dx = head ? head.x - eye.x : 0, dz = head ? head.z - eye.z : 0, d = Math.hypot(dx, dz) || 1;
       all.forEach((o, i) => {
-        const [w, k] = good$(o.p.g).size, r = Math.hypot(w, k) / 2;
+        const [w, k] = good$(o.p.g).size, r = Math.hypot(w, k) / 2 * (o.p.s ?? 1);
         let want = 0;
         if (head && o.high > 0.35) { const x = o.p.x - eye.x, z = o.p.z - eye.z, along = (x * dx + z * dz) / d, side = Math.abs(x * dz - z * dx) / d; if (along > -r && along < d - 0.75 && eye.y + (head.y - eye.y) * Math.min(1, (along + r) / d) < o.high + 1 && side < 1.15 * (along / d) + r) want = 1; }
         if (o.duck === want) return;
@@ -123,6 +123,8 @@ export interface Ghost {
   /** `wide` and `deep` are its footprint, or a circle when there is no `deep`. */
   at(x: number, z: number, turn: number, wide: number, deep: number | undefined, ok: boolean): void;
   hide(): void;
+  /** Size and height of the thing in hand. */
+  fit(size: number, up: number): void;
   readonly on: boolean;
   /** Is it under the finger? */
   hit(ray: THREE.Ray): boolean;
@@ -144,24 +146,25 @@ export function buildGhost(ground: (x: number, z: number) => number): Ghost {
   });
   const floor = new THREE.Mesh(pad, mat); floor.frustumCulled = false; floor.renderOrder = 2;
   group.add(mesh, floor); group.visible = false;
-  let lift = 0, base = 0, tall = 1, wide = 1, time = 0;
+  let lift = 0, base = 0, tall = 1, wide = 1, time = 0, raised = 0;
   return {
     group,
     get on() { return group.visible; },
     show(shape, tone, size) { mesh.geometry = shape ?? empty; mesh.visible = !!shape; tall = shape?.boundingBox ? shape.boundingBox.max.y * size : 1; mesh.setColorAt(0, color.set(tone)); mesh.instanceColor!.needsUpdate = true; mesh.scale.setScalar(size); group.visible = true; lift = 0; },
     at(x, z, turn, w, d, ok) {
       const hw = w / 2, hd = (d ?? w) / 2, c = Math.cos(turn), n = Math.sin(turn);
-      base = ground(x, z); wide = Math.max(hw, hd); mesh.position.set(x, base + lift, z); mesh.rotation.y = turn;
+      base = ground(x, z); wide = Math.max(hw, hd); mesh.position.set(x, base + lift + raised, z); mesh.rotation.y = turn;
       for (let i = 0; i < N * N; i++) { const a = uv[i * 2]! * hw, b = uv[i * 2 + 1]! * hd, px = x + a * c + b * n, pz = z - a * n + b * c; spots.set([px, ground(px, pz) + 0.035, pz], i * 3); }
       pad.attributes.position!.needsUpdate = true;
       mat.uniforms.half_!.value.set(hw, hd); mat.uniforms.round!.value = d === undefined ? hw - 0.05 : Math.min(0.18, hw, hd); (mat.uniforms.tone!.value as THREE.Color).set(ok ? '#5fd39a' : '#ff6b6b');
     },
-    hide() { group.visible = false; },
+    hide() { group.visible = false; raised = 0; mesh.scale.setScalar(1); },
+    fit(size, up) { mesh.scale.setScalar(size); mesh.position.y += up - raised; raised = up; },
     hit: (ray) => group.visible && (ray.intersectsSphere(ball.set(mesh.position.clone().setY(base + tall * 0.5), Math.max(wide, tall * 0.5, 0.5) + 0.12)) || ray.intersectsBox(box.setFromObject(floor))),
     move(dt, still) {
       if (!group.visible) return false;
       time += dt; const want = still ? 0.12 : 0.13 + Math.sin(time * 3.2) * 0.03, next = still ? want : lift + (want - lift) * (1 - Math.exp(-dt * 12)), moved = Math.abs(next - lift) > 1e-4;
-      lift = next; mesh.position.y = base + lift; return moved;
+      lift = next; mesh.position.y = base + lift + raised; return moved;
     },
   };
 }

@@ -17,8 +17,20 @@ import { get, under, type Things } from './things';
 /** One step of the grid, and one step of turning. */
 export const GRID = 0.5, TURN = Math.PI / 4;
 export const snap = (v: number): number => Math.round(v / GRID) * GRID;
-export interface Placed { id: string; g: GoodId; x: number; z: number; /** Steps of an eighth. */ r: number; c?: Dye }
-export type Pose = Pick<Placed, 'x' | 'z' | 'r'>;
+export interface Placed { id: string; g: GoodId; x: number; z: number; /** Steps of an eighth. */ r: number; c?: Dye; /** Size, when not as made. */ s?: number; /** Lifted off the ground by this much. Never sunk into it. */ y?: number }
+export type Pose = Pick<Placed, 'x' | 'z' | 'r' | 's' | 'y'>;
+/** How far what stands may be sized and lifted, and in what steps. What lies flat stays as it is. */
+export const SIZES = [0.7, 1.35, 0.05] as const, LIFTS = [0, 0.6, 0.05] as const;
+const within = (v: unknown, [least, most, step]: readonly [number, number, number], plain: number): number | undefined => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+  const on = Math.round(Math.min(most, Math.max(least, Math.round(v / step) * step)) * 100) / 100;
+  return on === plain ? undefined : on;
+};
+export const sizing = (g: GoodId, s: unknown, y: unknown): { s?: number; y?: number } => {
+  if (good$(g).flat) return {};
+  const size = within(s, SIZES, 1), lift = within(y, LIFTS, 0);
+  return { ...(size !== undefined && { s: size }), ...(lift !== undefined && { y: lift }) };
+};
 export const MOST_PLACED = 500;
 /** Planters someone may have. */
 export const BEDS = 8;
@@ -27,7 +39,7 @@ export const bedOf = (id: string): number | undefined => { const n = /^bed([1-9]
 const num = (v: unknown, far = 90): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= far;
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 const isDye = (v: unknown): v is Dye => typeof v === 'string' && Object.hasOwn(DYES, v);
-export const readPut = (id: string, v: unknown): Placed | undefined => { const p = obj(v); return isGood(p.g) && stands(p.g) && num(p.x) && num(p.z) && num(p.r, 7) ? { id, g: p.g, x: p.x, z: p.z, r: Math.abs(Math.round(p.r)) % 8, ...(isDye(p.c) && { c: p.c }) } : undefined; };
+export const readPut = (id: string, v: unknown): Placed | undefined => { const p = obj(v); return isGood(p.g) && stands(p.g) && num(p.x) && num(p.z) && num(p.r, 7) ? { id, g: p.g, x: p.x, z: p.z, r: Math.abs(Math.round(p.r)) % 8, ...(isDye(p.c) && { c: p.c }) , ...sizing(p.g, p.s, p.y) } : undefined; };
 
 /** Everything that was put somewhere. More of one thing than there are of it cannot stand, whatever another device says. */
 export function placed(all: Things, dream = false): Placed[] {
@@ -79,7 +91,7 @@ export function standing(town: readonly Built[], all: Things, dream = false): St
 export interface Box { x: number; z: number; w: number; d: number; turn: number }
 export interface Round { x: number; z: number; r: number }
 /** A little smaller than it is, so things on the grid can stand side by side. */
-export const boxOf = (g: GoodId, p: Pose): Box => { const half = (v: number): number => v / 2 - Math.min(0.06, v * 0.2), [w, d] = good$(g).size; return { x: p.x, z: p.z, w: half(w), d: half(d), turn: p.r * TURN }; };
+export const boxOf = (g: GoodId, p: Pose): Box => { const half = (v: number): number => v / 2 - Math.min(0.06, v * 0.2), [w, d] = good$(g).size, s = p.s ?? 1; return { x: p.x, z: p.z, w: half(w * s), d: half(d * s), turn: p.r * TURN }; };
 const axes = (b: Box): readonly [readonly [number, number], readonly [number, number]] => { const c = Math.cos(b.turn), s = Math.sin(b.turn); return [[c, -s], [s, c]]; };
 export function corners(b: Box): [x: number, z: number][] { const [u, v] = axes(b); return ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([i, k]) => [b.x + u[0] * b.w * i + v[0] * b.d * k, b.z + u[1] * b.w * i + v[1] * b.d * k]); }
 export function boxesMeet(a: Box, b: Box): boolean {

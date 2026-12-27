@@ -44,6 +44,8 @@ export interface Stage {
   readonly idle: number;
   /** Is there nothing to see where someone zoomed to? Then the camera goes back by itself after a while. */
   lost: () => boolean;
+  /** Told when the view leaves the usual one, and when it comes back. */
+  moved: (away: boolean) => void;
   /** Is the camera down with the companion? */
   readonly near: boolean;
   /** Half the frames are enough while nobody is watching. */
@@ -107,7 +109,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   let dirty = true, touched = false, near = false, held = false, idle = 0, holding = false, sliding = false, most = 230, snug = 3.4;
   controls.addEventListener('change', () => { dirty = true; });
   // Taking hold of the view ends any flight.
-  controls.addEventListener('start', () => { touched = held = holding = true; idle = 0; glide?.kill(); });
+  controls.addEventListener('start', () => { touched = held = holding = true; idle = 0; glide?.kill(); me.moved(true); });
   controls.addEventListener('end', () => { holding = false; idle = 0; me.lively(); });
   let visiting = false, inside: Inside | undefined;
   /**
@@ -346,7 +348,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   canvas.addEventListener('webglcontextrestored', () => { lastShadow = -Infinity; me.revived(); me.touch(true); });
 
   const me: Stage = {
-    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, qualityChanged: () => {}, lost: () => false,
+    scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, qualityChanged: () => {}, lost: () => false, moved: () => {},
     hero: { x: 0, y: 1, z: 0, tilt: 0.3, turn: 0, high: 2.6, wide: 2.2 },
     doze(on) { dozing = on; nap(); },
     get held() { return held; },
@@ -364,8 +366,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       controls.touches = on ? { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE } : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
       controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     },
-    settle(on, smooth) { near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
+    settle(on, smooth) { me.moved(false); near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
     visit(to) {
+      me.moved(!!to);
       visiting = !!to;
       if (!to && near) { close(1.7); return; }
       if (!to) { held = false; fly(center.clone(), center.clone().addScaledVector(way, far)); touched = false; return; }

@@ -47,6 +47,8 @@ export type { Mood } from './buddy';
 /** The companion as it is now, and who else may live here. */
 export interface Company { who: Species; /** What each of them wears. */ outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper; neighbours: readonly Species[]; /** The butterflies that have visited so far. */ flies?: readonly FlyId[] }
 export interface World {
+  /** Who wants to know when the view is no longer the usual one. */
+  onCamera(fn: (away: boolean) => void): void;
   /** Show this island. Anything it did not have before springs up. */
   update(next: Island, company: Company, decor: Decor): void;
   /** Look down at the ground and tell what was tapped or dragged there, until this is called without anyone to tell. */
@@ -543,7 +545,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       held = next;
       if (!next) { token++; ghost.hide(); goods.hide(undefined); props.hide(undefined); shadows(); return; }
       const item = 'item' in next ? next.item : undefined, it = item === undefined ? undefined : want.items[item]!, size = it ? it.size * (1 + Math.min(it.grown, 12) * 0.07) : 1;
-      const lay = (): void => { const h = held!; if ('g' in h) { const [w, d] = good$(h.g).size; ghost.at(h.x, h.z, h.r * TURN, w, d, h.ok); } else ghost.at(h.x, h.z, h.r * TURN, KINDS[want.items[h.item]!.kind].room * 1.44, undefined, h.ok); };
+      const lay = (): void => { const h = held!; if ('g' in h) { const [w, d] = good$(h.g).size; ghost.at(h.x, h.z, h.r * TURN, w * (h.s ?? 1), d * (h.s ?? 1), h.ok); ghost.fit(h.s ?? 1, h.y ?? 0); } else ghost.at(h.x, h.z, h.r * TURN, KINDS[want.items[h.item]!.kind].room * 1.44, undefined, h.ok); };
       if (!same) {
         const mine = ++token;
         goods.hide('g' in next ? next.id : undefined); props.hide(item);
@@ -560,6 +562,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       stage.touch();
     },
     update(next, now, look) { decor = look; want = next; meet(now, next.rounds); if (shown) stand(next.rounds, false, 0); },
+    onCamera(fn) { stage.moved = fn; },
     visit(place) {
       tour?.kill();
       // The tree of the round may still be a seedling, so go as close as its size asks for.

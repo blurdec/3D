@@ -5,6 +5,8 @@ import { BLENDS, stateOf, blend, islandDuration, islandPosition, seekIsland, typ
 import type { Timer } from '../timer';
 import type { Species } from '../card';
 import { holdOn } from '../offline';
+import { embedOf } from '../station';
+import { stationPlayer } from './station-player';
 import { $, esc, icon, say, swap } from './dom';
 import './radio.css';
 
@@ -57,6 +59,13 @@ export function setupRadio(access: Access) {
   let playingMix: Mix | undefined;
   let islandLevel = 1, islandPausedByFocus = false;
   let previous: { timer: Timer; subject: string } | undefined, configurationSubject = '';
+  const live = stationPlayer(() => { box.classList.toggle('radio-live', !!live.station); access.changed(); if (box.matches(':popover-open')) render(); });
+  function tune(station: Station): void {
+    const src = embedOf(station.url);
+    if (!src) return;
+    player.pause(true); if (builtinOn()) pauseIsland();
+    live.play(station.id, station.name, src);
+  }
 
   const savePrefs = (): void => {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); }
@@ -74,6 +83,7 @@ export function setupRadio(access: Access) {
   };
   const hasPersonal = (): boolean => player.active;
   const listening = (): boolean => {
+    if (live.playing) return true;
     const s = access.sound();
     return !s.hush && s.slides.all > 0 && s.slides.music > 0 && (hasPersonal() ? !player.settings.muted && player.settings.volume > 0 : islandLevel > 0 && (s.song.on || s.on.includes('music')));
   };
@@ -112,7 +122,7 @@ export function setupRadio(access: Access) {
     access.set({ ...s, song: { ...s.song, on: false }, on: s.on.filter((l) => l !== 'music') });
   }
   function playIsland(which: 'song' | 'music'): void {
-    player.pause(true); builtin = which; personalView = false; manualIsland = true; islandLevel = 1; islandPausedByFocus = false;
+    live.stop(); player.pause(true); builtin = which; personalView = false; manualIsland = true; islandLevel = 1; islandPausedByFocus = false;
     const s = access.sound(), on = s.on.filter((l) => l !== 'music');
     access.set({ ...s, hush: false, song: { ...s.song, on: which === 'song' }, on: which === 'music' ? [...on, 'music'] : on });
     render();
@@ -123,7 +133,8 @@ export function setupRadio(access: Access) {
     const original = station.id === official.id, id = esc(station.id);
     return `<article class="radio-station"><img src="${portrait(access.companion())}" alt="" loading="lazy">
       <div><strong>${esc(station.name)}</strong>${original ? `<small>${genres}</small><p>สถานีทางการสำหรับอ่านหนังสือและทำงาน</p>` : ''}</div>
-      <div class="radio-buttons"><a href="${esc(station.url)}" target="_blank" rel="noopener noreferrer">${original || /(^|\.)youtube\.com$/.test(new URL(station.url).hostname) ? 'Open on YouTube' : 'Open station'}</a>
+      <div class="radio-buttons">${embedOf(station.url) ? `<button type="button" class="radio-listen" data-action="listen:${id}" data-k="listen:${id}">${icon(live.playing && live.station === station.id ? 'pause' : 'play')}<span>${live.playing && live.station === station.id ? 'พักสถานี' : 'ฟังในเว็บ'}</span></button>` : ''}
+      <a href="${esc(station.url)}" target="_blank" rel="noopener noreferrer">${original || /(^|\.)youtube\.com$/.test(new URL(station.url).hostname) ? 'Open on YouTube' : 'Open station'}</a>
       ${button('copy:' + id, 'คัดลอกลิงก์')}${button('stationfav:' + id, 'สถานีโปรด', 'star', station.favorite)}
       ${original ? '' : button('stationremove:' + id, 'ลบสถานี', 'close')}</div></article>`;
   };
@@ -213,10 +224,11 @@ export function setupRadio(access: Access) {
       <div class="radio-seek"><span data-position>0:00</span><input id="radio-seek" type="range" min="0" max="1" step="0.1" aria-label="ตำแหน่งเพลง"><span data-duration>0:00</span></div>
       <label class="radio-volume">ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label>
       </div></div>
+      <nav class="radio-shortcuts" aria-label="ทางลัดวิทยุ">${([['library', 'music', 'คลังเพลง'], ['setup', 'clock', 'ตั้งค่าเพลง'], ['tab:Ambient Sounds', 'waves', 'เสียงธรรมชาติ']] as const).map(([act, pic, name]) => `<button type="button" data-action="${act === 'tab:Ambient Sounds' ? 'ambient' : act}" data-k="go-${pic}">${icon(pic)}<span>${name}</span></button>`).join('')}</nav>
       ${home ? `<section class="radio-quick" aria-label="เริ่มฟัง">${importControl()}
       ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('play')} <span>${esc(recentImport.title)}</span></button>` : ''}
       <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name, '', ambient() && playingMix?.name === m.name)).join('')}${ambient() ? button('stopmix', 'หยุดเสียงแนะนำ') : ''}<button type="button" class="radio-own" data-k="own" popovertarget="sounds">${icon('plus')}<span>ผสมเสียงเอง</span></button></div>
-      <h3>วิทยุข้างนอก</h3>${stationCard(official)}<p class="radio-note">เปิดใน YouTube เป็นหน้าใหม่ ไม่ได้เล่นในเกม</p></section>` : ''}
+      <h3>วิทยุข้างนอก</h3>${stationCard(official)}<p class="radio-note">ฟังในเว็บใช้เครื่องเล่นของ YouTube และเริ่มติดต่อ YouTube เมื่อกดเล่นเท่านั้น</p></section>` : ''}
       <p class="radio-status" role="status" data-status></p>
       <details class="radio-details radio-more" data-details="more"><summary>คลังเพลงและการตั้งค่า</summary>
       <nav class="radio-tabs" aria-label="คลังเพลง">${sections.map((name) => button('tab:' + name, name === 'My Music' ? 'คลังของฉัน' : name, '', tab === name || name === 'My Music' && libraryTab(tab))).join('')}</nav>
@@ -304,7 +316,7 @@ export function setupRadio(access: Access) {
     if (!box.matches(':popover-open')) box.showPopover();
   };
   const play = (id?: string, order?: string[]): void => {
-    hidden = false; personalView = true;
+    live.stop(); hidden = false; personalView = true;
     void player.play(id, order);
   };
   async function action(value: string): Promise<void> {
@@ -369,6 +381,10 @@ export function setupRadio(access: Access) {
       case 'stationfav': if (s) await storeStation({ ...s, favorite: !s.favorite }); break;
       case 'stationremove': if (s && id !== official.id) { await remove('stations', id); stations.delete(id); } break;
       case 'copy': if (s) { await navigator.clipboard.writeText(s.url); message = 'คัดลอกลิงก์แล้ว'; } break;
+      case 'listen': if (s) { if (live.playing && live.station === id) live.pause(); else tune(s); } break;
+      case 'ambient': tab = 'Ambient Sounds'; unfold('.radio-library'); return;
+      case 'library': tab = 'My Music'; unfold('.radio-library'); return;
+      case 'setup': tab = tabs[0]; unfold('[data-details="focus"]'); return;
       case 'mix': chooseMix(value.slice(4), true); break;
       case 'stopmix': stopMix(); break;
       case 'open': show(); break;
@@ -379,6 +395,15 @@ export function setupRadio(access: Access) {
     render();
   }
 
+  /** Open the part below and bring what was asked for into view. */
+  function unfold(what: string): void {
+    render();
+    const more = body.querySelector<HTMLDetailsElement>('[data-details="more"]'), to = body.querySelector<HTMLElement>(what);
+    if (more) more.open = true;
+    if (to instanceof HTMLDetailsElement) to.open = true;
+    to?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    to?.querySelector<HTMLElement>('summary, input, button, select')?.focus({ preventScroll: true });
+  }
   const fail = (): void => { message = 'บันทึกหรือเปิดรายการนี้ไม่ได้'; render(); };
   const click = (e: MouseEvent): void => {
     const value = (e.target as Element).closest<HTMLButtonElement>('[data-action]')?.dataset.action;
@@ -474,7 +499,7 @@ export function setupRadio(access: Access) {
     render();
     body.querySelector<HTMLInputElement>('#radio-files')?.focus();
   });
-  box.addEventListener('toggle', () => { if (box.matches(':popover-open')) configurationSubject ||= previous?.subject ?? ''; else tab = tabs[0]; render(); });
+  box.addEventListener('toggle', () => { if (box.matches(':popover-open')) { configurationSubject ||= previous?.subject ?? ''; live.raise(); } else tab = tabs[0]; render(); });
   player.events.addEventListener('change', () => {
     if (activation !== player.active) { activation = player.active; if (activation) personalView = true; access.changed(); }
     if (lastTrack !== player.track) { lastTrack = player.track; render(); }
@@ -498,8 +523,9 @@ export function setupRadio(access: Access) {
       else if(typeof id==='string'&&id.startsWith('file:')&&tracks.has(id.slice(5)))play(id.slice(5));
       else { player.pause(); access.changed(); }
     },
-    open: show, player, listening, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
+    open: show, player, listening, station: live, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
     mix: (sound: Sound, solo: boolean) => {
+      if (sound.hush) live.pause();
       player.mix(sound, solo);
       if (box.matches(':popover-open') || !mini.hidden) paint();
     },
