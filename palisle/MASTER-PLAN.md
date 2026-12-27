@@ -23,17 +23,17 @@ Baseline `6a4da24`, branch `main`. This checklist distinguishes release checks f
 | 17 | Refresh progress documents | PASS | FEATURE-AUDIT, PROJECT-PROGRESS and REMAINING updated against inspected source. |
 | 18 | Focus Recovery and deduplication | PASS | Chromium at 390px preserved the running deadline across reloads and wrote one round after returning past the deadline. Power loss and cross-device replay still need verification. |
 | 19 | Quick Focus | PASS | Chromium at 390px verified startup via /play?go=start, removal of the intent and preservation of an existing deadline. |
-| 20 | Smart Reminder and Quiet Hours | FAIL | Existing push is for Focus completion. Per-class/task/exam alerts and quiet-hours preferences absent on main. |
-| 21 | Focus Templates | FAIL | Existing presets and per-subject music are separate. A combined time/subject/task/music/mix/scene template is absent on main. |
+| 20 | Smart Reminder and Quiet Hours | PASS | In-game inbox reminders cover imminent classes, due work and upcoming exams. Time can cross midnight. Automatic notification when the game is closed remains out of scope for this implementation. |
+| 21 | Focus Templates | PASS | Timer settings store and restore the combined template, including local music reference, mix and island view. Music files remain local. |
 | 22 | Study Insights | NOT TESTED | Existing period/subject statistics and recap use real focus logs. Time-of-day trend and interpretation coverage pending. |
-| 23 | Weekly Review | NOT TESTED | Weekly stats and shareable recap exist. Next-week goal recommendations and all export states remain. |
+| 23 | Weekly Review | PASS | Weekly stats now suggest a goal based on recent minutes. Accepted goals become active next Monday. Existing recap Story stays available. |
 | 24 | Island Backup | PASS | Existing export/restore validates version and envelope before merging, keeps active timer and deduplicates rounds in tests. |
-| 25 | Custom Home | FAIL | Today has reorder/hide. Site-wide start view and menu order settings absent. |
-| 26 | Shareable Room | NOT TESTED | Existing code, invite links and membership checks. Backlink previews, QR and reconnect matrix unverified. |
+| 25 | Custom Home | PASS | Start view and app toolbar order persist in existing Things sync. Deep links and existing rounds take precedence. |
+| 26 | Shareable Room | PASS | Member sees invitation QR and preview link. Local browser verified QR visible, preview shows Open Graph image, noindex and explicit join. Physical QR camera scan and third-party embed remain untested. |
 | 27 | UX polish everywhere | NOT TESTED | Targeted Radio and backup work only. |
 | 28 | Keyboard, safe area and single-hand use | NOT TESTED | Chromium viewports and screenshots for Radio only. Native keyboards and physical safe areas pending. |
 | 29 | Slow, offline and API errors | NOT TESTED | Radio now shows loading/failure states. Whole-site error matrix and service worker updates pending. |
-| 30 | Email onboarding and recovery | FAIL | Google login in use. Cloudflare Free email only delivers to verified destinations. Firebase Spark evaluated as a candidate, no approved project connected. |
+| 30 | Email onboarding and recovery | FAIL | Firebase registration, verification, password login and reset routes are implemented behind a Worker binding. Disabled-route behavior tested. No approved Firebase project connected and email delivery unverified. See docs/EMAIL-AUTH.md. |
 | 31 | Lightweight Mode | PASS | Prior Chromium tests with disabled WebGL show island art and companion states. Physical hardware still pending. |
 | 32 | Radio first-use and presets | PASS | Instrumented browser checks and responsive screenshots below. Real device listening and every settings state pending. |
 | 33 | PWA Update | NOT TESTED | Service worker exists. Version-to-version cache update and storage-preservation matrix pending. |
@@ -73,3 +73,7 @@ Give 5–10 first-time participants only the site URL. Ask them to start a study
 ## Release result
 
 Build and Typecheck passed and all 638 Vitest tests passed. Worker `cd9364bb` receives 100% traffic. Radio passed on the deployed workers.dev endpoint at 390px. A local simulated audio file 503 produced a visible error and recovered on retry. The custom domain root, play and sitemap still returned 403 from this test network, while robots.txt and workers.dev returned 200. Selling remains off.
+
+## Study tools follow-up
+
+Local Chromium 320/390 confirmed saving and applying a Focus template, Quiet Hours settings, remembered app home and menu order, and the next-week goal action. 390px group browser showed a QR and invite URL, verified metadata and confirmed the visitor still has to opt in. Scheduled study reminders are in-app. Push delivery while the game is closed remains separate. Email is inactive until a provider is connected.

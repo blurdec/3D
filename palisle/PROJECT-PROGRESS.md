@@ -165,3 +165,8 @@ One page for everything about shells, and the desk for it in the office. Codes, 
 - The map and the floating clock in the bag, and groups in the top menu, have pictures of their own now. A test keeps two entries from sharing one.
 - 671 Vitest tests passed with the production build and typecheck.
 - Released as Worker version 52 (`37e157ae`) from `736a18e` at 100%. D1 backed up, migration tried on a copy first, then applied: users 4, things 51 and rounds 4 before and after, `club_pays` empty. Both addresses answer 200, the club endpoints answer 401 to a visitor, and Chromium at 390px on the custom domain showed no error. No shells were given.
+
+### Study tools and email provider
+Added Firebase-managed registration, email verification and password reset behind an optional binding. Existing Google identities remain separate. Firebase delivery is not connected to production. Existing D1 session handling remains unchanged for Google. Managed email sessions expire in one hour. See docs/EMAIL-AUTH.md for activation and verification.
+
+Settings in the timer sheet now cover combined Focus Templates, Custom Home, and Quiet Hours for in-game reminders. Weekly Review can set a suggested goal for next Monday. Study Together adds a member-visible invitation QR and preview link. Chromium 320/390 exercised the timer settings and startup layout. Room preview metadata and the explicit guest join were verified at 390. No outside-game reminder delivery or physical QR scanning was tested.
