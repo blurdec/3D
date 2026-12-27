@@ -21,7 +21,10 @@ async function run<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBR
     tx.onabort = tx.onerror = () => reject(tx.error ?? request.error);
   });
 }
-export const loadFlashImage = (id: string): Promise<Blob | undefined> => run('readonly', (s) => s.get(id));
+export async function loadFlashImage(id: string): Promise<Blob | undefined> {
+  const image = await run<ArrayBuffer | Blob | undefined>('readonly', (s) => s.get(id));
+  return image instanceof ArrayBuffer ? new Blob([image], { type: 'image/jpeg' }) : image;
+}
 
 /** Redraw bounded raster images, dropping metadata and keeping the attachment on this device. */
 export async function saveFlashImage(id: string, file: File): Promise<void> {
@@ -39,7 +42,9 @@ export async function saveFlashImage(id: string, file: File): Promise<void> {
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.83));
     if (!blob) throw new Error('could not save picture');
-    await run('readwrite', (s) => s.put(blob, id));
+    // The resized JPEG is small enough to store as bytes on browsers that cannot clone Blobs into IndexedDB.
+    const bytes = await blob.arrayBuffer();
+    await run('readwrite', (s) => s.put(bytes, id));
   } finally { bitmap.close(); }
 }
 export const dropFlashImage = async (id: string): Promise<void> => { await run('readwrite', (s) => s.delete(id)); };
