@@ -465,7 +465,15 @@ export function setupRadio(access: Access) {
   });
   mini.addEventListener('lostpointercapture', () => { drag = undefined; });
   addEventListener('resize', () => { mini.classList.remove('dragged'); mini.style.removeProperty('--mini-left'); mini.style.removeProperty('--mini-top'); });
-  $('radio-import-from-mixer').addEventListener('click', () => { tab = 'My Music'; });
+  $('radio-import-from-mixer').addEventListener('click', (e) => {
+    // The mixer can be a child popover of the radio; toggling would close both.
+    e.preventDefault();
+    $('sounds').hidePopover();
+    tab = 'My Music';
+    show();
+    render();
+    body.querySelector<HTMLInputElement>('#radio-files')?.focus();
+  });
   box.addEventListener('toggle', () => { if (box.matches(':popover-open')) configurationSubject ||= previous?.subject ?? ''; else tab = tabs[0]; render(); });
   player.events.addEventListener('change', () => {
     if (activation !== player.active) { activation = player.active; if (activation) personalView = true; access.changed(); }

@@ -42,6 +42,14 @@ try {
     }, mode);
     await page.goto(site.base + '/play');
     await page.locator('#song').click();
+    if (mode === 'native') {
+      await page.locator('#radio .radio-own').click();
+      await page.locator('#radio-import-from-mixer').click();
+      await page.locator('#radio-files').waitFor();
+      assert.equal(await page.locator('#radio-files').count(), 1);
+      assert.equal(await page.locator('#sounds:popover-open').count(), 0);
+      await page.locator('#radio [data-action="tab:Island Radio"]').click();
+    }
     await page.locator('#radio-files').setInputFiles({ name: 'palisle-test.wav', mimeType: 'audio/wav', buffer: wave });
     await page.locator('.radio-recent-import').waitFor();
     const action = await page.locator('.radio-recent-import').getAttribute('data-action');
