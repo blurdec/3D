@@ -136,3 +136,14 @@ Build and all 636 tests passed. Chromium mobile at 320 and 390 tested the owner 
 - Email registration and password reset remain pending. The production domain has no configured Cloudflare Email Sending subdomain. The Cloudflare Free plan only sends to verified recipients, which is insufficient for public signup or account recovery. A verified delivery service that can send to arbitrary users is still needed.
 
 Final build passed and all 637 Vitest tests passed. Latest mobile smoke also played the imported track from Radio's opening view.
+
+### Release verification and room history reads
+Cloudflare confirmed 100% rollout of a6fa35e2 and production D1 through 0017. The launch configuration is empty, so automatic Early Islander awards have not started. The commerce sales flag remains off. Custom domain root, play, sitemap and account status returned 403 from the test network. The corresponding workers.dev URLs returned 200. Cloudflare Request Trace returned 200 for the custom sitemap, so public-network and Search Console verification remain open.
+
+Changed room snapshots to fetch at most 30 history rows from the selected room only when its History view is open. Membership is still checked within the D1 query. Two local 375px Chromium sessions saw a reaction update and an early-stopped round in History. Both group image exports still worked.
+
+The actual ambient mixer started all 15 recordings individually in Chromium at 390px. Each produced a nonzero-duration AudioBufferSource in a running AudioContext, showed no mixer load error, and stopped through the mixer controls. This verifies browser playback. Human listening, loop perception and real mobile audio testing still need verification.
+
+Public email signup and password reset still need an approved provider and working delivery. Cloudflare Workers Free can only send to verified destinations. Firebase Authentication Spark is a candidate for managed verification and recovery, with documented daily limits of 1,000 verification emails and 150 reset emails. No project was created or connected. Before integrating, confirm project ownership and allowed domains, test provider verification and recovery, and keep existing Google identities independent unless the user explicitly links both credentials.
+
+Build, typecheck and all 637 Vitest tests passed after narrowing the room history query. No D1 migration was added.
