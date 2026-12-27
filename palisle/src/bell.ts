@@ -29,7 +29,7 @@ export type Bell = keyof typeof BELLS;
 export const BELL_IDS = Object.keys(BELLS) as Bell[];
 
 /** What it opens: a window, or an idea by its name. */
-export type Goes = 'passport' | 'places' | 'tell' | 'friends' | 'letters' | 'updates' | 'feast' | 'stats' | 'me' | /** Takes the welcome present, right there. */ 'hello' | `idea:${string}`;
+export type Goes = 'passport' | 'places' | 'tell' | 'friends' | 'letters' | 'updates' | 'feast' | 'stats' | 'me' | 'club' | 'club:gifts' | /** Takes the welcome present, right there. */ 'hello' | `idea:${string}`;
 export interface Ring {
   id: string; kind: Bell; title: string; body: string; /** `mark:bridge`, `stamp:h10`, or one of the pictures in road.ts as `art:board`. */ art: string; goes?: Goes;
   /** Nothing for what is still waiting. */ at?: number;
@@ -41,6 +41,7 @@ export interface Sources {
   save: Pick<Save, 'rounds' | 'log' | 'things'>; updates: readonly Update[]; notices: readonly Notice[]; fest?: Fest | undefined;
   /** How many of my letters have an answer, and which ideas moved. */ answers: number; ideas: readonly Told[];
   asks: readonly { name: string }[]; mail: number; notes: number; /** The welcome present: waiting in this account, or for whoever opens one. */ hello?: 'take' | 'join' | undefined; english: boolean;
+  /** From Shell Club: presents that were not opened yet, and rewards that wait to be taken. */ club?: { gifts: readonly { id: string; title: string }[]; ready: number; day: string } | undefined;
 }
 
 const SEEN = 'bell:seen', READ = 'bell:read', OFF = 'bell:off', GONE = 'bell:gone', KEPT = 80, DAY = 86_400_000;
@@ -65,6 +66,8 @@ export function rings(s: Sources, now: number): Ring[] {
   const out: Ring[] = [], off = offBells(s.save.things), today = dayKey(now), add = (r: Ring): void => { if (r.keep || !off.has(r.kind) && (r.at === undefined || (r.at > now - 60 * DAY && dayKey(r.at) <= today))) out.push(r); };
   if (s.hello === 'take') add({ id: 'hello:take', kind: 'fest', title: `ของขวัญต้อนรับ ${RATES.hello} เปลือกหอย`, body: 'ขอบคุณที่มาอยู่ด้วยกัน แตะเพื่อรับเลย', art: 'art:present', goes: 'hello', keep: true });
   if (s.hello === 'join') add({ id: 'hello:join', kind: 'fest', title: `สมัครครั้งแรก รับ ${RATES.hello} เปลือกหอย`, body: 'เข้าสู่ระบบด้วย Google แล้วกลับมารับที่กล่องนี้', art: 'art:present', goes: 'me' });
+  for (const g of s.club?.gifts ?? []) add({ id: `gift:${g.id}`, kind: 'fest', title: g.title, body: 'ของขวัญจากทีมเกาะ รออยู่ใน Shell Club', art: 'art:present', goes: 'club:gifts', twice: true });
+  if (s.club?.ready) add({ id: `club:${s.club.day}`, kind: 'isle', title: `มีรางวัลรอรับ ${s.club.ready} อย่าง`, body: 'แวะไปรับได้ที่ Shell Club', art: 'art:shell', goes: 'club', twice: true });
   if (s.answers) add({ id: `answer:${s.answers}`, kind: 'reply', title: 'มีคำตอบจากคนทำเกาะ', body: `${s.answers} เรื่องรอให้เปิดอ่าน`, art: 'art:postbox', goes: 'tell', twice: true });
   for (const i of s.ideas) add({ id: `idea:${i.id}:${i.step}`, kind: 'reply', title: i.title, body: `ไอเดียที่ติดตาม: ${STEPS[i.step]}`, art: 'art:board', goes: `idea:${i.id}`, twice: true });
   if (s.asks.length) add({ id: `asks:${s.asks.length}`, kind: 'friend', title: s.asks.length === 1 ? `${s.asks[0]!.name} อยากเป็นเพื่อนด้วย` : `มีคนขอเป็นเพื่อน ${s.asks.length} คน`, body: 'เปิดดูแล้วเลือกว่าจะรับไหม', art: 'art:friends', goes: 'friends', twice: true });

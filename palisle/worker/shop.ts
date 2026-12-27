@@ -8,13 +8,15 @@ import { LIMIT } from '../src/things';
 export const SPENT = `(SELECT COALESCE(SUM(t.value->>'p'), 0) FROM things t WHERE t.user = ?1 AND ((t.name >= '${BUY}' AND t.name < '${BUY}~') OR (t.name >= '${GAVE}' AND t.name < '${GAVE}~')))`;
 /** Every shell someone ever earned. Rounds are never taken back, so this can only have grown by the time it is used. */
 export async function earnings(db: D1Database, user: string, before: D1PreparedStatement[] = []): Promise<number> {
-  const now = Date.now(), [rounds, won, came, taken] = (await db.batch([...before,
+  const now = Date.now(), [rounds, won, came, taken, club] = (await db.batch([...before,
     db.prepare('SELECT at, day, min, vague FROM rounds WHERE user = ? ORDER BY at').bind(user),
     db.prepare('SELECT name, value FROM things WHERE user = ? AND name >= ? AND name < ?').bind(user, WON, `${WON}~`),
     db.prepare("SELECT name, at FROM things WHERE user = ? AND name >= ? AND name < ? AND value <> 'null'").bind(user, CAME, `${CAME}~`),
     db.prepare('SELECT 1 FROM things WHERE user = ? AND name = ?').bind(user, HELLO),
-  ])).slice(-4) as [D1Result<{ at: number; day: string; min: number; vague: number }>, D1Result<{ name: string; value: string }>, D1Result<{ name: string; at: number }>, D1Result];
-  return (taken.results.length ? hello(0).shells : 0) + sum(income(rounds.results.map((r) => ({ ...r, vague: !!r.vague })), won.results.map((w) => [w.name.slice(WON.length), JSON.parse(w.value) as unknown] as const), now)) + sum(visits(came.results.map((c) => [c.name.slice(CAME.length), c.at] as const), now));
+    // What Shell Club paid counts by its own lines, not by the copy the browser reads.
+    db.prepare('SELECT COALESCE(SUM(shells), 0) AS n FROM club_pays WHERE user = ?').bind(user),
+  ])).slice(-5) as [D1Result<{ at: number; day: string; min: number; vague: number }>, D1Result<{ name: string; value: string }>, D1Result<{ name: string; at: number }>, D1Result, D1Result<{ n: number }>];
+  return (club.results[0]?.n ?? 0) + (taken.results.length ? hello(0).shells : 0) + sum(income(rounds.results.map((r) => ({ ...r, vague: !!r.vague })), won.results.map((w) => [w.name.slice(WON.length), JSON.parse(w.value) as unknown] as const), now)) + sum(visits(came.results.map((c) => [c.name.slice(CAME.length), c.at] as const), now));
 }
 
 /**

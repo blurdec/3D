@@ -43,6 +43,15 @@ Baseline `6a4da24`, branch `main`. This checklist distinguishes release checks f
 | 37 | Deckii comparison | PASS | Public page at 390px explains schedule, homework and exams together and demonstrates a single-screen Today. Palisle already has Today and now takes the same low-friction approach to finding import and presets. Signed-in comparison untested. |
 | 38 | Additional issues | PASS | Rejected incomplete or unsupported backup files before restore. This is a targeted check. |
 
+## Shell Club (rewards)
+
+| Part | Result | Evidence and remaining work |
+|---|---|---|
+| Codes, letters with gifts, beach shells, companion gifts, daily and weekly missions, first-time rewards, events | PASS on the test site, closed in production | Every part is off until the owner opens it. Ledger `club_pays` with a UNIQUE key, server time in Asia/Bangkok, receipts from a browser are dropped. See [docs/SHELL-CLUB.md](docs/SHELL-CLUB.md). |
+| Reward office | PASS on the test site | Preview, count, confirmation, schedule, stop, history with the giver, account search, CSV, adjustable rates, audit book. Owner only. |
+| Real accounts, phones and players | NOT TESTED | Codes and letters have not been given on production. Open one part at a time and watch the overview. |
+| Balance for light readers | OPEN DECISION | Under about 90 minutes a day the extras can exceed focus income when everything is open. The daily cap is adjustable. |
+
 ## Release gate
 
 - Hold Open Beta promotion while direct custom-domain access and Google Indexing are unresolved.

@@ -22,9 +22,9 @@ const SAYS: Record<State, string> = { guest: '', saved: 'เก็บในบ�
 
 const HIDE_NAMES: Record<Hide, readonly [string, string]> = { time: ['เวลาและจำนวนรอบ', 'หน้าลิงก์จะไม่มีเวลาแต่ละวันด้วย'], stamps: ['ตราที่ได้', 'จากพาสปอร์ต'], joined: ['วันที่มาอยู่เกาะ', ''], code: ['รหัสเพื่อน', 'คนที่เห็นบัตรขอเป็นเพื่อนได้'] };
 type Draft = { name: string; card: Card; town: string };
-export interface MeHands { save(): Save; things(next: Save['things']): void; story(): void; /** How friends find this person, when that is known. */ known(): { handle?: string; code?: string }; /** What an animal wears, where there is 3D to show it. */ wears(who: Species): Outfit }
+export interface MeHands { /** Codes can be used now. */ codes(): boolean; save(): Save; things(next: Save['things']): void; story(): void; /** How friends find this person, when that is known. */ known(): { handle?: string; code?: string }; /** What an animal wears, where there is 3D to show it. */ wears(who: Species): Outfit }
 /** The window of the card: signing in, the card itself, changing and sharing it. */
-export function setupMe({ save: current, things, story, known, wears }: MeHands, account: Members | undefined): () => void {
+export function setupMe({ save: current, things, story, known, codes, wears }: MeHands, account: Members | undefined): () => void {
   const box = $('me'), face = $('me-card'), body = $('me-body'), town = $('me-town');
   let naming = false, view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: Draft | undefined, was = '', shot: { of: string; src: string } | undefined, taking = '';
 
@@ -51,7 +51,7 @@ export function setupMe({ save: current, things, story, known, wears }: MeHands,
   const mine = (user: Me): string => `${user.earlyIslander ? '<p class="early-islander"><b>Early Islander</b><small>ที่ระลึกผู้เล่นสองเดือนแรก</small></p>' : ''}${tools}
 <button class="switch" type="button" role="switch" data-do="share" aria-checked="${!!user.slug}"><i class="dot">${icon('link')}</i><span>แชร์ด้วยลิงก์<small>คนที่มีลิงก์เห็นเท่าที่คุณเปิดไว้บนบัตร ไม่เห็นวิชาหรืองาน</small></span><i class="flip"></i></button>
 ${user.slug ? `<div class="row"><button class="btn main" type="button" data-do="send">ส่งลิงก์</button><a class="btn" href="${esc(link(user))}" target="_blank">เปิดดู</a></div><button class="switch" type="button" role="switch" data-do="show" aria-checked="${!!user.shown}"><i class="dot">${icon('people')}</i><span>ขึ้นหน้าเกาะน่าแวะ<small>ทุกคนเปิดเจอบัตรนี้จากหน้าเว็บได้ ปิดได้ทุกเมื่อ</small></span><i class="flip"></i></button>` : ''}
-<button class="text wide" type="button" data-do="spots">เครื่องที่ล็อกอินอยู่</button>${user.role ? '<a class="text wide" href="/office">ไปหลังบ้าน</a>' : ''}<div class="foot"><span>${SAYS[account!.state]}</span><button class="text" type="button" data-do="logout">ออกจากระบบ</button><button class="text" type="button" data-do="ask">ลบบัญชี</button></div>`;
+<button class="btn wide" type="button" data-club="${codes() ? 'gifts' : 'day'}">${codes() ? 'โค้ดของขวัญและ Shell Club' : 'Shell Club'}</button><button class="text wide" type="button" data-do="spots">เครื่องที่ล็อกอินอยู่</button>${user.role ? '<a class="text wide" href="/office">ไปหลังบ้าน</a>' : ''}<div class="foot"><span>${SAYS[account!.state]}</span><button class="text" type="button" data-do="logout">ออกจากระบบ</button><button class="text" type="button" data-do="ask">ลบบัญชี</button></div>`;
   const sure = '<h3 class="lead">ลบบัญชีนี้ไหม</h3><p class="note">ข้อมูลบนเซิร์ฟเวอร์และลิงก์บัตรจะหายถาวร เกาะในเครื่องนี้ยังอยู่</p><div class="row"><button class="btn" type="button" data-do="back">ไม่ลบ</button><button class="btn danger" type="button" data-do="remove">ลบบัญชี</button></div>';
   /** Where the account is open, so a phone that is lost or lent can be signed out from here. */
   function places(): string {

@@ -5,6 +5,7 @@ import { browserOf } from '../src/device';
 import { isRole, may, type Right } from '../src/roles';
 import { file, inbox, pictureOf } from './feedback';
 import { incident } from './health';
+import { clubOffice } from './club-office';
 import { tend, tended } from './ideas';
 import { atlas, forget } from './web';
 import { pagesOf, write } from './pages';
@@ -65,6 +66,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     return { people: results.slice(0, PEOPLE), more: results.length > PEOPLE };
   }
 
+  if (/^\w+ \/office\/club(\/|$)/.test(call)) { only('gifts'); return clubOffice(request, env, call, user, url); }
   if (call === 'GET /office/waiting') { only('people'); return waitingList(db, beforeOf(url.searchParams.get('before'))); }
 
   const b = await bodyOf(request);
@@ -75,7 +77,7 @@ export async function office(request: Request, env: Env, call: string, user: Use
     only('site');
     const old = await siteOf(env);
     if (b.rev !== old.rev) throw new Refused(409, 'changed');
-    const site = after(old.site, readSite(b.site), now), done = changes(old.site, site);
+    const sent = readSite(b.site), site = after(old.site, may(role, 'gifts') ? sent : { ...sent, club: old.site.club }, now), done = changes(old.site, site);
     if (!done.length) return old;
     const text = JSON.stringify(site);
     // Two people may save together. Only the one whose copy is the newest gets through, and only that one is written in the book.
