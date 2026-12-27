@@ -1,3 +1,4 @@
+import type { Act } from '../banter';
 import { buildTreasure, type Find } from './treasure';
 import { buildMusicCorner } from './music-corner';
 import type { Level } from '../gear';
@@ -121,8 +122,10 @@ export interface Ways {
   /** The weather now. */
   air(): Air;
   mood(): Mood;
-  /** What an animal says when someone taps it. */
-  talk(who: Species): string;
+  /** How an animal answers when someone taps it. */
+  talk(who: Species, asleep: boolean): Answer;
+  /** Something it does unasked, now and then. */
+  muse(asleep: boolean): Answer | undefined;
   /** What my own companion says on someone else's island. */
   chat(): string;
   /** The companion was stroked. Says something once the hand lifts. */
@@ -164,7 +167,9 @@ function shore(stage: number): THREE.Vector3[] {
  * The scene. `opening` is the island as it was last seen, so a round that ended while the page was
  * closed still gets its moment.
  */
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+/** What an animal answers with. */
+export type Answer = Pick<Act, 'gesture' | 'face' | 'line'>;
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
@@ -366,6 +371,12 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   }
   const marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false }), LOTS.length);
   marks.count = 0; marks.visible = false; marks.frustumCulled = false; marks.renderOrder = 2; scene.add(marks);
+  /** Move, pull a face, and maybe say something. */
+  function answer(b: Buddy, a: Answer, at: () => THREE.Vector3): void {
+    b.react(a.gesture, a.face, stage.view.position);
+    if (a.line) say(a.line, at); else { bubble.classList.remove('on'); stage.touch(); }
+  }
+  let musing = 30 + Math.random() * 30;
   stage.touching = (ray) => {
     if (ears) { const on = held && ghost.hit(ray) ? footing(ray) : undefined; grab = on && { x: held!.x - on.x, z: held!.z - on.z }; return !!on; }
     return !posing && ray.intersectsSphere(ball.set(pal().head(above), 0.4 * pal().group.scale.y));
@@ -383,17 +394,17 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     if (ears) { const on = footing(ray); if (on) ears.tap(ghost.hit(ray) && held ? undefined : aimed(ray), on.x, on.z); return true; }
     if (posing) return false;
     if (inside) {
-      if (ray.intersectsSphere(ball.set(rooms!.buddy.head(above).setY(above.y - 0.36), 0.52))) { rooms!.buddy.greet(); say(talk(inside.main), crown); return true; }
+      if (ray.intersectsSphere(ball.set(rooms!.buddy.head(above).setY(above.y - 0.36), 0.52))) { answer(rooms!.buddy, talk(inside.main, rooms!.buddy.asleep), crown); return true; }
       const o = rooms!.other();
-      if (o && ray.intersectsSphere(ball.set(o.at, 0.52))) { say(talk(o.who), () => { const at = rooms?.other()?.at ?? o.at; return at.setY(at.y + 0.72); }); return true; }
+      if (o && ray.intersectsSphere(ball.set(o.at, 0.52))) { const a = talk(o.who, false); if (a.line) say(a.line, () => { const at = rooms?.other()?.at ?? o.at; return at.setY(at.y + 0.72); }); return true; }
       const s = inside.home && rooms!.spot(ray); if (s) chose(s);
       return !!s;
     }
     const found = treasure.hit(ray); if (found) { finds = finds.filter((f) => f.id !== found.id); scatter(); if (!stage.still) burst.at(found.x, found.y, found.z); pick(found.id); return true; }
     if (corner.hit(ray)) { radio(); return true; }
-    if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { buddy.greet(); say(talk(company.who), crown); return true; }
+    if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { answer(buddy, talk(company.who, buddy.asleep), crown); return true; }
     if (along && chum.here && ray.intersectsSphere(ball.set(chum.head(above).setY(above.y - 0.42), 0.62))) { chum.greet(); say(chat(), brow); return true; }
-    for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { say(talk(who), () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
+    for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { const a = talk(who, false); if (a.line) say(a.line, () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
     const on = goods.hit(ray), thing = on && dressed?.placed.find((p) => p.id === on.id), sold = thing && SOLD_ROOMS.get(thing.g);
     if (thing?.g === 'planter') { tend(thing.id); return true; }
     if (thing && sold) { stage.visit({ x: thing.x, y: terrain.ground(thing.x, thing.z) + 1, z: thing.z, away: 7.5, tilt: 0.4 }); knock({ room: sold }); return true; }
@@ -469,6 +480,14 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     stage.easy = calm();
     for (const { mark } of built.values()) mark?.move?.(time, hour());
     life.move(time, shown?.rounds ?? 0, camera.position);
+    // Unasked, only while nothing else is going on, and never during a round.
+    if (feel === 'focus' || posing || ears || along || stage.still || bubble.classList.contains('on')) musing = Math.max(musing, 20);
+    else if ((musing -= dt) <= 0) {
+      musing = 35 + Math.random() * 50;
+      above.copy(crown()).project(stage.view);
+      const a = buddy.here && Math.abs(above.x) < 0.8 && Math.abs(above.y) < 0.75 ? muse(buddy.asleep) : undefined;
+      if (a) answer(buddy, a, crown);
+    }
     buddy.move(dt, feel); if (along) chum.move(dt, feel); folk.move(dt, feel === 'focus' && !along); follow();
     if ((tended -= dt) <= 0) { tended = 0.25; tendAll(); }
     if (garden.move(time, dt, stage.still)) shadows();

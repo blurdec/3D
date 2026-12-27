@@ -7,6 +7,7 @@ import type { Outfit, Worn } from '../wardrobe';
 import { patternOf, sew, sewnOf, skinOf, spaceOf, tailor, type Pattern, type Sewn } from './sewing';
 import { coat, fillStuff, type Coat } from './stuff';
 import { coatMaterial, fetchModel, plushMaterial, toyMaterial } from './toy';
+import type { Face } from '../banter';
 
 /* The animals. Blender made the bodies, the bones and every movement (art/blender/pals.py, rig.py, moves.py). */
 const FILES = PALS;
@@ -28,6 +29,10 @@ export interface Pal {
   dress(outfit: Outfit, then?: () => void): void;
   /** Close its eyes in delight for a while, and lean into the hand. */
   bliss(seconds: number): void;
+  /** Pull this face for a while. */
+  face(which: Face, seconds: number): void;
+  /** Nod or shake its head for a while, on top of whatever it is doing. */
+  sway(how: 'nod' | 'shake', seconds: number): void;
   listen(on: boolean, still: boolean): void;
   move(dt: number): void;
   /** Take it out of the scene and give back what only it was using. */
@@ -83,7 +88,9 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   const tailorAll = (): void => { for (const w of [...sewn, ...gifted.values()]) { if (w.mesh.visible) tailor(w, last[w.slot]?.f, skinNow); } };
   const strip = (): void => { for (const { mesh } of sewn) { mesh.removeFromParent(); mesh.skeleton.dispose(); } sewn = []; };
   let doing: Clip = 'Idle', action = mixer.clipAction(bare.get('Idle')!), wait = 1.5, bliss = 0, lean = 0, clock = 0, blink = -1, twitch = 3 + Math.random() * 5;
-  let listening = false;
+  let listening = false, pulled: Face | undefined, pulling = 0, swaying: 'nod' | 'shake' = 'nod', swayed = 0;
+  // What a nod added to the head last time, taken off again before the movement is worked out anew.
+  const extraHead = new THREE.Quaternion(), turned = new THREE.Euler();
   action.play();
   const look = (): void => {
     const f = faces.get(doing)!, t = action.time;
@@ -96,7 +103,10 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       bone.scale.setScalar(v < 0.5 ? 0.0001 : 1);
       if (n === 'eyes') open = v;
     }
-    if (bliss > 0) { for (const n of ['eyes', 'shut']) bones.get(n)!.scale.setScalar(0.0001); bones.get('joy')!.scale.setScalar(1); }
+    const mood = bliss > 0 ? 'joy' : pulling > 0 ? pulled : undefined;
+    if (mood === 'joy') { for (const n of ['eyes', 'shut']) bones.get(n)!.scale.setScalar(0.0001); bones.get('joy')!.scale.setScalar(1); }
+    else if (mood === 'shut') { for (const n of ['eyes', 'joy']) bones.get(n)!.scale.setScalar(0.0001); bones.get('shut')!.scale.setScalar(1); }
+    else if (mood === 'yum') { bones.get('mouth')?.scale.setScalar(0.0001); bones.get('yum')?.scale.setScalar(1); }
     // Close the eyes for a moment, now and then.
     else if (blink > 0 && open > 0.5) { bones.get('eyes')!.scale.setScalar(0.0001); bones.get('shut')!.scale.setScalar(1); }
   };
@@ -136,13 +146,23 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
     },
     leave() { group.removeFromParent(); wants = ''; mixer.stopAllAction(); strip(); if (fur) (fur.mesh.material as THREE.Material).dispose(); for (const o of meshes) if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); },
     bliss(seconds) { bliss = Math.max(bliss, seconds); },
+    face(which, seconds) { pulled = which; pulling = seconds; },
+    sway(how, seconds) { swaying = how; swayed = seconds; },
     listen(on, still) { listening = on && !still; },
     move(dt) {
       bliss -= dt; clock += dt; lean += ((bliss > 0 ? 1 : 0) - lean) * (1 - Math.exp(-dt * 6));
       wait -= dt; twitch -= dt; blink -= dt;
       if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
       if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
+      pulling -= dt;
+      const head = bones.get('head');
+      head?.quaternion.multiply(extraHead.invert()); extraHead.identity();
       mixer.update(dt);
+      if (swayed > 0 && head) {
+        swayed -= dt;
+        const k = Math.sin(clock * 11) * 0.22 * Math.min(1, swayed * 3);
+        head.quaternion.multiply(extraHead.setFromEuler(turned.set(swaying === 'nod' ? k : 0, swaying === 'shake' ? k * 1.3 : 0, 0)));
+      }
       if (listening && doing === 'Sitting') {
         bones.get('head')?.rotateZ(Math.sin(clock * 2.9) * 0.035);
         if (Math.sin(clock * 0.8) > 0.87) blink = 0.12;

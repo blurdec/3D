@@ -4,6 +4,7 @@ import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
 import type { Temper } from '../temper';
 import type { Outfit } from '../wardrobe';
+import type { Face, Gesture } from '../banter';
 
 export type Mood = 'idle' | 'focus' | 'paused' | 'rest';
 type Plan = readonly (readonly [Clip | 'Stroll', share: number])[];
@@ -45,6 +46,9 @@ export interface Buddy {
   move(dt: number, mood: Mood): void;
   /** Someone tapped it. */
   greet(): void;
+  /** Answer with a movement and a face. `eye` is where it is looked at from. */
+  react(gesture: Gesture, face: Face | undefined, eye: THREE.Vector3): void;
+  readonly asleep: boolean;
   cheer(): void;
   /** Do this one thing now, and then go on with the day. */
   act(clip: Clip | 'Stroll'): void;
@@ -63,6 +67,11 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
   let listening = false, toward: number | undefined, request = 0;
+  /** Looking away or at whoever tapped, for a moment. */
+  let aside: { off: number; at?: THREE.Vector3; t: number } | undefined, hop = 0, spin = 0;
+  const HOP = 0.7, SPIN = 1;
+  const POSES: Partial<Record<Gesture, readonly [Clip, seconds: number]>> = { wave: ['Waving', 6], cheer: ['Celebrating', 6], stretch: ['Stretching', 6], snack: ['Snacking', 7], nap: ['Sleeping', 9], sit: ['Sitting', 7], show: ['Special', 10] };
+  const settle = (): void => { if (leg >= 0) { leg = -1; group.position.x = home.x; group.position.z = home.z; } };
   const ahead = (): number => toward ?? home.turn;
   const dress = (): void => pal?.dress(listening ? { ...outfit, head: { id: 'headphones' } } : outfit, changed);
   const start = (what: Clip | 'Stroll'): void => {
@@ -108,7 +117,10 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
     move(dt, mood) {
       if (!pal) return;
       night = shared.glow.value > 0.9;
-      group.position.y = home.floor(group.position.x, group.position.z);
+      // A round that starts ends the playing: back to quiet things at once.
+      if (mood === 'focus' && was !== 'focus') { busy = false; aside = undefined; hop = spin = 0; }
+      hop = Math.max(0, hop - dt); spin = Math.max(0, spin - dt); if (aside && (aside.t -= dt) <= 0) aside = undefined;
+      group.position.y = home.floor(group.position.x, group.position.z) + (hop ? Math.sin((((HOP - hop) % (HOP / 2)) / (HOP / 2)) * Math.PI) * 0.16 * size : 0);
       if (held) {
         if (pal.doing !== held || pal.done) { pal.play(held, still() ? 0 : 0.3); if (still()) pal.move(1.1); }
         const to = eye ? Math.atan2(eye.x - group.position.x, eye.z - group.position.z) : ahead();
@@ -130,7 +142,8 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
         group.rotation.y = turnTo(group.rotation.y, Math.atan2(dx, dz), dt * 3.4);
         if (d > 0.02) { group.position.x += (dx / d) * step; group.position.z += (dz / d) * step; } else if (++leg >= ROUND.length) { leg = -1; busy = false; next(mood); }
       } else {
-        group.rotation.y = turnTo(group.rotation.y, ahead(), dt * 2.6);
+        if (spin) group.rotation.y += (dt / SPIN) * Math.PI * 2;
+        else group.rotation.y = turnTo(group.rotation.y, aside?.at ? Math.atan2(aside.at.x - group.position.x, aside.at.z - group.position.z) : ahead() + (aside?.off ?? 0), dt * (aside ? 5 : 2.6));
         if (pal.done || left <= 0) { busy = false; was = mood; next(mood); }
       }
       pop += (1 - pop) * (1 - Math.exp(-dt * 7)); group.scale.setScalar(size * pop);
@@ -152,6 +165,22 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       pal.play(clip, still() ? 0 : 0.25); if (still()) pal.move(1.1);
       left = 9; changed();
     },
+    react(gesture, face, from) {
+      if (!pal) return;
+      if (face) pal.face(face, 2.8);
+      if (still()) { pal.move(0.05); changed(); return; }
+      if (gesture === 'nod' || gesture === 'shake') { pal.sway(gesture, 1.3); return; }
+      if (gesture === 'stare') { aside = { off: 0, at: from.clone(), t: 2.6 }; return; }
+      if (gesture === 'none') return;
+      settle(); aside = undefined;
+      if (gesture === 'leave' && home.walks) { busy = true; start('Stroll'); return; }
+      busy = true;
+      if (gesture === 'turn' || gesture === 'leave') { pal.play('Sitting', 0.25); aside = { off: Math.PI * 0.85, t: 3 }; left = 3.2; return; }
+      if (gesture === 'hop' || gesture === 'spin') { pal.play(gesture === 'spin' ? 'Celebrating' : 'Idle', 0.15); hop = HOP; if (gesture === 'spin') spin = SPIN; left = gesture === 'spin' ? 5 : 2.5; return; }
+      const [clip, seconds] = POSES[gesture]!;
+      pal.play(clip, 0.25); left = seconds;
+    },
+    get asleep() { return pal?.doing === 'Sleeping'; },
     face(turn) { toward = turn; if (still()) group.rotation.y = ahead(); changed(); },
     dismiss() { request++; want = undefined; pal?.leave(); pal = undefined; held = undefined; busy = false; leg = -1; was = undefined; changed(); },
     get doing() { return pal?.doing; },
