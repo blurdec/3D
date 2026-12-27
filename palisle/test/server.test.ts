@@ -145,7 +145,7 @@ test('programs that collect for AI get no data, and everyone else still does', a
 });
 test('other sites cannot show our files, except the picture for link previews', async () => {
   const get = async (path: string) => { const r = await fetch(new URL(path, base)); await r.arrayBuffer(); return [r.status, r.headers.get('Cross-Origin-Resource-Policy')]; };
-  for (const path of ['/', '/icon-192.png', '/icon.svg']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
+  for (const path of ['/', '/icon-192.png', '/icon.svg', '/favicon.ico']) expect([path, ...await get(path)]).toEqual([path, 200, 'same-origin']);
   for (const path of ['/og.jpg', '/og/home-th.jpg']) expect([path, ...await get(path)]).toEqual([path, 200, null]);
 });
 test('too many calls from one place are stopped, and the page itself still opens', async () => {
@@ -517,7 +517,7 @@ describe('reading together', () => {
     // Trying codes one after another is stopped.
     const tries = await Promise.all(Array.from({ length: 70 }, () => call('POST', '/groups/look', { code: 'AAAAAAAA' })));
     expect(tries.some((r) => r.status === 429)).toBe(true);
-  });
+  }, 30_000); // This case sends more than 100 requests to the local Worker.
 });
 
 const run = async (sql: string): Promise<unknown> => ((await server.getWorker().getEnv()) as { DB: { exec(q: string): Promise<unknown> } }).DB.exec(sql);
