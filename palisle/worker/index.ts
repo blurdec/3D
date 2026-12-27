@@ -1,3 +1,4 @@
+import { emailFlow } from './email';
 import { earlyBadge } from './early-islander';
 import { premiumOffice, premiumPreview, premiumSandbox } from './premium';
 import { premiumPanel } from './premium-panel';
@@ -40,13 +41,13 @@ async function userOf(request: Request, env: Env): Promise<{ user: User; hash: s
   const token = cookieOf(request, COOKIE);
   if (!token || token.length > 100) throw new Refused(401, 'signed out');
   const h = await hash(token), now = Date.now();
-  const row = await env.DB.prepare('SELECT u.*, s.expires, s.seen AS used FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number; used: number }>();
+  const row = await env.DB.prepare('SELECT u.*, s.expires, s.managed_email, s.seen AS used FROM sessions s JOIN users u ON u.id = s.user WHERE s.hash = ? AND s.expires > ?').bind(h, now).first<User & { expires: number; used: number; managed_email: number }>();
   if (!row) throw new Refused(401, 'signed out');
   // Often enough to tell people where they are signed in, and seldom enough to cost nothing.
   if (now - row.used > HOUR) await env.DB.prepare('UPDATE sessions SET seen = ?, kind = ? WHERE hash = ?').bind(now, kindOf(request.headers.get('User-Agent') ?? ''), h).run();
   // Someone who keeps coming back stays signed in.
   let renew: string | undefined;
-  if (row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(COOKIE, token, STAY / 1000); }
+  if (!row.managed_email && row.expires - now < STAY / 2) { await env.DB.prepare('UPDATE sessions SET expires = ? WHERE hash = ?').bind(now + STAY, h).run(); renew = cookie(COOKIE, token, STAY / 1000); }
   return { user: row, hash: h, renew };
 }
 
@@ -58,7 +59,13 @@ async function login(request: Request, env: Env): Promise<Response> {
   await open(env, 'login');
   const who = await verify((await bodyOf(request)).credential, env.GOOGLE_CLIENT_ID, env.GOOGLE_KEYS);
   if (!who) throw new Refused(401, 'token');
-  const now = Date.now(), find = env.DB.prepare('SELECT u.* FROM identities i JOIN users u ON u.id = i.user WHERE i.provider = ? AND i.subject = ?').bind('google', who.subject);
+  return signIn(request,env,'google',who);
+}
+
+async function signIn(request: Request, env: Env, provider: string, who: {subject:string;name:string;validSince?:number}): Promise<Response> {
+  const managed = provider==='firebase-email';
+  const stay = managed ? HOUR : STAY;
+  const now = Date.now(), find = env.DB.prepare('SELECT u.* FROM identities i JOIN users u ON u.id = i.user WHERE i.provider = ? AND i.subject = ?').bind(provider, who.subject);
   let user = await find.first<User>();
   const fresh = !user;
   if (!user) {
@@ -67,7 +74,7 @@ async function login(request: Request, env: Env): Promise<Response> {
     try {
       await env.DB.batch([
         env.DB.prepare('INSERT INTO users (id, created, name) VALUES (?, ?, ?)').bind(id, now, line(who.name, NAME_LONG) || 'ชาวเกาะ'),
-        env.DB.prepare('INSERT INTO identities (provider, subject, user) VALUES (?, ?, ?)').bind('google', who.subject, id),
+        env.DB.prepare('INSERT INTO identities (provider, subject, user) VALUES (?, ?, ?)').bind(provider, who.subject, id),
       ]);
     } catch (e) { if (!String(e).includes('UNIQUE')) throw e; }
     user = await find.first<User>();
@@ -76,9 +83,11 @@ async function login(request: Request, env: Env): Promise<Response> {
   const token = random(32);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM sessions WHERE user = ? AND expires <= ?').bind(user.id, now),
-    env.DB.prepare('INSERT INTO sessions (hash, user, expires, made, seen, kind) VALUES (?, ?, ?, ?, ?, ?)').bind(await hash(token), user.id, now + STAY, now, now, kindOf(request.headers.get('User-Agent') ?? '')),
+    ...(managed && who.validSince ? [env.DB.prepare('DELETE FROM sessions WHERE managed_email=1 AND user=? AND made<?').bind(user.id,who.validSince)] : []),
+    env.DB.prepare('INSERT INTO sessions (hash,user,expires,made,seen,kind,managed_email) VALUES (?,?,?,?,?,?,?)')
+      .bind(await hash(token), user.id, now+stay, now, now, kindOf(request.headers.get('User-Agent') ?? ''), Number(managed)),
   ]);
-  return json({ user: await view(env.DB, user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, STAY / 1000) } });
+  return json({ user: await view(env.DB, user), fresh }, { headers: { 'Set-Cookie': cookie(COOKIE, token, stay / 1000) } });
 }
 
 /**
@@ -133,6 +142,12 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
 async function api(request: Request, env: Env, path: string, live: DurableObjectNamespace): Promise<Response> {
   const call = `${request.method} ${path}`;
   if (call === 'POST /login') return login(request, env);
+  if (call === 'GET /email-account') return json({ enabled: !!env.FIREBASE_AUTH_KEY && !(await siteOf(env)).site.off.includes('login') });
+  if (call === 'POST /email-account') {
+    await open(env,'login');
+    const identity = await emailFlow(request,env);
+    return identity ? signIn(request,env,'firebase-email',identity) : json({ accepted: true });
+  }
   if (call === 'GET /site') return site(env);
   if (path.startsWith('/pages/') && request.method === 'GET') return pages(env.DB, path.slice(7));
   if (call === 'POST /fault') return json(await fault(request, env));

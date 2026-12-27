@@ -23,6 +23,7 @@ export interface Members {
   readonly state: State;
   /** Google's public id for this site. Empty while signing in is not open yet. */
   google(): Promise<string>;
+  email(data: { action:string;email:string;password:string }): Promise<boolean>;
   login(credential: string): Promise<void>;
   /** Send and fetch once things have been quiet for a moment. */
   soon(wait?: number): void;
@@ -104,6 +105,11 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
       // Signed in, but this browser forgot: its storage was cleared and its cookie was not.
       if (r.user && !mine) { open(r.user); await sync(); }
       return r.google;
+    },
+    async email(data) {
+      const { user } = await call<{ user?:Me }>('POST','/email-account',data);
+      if (!user) return false;
+      open(user); state = 'waiting'; await sync(); return true;
     },
     async login(credential) { const { user } = await call<{ user: Me }>('POST', '/login', { credential }); open(user); state = 'waiting'; await sync(); },
     soon,

@@ -6,7 +6,7 @@
 
 - Custom domain เคยตอบ 403 จากเครือข่ายทดสอบหนึ่ง วันที่ 27 ธันวาคม 2569 ตอบ 200 ทั้งหน้าแรก เกม และ sitemap จากอีกเครือข่าย ยังต้องยืนยันใน Search Console
 - Radio, ป้าย Early Islander, ของขวัญ 100 Shells, Planner, สำรับ, Shared Timer, Reaction, History และภาพหมู่มีโค้ดใช้งานแล้ว การทดสอบบัญชีจริงและมือถือจริงยังค้าง
-- Quick Focus, Backup และสรุปสัปดาห์มีอยู่ ส่วน Reminder ตามวิชาและ Quiet Hours, Focus Templates แบบรวม, Custom Home และการทดสอบ Open Beta กับผู้ใช้ใหม่ยังค้าง
+- Quick Focus, Backup และสรุปสัปดาห์มีอยู่ ส่วน Reminder ในเกมพร้อม Quiet Hours, Focus Templates แบบรวม และ Custom Home มีแล้ว การส่งเตือนเมื่อเกมปิดและการทดสอบ Open Beta กับผู้ใช้ใหม่ยังค้าง
 - มีงาน Academic เพิ่มเติมใน branch `focus/academic-integration` ที่ยังไม่ได้รวมกับ main
 - ฟังเสียงจริงทั้ง 15 ไฟล์และเชื่อมผู้ให้บริการอีเมลยังค้าง การขายจริงยังปิด
 

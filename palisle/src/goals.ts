@@ -9,7 +9,8 @@ export type Span = keyof typeof SPANS;
 export const REACH: Record<Span, readonly [most: number, step: number]> = { day: [720, 30], week: [5040, 60], month: [21_600, 300] };
 
 /** Minutes wanted, or 0 for no goal. */
-export function goalOf(things: Things, span: Span): number { const v = get(things, `goal:${span}`); return typeof v === 'number' && Number.isFinite(v) ? Math.min(REACH[span][0], Math.max(0, Math.round(v))) : 0; }
+export function goalOf(things: Things, span: Span): number { const v = (span==='week' ? get(things, weekGoalKey()) : undefined) ?? get(things, `goal:${span}`); return typeof v === 'number' && Number.isFinite(v) ? Math.min(REACH[span][0], Math.max(0, Math.round(v))) : 0; }
+export const weekGoalKey = (now = Date.now()): string => `goal:week:${daysIn('week',now).at(-1)}`;
 /** The days that count: today, since Monday, or since the first. */
 export function daysIn(span: Span, now: number): string[] {
   const d = new Date(now), n = span === 'day' ? 1 : span === 'week' ? ((d.getDay() + 6) % 7) + 1 : d.getDate();

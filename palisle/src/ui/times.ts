@@ -1,4 +1,4 @@
-import { goalOf, REACH, type Span } from '../goals';
+import { goalOf, weekGoalKey, REACH, type Span } from '../goals';
 import { minutes, ONCE, RANGE, single, type Save, type Settings } from '../save';
 import { long } from '../stats';
 import { put } from '../things';
@@ -36,7 +36,11 @@ export function setupTimes(current: () => Save, commit: (next: Partial<Save>) =>
     row.className = 'stepper wide';
     row.innerHTML = `<span>${GOALS[span]}</span><button type="button" aria-label="ลดเป้าหมาย${GOALS[span]}">−</button><output></output><button type="button" aria-label="เพิ่มเป้าหมาย${GOALS[span]}">+</button>`;
     const out = row.querySelector('output')!, [less, more] = row.querySelectorAll('button');
-    const set = (v: number): void => { commit({ things: put(current().things, `goal:${span}`, Math.min(most, Math.max(0, v)), Date.now()) }); paint(); };
+    const set = (v: number): void => {
+      const things=current().things, now=Date.now(), scheduled=weekGoalKey(now);
+      const key=span==='week' && typeof things[scheduled]?.v==='number' ? scheduled : `goal:${span}`;
+      commit({ things: put(things, key, Math.min(most, Math.max(0, v)), now) }); paint();
+    };
     less!.onclick = () => set(goalOf(current().things, span) - step);
     more!.onclick = () => set(goalOf(current().things, span) + step);
     $('goals').append(row);
