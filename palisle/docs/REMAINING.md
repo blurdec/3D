@@ -4,7 +4,7 @@
 
 รายการด้านล่างเป็นบันทึกตามช่วงเวลา ใช้ [MASTER-PLAN.md](../MASTER-PLAN.md) เป็น Checklist ล่าสุด และ [FEATURE-AUDIT.md](../FEATURE-AUDIT.md) สำหรับเทียบกับโค้ดจริง
 
-- Custom domain ยังตอบ 403 จากเครือข่ายทดสอบ แม้ Worker และ Cloudflare Trace ตอบ 200 ต้องยืนยันผ่านเครือข่ายอื่นและ Search Console ก่อนเปิดตัว
+- Custom domain เคยตอบ 403 จากเครือข่ายทดสอบหนึ่ง วันที่ 27 ธันวาคม 2569 ตอบ 200 ทั้งหน้าแรก เกม และ sitemap จากอีกเครือข่าย ยังต้องยืนยันใน Search Console
 - Radio, ป้าย Early Islander, ของขวัญ 100 Shells, Planner, สำรับ, Shared Timer, Reaction, History และภาพหมู่มีโค้ดใช้งานแล้ว การทดสอบบัญชีจริงและมือถือจริงยังค้าง
 - Quick Focus, Backup และสรุปสัปดาห์มีอยู่ ส่วน Reminder ตามวิชาและ Quiet Hours, Focus Templates แบบรวม, Custom Home และการทดสอบ Open Beta กับผู้ใช้ใหม่ยังค้าง
 - มีงาน Academic เพิ่มเติมใน branch `focus/academic-integration` ที่ยังไม่ได้รวมกับ main
@@ -19,11 +19,12 @@
 
 ## 1. เว็บจริง
 
-**Production ใช้ Worker รุ่น 40** ตรวจเทียบกับ commit `419f4d4` แล้ว ดู [บันทึกการตรวจ](../PROJECT-PROGRESS.md) ก่อนรวมงานใหม่ โดยเฉพาะ focus/island-radio
+**Production ใช้ Worker รุ่น 52** จาก commit `736a18e` ดู [บันทึกการตรวจ](../PROJECT-PROGRESS.md) ก่อนรวมงานใหม่ โดยเฉพาะ focus/island-radio
 
 - ก่อน deploy ทุกครั้งให้ดึง `main` ล่าสุดมารวม แล้ว push เข้า `main` ก่อน รอบนี้ version 35 เคยถูก version 37 จาก branch ที่ยังไม่ได้รวมทับไปราว 16 นาที
 - หลัง deploy ไม่ถึงนาทีแรก บางไฟล์อาจตอบ 404 เพราะ Cloudflare สลับเวอร์ชันไม่พร้อมกันทุกเครื่อง ให้รอแล้วตรวจซ้ำ
-- ถ้าต้องถอยกลับ: version 38 (`da996eec-967c-4016-a33a-d5d261356451`) ไม่มีรางวัลรายวันกับช่องชื่อเกาะใต้บัตร
+- ถ้าต้องถอยกลับ: version 51 (`cd9364bb-6637-4cc8-bcd8-035a5e6b6d5f`) ก่อนมี Shell Club ตารางใหม่ไม่กระทบรุ่นเก่า จุดย้อนกลับของฐานข้อมูลก่อน 0018 คือ bookmark `00000047-000003de-0000514e-0a3dd118e1ebdf0659d7f31f755c6a5a`
+- รุ่นก่อนหน้านั้น: version 38 (`da996eec-967c-4016-a33a-d5d261356451`) ไม่มีรางวัลรายวันกับช่องชื่อเกาะใต้บัตร
 - ฐานข้อมูลจริงใช้ migration ครบทุกไฟล์แล้ว จำนวนแถวเท่าเดิม จุดย้อนกลับก่อนแก้คือ bookmark `00000047-000000e2-0000514d-404f5fa5c92845fe3677d0750df19e03` (Time Travel เก็บไว้ในเวลาจำกัด)
 - สามข้อที่ต้องแก้ก่อนขึ้น (Sitemap ใน robots.txt, header CORP, หน้าเว็บตอบ 429) แก้แล้วใน `9e7b207`
 - CLI ปิดที่อยู่เดิม `focus-island.blurdec.workers.dev` ตอน deploy รอบนี้ราวครึ่งนาที เปิดกลับแล้ว และใส่ `workersDev: true` ใน `cloudflare.config.ts` แล้ว branch ที่ไม่มีบรรทัดนี้จะปิดมันอีก
