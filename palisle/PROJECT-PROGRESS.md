@@ -165,3 +165,22 @@ One page for everything about shells, and the desk for it in the office. Codes, 
 - The map and the floating clock in the bag, and groups in the top menu, have pictures of their own now. A test keeps two entries from sharing one.
 - 671 Vitest tests passed with the production build and typecheck.
 - Released as Worker version 52 (`37e157ae`) from `736a18e` at 100%. D1 backed up, migration tried on a copy first, then applied: users 4, things 51 and rounds 4 before and after, `club_pays` empty. Both addresses answer 200, the club endpoints answer 401 to a visitor, and Chromium at 390px on the custom domain showed no error. No shells were given.
+
+### Study tools and email provider
+Added Firebase-managed registration, email verification and password reset behind an optional binding. Existing Google identities remain separate. Firebase delivery is not connected to production. Existing D1 session handling remains unchanged for Google. Managed email sessions expire in one hour. See docs/EMAIL-AUTH.md for activation and verification.
+
+Settings in the timer sheet now cover combined Focus Templates, Custom Home, and Quiet Hours for in-game reminders. Weekly Review can set a suggested goal for next Monday. Study Together adds a member-visible invitation QR and preview link. Chromium 320/390 exercised the timer settings and startup layout. Room preview metadata and the explicit guest join were verified at 390. No outside-game reminder delivery or physical QR scanning was tested.
+
+Rebased these changes onto the repository's Palisle rename and Shell Club release. Both domains remain on the existing Worker and D1. The email migration is 0019, after Shell Club 0018. Production snapshot recorded before applying it. Build and typecheck passed, all 679 tests passed, and Chromium 320/390 plus room preview passed on the renamed build. Worker 863813da is at 100%. The fallback Worker confirms email remains disabled. Direct requests to both custom domains still received 403 from this test network.
+
+### Final Open Beta gate
+
+ตัวบล็อก P0 และผลตรวจทั้ง 14 ส่วนอยู่ใน [OPEN-BETA-CHECKLIST.md](OPEN-BETA-CHECKLIST.md) สถานะ NOT READY จนกว่าจะมีหลักฐานจากผู้ใช้จริงบนโดเมนใหม่และ Google Login/Cloud Sync สองเครื่อง
+
+- เทียบ Cloudflare Security Events กับคำขอที่ตอบ 403 พบกฎ Block OpenAI personal AI agent บนสองโดเมน Analytics พบหน้าแรกและเกมตอบ 200 จากไทยด้วย จึงคง WAF เดิม การตรวจจากเครือข่ายนี้ยังได้ 403 ทั้งห้าเส้นทาง และ workers.dev ตอบ 200
+- ระหว่างตรวจ `main` ได้ `cc8d92f` ซึ่งมีแพตช์ WebKit Radio และขึ้น Production จากงานอีกชุดเป็น Worker `0732ad0f` ที่ 100% นำงานรอบนี้มาต่อจาก commit นั้น เพิ่ม fallback สำหรับคลังเพลงตอนย้ายโดเมน และทดสอบย้ายข้าม origin ด้วยข้อมูลทดสอบ พบข้อมูล Save, อัลบั้ม, เพลงและ playlist ที่ปลายทาง โดยต้นทางยังอยู่
+- แก้ Service Worker รุ่นใหม่ลบไฟล์ของ offline shell เก่าก่อนพร้อมใช้งาน เทสต์ Chromium สองรุ่นยืนยันว่าเปิดเวอร์ชันเก่าแบบออฟไลน์ได้จนกว่าจะเปิดเวอร์ชันใหม่ออนไลน์ จากนั้นเปิดรุ่นใหม่แบบออฟไลน์ได้โดย Save ยังอยู่ เพิ่ม `favicon.ico` จากไอคอนเดิม เพราะพบ 404 ที่ path มาตรฐาน
+- Chromium ทดสอบหน้าแรกสองภาษาและ Planner ที่ 320–1920px แปดขนาด Radio ที่สี่ขนาด เครื่องเล่นบันทึกและอ่านไฟล์แม้จำลอง IndexedDB ปฏิเสธ Blob ทดสอบ Preset ทั้งห้าและเล่น/หยุดไฟล์บรรยากาศ 15 ไฟล์ ตรวจ Focus Recovery, โหมดไม่มี WebGL, WebGL context recovery ด้วย SwiftShader, Story 12 เทมเพลต 36 ไฟล์ และห้องอ่านสองบริบทพร้อม QR, Reaction, History และกลับเข้าห้องหลังออฟไลน์
+- เทียบ `focus/academic-integration` แล้วเก็บ OCR, นำเข้าปฏิทิน และภาพ Flashcard อยู่ใน branch เดิม รอบนี้เก็บระบบที่มีแล้วและคงชื่อ Palisle ไว้
+- ตรวจ D1 Production แบบอ่านอย่างเดียว ถึง migration 0019 การขายยังปิด และไม่มีหมวด Shell Club เปิด ซ้อมสำรองและกู้คืนด้วยสำเนา D1 ที่มีเฉพาะข้อมูลทดสอบแล้วผ่าน integrity, foreign keys และการเปรียบเทียบจำนวนแถว ไม่มีการแก้ WAF, แจกของ หรือ Deploy รุ่น Open Beta จากรอบนี้
+- รอบสุดท้าย Build พร้อม Typecheck ฝั่งแอปและ Worker ผ่าน Vitest 679/679 ใน 56 ไฟล์ เทสต์ความจุห้องรอบแรกชน timeout 5 วินาทีภายใต้โหลดพร้อมกัน จึงกำหนด timeout เฉพาะกรณีที่ส่งมากกว่า 100 คำขอ ผลรันแยกและรันเต็มผ่าน ชุด E2E ของ Radio และ Service Worker ผ่านใน Chromium

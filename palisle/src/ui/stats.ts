@@ -1,3 +1,4 @@
+import { nextMonday, suggestedMinutes } from '../study-tools';
 import { doneIn, goalOf, SPANS, type Span } from '../goals';
 import { broughtBy, rankAt } from '../island';
 import type { Save } from '../save';
@@ -19,7 +20,7 @@ type View = 'day' | 'week' | 'month' | 'semester' | 'year' | 'all';
 const YEAR = new Intl.DateTimeFormat('th-TH', { year: 'numeric' }), SINCE = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The statistics window: one day, seven days, a month or a year, any of them earlier, and the whole time. `tell` opens a day, a month or a year as a story. */
-export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'day', ago: number, term?: Term) => void): () => void {
+export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'day', ago: number, term?: Term) => void, setNext?: (day:string,min:number)=>void): () => void {
   const box = $('stats'), page = $('stats-page'), tip = $('tip'), tabs = [...$('stats-tabs').querySelectorAll('button')];
   let term: Term | undefined;
   page.addEventListener('change', (event) => {
@@ -41,6 +42,10 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'da
     const b = (e.target as Element).closest<HTMLButtonElement>('[data-act=share]');
     if (b) { tell('day', steps); return; }
     const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (act === 'next-week') {
+      const now=Date.now(), days=daysOf(current().log);
+      setNext?.(nextMonday(now),suggestedMinutes(total(week(days,now)).minutes));paint();return;
+    }
     if (act === 'recap') { tell(view as Recap['span'], steps, term); return; }
     if (act === 'table') { void hand(new File([table(current())], `palisle-${dayKey(Date.now())}.csv`, { type: 'text/csv' })); return; }
     const m1 = (e.target as Element).closest<HTMLElement>('[data-month]')?.dataset.month?.split('-').map(Number);
@@ -77,7 +82,10 @@ export function setupStats(current: () => Save, tell: (span: Recap['span'] | 'da
       <label>เดือนเปิดเทอม<input type="month" required data-term="start" value="${dayKey(first.getTime()).slice(0,7)}" max="${dayKey(now).slice(0,7)}"></label>
       <label>จำนวนเดือน<input type="number" required data-term="months" min="1" max="6" value="${term?.months ?? 6}"></label>
       <small>เปรียบเทียบกับช่วงที่เริ่มก่อนหน้า 6 เดือน</small></div>` : '';
-    const html = controls + (view === 'day' ? gardenView(some, subjects, (e) => broughtBy(save, rounds - log.length + log.indexOf(e)), garden) + (some.length ? `<button class="btn wide" type="button" data-act="share">${icon('share')}แชร์สวน${steps ? 'ของวันนั้น' : 'ของวันนี้'}</button>` : '') + dayView(some, log, subjects, first) : view === 'all' ? '' : (view === 'week' ? weekView(list, today) : view === 'year' ? yearView(year(days, now, steps), today) : view === 'semester' ? yearView(semester(days, now, steps, term), today) : monthView(list, today)) + factsView(list) + (sum.rounds ? `<button class="btn wide" type="button" data-act="recap">${icon('play')}${WRAPPED[view]}</button>` : ''))
+    const target=nextMonday(now), suggestion=suggestedMinutes(sum.minutes);
+    const advice=view==='week' && steps===0 && setNext ? `<section class="term-window"><p>เป้าหมายที่แนะนำสำหรับสัปดาห์หน้า ${long(suggestion)}</p>
+      <button type="button" class="btn" data-act="next-week">${save.things['goal:week:'+target]?.v===suggestion?'ตั้งเป้าสัปดาห์หน้าแล้ว':'ใช้เป้าหมายนี้สัปดาห์หน้า'}</button></section>` : '';
+    const html = advice + controls + (view === 'day' ? gardenView(some, subjects, (e) => broughtBy(save, rounds - log.length + log.indexOf(e)), garden) + (some.length ? `<button class="btn wide" type="button" data-act="share">${icon('share')}แชร์สวน${steps ? 'ของวันนั้น' : 'ของวันนี้'}</button>` : '') + dayView(some, log, subjects, first) : view === 'all' ? '' : (view === 'week' ? weekView(list, today) : view === 'year' ? yearView(year(days, now, steps), today) : view === 'semester' ? yearView(semester(days, now, steps, term), today) : monthView(list, today)) + factsView(list) + (sum.rounds ? `<button class="btn wide" type="button" data-act="recap">${icon('play')}${WRAPPED[view]}</button>` : ''))
       + subjectView(all ? log : some, subjects) + (all ? allView(all, save.pals, growth(save), rounds) : '');
     if (page.dataset.was !== html) { page.innerHTML = html; page.dataset.was = html; }
   }

@@ -1552,3 +1552,13 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 @keyframes washed { 50% { translate: 0 -5px; box-shadow: 0 0 0 5px rgb(255 240 180 / .35); } }
 @media (prefers-reduced-motion: reduce) { .unbox :is(img, .rays), .loot li, .bring, .bring .box, .washes button { animation: none; } }
 @media (max-width: 380px) { .quests li { padding: 9px 10px; gap: 8px; } .prize { display: flex; } .codebox { grid-template-columns: 1fr; } }
+
+#study-tools details { margin-top: 12px; padding: 0 12px; background: #f2f7ed; border: 1px solid #d6e3ce; border-radius: 14px; }
+#study-tools summary { padding: 12px 0; min-height: 44px; cursor: pointer; }
+#study-tools form { display: grid; gap: 8px; padding-block: 8px; }
+#study-tools label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#study-tools input, #study-tools select { min-width: 0; max-width: 100%; }
+#study-tools li { overflow-wrap: anywhere; }
+.room-qr { margin-block: 10px; }
+.room-qr summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
+.room-qr svg { display: block; margin-bottom: 6px; border-radius: 10px; }

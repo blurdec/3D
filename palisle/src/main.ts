@@ -1,3 +1,5 @@
+import { homeOf } from './study-tools';
+import { setupStudyTools } from './ui/study-tools';
 import { scenery } from './scenery';
 import '@fontsource/mitr/thai-400.css';
 import '@fontsource/mitr/thai-500.css';
@@ -23,7 +25,7 @@ import { builtBy, earn, KINDS, UNLOCKS } from './island';
 import { bondOf, companion, FOLK, nameOfPal, neighbours, sizeOf, together, WEARS } from './pal';
 import type { Species } from './card';
 import { holdOn, offline } from './offline';
-import { debug, empty, KEY, lately, load, setAside, store, type Save } from './save';
+import { debug, empty, KEY, lately, load, parse, setAside, store, type Save } from './save';
 import { back, dayKey, daysOf, note } from './stats';
 import { begin, drop, due, finish, hold, LEAST, left, LONGEST, passed, progress, resume, settle, wrap, type Phase, type Timer } from './timer';
 import { bornOf, lines, PURRS, temperOf } from './temper';
@@ -212,6 +214,7 @@ function commit(next: Partial<Save>): void { set({ ...save, ...next }); account?
 /** Test mode has no account, so its rounds never reach a real one. */
 const account = debug ? undefined : members(() => save, (next) => { set(next); paintTimes(); }, () => { paintAccountLink(); paintMe(); sameOne(); if ($('bag').matches(':popover-open')) paintBag(); if ($('prefs').matches(':popover-open')) paintPrefs(); }, (n) => toast(`คืนของ ${n} ชิ้นแล้ว เพราะเปลือกหอยถูกใช้ในอีกเครื่องไปก่อน`));
 let paintMe = (): void => {};
+let paintStudyTools = (): void => {};
 
 /** Deep focus: the time and the companion, and nothing else until the round is over. */
 const deep = (): boolean => save.settings.deep && save.timer.phase === 'focus' && save.timer.status === 'running';
@@ -313,6 +316,7 @@ function paint(): void {
   paintPal();
   paintAccountLink();
   paintMe();
+  paintStudyTools();
   paintBag(); post.paint(); paintPrefs(); paintDaily(); paintFeast(); paintClub(); scrap.paint(); paper.paint(); capsule.paint();
   groups.report(); social.report();
   world?.update(shownIsland(), company(), decor());
@@ -511,6 +515,19 @@ const radio = setupRadio({
   subjects: () => save.subjects,
   changed: playSounds,
 });
+paintStudyTools = setupStudyTools({
+  save: () => save, commit, music: radio.templateMusic,
+  apply(template) {
+    const picked = parse(JSON.stringify({settings:{...save.settings,focus:template.focus,short:template.short,
+      long:template.long,once:template.once,up:template.up,solo:template.solo,sound:{...save.settings.sound,...template.mix}}})).settings;
+    commit({ settings:picked, subject:save.subjects.some(s=>s.id===template.subject && !s.gone) ? template.subject : '',
+      job:workOf(save.things,template.job) ? template.job : '', near:template.near===true });
+    world?.settle(save.near);
+    radio.useTemplateMusic(template.audio);
+    paintTimes();
+  },
+});
+paintStudyTools();
 /** Is the island there? Until then the song is only made ready where the browser already lets it play. */
 let arrived = false;
 function playSounds(): void {
@@ -533,7 +550,7 @@ $('radio').addEventListener('toggle', playSounds);
 const paintStats = setupStats(() => save, (span, ago, term) => {
   if (span === 'day') { story('today', back(Date.now(), ago)); return; }
   import('./ui/recap').then(({ openRecap }) => openRecap(save, span, ago, townName(save.things) || 'Palisle', term), (e: unknown) => { console.error(e); toast('เปิดสรุปไม่ได้ รีเฟรชหน้านี้แล้วลองอีกครั้ง'); });
-});
+}, (day, minutes) => commit({ things: put(save.things, 'goal:week:'+day, minutes, Date.now()) }));
 const passport = setupPassport(() => save, commit, () => ({ name: me().name, town: townName(save.things) || 'Palisle' }));
 const closet = setupCloset(() => save, commit);
 const paintPal = setupPal(() => save, commit, closet.open, () => { void rooms!.go({ room: 'home' }); });
@@ -654,6 +671,10 @@ setupRoad({ idea: (id) => ideas.open(id), go: (door) => into(door) });
 /** Everything that happened, in one box. Nothing in it is kept twice. */
 const ringing = () => rings({ save, updates: updates.all ?? [], notices: posted(shown.site, dayKey(Date.now())), fest: feast(), answers: told.fresh, ideas: wall.news, asks: social.social?.asks ?? [], mail: newMail(save) + (social.social?.mail ?? 0), notes: social.social?.notes ?? 0, hello: !account ? undefined : !account.user ? 'join' : signedIn() && !save.things[WELCOME] ? 'take' : undefined, english, club: house.state && { gifts: posts(house.state).map((m) => ({ id: m.id, title: ((english && m.en) || m).title })), ready: ripeIn(house.state), day: house.state.day } }, Date.now());
 const bell = setupBell({ save: () => save, commit, list: ringing, hello: () => { if (!signedIn() || save.things[WELCOME]) return; commit({ things: put(save.things, WELCOME, 1, Date.now()) }); toast(`ได้ ${RATES.hello} เปลือกหอยแล้ว เอาไปใช้ที่ร้านค้าได้เลย`); }, go: (to) => { if (to.startsWith('idea:')) ideas.open(to.slice(5)); else if (to === 'updates') paper.updates(); else if (to === 'tell') tellUs.open(); else if (to === 'club' || to === 'club:gifts') club.open(to === 'club' ? 'day' : 'gifts'); else $(to).showPopover(); } });
+setInterval(() => {
+  if (!document.hidden && get(save.things,'planner:reminders')) { bell.paint(); paintBag(); }
+},30_000);
+
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
@@ -839,6 +860,14 @@ void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
 if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group') $(wanted).showPopover(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
+if (!wanted && !errand && !location.search && !location.hash && !newcomer) {
+  void leaving.then(gone => {
+    if (gone || save.timer.status!=='idle' || document.querySelector(':popover-open')) return;
+    const { start } = homeOf(save.things);
+    if (start!=='island') document.querySelector<HTMLButtonElement>(`nav.tools [popovertarget="${start}"]`)?.click();
+  });
+}
+
 
 /** What each neighbour says when you tap it. */
 const HELLO: Record<Species, readonly string[]> = {

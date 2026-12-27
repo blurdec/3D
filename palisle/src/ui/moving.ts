@@ -43,7 +43,7 @@ function fetchPictures(): void {
   if (!from) return;
   addEventListener('message', async (e) => {
     const { pictures: all, radio } = (e.data ?? {}) as { pictures?: Picture[]; radio?: Luggage };
-    if (!OLDS.includes(e.origin) || !Array.isArray(all)) return;
+    if (e.source !== from || !OLDS.includes(e.origin) || !Array.isArray(all)) return;
     try {
       if (radio) await unpacked(radio);
       let kept = 0; for (const p of all) if (await frame(p)) kept++;

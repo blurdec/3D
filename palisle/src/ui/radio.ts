@@ -483,6 +483,13 @@ export function setupRadio(access: Access) {
   void load();
 
   return {
+    templateMusic: () => personalView && player.track ? 'file:'+player.track.id : manualIsland ? builtin : '',
+    useTemplateMusic(id:unknown) {
+      playingMix=undefined;
+      if(id==='song'||id==='music')playIsland(id);
+      else if(typeof id==='string'&&id.startsWith('file:')&&tracks.has(id.slice(5)))play(id.slice(5));
+      else { player.pause(); access.changed(); }
+    },
     open: show, player, listening, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
     mix: (sound: Sound, solo: boolean) => {
       player.mix(sound, solo);

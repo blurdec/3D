@@ -1,3 +1,4 @@
+import { qrArt } from './qr';
 import type { Species } from '../card';
 import { ago, came, codeOf, REACTIONS, doingNow, FOCUS_LENGTHS, GOALS, LIMITS, minutesOn, pretty, ranked, seated, ticking, type Circle, type Mate } from '../group';
 import { back, dayKey, long } from '../stats';
@@ -128,7 +129,7 @@ ${others.length ? `<h3 class="part">สมาชิก</h3><ul class="kick">${ot
 <div class="pick" role="group" aria-label="มุมมอง">${([['room', 'ห้องอ่าน'], ['rank', 'อันดับ'], ['days', 'เช็กชื่อ']] as const).map(([v, n]) => `<button type="button" data-view="${v}" aria-pressed="${view === v}">${n}</button>`).join('')}</div>
 <button class="text" type="button" data-view="history" aria-pressed="${view === 'history'}">ประวัติห้อง</button>
 ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : view === 'history' ? activity(c) : groupClock(c, leads) + seats(c, now) + stickers(c) + '<button class="btn wide" type="button" data-act="photo">บันทึกรูปหมู่</button><button class="btn main wide" type="button" data-act="story">แชร์สตอรีแบบซ่อนชื่อ</button>'}
-<div class="ends"><span>รหัส <b>${pretty(c.code)}</b></span>${leads ? '<button type="button" class="text" data-view="edit">ตั้งค่ากลุ่ม</button>' : ''}<button type="button" class="text" data-act="leave">${sure === 'leave' ? 'แน่ใจ ออกเลย' : 'ออกจากกลุ่ม'}</button></div>${problem()}`;
+${view === 'room' ? roomQr(c) : ''}<div class="ends"><span>รหัส <b>${pretty(c.code)}</b></span>${leads ? '<button type="button" class="text" data-view="edit">ตั้งค่ากลุ่ม</button>' : ''}<button type="button" class="text" data-act="leave">${sure === 'leave' ? 'แน่ใจ ออกเลย' : 'ออกจากกลุ่ม'}</button></div>${problem()}`;
   }
 
   function paint(): void {
@@ -182,8 +183,20 @@ ${view === 'rank' ? ranks(c, now) : view === 'days' ? attendance(c, now) : view 
     if (typeof r === 'string') { invited = ''; wrong = SAYS[r]; } else guest = r;
     was = ''; paint();
   }
+  const inviteUrl = (c: Circle): string => `${location.origin}${english ? '/en' : ''}/g/${c.code}`;
+  let qrCode = '', qrImage = '', qrOpen = false;
+  body.addEventListener('toggle', e => {
+    const el=e.target;
+    if(el instanceof HTMLDetailsElement && el.classList.contains('room-qr') && body.contains(el))qrOpen=el.open;
+  },true);
+  function roomQr(c: Circle): string {
+    const url=inviteUrl(c);
+    if(qrCode!==url){qrCode=url;qrImage=qrArt(url,168,'#153750');qrOpen=false;}
+    return `<details class="room-qr"${qrOpen?' open':''}><summary>QR สำหรับเข้าห้อง</summary><svg role="img" aria-label="QR สำหรับเข้าห้อง" width="168" height="168" viewBox="-12 -12 192 192" style="background:#fff">${qrImage}</svg>
+      <a href="${esc(url)}" target="_blank" rel="noopener">เปิดตัวอย่างลิงก์เชิญ</a></details>`;
+  }
   async function pass(c: Circle): Promise<void> {
-    const url = `${location.origin}${english ? '/en' : ''}/g/${c.code}`, text = `มาอ่านด้วยกันในกลุ่ม ${c.name}`;
+    const url = inviteUrl(c), text = `มาอ่านด้วยกันในกลุ่ม ${c.name}`;
     try { if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'Palisle', text, url }); return; } } catch (e) { if ((e as Error).name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(url); tell('คัดลอกลิงก์เชิญแล้ว ส่งให้เพื่อนได้เลย'); } catch { prompt('คัดลอกลิงก์นี้ส่งให้เพื่อน', url); }
   }

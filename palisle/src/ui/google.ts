@@ -1,3 +1,4 @@
+import { emailForm } from './email';
 import type { Members } from '../account';
 import { toast } from './toast';
 
@@ -23,6 +24,7 @@ export async function googleButton(account: Members, at: HTMLElement, then?: () 
   try {
     const id = await account.google();
     if (!at.isConnected) return;
+    void emailForm(account, at, then);
     // The cookie was still good, so there is nothing left to do.
     if (account.user && account.state !== 'closed') { then?.(); return; }
     if (!id) { say('ระบบล็อกอินกำลังจะเปิด ตอนนี้เกาะเก็บในเครื่องนี้ตามปกติ'); return; }
