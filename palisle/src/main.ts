@@ -718,7 +718,7 @@ const paintBag = setupBag([
   ['เกาะของเรา', [
     { picture: mapIcon, name: 'แผนที่', go: 'places' },
     { picture: shellIcon, name: 'Shell Club', go: 'club', news: () => club.news() },
-    { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
+    { picture: presentIcon, name: 'เทศกาล', go: 'feast' },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },

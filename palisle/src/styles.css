@@ -1606,3 +1606,12 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .flash-picture[hidden] { display: none; }
 
 @media (max-height: 480px) { #closet.tuning #closet-foot { max-height: calc(100% - 58px); } }
+
+.photo-effects { margin-block: .25rem; }
+.photo-effects summary { padding: .5rem; cursor: pointer; }
+.photo-effects .wears { margin-block: .25rem; }
+
+.expansion-map, .season-collection { margin-block: .65rem; }
+.expansion-map > ul { list-style: none; padding: 0; }
+.expansion-map > ul .btn { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.season-collection summary { padding-block: .45rem; cursor: pointer; }

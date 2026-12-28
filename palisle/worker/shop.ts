@@ -1,5 +1,6 @@
 /* Purchases. The browser only asks; whether there are enough shells is worked out here from the rounds this account holds. */
 import { BUY, CAME, fair, HELLO, hello, income, sum, visits, WON } from '../src/economy';
+import { good$, ONCE } from '../src/goods';
 import { GAVE } from '../src/friends';
 import type { Site } from '../src/site';
 import { LIMIT } from '../src/things';
@@ -24,14 +25,21 @@ export async function earnings(db: D1Database, user: string, before: D1PreparedS
  * same shells at the same moment cannot both succeed: what was spent is added up inside the statement that writes.
  */
 export async function settle(db: D1Database, user: string, buys: readonly (readonly [name: string, value: string, at: number])[], before: D1PreparedStatement[], site: Site): Promise<string[]> {
-  const good = buys.flatMap(([name, value, at]) => { const b = fair(JSON.parse(value), site); return b ? [[name, value, at, b.p] as const] : []; });
+  const good = buys.flatMap(([name, value, at]) => { const b = fair(JSON.parse(value), site); return b ? [[name, value, at, b.p, b.g, Number(ONCE.includes(good$(b.g).shelf))] as const] : []; });
   const earned = await earnings(db, user, before);
   const names = JSON.stringify(buys.map(([name]) => name));
   const out = await db.batch([
     db.prepare(`INSERT INTO things (user, name, value, at, seq)
       SELECT ?1, name, value, at, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM (
-        SELECT value->>0 AS name, value->>1 AS value, value->>2 AS at, key, SUM(value->>3) OVER (ORDER BY key) AS run FROM json_each(?2)
-        WHERE NOT EXISTS (SELECT 1 FROM things t WHERE t.user = ?1 AND t.name = value->>0))
+        SELECT name, value, at, key, SUM(price) OVER (ORDER BY key) AS run FROM (
+          SELECT entry.key, entry.value->>0 AS name, entry.value->>1 AS value, entry.value->>2 AS at, entry.value->>3 AS price
+          FROM json_each(?2) entry
+          WHERE NOT EXISTS (SELECT 1 FROM things t WHERE t.user = ?1 AND t.name = entry.value->>0)
+            AND (entry.value->>5 = 0 OR (
+              NOT EXISTS (SELECT 1 FROM things t WHERE t.user = ?1 AND t.name >= '${BUY}' AND t.name < '${BUY}~' AND t.value->>'g' = entry.value->>4)
+              AND NOT EXISTS (SELECT 1 FROM json_each(?2) earlier WHERE earlier.key < entry.key AND earlier.value->>4 = entry.value->>4)
+            ))
+        ))
       WHERE run + ${SPENT} <= ?3 AND (SELECT COUNT(*) FROM things WHERE user = ?1) < ?4
       ON CONFLICT DO NOTHING`).bind(user, JSON.stringify(good), earned, LIMIT.count),
     db.prepare('SELECT name FROM things WHERE user = ?1 AND name IN (SELECT value FROM json_each(?2))').bind(user, names),

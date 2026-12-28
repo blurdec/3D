@@ -1,4 +1,5 @@
 /* The account: signing in and out, and keeping its copy of the save alike. Nothing here runs for a guest. */
+import { restore } from './backup';
 import type { Card } from './card';
 import { forgetFirst } from './ui/first';
 import { dropSpare, empty, KEY, load, type Save } from './save';
@@ -41,30 +42,39 @@ export interface Members {
 }
 
 export function members(current: () => Save, change: (s: Save) => void, changed: () => void, refused: (count: number) => void = () => {}): Members {
+  let retry = 0, failures = 0, lastPull = 0;
   let mine = recall(), state: State = mine ? 'saved' : 'guest', id = 0, busy: Promise<boolean> | undefined;
   const keep = (a: Account | undefined): void => { mine = a; try { if (a) localStorage.setItem(HOME, JSON.stringify(a)); else localStorage.removeItem(HOME); } catch { /* it asks for everything again next time */ } };
   const show = (s: State): void => { state = s; changed(); };
 
   /** One tab at a time, so two of them never send the same thing or lose each other's place. */
   const alone = <T>(run: () => Promise<T>): Promise<T> => (navigator.locks ? navigator.locks.request(HOME, run) as Promise<T> : run());
+  function later(ms: number): void {
+    clearTimeout(retry);
+    if (mine && state !== 'closed' && navigator.onLine && !document.hidden) retry = window.setTimeout(() => void sync(), ms);
+  }
   function sync(): Promise<boolean> {
     return (busy ??= alone(async () => {
       try {
         // A closed account in another tab is closed here too.
         mine = recall();
-        for (let turn = 0, more = true; mine && more && turn < 40; turn++) {
+        let more = true;
+        for (let turn = 0; mine && more && turn < 40; turn++) {
           const who = mine.user.id, sent = ask(current(), mine), r = await call<Reply>('POST', '/sync', sent);
-          if (recall()?.user.id !== who) return false;
+          if (recall()?.user.id !== who || r.user.id !== who) return false;
           const next = take(current(), mine, sent, r);
           change(next.save); keep(next.account);
           if (r.refused?.length) refused(r.refused.length);
           more = r.more || behind(next.save, next.account);
         }
-        show(mine ? 'saved' : 'guest');
-        return true;
+        failures = 0; lastPull = Date.now();
+        show(mine ? (more ? 'waiting' : 'saved') : 'guest');
+        later(more ? 1200 : 180_000);
+        return !mine || !more;
       } catch (e) {
         if (!(e instanceof Failed) && !(e instanceof TypeError)) console.error(e);
-        show(e instanceof Failed && e.status === 401 ? 'closed' : 'offline');
+        show(e instanceof Failed && (e.status === 401 || e.status === 409) ? 'closed' : 'offline');
+        later(Math.min(120_000, 5000 * 2 ** Math.min(failures++, 5)));
         return false;
       }
     }).finally(() => { busy = undefined; }));
@@ -79,13 +89,21 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
   /** An account opens on this browser. */
   function open(user: Me): void {
     if (mine?.user.id === user.id) { keep({ ...mine, user }); return; }
-    if (mine) {
+    const previous = mine;
+    if (previous) {
+      try { localStorage.setItem(`${KEY}:${previous.user.id}`, JSON.stringify(current())); }
+      catch { show('closed'); throw new Error('No space to keep the previous account on this device'); }
       dropSpare(); forgetFirst();
-      // Someone else's island is here because their session ended. Put it aside, so it is there when they are back.
-      try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); } catch { /* the account has all but the last rounds */ }
+    }
+    try {
       const aside = `${KEY}:${user.id}`;
-      change(localStorage.getItem(aside) ? load(aside) : empty());
-      localStorage.removeItem(aside);
+      if (localStorage.getItem(aside)) {
+        const saved = load(aside);
+        change(previous ? saved : restore(current(), saved));
+        localStorage.removeItem(aside);
+      } else if (previous) change(empty());
+    } catch {
+      if (previous) change(empty());
     }
     keep(joined(user));
   }
@@ -93,8 +111,9 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
   const blank = (): void => { const { settings } = current(), e = empty(); dropSpare(); forgetFirst(); change({ ...e, settings: { ...settings, focus: e.settings.focus, short: e.settings.short, long: e.settings.long } }); };
 
   addEventListener('storage', (e) => { if (e.key === HOME || e.key === null) { mine = recall(); show(mine ? (state === 'guest' || state === 'closed' ? 'saved' : state) : 'guest'); } });
-  addEventListener('online', () => soon(0));
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mine && behind(current(), mine)) soon(0); } else soon(0); });
+  addEventListener('online', () => { if (mine && state !== 'closed') soon(0); });
+  addEventListener('offline', () => { clearTimeout(retry); if (mine && state !== 'closed') show('offline'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(retry); if (mine && behind(current(), mine)) soon(0); } else if (Date.now() - lastPull > 15_000) soon(0); else later(180_000); });
   soon(0);
 
   return {
@@ -123,8 +142,11 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
         await busy;
         if (!(await sync()) || (mine && behind(current(), mine))) return false;
         await call('POST', '/logout');
+      } else if (mine && behind(current(), mine)) {
+        try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); }
+        catch { return false; }
       }
-      keep(undefined); blank(); show('guest');
+      clearTimeout(retry); keep(undefined); blank(); show('guest');
       return true;
     },
     async spots() { return (await call<{ sessions: Spot[] }>('GET', '/sessions')).sessions; },
@@ -132,6 +154,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
     async remove() {
       clearTimeout(id); await busy;
       await call('DELETE', '/me');
+      clearTimeout(retry);
       keep(undefined);
       // The island stays on this browser, as a guest's.
       const s = current(); change({ ...s, log: s.log.map(({ up: _, ...e }) => e), things: Object.fromEntries(Object.entries(s.things).map(([k, { v, t }]) => [k, { v, t }])) });

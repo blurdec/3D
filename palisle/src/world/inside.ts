@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
 import { PAINT, type GoodId } from '../goods';
-import { SPOT_IDS, type Home, type RoomId, type Spot } from '../rooms';
+import { SPOT_IDS, type Home, type Piece, type RoomId, type Spot } from '../rooms';
 import type { Temper } from '../temper';
 import type { Outfit } from '../wardrobe';
 import { buildBuddy, type Buddy, type Mood, type Nest } from './buddy';
@@ -46,6 +46,7 @@ export interface Inside extends Scene {
   /** Look at one spot while it is furnished. */
   look(spot: Spot | undefined): void;
   move(dt: number, mood: Mood): void;
+  quality(fine: number): void;
   /** The light of this hour. */
   light(): void;
   leave(): void;
@@ -71,21 +72,27 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
 
   const exhibits = buildExhibits(solid, still); scene.add(exhibits.group);
 
+  const position = (mesh: THREE.InstancedMesh, slot: Spot, piece: Piece): void => {
+    const [x, y, z, turn] = SPOT[slot], pose = piece.pose;
+    mesh.position.set(x + (pose?.x ?? 0), y, z + (pose?.z ?? 0));
+    mesh.rotation.y = turn + (pose?.r ?? 0) * Math.PI / 180;
+  };
   /** Put the furniture where the home has it. */
   async function furnish(home: Home, mine: number, lively: boolean): Promise<void> {
     await Promise.all(SPOT_IDS.map(async (spot) => {
       const want = home.pieces[spot], old = parts.get(spot);
       if (!want) { if (old) { scene.remove(old.mesh); old.mesh.dispose(); parts.delete(spot); } return; }
-      if (old?.g === want.g) { dye(old.mesh, dyeOf(want.g, want.c)); return; }
+      if (old?.g === want.g) { position(old.mesh, spot, want); dye(old.mesh, dyeOf(want.g, want.c)); return; }
       const shape = (await shapesOf(want.g)).get(want.g)!;
       if (mine !== turnNo || open?.home?.pieces[spot]?.g !== want.g) return;
       const now = parts.get(spot); if (now) { scene.remove(now.mesh); now.mesh.dispose(); }
-      const mesh = solid(shape, dyeOf(want.g, open.home.pieces[spot]!.c)), [x, y, z, turn] = SPOT[spot]; mesh.position.set(x, y, z); mesh.rotation.y = turn;
+      const latest = open.home.pieces[spot]!, mesh = solid(shape, dyeOf(want.g, latest.c)); position(mesh, spot, latest);
       // A rug lies under everything and throws no shadow of its own.
       if (spot === 'rug') mesh.castShadow = false;
       scene.add(mesh); parts.set(spot, { mesh, g: want.g, pop: lively && !still() ? 0 : 1 });
     }));
     for (const [part, c] of [['home_wall', home.wall ? PAINT[home.wall] : '#fff3e2'], ['home_floor', home.floor ? PAINT[home.floor] : '#f9d9b4']] as const) { const m = shell?.getObjectByName(part); if (m) dye(m as THREE.InstancedMesh, c); }
+    if (watched) moving = true;
     changed();
   }
   function clearOut(): void {
@@ -113,7 +120,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
     center.copy(mid).addScaledVector(side, (l + r) / 2).addScaledVector(rise, (t + b) / 2);
     const k = Math.min(1, Math.max(0, (now.zoom - 1) / 0.9));
     if (close) { aim.lerpVectors(center, to.set(nest.x, 0.62 * buddy.group.scale.y, nest.z), k); d = THREE.MathUtils.lerp(d, Math.max((1.75 * unit) / H, (1.7 * unit) / W), k); }
-    else { const s = watched && SPOT[watched]; aim.copy(s ? to.set(s[0] * 0.8, Math.max(0.55, s[1]), s[2] * 0.8) : to.set(nest.x, 0.6, nest.z)); aim.lerpVectors(center, aim, k); d /= now.zoom; }
+    else { const s = watched && parts.get(watched)?.mesh.position; aim.copy(s ? to.set(s.x * 0.8, Math.max(0.55, s.y), s.z * 0.8) : to.set(nest.x, 0.6, nest.z)); aim.lerpVectors(center, aim, k); d /= now.zoom; }
     camera.position.copy(aim).addScaledVector(dir, d); camera.lookAt(aim);
   }
   function glide(dt: number): void {
@@ -196,6 +203,12 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       buddy.move(dt, mood); mind(dt); tuck(dt); if (exhibits.move(dt)) changed();
       for (const p of parts.values()) if (p.pop < 1) { p.pop = Math.min(1, p.pop + dt * 2.6); const t = p.pop, s = 1 + Math.sin(t * Math.PI * 1.5) * 0.12 * (1 - t); p.mesh.scale.set(s * (0.8 + 0.2 * t), s * (0.55 + 0.45 * t), s * (0.8 + 0.2 * t)); changed(); }
       glide(dt);
+    },
+    quality(fine) {
+      const side = Math.min(phone ? 1024 : 2048, Math.max(512, 2048 * fine));
+      if (sun.shadow.mapSize.x === side) return;
+      sun.shadow.map?.dispose(); sun.shadow.map = null;
+      sun.shadow.mapSize.setScalar(side); sun.shadow.needsUpdate = true; changed();
     },
     light() {
       const g = shared.glow.value, t = pen.createLinearGradient(0, 0, 0, 128), c = new THREE.Color();

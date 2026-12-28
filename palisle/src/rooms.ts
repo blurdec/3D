@@ -81,21 +81,40 @@ export function piecesFor(all: Things, who: Species, spot: Spot): GoodId[] {
   const have = owned(all), own = BROUGHT[who][0];
   return [FIRST[spot], ...(spotOf(own) === spot ? [own] : []), ...[...have.keys()].filter((g) => g !== own && spotOf(g) === spot)];
 }
-export interface Piece { g: GoodId; c: Dye }
+export interface RoomPose { x: number; z: number; r: number }
+export const ROOM_DEFAULT: Readonly<RoomPose> = { x: 0, z: 0, r: 0 };
+export function roomPose(spot: Spot, value: unknown): RoomPose | undefined {
+  if (!value || typeof value !== 'object' || spot === 'wall') return undefined;
+  const v = value as Partial<RoomPose>;
+  const limits: Readonly<Record<Spot, readonly [number, number, number, number]>> = {
+    bed: [-.2, 1.9, -.3, 1.05], table: [-2.2, .45, -1.5, .7], rug: [-.65, 1.25, -1.75, .25],
+    lamp: [-1.5, 1.7, -.1, 2.75], shelf: [-2.8, .15, -.05, 1.8], wall: [0, 0, 0, 0], corner: [-.2, 3.1, -2.7, .1],
+  };
+  const [minX, maxX, minZ, maxZ] = limits[spot];
+  const snap = (n: unknown, a: number, b: number, step: number) =>
+    typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.max(a, Math.min(b, Math.round(n / step) * step)) * 100) / 100 : 0;
+  const fit = { x: snap(v.x, minX, maxX, .05), z: snap(v.z, minZ, maxZ, .05), r: snap(v.r, -180, 180, 15) };
+  return fit.x || fit.z || fit.r ? fit : undefined;
+}
+export interface Piece { g: GoodId; c: Dye; pose?: RoomPose }
 export interface Home { pieces: Readonly<Partial<Record<Spot, Piece>>>; wall?: Dye; floor?: Dye }
 const dye = (v: unknown): Dye | undefined => (typeof v === 'string' && Object.hasOwn(DYES, v) ? (v as Dye) : undefined);
 export function homeOf(all: Things, who: Species): Home {
   const pieces: Partial<Record<Spot, Piece>> = {}, [own, painted] = BROUGHT[who], p = get(all, `room:${who}:paint`) as { w?: unknown; f?: unknown } | undefined, wall = p ? dye(p.w) : painted, floor = dye(p?.f);
   for (const spot of SPOT_IDS) {
-    const v = get(all, `room:${who}:${spot}`) as { g?: unknown; c?: unknown } | undefined;
+    const v = get(all, `room:${who}:${spot}`) as { g?: unknown; c?: unknown; pose?: unknown } | undefined;
     if (v?.g === '') continue;
     const mine = v && isGood(v.g) && piecesFor(all, who, spot).includes(v.g) ? v.g : undefined, g = mine ?? (spotOf(own) === spot ? own : FIRST[spot]);
-    pieces[spot] = { g, c: (mine && dye(v?.c)) ?? good$(g).dye! };
+    const pose = mine && roomPose(spot, v?.pose);
+    pieces[spot] = { g, c: (mine && dye(v?.c)) ?? good$(g).dye!, ...(pose && { pose }) };
   }
   return { pieces, ...(wall && { wall }), ...(floor && { floor }) };
 }
 /** Put a piece on its spot, or leave the spot empty. */
-export const furnish = (all: Things, who: Species, spot: Spot, piece: { g: GoodId; c?: Dye } | undefined, now: number): Things => put(all, `room:${who}:${spot}`, piece ? { g: piece.g, ...(piece.c && piece.c !== good$(piece.g).dye && { c: piece.c }) } : { g: '' }, now);
+export const furnish = (all: Things, who: Species, spot: Spot, piece: { g: GoodId; c?: Dye; pose?: RoomPose } | undefined, now: number): Things => {
+  const pose = roomPose(spot, piece?.pose);
+  return put(all, `room:${who}:${spot}`, piece ? { g: piece.g, ...(piece.c && piece.c !== good$(piece.g).dye && { c: piece.c }), ...(pose && { pose }) } : { g: '' }, now);
+};
 export function paintHome(all: Things, who: Species, part: 'wall' | 'floor', c: Dye | undefined, now: number): Things {
   const h = homeOf(all, who), next = { ...h, [part]: c };
   return put(all, `room:${who}:paint`, { ...(next.wall && { w: next.wall }), ...(next.floor && { f: next.floor }) }, now);
@@ -110,7 +129,8 @@ export function roomLayout(all: Things, who: Species, slot: string): Home | unde
     const p = v.pieces[spot];
     if (p === undefined) continue;
     if (!isGood(p?.g) || !piecesFor(all, who, spot).includes(p.g)) return undefined;
-    pieces[spot] = { g: p.g, c: dye(p.c) ?? good$(p.g).dye! };
+    const pose = roomPose(spot, p.pose);
+    pieces[spot] = { g: p.g, c: dye(p.c) ?? good$(p.g).dye!, ...(pose && { pose }) };
   }
   const wall = dye(v.wall), floor = dye(v.floor);
   return { pieces, ...(wall && { wall }), ...(floor && { floor }) };

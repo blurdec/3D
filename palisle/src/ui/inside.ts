@@ -18,7 +18,7 @@ import { bondOf, companion, FOLK, nameOfPal, sizeOf, together } from '../pal';
 import { plant$, PLANT_IDS, type PlantId } from '../plants';
 import { buy, owned } from '../purse';
 import { blip } from '../chime';
-import { cozyOf, furnish, homeOf, hoursOf, keeperOf, nameOfRoom, paintHome, piecesFor, roomLayout, useRoomLayout, settleIn, settlers, shut, SPOT_IDS, SPOTS, spotOf, type Door, type Home, type Spot } from '../rooms';
+import { cozyOf, furnish, homeOf, hoursOf, keeperOf, nameOfRoom, paintHome, piecesFor, roomLayout, roomPose, ROOM_DEFAULT, useRoomLayout, type RoomPose, type Piece, settleIn, settlers, shut, SPOT_IDS, SPOTS, spotOf, type Door, type Home, type Spot } from '../rooms';
 import { debug, type Save, type Settings } from '../save';
 import { flip, LAYERS, type Layer } from '../sound';
 import { temperOf } from '../temper';
@@ -84,12 +84,14 @@ export function setupInside(h: Hands): Rooms {
   let at: Door | undefined, cozy = false, busy = 0, was = '', key = '';
   /** What is chosen in the room: a spot at home, a recipe, who is in the picture, or that the name is being written. */
   let trial: { g: GoodId; c?: Dye; /** Out of the shop, and back there without it. */ shop: boolean } | undefined, sure = false;
-  let layout = '';
+  let layout = '', fitting: { spot: Spot; original: Piece; pose: RoomPose } | undefined;
   let spot: Spot | 'paint' | undefined, part: 'wall' | 'floor' = 'wall', sweet: Sweet | undefined, star: Species | undefined, naming = false;
   const { save } = h, now = Date.now, name = (who?: Species): string => esc(nameOfPal(save().pals, who)), whose = (): Species => at?.who ?? companion(save().pals);
 
   /** The home with what is only tried in its place. */
-  const tried = (h_: Home): Home => { const at_ = trial && spotOf(trial.g); return trial && at_ ? { ...h_, pieces: { ...h_.pieces, [at_]: { g: trial.g, c: trial.c ?? good$(trial.g).dye! } } } : h_; };
+  const tried = (h_: Home): Home => {
+    if (fitting) return { ...h_, pieces: { ...h_.pieces, [fitting.spot]: { ...fitting.original, pose: roomPose(fitting.spot, fitting.pose) } } };
+    const at_ = trial && spotOf(trial.g); return trial && at_ ? { ...h_, pieces: { ...h_.pieces, [at_]: { g: trial.g, c: trial.c ?? good$(trial.g).dye! } } } : h_; };
   function visit(d: Door): Visit {
     const s = save(), c = h.company(), home = d.room === 'home' ? d.who ?? c.who : undefined, main = d.room === 'studio' && star && settlers(s).includes(star) ? star : c.who, minds = home ?? keeperOf(s, d.room);
     return { room: d.room, main, outfits: c.outfits, size: main === c.who ? c.size : sizeOf(bondOf(together(s.pals, s.log)[main])), temper: temperOf(s.things, main), ...(home && { home: tried((layout && roomLayout(s.things, home, layout)) || homeOf(s.things, home)) }), ...(minds && minds !== main && { other: minds }), ...(d.room === 'museum' && { show: { ...caught(s, h.born()), best: onShow(collection(s, now(), h.born())).map((p) => ({ g: (p.shape ?? p.good)! })) } }) };
@@ -101,7 +103,7 @@ export function setupInside(h: Hands): Rooms {
   const uncover = (): void => curtain.classList.remove('on');
   async function go(to: Door, how: { cozy?: boolean; spot?: Spot; attempt?: { g: GoodId; c?: Dye } } = {}): Promise<void> {
     const no = why(to), mine = ++busy;
-    layout = ''; trial = undefined; sure = false;
+    layout = ''; fitting = undefined; trial = undefined; sure = false;
     if (no) { toast(no); return; }
     if (h.none()) return;
     await cover(to);
@@ -125,7 +127,7 @@ export function setupInside(h: Hands): Rooms {
     page.dataset.room = at!.room; paint(); fit(); title.focus({ preventScroll: true });
   }
   function out(): void {
-    busy++; uncover(); layout = ''; trial = undefined; sure = false;
+    busy++; uncover(); layout = ''; fitting = undefined; trial = undefined; sure = false;
     if (cozyOf(save())) h.commit({ things: settleIn(save().things, undefined, now()) });
     if (!at && !h.world()?.inside) return;
     at = undefined; cozy = false; was = ''; page.hidden = true; document.body.classList.remove('inside');
@@ -167,6 +169,14 @@ export function setupInside(h: Hands): Rooms {
       const open = FOLK.filter((k) => !shut(s, { room: 'home', who: k }));
       return `${open.length > 1 ? `<div class="faces" role="group" aria-label="บ้านของใคร">${[companion(s.pals), ...open.filter((k) => k !== companion(s.pals))].map((k) => face(k, `data-home="${k}"`, k === who)).join('')}</div>` : hint(`${name(who)}อยู่ที่นี่ แต่งห้องได้ตามใจเลย`)}${row(btn('edit', 'แต่งห้อง'), btn('photo', 'ถ่ายรูป'), here())}${plans}`;
     }
+    if (fitting) {
+      const sliders = (['x', 'z', 'r'] as const).map((axis) => {
+        const label = axis === 'x' ? 'ซ้ายขวา' : axis === 'z' ? 'หน้าหลัง' : 'หมุน';
+        const [max, step] = axis === 'r' ? [180, 15] : [3.1, .05];
+        return `<label class="adjust-line"><span>${label}</span><input type="range" data-room-axis="${axis}" min="-${max}" max="${max}" step="${step}" value="${fitting!.pose[axis]}"><output>${fitting!.pose[axis]}</output></label>`;
+      }).join('');
+      return `<p class="hint">ลองจัดตำแหน่งก่อนบันทึก</p><div class="adjust">${sliders}</div>${row(btn('cancel-fit', 'ยกเลิก'), btn('reset-fit', 'รีเซ็ต'), btn('apply-fit', 'บันทึกตำแหน่ง', true))}`;
+    }
     const signs = `<div class="signs" role="group" aria-label="ส่วนของห้อง">${[...SPOT_IDS.map((k) => [k, SPOTS[k]]), ['paint', 'สีห้อง']].map(([k, words]) => `<button type="button" data-spot="${k}" aria-pressed="${k === spot}">${words}</button>`).join('')}</div>`, done = btn('done', 'เสร็จ', true);
     if (trial && spotOf(trial.g) === spot) return `${sure ? '' : signs}${offer(s, trial.g, sure)}${sure ? '' : dots(trial.c ?? good$(trial.g).dye)}${deal(s, trial.g, sure)}`;
     if (spot === 'paint') {
@@ -174,7 +184,7 @@ export function setupInside(h: Hands): Rooms {
       return `${signs}<div class="pick" role="group" aria-label="ทาส่วนไหน"><button type="button" data-part="wall" aria-pressed="${part === 'wall'}">ผนัง</button><button type="button" data-part="floor" aria-pressed="${part === 'floor'}">พื้น</button></div>${dots(c, `<button type="button" class="plain" data-dye="" aria-pressed="${!c}" aria-label="สีเดิม"></button>`, (d) => PAINT[d])}${row(done)}`;
     }
     const piece = look.pieces[spot], more = FOR_SALE.filter((g) => spotOf(g) === spot && !owned(s.things).has(g) && !piecesFor(s.things, who, spot as Spot).includes(g));
-    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...more.map((g) => tile(`data-try="${g}"`, shot(g), good$(g).name, { small: shells(priceOf(g)!) }))])}${piece ? dots(piece.c) : ''}${row(done)}`;
+    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...more.map((g) => tile(`data-try="${g}"`, shot(g), good$(g).name, { small: shells(priceOf(g)!) }))])}${piece ? dots(piece.c) : ''}${row(piece && spot !== 'wall' ? btn('fit-piece', 'ขยับเฟอร์นิเจอร์') : '', done)}`;
   }
   function cafe(): string {
     const s = save(), pal = companion(s.pals), sweets = SWEETS.filter((k) => inBox(s.things, k)), { on } = s.settings.sound;
@@ -246,11 +256,14 @@ export function setupInside(h: Hands): Rooms {
   }
   const PAGES: Record<Door['room'], () => string> = { secret, museum, home, cafe, bakery, florist, library, hall, boutique, furniture, post, studio, lighthouse, stationer, bookshop };
 
+  function keyOfVisit(v: Visit): void {
+    const next = JSON.stringify(v);
+    if (next !== key) { key = next; h.world()?.change(v); }
+  }
   function paint(): void {
     if (!at) return;
-    // The save may have changed elsewhere: another device can have sold the house.
-    const v = visit(at), k = JSON.stringify(v);
-    if (k !== key) { key = k; h.world()?.change(v); }
+    // Do not recreate the focused slider while a different device updates its copy.
+    keyOfVisit(visit(at));
     if (page.hidden || document.activeElement?.id === 'hall-name') return;
     const html = PAGES[at.room](); say(title, nameOfRoom(save(), at));
     if (html === was) return;
@@ -276,13 +289,29 @@ export function setupInside(h: Hands): Rooms {
   }
   const look = (s: typeof spot): void => {
     const here = panel.contains(document.activeElement);
-    spot = s; trial = undefined; sure = false; was = ''; paint(); h.world()?.look(s === 'paint' ? undefined : s);
+    fitting = undefined; spot = s; trial = undefined; sure = false; was = ''; paint(); h.world()?.look(s === 'paint' ? undefined : s);
     if (here && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>(s ? `[data-spot=${s}]` : '[data-do=edit]')?.focus({ preventScroll: true });
   };
   /** Take it away again, and what stood there comes back. */
   function untry(): void { const t = trial; trial = undefined; sure = false; paint(); if (t?.shop) h.shop(t.g); }
   const DO: Record<string, () => void> = {
     chest: () => $('capsule').showPopover(), 'pin-capsule': () => $('capsule').showPopover(), 'pin-paper': () => $('paper').showPopover(), 'pin-feast': () => $('feast').showPopover(), 'pin-plan': () => $('plan').showPopover(),
+    'fit-piece': () => {
+      if (!spot || spot === 'paint' || spot === 'wall') return;
+      const original = homeOf(save().things, whose()).pieces[spot];
+      if (!original) return;
+      fitting = { spot, original, pose: original.pose ?? { ...ROOM_DEFAULT } }; paint();
+      panel.querySelector<HTMLInputElement>('[data-room-axis]')?.focus({ preventScroll: true });
+    },
+    'cancel-fit': () => { fitting = undefined; paint(); panel.querySelector<HTMLButtonElement>('[data-do=fit-piece]')?.focus({ preventScroll: true }); },
+    'reset-fit': () => { if (fitting) { fitting.pose = { ...ROOM_DEFAULT }; paint(); } },
+    'apply-fit': () => {
+      if (!fitting) return;
+      const edit = fitting, s = save(), who = whose(), current = homeOf(s.things, who).pieces[edit.spot];
+      fitting = undefined;
+      if (current?.g === edit.original.g) h.commit({ things: furnish(s.things, who, edit.spot, { ...current, pose: edit.pose }, now()) });
+      paint();
+    },
     stay, photo: h.photo, edit: () => look('bed'), done: () => look(undefined), sure: () => { sure = true; paint(); }, unsure: () => { sure = false; paint(); }, untry: () => untry(),
     pay: () => {
       if (!sure || !trial) return;
@@ -323,7 +352,7 @@ export function setupInside(h: Hands): Rooms {
       const c = (d.dye || undefined) as Dye | undefined;
       if (trial) { trial = { ...trial, ...(c && { c }) }; paint(); return; }
       const on = spot !== 'paint' && spot ? homeOf(s.things, who).pieces[spot] : undefined;
-      h.commit({ things: spot === 'paint' ? paintHome(s.things, who, part, c, now()) : furnish(s.things, who, spot!, { g: on!.g, ...(c && { c }) }, now()) });
+      h.commit({ things: spot === 'paint' ? paintHome(s.things, who, part, c, now()) : furnish(s.things, who, spot!, { ...on!, c }, now()) });
     }
     else if (isSweet(d.eat)) give(d.eat);
     else if (isSweet(d.sweet)) { sweet = d.sweet; paint(); }
@@ -338,11 +367,22 @@ export function setupInside(h: Hands): Rooms {
     else if (d.idle) { const [, clip, words] = IDLE[d.idle as keyof typeof IDLE]; h.world()?.treat(words[Math.floor(Math.random() * words.length)]!); h.world()?.act(clip); }
     else if (d.star) { star = d.star as Species; paint(); }
   });
-  panel.addEventListener('submit', (e) => { e.preventDefault(); const f = $<HTMLInputElement>('hall-name'); naming = false; f.blur(); h.commit({ things: rename(save().things, f.value, now()) }); was = ''; paint(); });
+  panel.addEventListener('input', (e) => {
+    const slider = e.target as HTMLInputElement, key = slider.dataset.roomAxis as keyof RoomPose | undefined;
+    if (!key || !fitting || !at) return;
+    fitting.pose = roomPose(fitting.spot, { ...fitting.pose, [key]: Number(slider.value) }) ?? { ...ROOM_DEFAULT };
+    slider.nextElementSibling!.textContent = String(fitting.pose[key]);
+    const v = visit(at); keyOfVisit(v);
+  });
+  panel.addEventListener('change', (e) => {
+    const slider = e.target as HTMLInputElement, axis = slider.dataset.roomAxis as keyof RoomPose | undefined;
+    if (axis && fitting) slider.value = String(fitting.pose[axis]);
+  });
+  panel.addEventListener('submit' , (e) => { e.preventDefault(); const f = $<HTMLInputElement>('hall-name'); naming = false; f.blur(); h.commit({ things: rename(save().things, f.value, now()) }); was = ''; paint(); });
   $('inside-out').onclick = () => void leave();
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || page.hidden || document.body.classList.contains('photo') || document.querySelector('.sheet:popover-open')) return;
-    if (layout) { layout = ''; paint(); } else if (sure) { sure = false; paint(); } else if (trial) untry(); else if (naming) { naming = false; (document.activeElement as HTMLElement).blur(); was = ''; paint(); } else if (spot) look(undefined); else void leave();
+    if (fitting) { DO['cancel-fit']!(); } else if (layout) { layout = ''; paint(); } else if (sure) { sure = false; paint(); } else if (trial) untry(); else if (naming) { naming = false; (document.activeElement as HTMLElement).blur(); was = ''; paint(); } else if (spot) look(undefined); else void leave();
   });
 
   return {

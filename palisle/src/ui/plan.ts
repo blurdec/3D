@@ -115,8 +115,15 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
     const goal = day === now ? goalOf(s.things, 'day') : 0;
     const facts = [jobs.length ? `เสร็จ ${num(done)} จาก ${num(jobs.length)}` : '', goal ? `${long(min)} จาก ${long(goal)}` : min ? `โฟกัส ${long(min)}` : ''].filter(Boolean).join(' · ');
     const layout = todayLayout(s.things);
+    const task = jobs.find((j) => !doneOn(j, day)), late = jobsOf(s.things).find((j) => !j.done && !j.every.length && j.day && j.day < now);
+    const nextWork = task ?? late, upcoming = schedule(s.things, now, lessons(s.things))[0];
+    const suggestion = nextWork
+      ? `<button type="button" class="btn" data-play="${nextWork.id}" data-k="today-focus">${icon('play')}โฟกัสกับ “${esc(nextWork.name)}”</button>`
+      : exam && exam.day <= plus(now, 7)
+        ? `<button type="button" class="btn" data-tab="month">วางแผนทบทวน “${esc(exam.name)}”</button>`
+        : upcoming ? `<p class="hint">ลองทบทวนโน้ต “${esc(upcoming.title)}” หลังเรียน</p>` : '';
     const parts: Record<Panel,string> = {
-      tip: `${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? `วันนี้เหลือ ${jobs.length - done} งาน ลองเริ่มจาก “${esc(jobs.find(j => !doneOn(j, day))!.name)}” ไหม` : 'วันนี้อ่านอะไรด้วยกันดี'}</p><div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button><button type="button" class="text" data-tab="study">แฟลชการ์ดและเกรด</button></div>` : ''}`,
+      tip: `${day === now ? `<p class="study-tip"><b>${esc(nameOfPal(s.pals))}</b> ${goal && min >= goal ? 'วันนี้ถึงเป้าแล้ว พักด้วยกันไหม' : done < jobs.length ? `วันนี้เหลือ ${jobs.length - done} งาน ลองเริ่มจาก “${esc(jobs.find(j => !doneOn(j, day))!.name)}” ไหม` : 'วันนี้อ่านอะไรด้วยกันดี'}</p>${goal && min >= goal ? '' : suggestion}<div class="study-links">${goal ? `<progress aria-label="โฟกัส" value="${Math.min(goal, min)}" max="${goal}"></progress>` : ''}<button type="button" class="text" popovertarget="${goal ? 'stats' : 'times'}">${goal ? 'สถิติ' : 'ตั้งเป้าหมายการอ่าน'}</button><button type="button" class="text" popovertarget="group">กลุ่มอ่าน</button><button type="button" class="text" data-tab="study">แฟลชการ์ดและเกรด</button></div>` : ''}`,
       exam: `${exam && day >= now ? `<button type="button" class="tape" data-tab="month" data-k="exam"><b>${esc(exam.name)}</b><span>${until(exam.day, now)}</span></button>` : ''}`,
       class: timetable(s),
       tasks: `${jobs.length ? lines(jobs, day) : `<div class="none"><img src="${notebook}" alt="" width="192" height="192"><p><b>${day < now ? 'วันนั้นไม่มีงาน' : 'หน้านี้ยังว่างอยู่'}</b>${day < now ? '' : 'เขียนงานลงไปสักข้อ แล้วกดปุ่มเล่นเพื่อโฟกัสงานนั้น'}</p>${some ? `<button type="button" class="text" data-tab="all" data-k="some">ดูงานที่ยังไม่กำหนดวัน ${num(some)} ข้อ</button>` : ''}</div>`}`,

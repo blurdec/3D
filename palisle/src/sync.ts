@@ -21,7 +21,7 @@ export const joined = (user: Me): Account => ({ user, cursor: 0, rev: -1, isle: 
 
 type Row = readonly [at: number, min: number, sub: string, vague: number, job?: string];
 type Note = readonly [name: string, value: unknown, t: number];
-export interface Ask { cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number, job: string])[]; island?: Island; prefs?: Prefs; things?: Note[] }
+export interface Ask { user?: string; cursor: number; rev: number; saved: number; seen: number; rounds?: (readonly [at: number, day: string, min: number, sub: string, vague: number, job: string])[]; island?: Island; prefs?: Prefs; things?: Note[] }
 export interface Reply { user: Me; rounds: readonly Row[]; cursor: number; more: boolean; isle: number; rev: number; island?: unknown; saved: number; prefs?: unknown; things?: readonly Note[]; seen?: number; /** Purchases the account cannot pay for. */ refused?: readonly string[] }
 const PAGE = 3000, NOTES = 400;
 
@@ -31,7 +31,7 @@ const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.str
 
 /** What this browser has that the account lacks. The very first call only listens. */
 export function ask(save: Save, a: Account): Ask {
-  const base: Ask = { cursor: a.cursor, rev: a.rev, saved: a.saved, seen: a.seen ?? 0 };
+  const base: Ask = { user: a.user.id, cursor: a.cursor, rev: a.rev, saved: a.saved, seen: a.seen ?? 0 };
   if (!a.prefs) return base;
   const fresh = save.log.filter((e) => !e.up), rounds = fresh.slice(0, PAGE).map((e) => [e.at, dayKey(e.at), Math.round(e.min), e.sub, e.vague ? 1 : 0, e.job ?? ''] as const), prefs = prefsOf(save);
   // What was bought is paid with rounds, so it goes along once all of those do.
@@ -85,8 +85,8 @@ export function take(save: Save, a: Account, sent: Ask, r: Reply): { save: Save;
   // What a club paid belongs to the account it paid. One that was closed takes it along.
   if (first) for (const k of Object.keys(things)) if (k.startsWith(PAY)) delete things[k];
   for (const [k, t] of told) if (things[k]?.t === t) things[k] = { v: things[k].v, t, up: true };
-  for (const k of r.refused ?? []) if (told.has(k)) delete things[k];
-  for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || x.up || t >= x.t)) things[k] = { v, t, up: true }; }
+  for (const k of r.refused ?? []) if (told.has(k) && things[k]?.t === told.get(k)) delete things[k];
+  for (const [k, v, t] of r.things ?? []) { const x = things[k]; if (fits(k, v) && (!x || t >= x.t || (x.up && told.get(k) === x.t))) things[k] = { v, t, up: true }; }
 
   return {
     save: { ...save, things, seed: island.seed, rounds: island.rounds, items: island.items, log: next, subjects: prefs.subjects, pals: prefs.pals, subject: prefs.subjects.some((s) => s.id === subject && !s.gone) ? subject : '', settings: { ...save.settings, focus: prefs.focus, short: prefs.short, long: prefs.long } },
