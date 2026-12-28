@@ -9,7 +9,7 @@ import { members } from './account';
 import { awake } from './awake';
 import { wordsOf } from './bulletin';
 import { chime, coo, ctx, levels, unlock, blip } from './chime';
-import { count, loaded, startCounting } from './count';
+import { count, loaded, once, startCounting } from './count';
 import { hurry } from './early';
 import { guard } from './guard';
 import { dropFirst, keepFirst } from './ui/first';
@@ -191,7 +191,7 @@ document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newSta
 /** In test mode a round takes 5 seconds, and one that counts up runs at 5 minutes a second. */
 const MINUTE = debug ? 200 : 60_000;
 const lengthOf = (phase: Phase): number => (phase === 'focus' && save.settings.up ? 0 : debug ? 5000 : (phase === 'focus' && save.settings.solo ? save.settings.once : save.settings[phase]) * 60_000);
-const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && count('round:begin'), t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
+const start = (t: Timer, now: number): Timer => (t.phase === 'focus' && (count('round:begin'), once('focus')), t.phase === 'focus' && save.settings.up ? begin(t, LONGEST, LONGEST * MINUTE, now, 'up') : t.phase === 'focus' && save.settings.solo ? begin(t, save.settings.once, lengthOf(t.phase), now, 'solo') : begin(t, save.settings[t.phase], lengthOf(t.phase), now));
 const stay = awake();
 const beat = pulse(tick);
 
@@ -718,7 +718,7 @@ const paintBag = setupBag([
   ['เกาะของเรา', [
     { picture: mapIcon, name: 'แผนที่', go: 'places' },
     { picture: shellIcon, name: 'Shell Club', go: 'club', news: () => club.news() },
-    { picture: presentIcon, name: 'เทศกาล', go: 'feast', here: () => !!feast() },
+    { picture: presentIcon, name: 'เทศกาล', go: 'feast' },
     { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
     { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },

@@ -20,7 +20,7 @@ const got: string[] = []; p.on('response', (r: any) => { if (/\.mp3/.test(r.url(
 await wait(700); await p.mouse.click(5, 400);
 ok('no sound file is fetched by opening the site', got.length === 0, got);
 await p.evaluate(() => (document.getElementById('sounds') as any).showPopover());
-const tap = (name: string, part = 'main'): Promise<void> => p.evaluate(([n, k]: string[]) => { const el = [...document.querySelectorAll('#sound-list section:not([hidden]) .tape')].find((x) => x.querySelector('.main span')!.firstChild!.textContent === n)!; el.querySelector<HTMLElement>('.' + k)!.click(); }, [name, part]);
+const tap = (name: string, part = 'main'): Promise<void> => p.evaluate(([n, k]: string[]) => { const el = [...document.querySelectorAll('#sound-list section:not([hidden]) .reel')].find((x) => x.querySelector('.main span')!.firstChild!.textContent === n)!; el.querySelector<HTMLElement>('.' + k)!.click(); }, [name, part]);
 const level = (): Promise<number> => p.evaluate(() => (window as any).level()), most = async (): Promise<number> => { let m = 0; for (let i = 0; i < 12; i++) { m = Math.max(m, await level()); await wait(150); } return m; };
 const NAMES: Record<string, string> = { waves: 'คลื่นทะเล', rain: 'ฝนโปรย', window: 'ฝนริมหน้าต่าง', garden: 'ฝนในสวน', far: 'ฝนไกลๆ', river: 'ลำธาร', aqua: 'ใต้น้ำ', forest: 'ป่าบนเกาะ', birds: 'นกยามเช้า', night: 'คืนฤดูร้อน', wind: 'สายลม', snow: 'เดินบนหิมะ', fire: 'เตาผิง', cafe: 'ร้านกาแฟ', library: 'ห้องสมุด' };
 ok('quiet before anything is chosen', (await most()) < 1e-4);

@@ -175,6 +175,17 @@ test('only our own pages may change anything', async () => {
 });
 
 describe('keeping devices alike', () => {
+  test('does not apply a sync intended for a different account', async () => {
+    const a = await signIn();
+    expect((await call('POST', '/sync', { user: 'different', rounds: [round(1)] }, a.cookie)).status).toBe(409);
+    expect((await call('POST', '/sync', {}, a.cookie)).body.rounds).toEqual([]);
+  });
+  test('keeps legacy daily totals in history and bounds individual focus rounds', async () => {
+    const { cookie } = await signIn();
+    const sent = [[at(1), '2026-11-01', 480, '', 1], round(2, 480)];
+    const r = await call('POST', '/sync', { rounds: sent }, cookie);
+    expect(r.body.rounds).toEqual([[at(1), 480, '', 1], [at(2), economy.rates.longest, '', 0]]);
+  });
   test('rounds from two devices come together, and sending twice changes nothing', async () => {
     const { cookie } = await signIn();
     const a = await call('POST', '/sync', { rounds: [round(1), round(2, 50, 's1')], cursor: 0 }, cookie);
@@ -303,6 +314,15 @@ describe('buying things', () => {
     expect(all.filter((r) => !r.body.refused).length).toBe(2);
     expect((await things(cookie)).length).toBe(2);
   });
+  test('buy-once items are settled once across two device receipts', async () => {
+    const { cookie } = await signIn();
+    await call('POST', '/sync', { seen: 0, rounds: four, things: [['hello:shells', 1, 1]] }, cookie);
+    const item = { g: 'wear_ribbon', p: 90 };
+    const results = await Promise.all(['a', 'b'].map((id) => call('POST', '/sync', { seen: 0, things: [[`buy:${id}`, item, 6]] }, cookie)));
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect(results.filter((r) => !r.body.refused)).toHaveLength(1);
+    expect(await things(cookie)).toHaveLength(1);
+  });
   test('coming by pays once a day, whatever a device says', async () => {
     const { cookie } = await signIn(), day = (n: number): string => `came:${new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)}`;
     // Ten minutes and the first round make 50. The tub costs 60.
@@ -326,7 +346,7 @@ describe('the card', () => {
 
   test('is private until shared, and the old link stays dead', async () => {
     const { cookie } = await signIn();
-    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(3, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 0 }, cookie);
+    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(51, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 0 }, cookie);
     const first = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;
     expect(first).toMatch(/^[A-Za-z0-9]{11}$/);
     expect((await call('POST', '/share', { on: true }, cookie)).body.user.slug).toBe(first);

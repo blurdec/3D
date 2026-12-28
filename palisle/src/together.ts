@@ -76,25 +76,42 @@ export function together(current: () => Save, who: () => { name: string; species
     }
   }
   const belongs = (): boolean => !!room?.circles.length || member();
-  let socket: WebSocket | undefined, channel = '', retry = 0, refresh = 0;
+  let socket: WebSocket | undefined, channel = '', retry = 0, refresh = 0, failures = 0, timeout = 0;
+  const available = (): boolean => open && !document.hidden && navigator.onLine && !!channel;
+  function reconnect(): void {
+    if (retry || !available()) return;
+    const wait = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5));
+    retry = window.setTimeout(() => { retry = 0; listen(channel); }, wait + Math.random() * 400);
+  }
   function listen(next: string): void {
-    if (channel !== next || !open || document.hidden) {
+    if (channel !== next || !open || document.hidden || !navigator.onLine) {
       const old = socket;
       channel = next; socket = undefined; old?.close();
-      retry = 0; clearTimeout(refresh);
+      clearTimeout(retry); clearTimeout(timeout); clearTimeout(refresh); retry = timeout = refresh = failures = 0;
     }
-    if (!open || document.hidden || !channel || socket || Date.now() < retry || typeof WebSocket === 'undefined') return;
-    retry = Date.now() + 30000;
+    if (!available() || socket || retry || typeof WebSocket === 'undefined') return;
     try {
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/groups/live?id=${encodeURIComponent(channel)}`);
       socket = ws;
+      timeout = window.setTimeout(() => { if (socket === ws && ws.readyState === WebSocket.CONNECTING) ws.close(); }, 12_000);
+      ws.onopen = () => {
+        if (ws !== socket) return;
+        clearTimeout(timeout);
+        if (failures) void act('now');
+        failures = 0;
+      };
       ws.onmessage = () => {
         if (ws !== socket) return;
         clearTimeout(refresh);
         refresh = window.setTimeout(() => void act('now'), 250);
       };
-      ws.onclose = () => { if (ws === socket) socket = undefined; };
-    } catch { /* ordinary polling remains available */ }
+      ws.onclose = (event) => {
+        if (ws !== socket) return;
+        socket = undefined; clearTimeout(timeout);
+        if (event.code === 1008) { channel = ''; void act('now'); }
+        else reconnect();
+      };
+    } catch { reconnect(); }
   }
   function plan(): void {
     clearTimeout(id);
@@ -111,7 +128,8 @@ export function together(current: () => Save, who: () => { name: string; species
     if (!document.hidden) { if (open || belongs()) { if (Date.now() - asked > OPEN) void act('now'); else plan(); } }
     else { clearTimeout(id); if (belongs() && worded(telling(current(), Date.now())) !== told) void act('now'); }
   });
-  addEventListener('online', () => { if (trouble) void act('now'); });
+  addEventListener('online', () => { listen(channel); if (open || belongs()) void act('now'); });
+  addEventListener('offline', () => listen(channel));
   if (member() || signedIn()) id = window.setTimeout(() => void act('now'), 2500);
 
   return {

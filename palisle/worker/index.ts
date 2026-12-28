@@ -6,7 +6,7 @@ import { premiumPanel } from './premium-panel';
 import { isBot } from '../src/bots';
 import { line, NAME_LONG, readCard, type Shown } from '../src/card';
 import { kindOf } from '../src/device';
-import { BUY } from '../src/economy';
+import { BUY, RATES } from '../src/economy';
 import { EVERY } from '../src/health';
 import { PAY } from '../src/club';
 import { GAVE, GIFT } from '../src/friends';
@@ -96,9 +96,17 @@ async function signIn(request: Request, env: Env, provider: string, who: {subjec
  */
 async function sync(request: Request, env: Env, user: User): Promise<unknown> {
   const b = await bodyOf(request), now = Date.now(), db = env.DB, work: D1PreparedStatement[] = [];
+  if (b.user !== undefined && b.user !== user.id) throw new Refused(409, 'account changed');
   const rounds = Array.isArray(b.rounds) ? b.rounds : [];
   if (rounds.length > PAGE) throw new Refused(413, 'rounds');
-  const good = rounds.filter((r): r is [number, string, number, string, number, unknown?] => Array.isArray(r) && whole(r[0], 1.5e12, now + DAY) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1)).map((r) => [...r.slice(0, 5), typeof r[5] === 'string' ? r[5].slice(0, 12) : '']);
+  const calendarDay = (date: string, at: number): string => {
+    const first = new Date(at - 12 * HOUR).toISOString().slice(0, 10);
+    const last = new Date(at + 14 * HOUR).toISOString().slice(0, 10);
+    if (date === first || date === last) return date;
+    return new Date(at).toISOString().slice(0, 10);
+  };
+  // Old imports contain daily totals. Preserve those for history; income independently caps reward credit.
+  const good = rounds.filter((r): r is [number, string, number, string, number, unknown?] => Array.isArray(r) && whole(r[0], 1.5e12, now + 10 * 60_000) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1)).map((r) => [r[0], calendarDay(r[1], r[0]), r[4] === 1 ? r[2] : Math.min(r[2], RATES.longest), r[3], r[4], typeof r[5] === 'string' ? r[5].slice(0, 12) : '']);
   if (good.length) work.push(db.prepare("INSERT OR IGNORE INTO rounds (user, at, day, min, sub, vague, job) SELECT ?1, value->>0, value->>1, value->>2, value->>3, value->>4, value->>5 FROM json_each(?2)").bind(user.id, JSON.stringify(good)));
   const isle = b.island as { rounds?: unknown } | undefined;
   if (isle && typeof isle === 'object' && whole(isle.rounds, 0, 1e6)) {

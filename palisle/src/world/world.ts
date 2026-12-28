@@ -182,7 +182,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
-  stage.qualityChanged = (work) => { lighting.fine(work.fine); shadows(); };
+  stage.qualityChanged = (work) => { lighting.fine(work.fine); rooms?.quality(work.fine); shadows(); };
   const buddy = buildBuddy(shadows, still, nest), folk = buildFolk(shadows, still);
   /** Mine, when it comes along to a friend. It takes the place where a neighbour would sit. */
   const chum = buildBuddy(shadows, still, { x: BESIDE.x, z: BESIDE.z, turn: -0.62, walks: true, floor: nest.floor });
@@ -524,6 +524,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     get inside() { return !!inside; },
     async enter(v) {
       rooms ??= buildInside(shadows, still);
+      rooms.quality(stage.work.fine);
       await rooms.open(v);
       rooms.buddy.listen(listening);
       // Build its shaders before it shows, so the curtain opens on a room that already moves.

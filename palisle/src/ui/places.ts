@@ -1,6 +1,6 @@
 import { priceOf } from '../economy';
 import type { GoodId } from '../goods';
-import { goodOf, PLOTS, plotsIn } from '../plots';
+import { bitOf, goodOf, PLOTS, plotsIn } from '../plots';
 import { nameOfRoom, room$, ROOM_PICTURES, shut, type Door } from '../rooms';
 import type { Save } from '../save';
 import { PLACES, type Place } from '../world/places';
@@ -12,7 +12,22 @@ import { roomShot } from './shots';
 export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void, sell: (g: GoodId) => void): () => void {
   const list = $('place-list'), box = $('places'), rooms = $('room-list'), sides = [...$('place-sides').querySelectorAll('button')], rounds = (): number => current().rounds;
   let inside = false;
-  const side = (): void => { for (const b of sides) b.ariaPressed = String((b.value === 'in') === inside); list.hidden = inside; rooms.hidden = !inside; };
+  const expansion = document.createElement('details');
+  const heading = document.createElement('summary'), plots = document.createElement('ul');
+  expansion.className = 'expansion-map';
+  expansion.append(heading, plots); list.before(expansion);
+  for (const plot of PLOTS) {
+    const li = document.createElement('li'), button = document.createElement('button');
+    button.type = 'button'; button.className = 'btn'; button.dataset.plot = plot.id;
+    button.onclick = () => {
+      const g = goodOf(plot.id), place = PLACES.find((p) => p.land === bitOf(plot.id));
+      box.hidePopover();
+      if (place && lacks(place)) sell(g);
+      else if (place) go(place);
+    };
+    li.append(button); plots.append(li);
+  }
+  const side = (): void => { for (const b of sides) b.ariaPressed = String((b.value === 'in') === inside); list.hidden = expansion.hidden = inside; rooms.hidden = !inside; };
   for (const b of sides) b.onclick = () => { inside = b.value === 'in'; side(); };
   /** What is missing, in a few words. */
   function doors(): void {
@@ -30,5 +45,15 @@ export function setupPlaces(current: () => Save, go: (place?: Place) => void, na
   const lacks = ({ land }: Place): GoodId | undefined => (land && !(plotsIn(current().things) & land) ? goodOf(PLOTS[Math.log2(land)]!.id) : undefined);
   row('ดูทั้งเกาะ', () => go()).end.innerHTML = `<i>${icon('map')}</i>`;
   const rows = PLACES.map((place) => ({ place, ...row(place.name, () => { const g = lacks(place); if (g) { box.hidePopover(); sell(g); } else go(place); }) }));
-  return () => { side(); doors(); for (const { place, button, end } of rows) { const togo = place.at - rounds(), g = lacks(place); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = g ? shells(priceOf(g) ?? 0) : togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
+  return () => {
+    side(); doors();
+    const have = plotsIn(current().things), found = PLOTS.filter((p) => have & bitOf(p.id)).length;
+    heading.textContent = `ขยายเกาะ · เปิดแล้ว ${found} จาก ${PLOTS.length} พื้นที่`;
+    for (const b of plots.querySelectorAll<HTMLButtonElement>('button')) {
+      const plot = PLOTS.find((p) => p.id === b.dataset.plot)!;
+      const place = PLACES.find((p) => p.land === bitOf(plot.id));
+      const price = priceOf(goodOf(plot.id));
+      b.disabled = !place || (!(have & bitOf(plot.id)) && price === undefined);
+      b.innerHTML = `<span>${plot.name}</span>${have & bitOf(plot.id) ? `<i>${icon('pin')}</i>` : price !== undefined ? shells(price) : ''}`;
+    } for (const { place, button, end } of rows) { const togo = place.at - rounds(), g = lacks(place); if (place.id === 'pal') button.firstChild!.textContent = name(); button.disabled = togo > 0; end.innerHTML = g ? shells(priceOf(g) ?? 0) : togo > 0 ? `อีก ${togo} รอบ` : `<i>${icon('pin')}</i>`; } };
 }

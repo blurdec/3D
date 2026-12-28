@@ -25,6 +25,14 @@ export function setupFeast({ save, now, born, place, wear, shop }: Hands): () =>
     const act = have ? (stands(g.good) ? ['place', 'วางบนเกาะ'] : ['wear', 'ไปที่ตู้เสื้อผ้า']) : ['shop', 'ดูที่ร้าน'];
     return `<div class="treat">${shot(g.good)}<div><h3>${it.name}</h3><p>${it.say}</p><p class="soft">${line}</p></div><button type="button" class="btn${mine ? ' main' : ''}" data-k="act" data-do="${act[0]}" data-good="${g.good}">${act[1]}</button></div>`;
   }
+  function collection(): string {
+    const have = owned(save().things), sets = Object.values(FESTIVALS).filter((f) => f.gifts.length);
+    return `<details class="season-collection"><summary>คอลเลกชันตามฤดูกาล</summary>${sets.map((f) => {
+      const count = f.gifts.filter((g) => have.has(g)).length;
+      return `<details><summary>${f.name} · มีแล้ว ${count} จาก ${f.gifts.length} ชิ้น</summary><ul class="tray">${f.gifts.map((g) =>
+        `<li><button class="btn" type="button" data-good="${g}" data-do="${have.has(g) ? (stands(g) ? 'place' : 'wear') : 'shop'}">${shot(g)}<span>${good$(g).name}</span></button></li>`).join('')}</ul></details>`;
+    }).join('')}</details>`;
+  }
   function page(f: Fest): string {
     const at = Date.now(), { name: _, say, show, tones } = FESTIVALS[f.id], { minutes, gifts } = path(f, save()), n = gifts.length, left = daysLeft(f, at), done = gifts.filter((g) => g.at !== undefined).length;
     const chosen = (gifts.find((x) => x.good === picked) ?? gifts.find((x) => x.at === undefined) ?? gifts.at(-1)!).good;
@@ -37,14 +45,13 @@ export function setupFeast({ save, now, born, place, wear, shop }: Hands): () =>
 <div class="string"><svg viewBox="0 0 100 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 10Q50 70 100 10" vector-effect="non-scaling-stroke"/></svg><ol>${hang}</ol></div>
 ${below(gifts, minutes)}
 <p class="hint">ไม่ทันก็ไม่เป็นไร ทุกชิ้นมีขายที่ร้านตลอดปี เริ่มที่ ${Math.min(...gifts.map((g) => priceOf(g.good) ?? Infinity))} เปลือกหอย</p>
-<h3 class="part">เทศกาลถัดไป</h3><ul class="nexts">${next}</ul>`;
+<h3 class="part">เทศกาลถัดไป</h3><ul class="nexts">${next}</ul>${collection()}`;
   }
   function paint(): void {
     if (!box.matches(':popover-open')) return;
     const f = now();
-    if (!f) { box.hidePopover(); return; }
-    const { name } = FESTIVALS[f.id]; if ($('feast-title').textContent !== name) $('feast-title').textContent = name;
-    const html = page(f); if (html !== was) { was = html; swap(body, html); }
+    const name = f ? FESTIVALS[f.id].name : 'เทศกาล'; if ($('feast-title').textContent !== name) $('feast-title').textContent = name;
+    const html = f ? page(f) : collection(); if (html !== was) { was = html; swap(body, html); }
   }
   body.onclick = (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), g = (b?.dataset.gift ?? b?.dataset.good) as GoodId | undefined;
