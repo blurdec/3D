@@ -1,5 +1,22 @@
 # Palisle Open Beta
 
+## รอบต่อยอดเกาะจาก `75f14a6`
+
+**NOT READY FOR OPEN BETA** — ยังต้องยืนยันการเข้าจากเครือข่ายผู้เล่น และ Google Login กับ Cloud Sync บนอุปกรณ์จริงสองเครื่อง
+
+| รายการ | สถานะ | หลักฐานหรือขอบเขต |
+|---|---|---|
+| Frontend, Worker และ D1 | PASS | Typecheck และ Production Build ผ่าน Vitest 63 ไฟล์ 735 รายการผ่าน ใช้ D1 ทดสอบ และตรวจความสมบูรณ์ของฐานใหม่หลังลงทั้ง 21 migrations |
+| E2E ทั้งแปดส่วน | PASS จำลอง | Chromium บน Worker ทดสอบ เริ่มและพักรอบเดียวจาก Widget ตรวจจำนวนไฟล์และทางเข้าคลังเพลง เปิดข่าวและ Showcase คืนนิสัย และกดข้ามเหตุการณ์โดยไม่มี WebGL ที่ 320px ที่ 390px ทดลองแผนที่ขยายเกาะโดยไม่มีรายการซื้อ เปิดปิดไฟ และใช้ปุ่มงีบโดยตัวจับเวลายังว่าง ชุดทดสอบฉากข้ามการวาดเฟรม |
+| E2E ที่มีอยู่ | PASS จำลอง | Offline Update, Radio import/reload รวมกรณี IndexedDB ปฏิเสธ Blob, checkout พร้อม Undo/Redo, Study Together reconnect และ Guest Migration/Cloud Sync สองเซสชันกับ Google จำลอง |
+| Responsive | PASS เฉพาะหน้าที่ตรวจ | Chromium แผง Focus Widget 320px, Storage Manager 390px และ Showcase อังกฤษ 1440px อยู่ในความกว้างหน้าจอ |
+| โดเมนหลักและโดเมนเดิม | BLOCKED | เครื่องทดสอบได้ 403 ที่ `/`, `/play`, `/sitemap.xml` และ `/api/status` ทั้งสองโดเมน ยังยืนยันผลสำหรับเครือข่ายผู้เล่นทั่วไปไม่ได้ |
+| Production Worker | ตรวจแล้ว | Cloudflare รายงานว่า `focus-island` ใช้เวอร์ชัน `902b72d6-4575-4137-9933-23a480d62517` 100% ณ เวลาตรวจ Release Gate ยังรอหลักฐานการใช้งานจริง |
+| บัญชีจริง | NOT TESTED | Google OAuth, Guest Migration และ Cloud Sync บนอุปกรณ์จริง 2 เครื่อง รวมถึงบัญชีเจ้าของสำหรับทดสอบ Admin |
+| อุปกรณ์จริง | NOT TESTED | iPhone Safari และ Android Chrome สำหรับ GPU, FPS, แบตเตอรี่, PiP, PWA, เสียงขณะล็อกหน้าจอ และ Native Share |
+| การค้นหาจริง | BLOCKED | ยังไม่มีผลยืนยันใน Search Console จากผู้มีสิทธิ์ |
+
+
 ## รอบต่อจาก c7aecbc
 
 **NOT READY FOR OPEN BETA** — ยังต้องตรวจเครือข่ายผู้ใช้จริง, Google Login / Cloud Sync สองเครื่องจริง และ iPhone Safari / Android ก่อนขึ้น Production

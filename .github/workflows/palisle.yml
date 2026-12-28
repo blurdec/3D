@@ -53,6 +53,7 @@ jobs:
           node e2e/offline-update.ts
           node e2e/radio-storage.ts
           node e2e/try-before-buy.ts
+          node e2e/island-surfaces.ts
           node e2e/group-reconnect.ts
           node e2e/cloud-sync.ts
   production:
