@@ -12,12 +12,13 @@ interface Hands { save(): Save; /** Draw the island as in this save, or as it is
 
 /** The island on any day since it began. It is the real one, drawn from the rounds that were there by then. */
 export function setupPast(h: Hands): { open(): void; close(): void; readonly on: boolean } {
-  const page = $('past'), panel = $('past-panel'), slide = $<HTMLInputElement>('past-at'), play = $<HTMLButtonElement>('past-play'), ticks = $('past-ticks');
+  const page = $('past'), panel = $('past-panel'), slide = $<HTMLInputElement>('past-at'), play = $<HTMLButtonElement>('past-play'), ticks = $('past-ticks'), milestones = $('past-milestones');
   let on = false, at = 0, timer = 0, playing = false, soon = 0;
   function label(): void {
     const s = h.save(), end = at ? endOf(s, at) : undefined, u = UNLOCKS.find((x) => x.at === at);
     say($('past-day'), at === s.rounds ? 'วันนี้' : at === 0 ? 'ก่อนรอบแรก' : end ? DATE.format(end) : 'ก่อนเริ่มจดวันที่');
     say($('past-more'), at ? `${rankAt(at)} · รอบที่ ${at.toLocaleString('th-TH')}${u ? ` · ได้${u.name}` : ''}` : 'เกาะเปล่ากับต้นอ่อนหนึ่งต้น');
+    for (const b of milestones.querySelectorAll<HTMLButtonElement>('button')) b.ariaCurrent = String(Number(b.value) === at);
     slide.value = String(at); slide.style.setProperty('--at', `${s.rounds ? (at / s.rounds) * 100 : 0}%`); slide.ariaValueText = $('past-day').textContent;
   }
   const go = (n: number): void => { at = n; h.show(before(h.save(), n)); label(); };
@@ -48,9 +49,15 @@ export function setupPast(h: Hands): { open(): void; close(): void; readonly on:
   play.onclick = () => { if (playing) halt(); else run(); };
   // While a finger drags, only the newest place is drawn.
   slide.oninput = () => { if (playing) halt(); at = Number(slide.value); label(); cancelAnimationFrame(soon); soon = requestAnimationFrame(() => go(at)); };
+  milestones.onclick = (event) => {
+    const b = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!b) return;
+    halt(); go(Number(b.value));
+  };
   $('past-close').onclick = close;
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && on) close(); });
   addEventListener('resize', () => requestAnimationFrame(fit));
+  $('past-history').addEventListener('toggle', fit);
   return {
     get on() { return on; }, close,
     open() {
@@ -58,7 +65,16 @@ export function setupPast(h: Hands): { open(): void; close(): void; readonly on:
       on = true; at = rounds; page.hidden = false; document.body.classList.add('bygone'); h.begin();
       slide.max = String(rounds); slide.disabled = play.disabled = !rounds;
       ticks.innerHTML = UNLOCKS.filter((u) => u.at <= rounds).map((u) => `<i style="left:${(u.at / rounds) * 100}%"></i>`).join('');
-      halt(); label(); fit(); play.focus({ preventScroll: true });
+      $('past-history').hidden = !UNLOCKS.some((u) => u.at <= rounds);
+      milestones.replaceChildren();
+      for (const { at: n, name } of UNLOCKS.filter((u) => u.at <= rounds).reverse()) {
+        const button = document.createElement('button'), li = document.createElement('li'), stamp = document.createElement('small');
+        button.type = 'button'; button.className = 'btn'; button.value = String(n);
+        const stampAt = endOf(h.save(), n);
+        stamp.textContent = stampAt ? DATE.format(stampAt) : `รอบที่ ${n}`;
+        button.append(name, stamp); li.append(button); milestones.append(li);
+      }
+      go(rounds); halt(); label(); fit(); play.focus({ preventScroll: true });
     },
   };
 }

@@ -2,7 +2,7 @@ import { SPECIES, type Species } from '../card';
 import { bondOf, choose, companion, FOLK, LEVELS, nameOfPal, NAMES, neighbours, PAL_NAME, together, WEARS } from '../pal';
 import type { Save } from '../save';
 import { long } from '../stats';
-import { bornOf, NATURE, real, TEMPERS, temperOf, type Temper } from '../temper';
+import { bornOf, NATURE, PURRS, real, TEMPERS, temperOf, type Temper } from '../temper';
 import { put } from '../things';
 import { nameOfWear, outfit } from '../wardrobe';
 import { homeAt } from '../world/layout';
@@ -17,7 +17,7 @@ const pick = (id: string, label: string, names: readonly string[], on: number | 
 /** The companion: the chip in the corner, and its window to name, dress and change it. */
 export function setupPal(current: () => Save, commit: (next: Partial<Save>) => void, dress: (who: Species) => void, visit: () => void): () => void {
   const box = $('pal'), body = $('pal-body'), chip = $('friend'), img = $<HTMLImageElement>('friend-face');
-  let was = '';
+  let was = '', sample = 0;
   const who_ = (): Species => companion(current().pals);
 
   function window_(): string {
@@ -27,6 +27,7 @@ export function setupPal(current: () => Save, commit: (next: Partial<Save>) => v
 <div class="bond"><div><b>${b.name}</b><span>${b.minutes ? `โฟกัสด้วยกัน ${long(b.minutes)}` : 'ยังไม่เคยโฟกัสด้วยกัน'}</span></div><div class="meter"><i style="width:${(b.share * 100).toFixed(1)}%"></i></div>${next ? `<p>อีก ${long(b.togo!)} เป็น${next.name}${next.gift ? ` และได้${WEARS[next.gift]}` : ''}</p>` : '<p>สนิทกันที่สุดแล้ว</p>'}</div>
 <h3 class="part">แต่งตัว</h3><button type="button" class="btn wide dressed" data-go="closet">${on.length ? `ใส่${on.map((w) => nameOfWear(w.id)).join(' กับ ')}อยู่` : 'ยังไม่ได้ใส่อะไร'}<b>เปิดตู้เสื้อผ้า</b></button>
 ${rounds >= 5 ? '<button type="button" class="btn wide" data-go="home">ไปที่บ้าน</button>\n' : ''}<h3 class="part">นิสัย</h3><div class="wears">${(Object.keys(TEMPERS) as Temper[]).map((t) => `<button type="button" data-temper="${t}" aria-pressed="${t === temper}">${TEMPERS[t]}</button>`).join('')}</div>
+<div class="pal-personality"><p id="pal-sample" role="status">${PURRS[temper][sample % PURRS[temper].length]}</p><button type="button" class="text" data-sample>ดูอีกประโยค</button>${things[`pal:${who}:temper`]?.v ? '<button type="button" class="text" data-reset-temper>คืนนิสัยเดิม</button>' : ''}</div>
 <h3 class="part">วันเกิด</h3><div class="born">${pick('born-day', 'วันที่', Array.from({ length: 31 }, (_, i) => String(i + 1)), bd)}${pick('born-month', 'เดือน', MONTHS, bm)}</div>
 <h3 class="part">เปลี่ยนคู่หู</h3><div class="folk">${FOLK.map((k) => `<button type="button" data-who="${k}" aria-pressed="${k === who}">${face(k)}<b>${esc(nameOfPal(pals, k))}</b><small>${home(k)}</small></button>`).join('')}</div>
 <p class="hint">เปลี่ยนได้ทุกเมื่อ ความผูกพันของแต่ละตัวไม่หาย</p>`;
@@ -42,7 +43,7 @@ ${rounds >= 5 ? '<button type="button" class="btn wide" data-go="home">ไปท
     if (html === was || document.activeElement?.id === 'pal-name') return;
     const had = document.activeElement instanceof HTMLElement && body.contains(document.activeElement) ? document.activeElement.dataset : undefined;
     was = html; body.innerHTML = html;
-    if (had?.who) body.querySelector<HTMLElement>(`[data-who="${had.who}"]`)?.focus(); else if (had?.temper) body.querySelector<HTMLElement>(`[data-temper="${had.temper}"]`)?.focus(); else if (had?.go) body.querySelector<HTMLElement>('[data-go]')?.focus();
+    if (had?.who) body.querySelector<HTMLElement>(`[data-who="${had.who}"]`)?.focus(); else if (had?.temper) body.querySelector<HTMLElement>(`[data-temper="${had.temper}"]`)?.focus(); else if (had?.go) body.querySelector<HTMLElement>('[data-go]')?.focus(); else if (had?.sample !== undefined) body.querySelector<HTMLElement>('[data-sample]')?.focus({ preventScroll: true });
   }
   function rename(input: HTMLInputElement): void {
     const { pals } = current(), who = companion(pals), text = input.value.trim(), names = { ...pals.names };
@@ -64,6 +65,11 @@ ${rounds >= 5 ? '<button type="button" class="btn wide" data-go="home">ไปท
   body.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'), { pals, log } = current();
     if (b?.dataset.who) { commit({ pals: choose(pals, b.dataset.who as Species, Date.now(), log.at(-1)?.at ?? 0) }); body.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (b?.hasAttribute('data-sample')) { sample++; paint(); }
+    else if (b?.hasAttribute('data-reset-temper')) {
+      commit({ things: put(current().things, `pal:${who_()}:temper`, null, Date.now()) });
+      body.querySelector<HTMLElement>('[data-temper][aria-pressed=true]')?.focus({ preventScroll: true });
+    }
     else if (b?.dataset.temper) commit({ things: put(current().things, `pal:${companion(pals)}:temper`, b.dataset.temper, Date.now()) });
     else if (b?.dataset.go) { box.hidePopover(); if (b.dataset.go === 'home') visit(); else dress(companion(pals)); }
   });

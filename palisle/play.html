@@ -206,6 +206,29 @@
   <div id="feast-body" class="body"></div>
 </section>
 
+<section id="storage" class="win sheet" data-tone="mint" popover aria-labelledby="storage-title">
+  <header class="bar"><h2 id="storage-title">พื้นที่จัดเก็บ</h2><button class="close" type="button" popovertarget="storage" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body">
+    <p id="storage-estimate" role="status"></p>
+    <dl class="storage-counts"><div><dt>เพลงที่นำเข้า</dt><dd id="storage-songs">…</dd></div><div><dt>รูปในอัลบั้ม</dt><dd id="storage-album">…</dd></div><div><dt>รูปแฟลชการ์ด</dt><dd id="storage-flash">…</dd></div></dl>
+    <p class="hint">ไฟล์เหล่านี้อยู่ในเบราว์เซอร์นี้ ถ้าจะย้ายเครื่องให้เก็บไฟล์ต้นฉบับไว้ด้วย</p>
+    <div class="stack"><button id="storage-radio" type="button" class="btn wide">จัดการเพลง</button><button id="storage-pictures" type="button" class="btn wide">จัดการอัลบั้ม</button><button id="storage-cards" type="button" class="btn wide">ดูแฟลชการ์ด</button><button id="storage-settings" type="button" class="btn wide">สำรองเซฟเกาะ</button></div>
+    <button id="storage-refresh" type="button" class="text">ตรวจพื้นที่อีกครั้ง</button>
+  </div>
+</section>
+
+<section id="showcase" class="win sheet" data-tone="leaf" popover aria-labelledby="showcase-title">
+  <header class="bar"><h2 id="showcase-title">เกาะน่าแวะ</h2><button class="close" type="button" popovertarget="showcase" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body"><p class="hint">แวะดูเกาะที่เจ้าของเลือกให้ทุกคนเห็น เปลี่ยนการแชร์เกาะของคุณได้จากบัตร</p>
+  <div class="row"><a id="showcase-browse" class="btn main" href="/islands" target="_blank" rel="noopener">เปิดรายชื่อเกาะ</a><button id="showcase-card" class="btn" type="button">การแชร์ของฉัน</button></div></div>
+</section>
+
+<section id="focus-widget" class="win sheet" data-tone="sky" popover aria-labelledby="widget-title">
+  <header class="bar"><h2 id="widget-title">นาฬิกาโฟกัส</h2><button class="close" type="button" popovertarget="focus-widget" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body widget-clock"><p id="widget-phase"></p><b id="widget-time" role="timer"></b>
+  <div class="row"><button id="widget-toggle" type="button" class="btn main">เริ่ม</button><button id="widget-float" type="button" class="btn" hidden>นาฬิกาลอย</button></div></div>
+</section>
+
 <section id="prefs" class="win sheet" data-tone="mint" popover aria-labelledby="prefs-title">
   <header class="bar"><h2 id="prefs-title">ตั้งค่า</h2><button class="close" type="button" popovertarget="prefs" popovertargetaction="hide" aria-label="ปิดตั้งค่า"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div id="prefs-body" class="body"></div>
@@ -476,6 +499,7 @@
     <div class="past-says"><p id="past-day" aria-live="off"></p><small id="past-more"></small></div>
     <button id="past-play" class="past-play" type="button"></button>
     <div class="past-line"><div id="past-ticks" aria-hidden="true"></div><input id="past-at" type="range" min="0" step="1" aria-label="เลื่อนไปวันไหนก็ได้"></div>
+    <details id="past-history"><summary>เหตุการณ์สำคัญของเกาะ</summary><ol id="past-milestones"></ol></details>
     <button id="past-close" class="btn" type="button">กลับมาวันนี้</button>
   </div>
 </section>

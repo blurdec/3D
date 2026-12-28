@@ -25,6 +25,7 @@ export interface Builder {
   readonly dream: boolean;
   /** Start arranging, with one of these in hand if asked, or at a piece of land. */
   open(g?: GoodId, c?: Dye, at?: PlotId): void;
+  previewPlot(at: PlotId): void;
   /** Stand one on the island that is not bought yet. */
   attempt(g: GoodId, c?: Dye): void;
   paint(): void;
@@ -358,6 +359,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
       if (at && parts().some(([w]) => w === at)) { look(at); paint(); }
       if (g) { if (dream) visit(false); last = undefined; take({ g, ...(c && { c }) }, { x: 3.5, z: 3, r: 0 }); }
     },
+    previewPlot(at) { this.open(); if (!on) return; visit(true); look(at); paint(); },
     attempt(g, c) { const was = on; this.open(); if (!on) return; if (dream) visit(false); came = !was; attempt(g, c); },
     paint, clock(text) { say($('build-clock'), text); },
   };

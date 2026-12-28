@@ -37,7 +37,7 @@ import { roomShot, shot } from './shots';
 import { skyShot } from './sky';
 import { toast } from './toast';
 import { deal, offer } from './tryon';
-import { put } from '../things';
+import { get, put } from '../things';
 import { GAP } from '../tongue';
 
 interface Hands {
@@ -88,13 +88,19 @@ export function setupInside(h: Hands): Rooms {
   let spot: Spot | 'paint' | undefined, part: 'wall' | 'floor' = 'wall', sweet: Sweet | undefined, star: Species | undefined, naming = false;
   const { save } = h, now = Date.now, name = (who?: Species): string => esc(nameOfPal(save().pals, who)), whose = (): Species => at?.who ?? companion(save().pals);
 
+  const lamp = (who: Species): boolean | undefined => {
+    const value = get(save().things, `room:${who}:light`);
+    return typeof value === 'boolean' ? value : undefined;
+  };
+  const lampButton = (home: Home, who: Species): string => home.pieces.lamp ? btn('lamp', lamp(who) ? 'ปิดไฟในห้อง' : 'เปิดไฟในห้อง') : '';
+  const napButton = (home: Home, who: Species): string => home.pieces.bed && companion(save().pals) === who && save().timer.status === 'idle' ? btn('nap-bed', 'ให้น้องงีบบนเตียง') : '';
   /** The home with what is only tried in its place. */
   const tried = (h_: Home): Home => {
     if (fitting) return { ...h_, pieces: { ...h_.pieces, [fitting.spot]: { ...fitting.original, pose: roomPose(fitting.spot, fitting.pose) } } };
     const at_ = trial && spotOf(trial.g); return trial && at_ ? { ...h_, pieces: { ...h_.pieces, [at_]: { g: trial.g, c: trial.c ?? good$(trial.g).dye! } } } : h_; };
   function visit(d: Door): Visit {
     const s = save(), c = h.company(), home = d.room === 'home' ? d.who ?? c.who : undefined, main = d.room === 'studio' && star && settlers(s).includes(star) ? star : c.who, minds = home ?? keeperOf(s, d.room);
-    return { room: d.room, main, outfits: c.outfits, size: main === c.who ? c.size : sizeOf(bondOf(together(s.pals, s.log)[main])), temper: temperOf(s.things, main), ...(home && { home: tried((layout && roomLayout(s.things, home, layout)) || homeOf(s.things, home)) }), ...(minds && minds !== main && { other: minds }), ...(d.room === 'museum' && { show: { ...caught(s, h.born()), best: onShow(collection(s, now(), h.born())).map((p) => ({ g: (p.shape ?? p.good)! })) } }) };
+    return { room: d.room, main, outfits: c.outfits, size: main === c.who ? c.size : sizeOf(bondOf(together(s.pals, s.log)[main])), temper: temperOf(s.things, main), ...(home && { lamp: lamp(home), home: tried((layout && roomLayout(s.things, home, layout)) || homeOf(s.things, home)) }), ...(minds && minds !== main && { other: minds }), ...(d.room === 'museum' && { show: { ...caught(s, h.born()), best: onShow(collection(s, now(), h.born())).map((p) => ({ g: (p.shape ?? p.good)! })) } }) };
   }
   const why = (d: Door): string => { const no = shut(save(), d); return !no ? '' : 'good' in no ? `${nameOfRoom(save(), d)}มีขายในร้านค้า` : 'hours' in no ? `หมอกจะจางเมื่อโฟกัสรวมอีก ${no.hours} ชั่วโมง` : `${nameOfRoom(save(), d)}เปิดเมื่อโฟกัสอีก ${no.togo} รอบ`; };
 
@@ -167,7 +173,7 @@ export function setupInside(h: Hands): Rooms {
         `<div class="row"><span>ผังห้อง ${n}</span><button type="button" class="btn" data-layout="${n}" ${roomLayout(s.things, who, n) ? '' : 'disabled'}>ดูตัวอย่าง</button>
         <button type="button" class="btn" data-save-layout="${n}">${roomLayout(s.things, who, n) ? 'แทนที่ด้วยผังปัจจุบัน' : 'บันทึกผังปัจจุบัน'}</button></div>`).join('')}</details>`;
       const open = FOLK.filter((k) => !shut(s, { room: 'home', who: k }));
-      return `${open.length > 1 ? `<div class="faces" role="group" aria-label="บ้านของใคร">${[companion(s.pals), ...open.filter((k) => k !== companion(s.pals))].map((k) => face(k, `data-home="${k}"`, k === who)).join('')}</div>` : hint(`${name(who)}อยู่ที่นี่ แต่งห้องได้ตามใจเลย`)}${row(btn('edit', 'แต่งห้อง'), btn('photo', 'ถ่ายรูป'), here())}${plans}`;
+      return `${open.length > 1 ? `<div class="faces" role="group" aria-label="บ้านของใคร">${[companion(s.pals), ...open.filter((k) => k !== companion(s.pals))].map((k) => face(k, `data-home="${k}"`, k === who)).join('')}</div>` : hint(`${name(who)}อยู่ที่นี่ แต่งห้องได้ตามใจเลย`)}${row(btn('edit', 'แต่งห้อง'), btn('photo', 'ถ่ายรูป'), here())}${row(lampButton(look, who), napButton(look, who))}${plans}`;
     }
     if (fitting) {
       const sliders = (['x', 'z', 'r'] as const).map((axis) => {
@@ -184,7 +190,7 @@ export function setupInside(h: Hands): Rooms {
       return `${signs}<div class="pick" role="group" aria-label="ทาส่วนไหน"><button type="button" data-part="wall" aria-pressed="${part === 'wall'}">ผนัง</button><button type="button" data-part="floor" aria-pressed="${part === 'floor'}">พื้น</button></div>${dots(c, `<button type="button" class="plain" data-dye="" aria-pressed="${!c}" aria-label="สีเดิม"></button>`, (d) => PAINT[d])}${row(done)}`;
     }
     const piece = look.pieces[spot], more = FOR_SALE.filter((g) => spotOf(g) === spot && !owned(s.things).has(g) && !piecesFor(s.things, who, spot as Spot).includes(g));
-    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...more.map((g) => tile(`data-try="${g}"`, shot(g), good$(g).name, { small: shells(priceOf(g)!) }))])}${piece ? dots(piece.c) : ''}${row(piece && spot !== 'wall' ? btn('fit-piece', 'ขยับเฟอร์นิเจอร์') : '', done)}`;
+    return `${signs}${tray([...piecesFor(s.things, who, spot).map((g) => tile(`data-piece="${g}"`, shot(g), good$(g).name, { on: piece?.g === g })), tile('data-piece=""', `<i class="shot bare">${icon('close')}</i>`, 'ไม่วาง', { on: !piece }), ...more.map((g) => tile(`data-try="${g}"`, shot(g), good$(g).name, { small: shells(priceOf(g)!) }))])}${piece ? dots(piece.c) : ''}${row(piece && spot !== 'wall' ? btn('fit-piece', 'ขยับเฟอร์นิเจอร์') : '', spot === 'lamp' ? lampButton(look, who) : spot === 'bed' ? napButton(look, who) : '', done)}`;
   }
   function cafe(): string {
     const s = save(), pal = companion(s.pals), sweets = SWEETS.filter((k) => inBox(s.things, k)), { on } = s.settings.sound;
@@ -296,6 +302,16 @@ export function setupInside(h: Hands): Rooms {
   function untry(): void { const t = trial; trial = undefined; sure = false; paint(); if (t?.shop) h.shop(t.g); }
   const DO: Record<string, () => void> = {
     chest: () => $('capsule').showPopover(), 'pin-capsule': () => $('capsule').showPopover(), 'pin-paper': () => $('paper').showPopover(), 'pin-feast': () => $('feast').showPopover(), 'pin-plan': () => $('plan').showPopover(),
+    lamp: () => {
+      const s = save(), who = whose();
+      if (at?.room === 'home' && homeOf(s.things, who).pieces.lamp) h.commit({ things: put(s.things, `room:${who}:light`, lamp(who) !== true, now()) });
+    },
+    'nap-bed': () => {
+      const s = save(), who = whose();
+      if (at?.room === 'home' && companion(s.pals) === who && s.timer.status === 'idle' && homeOf(s.things, who).pieces.bed) {
+        h.world()?.act('Sleeping'); toast('ขอพักบนเตียงแป๊บนึงนะ');
+      }
+    },
     'fit-piece': () => {
       if (!spot || spot === 'paint' || spot === 'wall') return;
       const original = homeOf(save().things, whose()).pieces[spot];

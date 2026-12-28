@@ -9,7 +9,7 @@ import { shells } from './shop';
 import { roomShot } from './shots';
 
 /** The map window: everything the camera can fly to, every room with a door, and how far away the rest still is. */
-export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void, sell: (g: GoodId) => void): () => void {
+export function setupPlaces(current: () => Save, go: (place?: Place) => void, name: () => string, enter: (d: Door) => void, sold: (d: Door) => void, sell: (g: GoodId) => void, canBuild: () => boolean, tryPlot: (id: (typeof PLOTS)[number]['id']) => void): () => void {
   const list = $('place-list'), box = $('places'), rooms = $('room-list'), sides = [...$('place-sides').querySelectorAll('button')], rounds = (): number => current().rounds;
   let inside = false;
   const expansion = document.createElement('details');
@@ -25,7 +25,12 @@ export function setupPlaces(current: () => Save, go: (place?: Place) => void, na
       if (place && lacks(place)) sell(g);
       else if (place) go(place);
     };
-    li.append(button); plots.append(li);
+    const preview = document.createElement('button');
+    preview.type = 'button'; preview.className = 'text'; preview.dataset.plotPreview = plot.id;
+    preview.textContent = 'ลองในเกาะฝัน';
+    preview.setAttribute('aria-label', `ลอง${plot.name}ในเกาะฝัน`);
+    preview.onclick = () => { box.hidePopover(); tryPlot(plot.id); };
+    li.append(button, preview); plots.append(li);
   }
   const side = (): void => { for (const b of sides) b.ariaPressed = String((b.value === 'in') === inside); list.hidden = expansion.hidden = inside; rooms.hidden = !inside; };
   for (const b of sides) b.onclick = () => { inside = b.value === 'in'; side(); };
@@ -49,7 +54,8 @@ export function setupPlaces(current: () => Save, go: (place?: Place) => void, na
     side(); doors();
     const have = plotsIn(current().things), found = PLOTS.filter((p) => have & bitOf(p.id)).length;
     heading.textContent = `ขยายเกาะ · เปิดแล้ว ${found} จาก ${PLOTS.length} พื้นที่`;
-    for (const b of plots.querySelectorAll<HTMLButtonElement>('button')) {
+    for (const b of plots.querySelectorAll<HTMLButtonElement>('[data-plot-preview]')) b.hidden = !canBuild();
+    for (const b of plots.querySelectorAll<HTMLButtonElement>('[data-plot]')) {
       const plot = PLOTS.find((p) => p.id === b.dataset.plot)!;
       const place = PLACES.find((p) => p.land === bitOf(plot.id));
       const price = priceOf(goodOf(plot.id));

@@ -232,3 +232,5 @@ export async function importTrack(file: File): Promise<Track> {
   await writeBlobs(() => storeTrack(track, audio), async () => storeTrack(await packPicture(track), await pack(audio)));
   return track;
 }
+
+export const trackCount = (): Promise<number> => read<number>('tracks', (s) => s.count());

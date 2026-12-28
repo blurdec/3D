@@ -48,3 +48,5 @@ export async function saveFlashImage(id: string, file: File): Promise<void> {
   } finally { bitmap.close(); }
 }
 export const dropFlashImage = async (id: string): Promise<void> => { await run('readwrite', (s) => s.delete(id)); };
+
+export const howManyFlashImages = (): Promise<number> => run('readonly', (s) => s.count());

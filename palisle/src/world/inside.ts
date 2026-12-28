@@ -31,7 +31,7 @@ const BEDS: Partial<Record<GoodId, readonly [y: number, z: number]>> = { bed_woo
 const BOX = new THREE.Box3(new THREE.Vector3(-2.12, -0.12, -1.82), new THREE.Vector3(2.12, 2.56, 1.82));
 const SIZE = 0.86;
 
-export interface Visit { room: RoomId; /** Whose room it looks like, when it is a home. */ home?: Home; main: Species; other?: Species; outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper; /** What the museum has to show. */ show?: Show }
+export interface Visit { room: RoomId; /** Whose room it looks like, when it is a home. */ home?: Home; lamp?: boolean; main: Species; other?: Species; outfits: Readonly<Record<Species, Outfit>>; size: number; temper: Temper; /** What the museum has to show. */ show?: Show }
 export interface Inside extends Scene {
   readonly buddy: Buddy;
   /** Get a room ready. It can be shown once this is done. */
@@ -77,6 +77,9 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
     mesh.position.set(x + (pose?.x ?? 0), y, z + (pose?.z ?? 0));
     mesh.rotation.y = turn + (pose?.r ?? 0) * Math.PI / 180;
   };
+  const lampPower = (v: Visit | undefined): number => v?.room === 'home'
+    ? !v.home?.pieces.lamp || v.lamp === false ? 0 : v.lamp === true ? 10 : 9 * shared.glow.value
+    : 9 * shared.glow.value;
   /** Put the furniture where the home has it. */
   async function furnish(home: Home, mine: number, lively: boolean): Promise<void> {
     await Promise.all(SPOT_IDS.map(async (spot) => {
@@ -91,7 +94,12 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       if (spot === 'rug') mesh.castShadow = false;
       scene.add(mesh); parts.set(spot, { mesh, g: want.g, pop: lively && !still() ? 0 : 1 });
     }));
+    if (mine !== turnNo) return;
     for (const [part, c] of [['home_wall', home.wall ? PAINT[home.wall] : '#fff3e2'], ['home_floor', home.floor ? PAINT[home.floor] : '#f9d9b4']] as const) { const m = shell?.getObjectByName(part); if (m) dye(m as THREE.InstancedMesh, c); }
+    const standing = parts.get('lamp')?.mesh.position;
+    if (standing) bulb.position.set(standing.x, 1.35, standing.z);
+    else bulb.position.set(.3, 2, .4);
+    bulb.intensity = lampPower(open);
     if (watched) moving = true;
     changed();
   }
@@ -216,7 +224,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       pen.fillStyle = t; pen.fillRect(0, 0, 4, 128); back.needsUpdate = true;
       soft.intensity = 2.05 - 1.15 * g; soft.color.set('#fffaf2').lerp(tone.set('#c9c6ff'), g * 0.7); soft.groundColor.set('#ead3c3').lerp(tone.set('#a07a8a'), g * 0.7);
       sun.intensity = (1.5 + Math.min(shared.sunPower.value, 2.7) * 0.36) * (1 - 0.72 * g); sun.color.set('#fff3e0').lerp(shared.sunColor.value, 0.5);
-      bulb.intensity = 9 * g; changed();
+      bulb.intensity = lampPower(open); changed();
     },
     leave() { turnNo++; open = undefined; clearOut(); },
   };

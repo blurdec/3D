@@ -1650,3 +1650,19 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .season-collection summary { padding-block: .45rem; cursor: pointer; }
 
 .photo-close { position: absolute; z-index: 2; top: max(.75rem, env(safe-area-inset-top)); right: max(.75rem, env(safe-area-inset-right)); pointer-events: auto; }
+
+.storage-counts { display: grid; gap: 6px; margin: 1rem 0; }
+.storage-counts > div { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem .8rem; border-radius: .7rem; background: #e9f2ee; }
+.storage-counts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.widget-clock { text-align: center; }
+.widget-clock b { display: block; margin: .4rem 0 1rem; font: 500 clamp(2.5rem, 13vw, 4rem)/1.15 Digits, Mitr, sans-serif; }
+.widget-clock .row { justify-content: center; }
+#past-history { grid-column: 1 / -1; }
+#past-history summary { cursor: pointer; padding: .5rem; }
+#past-milestones { max-height: 18dvh; overflow: auto; list-style: none; padding: 0; }
+#past-milestones:empty { display: none; }
+#past-milestones .btn { display: flex; min-width: 0; width: 100%; justify-content: space-between; gap: .5rem; text-align: start; }
+#past-milestones [aria-current="true"] { box-shadow: inset 0 0 0 2px var(--deep); }
+.pal-personality { margin-top: .5rem; padding: .6rem .85rem; border-radius: .85rem; background: #faf2e0; }
+.pal-personality button { margin-right: .5rem; }
+.expansion-map > ul li { margin-bottom: .4rem; }

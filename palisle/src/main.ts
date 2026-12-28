@@ -79,6 +79,8 @@ import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
 import chartIcon from './ui/icons/chart.webp';
+import showcaseIcon from './ui/icons/fb_building.webp';
+import updatesIcon from './ui/icons/lamp_idea.webp';
 import mapIcon from './ui/icons/islemap.webp';
 import afloatIcon from './ui/icons/afloat.webp';
 import readingIcon from './ui/icons/reading.webp';
@@ -124,6 +126,8 @@ import { join, tries } from './trials';
 import { setupTrials } from './ui/trials';
 import { setupDusk } from './ui/dusk';
 import { canFloat, setupFloat } from './ui/float';
+import { focusWidget } from './ui/focus-widget';
+import { setupStorage } from './ui/storage';
 import { setupWait } from './ui/wait';
 import phoneIcon from './ui/icons/phone.webp';
 import flaskIcon from './ui/icons/flask.webp';
@@ -378,7 +382,7 @@ function tick(): void {
   if (builder?.on) builder.clock(time);
   if (rooms?.at) rooms.clock(time);
   if (away?.guest) away.clock(time);
-  dusk?.tick(now); float?.tick();
+  dusk?.tick(now); float?.tick(); paintWidget?.();
 }
 
 /** The island as someone arranged it: the real one, the dream while it is being built, or a theme that is only tried. */
@@ -478,11 +482,12 @@ function award(ended: number, minutes: number, timer: Timer): string {
   return b ? `${got} กับ${nameOf(b, neighbours(save.pals).map((w) => nameOfPal(save.pals, w)))}ในหมู่บ้าน` : got;
 }
 
-$('go').onclick = () => {
+const pressTimer = (): void => {
   const { timer } = save, now = Date.now();
   hide(); ticket.hide();
   commit({ timer: timer.status === 'running' ? hold(timer, now) : timer.status === 'paused' ? resume(timer, now) : start(timer, now) });
 };
+$('go').onclick = pressTimer;
 $('drop').onclick = () => {
   const before = save.timer, now = Date.now(), whole = before.phase === 'focus' && before.up ? wrap(before, now, MINUTE) : undefined;
   if (whole) { complete(whole, now); return; }
@@ -698,6 +703,19 @@ setupWait({ signedIn, closed: () => shown.site.off.includes('waiting'), home: ()
 const face = (): string => $('clock').textContent ?? '';
 const float = setupFloat({ time: face, words: () => (save.timer.phase === 'focus' ? workOf(save.things, save.job)?.name || 'โฟกัส' : 'พักสั้น'), running: () => save.timer.status === 'running', press: () => $('go').click() });
 const openFloat = (): void => { void float.open().then((ok) => { if (!ok) toast('เปิดนาฬิกาลอยไม่ได้ในเบราว์เซอร์นี้'); }); };
+const paintWidget = focusWidget(() => save.timer, face, () => trials.has('float'), pressTimer, openFloat);
+setupStorage();
+const fromStorage = (go: () => void): void => { $('storage').hidePopover(); go(); };
+$('storage-radio').onclick = () => fromStorage(radio.openLibrary);
+$('storage-pictures').onclick = () => fromStorage(() => $('album').showPopover());
+$('storage-cards').onclick = () => fromStorage(() => plan.open('study'));
+$('storage-settings').onclick = () => fromStorage(() => {
+  $('prefs').showPopover();
+  $('prefs-backup').scrollIntoView({ block: 'center' });
+  $('prefs-backup').focus({ preventScroll: true });
+});
+if (english) ($('showcase-browse') as HTMLAnchorElement).href = '/en/islands';
+$('showcase-card').onclick = () => { $('showcase').hidePopover(); $('me').showPopover(); };
 const trials = setupTrials({
   joined: () => tries(save.things), join: (on) => commit({ things: join(save.things, on, Date.now()) }), site: () => shown.site,
   can: (t) => t !== 'float' || canFloat, turned: (t, on) => { if (t === 'float') { if (on) openFloat(); else float.close(); } }, open: openFloat, ask: (title) => tellUs.open('other', '', 0, title), tell: toast,
@@ -711,6 +729,7 @@ const paintBag = setupBag([
     { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
     { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
     { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
+    { picture: afloatIcon, name: 'นาฬิกาโฟกัส', go: 'focus-widget' },
     { picture: radioIcon, name: 'Island Radio', go: radio.open },
     { picture: chartIcon, name: 'สถิติ', go: 'stats' },
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
@@ -724,13 +743,14 @@ const paintBag = setupBag([
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
     { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
     { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) + (social.social?.mail ?? 0) },
+    { picture: showcaseIcon, name: 'เกาะน่าแวะ', go: 'showcase' },
     { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0), told: true },
     { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
   ]],
   ['ความทรงจำ', [
     { picture: cameraIcon, name: 'ถ่ายรูป##bag', go: photo, here: () => !!world },
     { picture: albumIcon, name: 'อัลบั้ม', go: 'album', news: () => album.news() },
-    { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open(), here: () => !!world },
+    { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open() },
     { picture: jarIcon, name: 'แคปซูลเวลา', go: 'capsule', news: () => waiting(save.things, Date.now()).length },
     { picture: scrapIcon, name: 'สมุดสะสม', go: 'collect', news: () => freshFinds(save.things).length },
     { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
@@ -743,7 +763,7 @@ const paintBag = setupBag([
     { picture: boardIcon, name: 'กระดานไอเดีย', go: () => ideas.open(), news: () => wall.news.length },
     { picture: postboxIcon, name: 'ส่งความเห็น', go: () => tellUs.open(), news: () => told.fresh },
     { picture: flaskIcon, name: 'ของทดลอง', go: 'trials' },
-    { picture: afloatIcon, name: 'นาฬิกาลอย', go: openFloat, here: () => trials.has('float') },
+    { picture: updatesIcon, name: 'ข่าวอัปเดต', go: paper.updates },
     { picture: phoneIcon, name: 'ลงชื่อรอแอป', go: 'wait', here: () => !shown.site.off.includes('waiting') },
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
@@ -863,12 +883,13 @@ void refresh(paint);
 const leaving = setupMoving(() => save, set);
 if (errand === 'start' && save.timer.status !== 'running') $('go').click();
 else if (errand === 'plan' || errand === 'stats') $(errand).showPopover();
+else if (errand === 'widget') $('focus-widget').showPopover();
 // Not before it is known that the island did not just move here with everything on it.
 void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':popover-open')) return; if (door && wantsDoor(save, !!account?.user)) door.open(); else tour.start(stepOf(save.things) ?? 0); });
 
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
-if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group') $(wanted).showPopover(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group' || wanted === 'storage' || wanted === 'showcase') $(wanted).showPopover(); else if (wanted === 'updates') paper.updates(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
 if (!wanted && !errand && !location.search && !location.hash && !newcomer) {
   void leaving.then(gone => {
     if (gone || save.timer.status!=='idle' || document.querySelector(':popover-open')) return;
@@ -916,7 +937,7 @@ let said = -1;
 /** What the companion says after being stroked. */
 const purr = (): string => { const s = away?.guest?.save ?? save, who = companion(s.pals); coo(who); return play.pet(who, PURRS[temperOf(s.things, who)]); };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
-const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); }, (g) => shop!.open(g));
+const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); }, (g) => shop!.open(g), () => !!world, (plot) => { rooms!.out(); builder!.previewPlot(plot); });
 
 /** Two views are kept: close to the companion, or the whole island. */
 function see(near: boolean): void { commit({ near }); world?.settle(near); }

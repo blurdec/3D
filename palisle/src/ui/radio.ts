@@ -460,13 +460,12 @@ export function setupRadio(access: Access) {
   });
   mini.addEventListener('lostpointercapture', () => { drag = undefined; });
   addEventListener('resize', () => { mini.classList.remove('dragged'); mini.style.removeProperty('--mini-left'); mini.style.removeProperty('--mini-top'); });
+  const openLibrary = (): void => { tab = 'My Music'; show(); render(); };
   $('radio-import-from-mixer').addEventListener('click', (e) => {
     // The mixer can be a child popover of the radio; toggling would close both.
     e.preventDefault();
     $('sounds').hidePopover();
-    tab = 'My Music';
-    show();
-    render();
+    openLibrary();
     body.querySelector<HTMLInputElement>('#radio-files')?.focus();
   });
   box.addEventListener('toggle', () => { if (box.matches(':popover-open')) { configurationSubject ||= previous?.subject ?? ''; } else tab = tabs[0]; render(); });
@@ -493,7 +492,7 @@ export function setupRadio(access: Access) {
       else if(typeof id==='string'&&id.startsWith('file:')&&trackOf(id.slice(5)))play(id.slice(5));
       else { player.pause(); access.changed(); }
     },
-    open: show, player, listening, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
+    open: show, openLibrary, player, listening, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,
     mix: (sound: Sound, solo: boolean) => {
       if (sound.hush) 
       player.mix(sound, solo);
