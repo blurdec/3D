@@ -109,6 +109,7 @@ import stallIcon from './ui/icons/stall.webp';
 import { settledOn } from './build';
 import { outfit, type Outfit } from './wardrobe';
 import { decorator, townName, type Decor } from './decor';
+import { banter, type Act, type Moment } from './banter';
 import { HELLO as WELCOME, RATES, WON } from './economy';
 import { go as take, step, writeTheme } from './edit';
 import { purse, uid } from './purse';
@@ -182,7 +183,7 @@ let save = opening;
 let world: World | undefined;
 let warned = false, stored = true;
 /** Stands in for the island where that is not drawn. */
-const still = $('still'), quietly = setupStill(() => { if (level() === 'none') on3d(); else help.open('no-3d'); });
+const still = $('still'), quietly = setupStill(() => { if (level() === 'none') on3d(); else help.open('no-3d'); }, () => { const who = companion(save.pals); quietly.answer(talk(who, false)); coo(who); });
 /** What the last round came to. It goes when the next thing begins. */
 const ticket = setupRoundup();
 document.addEventListener('beforetoggle', (e) => { if ((e as ToggleEvent).newState === 'open' && (e.target as Element).id !== 'toast') ticket.hide(); }, true);
@@ -887,8 +888,21 @@ function chat(): string {
   const theirs = away?.guest?.save, all = [`${nameOfPal(save.pals)}มาเที่ยวด้วยนะ`, theirs ? `เล่นกับ${nameOfPal(theirs.pals)}สนุกจัง` : '', 'วันหลังมาเล่นกันอีกนะ'].filter(Boolean);
   return all[(said = said + 1) % all.length]!;
 }
-/** What an animal says: the companion something about right now, the others something of their own. */
-function talk(who: Species): string {
+const play = banter();
+/** What the banter needs to know about right now. */
+function moment(who: Species, asleep: boolean): Moment {
+  const s = away?.guest?.save ?? save, sky = air();
+  return { now: Date.now(), hour: hour(), rain: sky.rain > 0.3, snow: sky.snow > 0.3, asleep, temper: temperOf(s.things, who), focusing: !away?.guest && (!!tour.timer || (save.timer.phase === 'focus' && save.timer.status === 'running')) };
+}
+/** How an animal answers a tap. After a quiet while it says what it always said: something useful or its own greeting. */
+function talk(who: Species, asleep: boolean): Act {
+  const a = play.tap(who, moment(who, asleep));
+  return a.fresh ? { ...a, line: hail(who), gesture: a.mood === 'focus' ? 'nod' : asleep ? 'none' : 'wave' } : a;
+}
+/** What it does unasked: nothing while a window is open or the page is out of sight. */
+const muse = (asleep: boolean): Act | undefined => (document.hidden || away?.guest || document.querySelector(':popover-open, dialog[open]') ? undefined : play.muse(moment(companion(save.pals), asleep)));
+/** The companion something about right now, the others something of their own. */
+function hail(who: Species): string {
   const guest = away?.guest;
   if (guest) { const { isle, save: theirs } = guest, all = who === isle.who.species ? [`ยินดีต้อนรับสู่${isle.town || `เกาะของ ${isle.who.name}`}`, `เราชื่อ${nameOfPal(theirs.pals)} ดูแลเกาะนี้อยู่`, 'เดินดูได้ตามสบายเลยนะ', isle.friend ? 'เขียนอะไรไว้ในสมุดเยี่ยมด้วยสิ' : 'แวะมาอีกนะ'] : HELLO[who]; return all[(said = said + 1) % all.length]!; }
   if (who !== companion(save.pals)) { const h = HELLO[who]; return h[(said = said + 1) % h.length]!; }
@@ -900,7 +914,7 @@ function talk(who: Species): string {
 }
 let said = -1;
 /** What the companion says after being stroked. */
-const purr = (): string => { const s = away?.guest?.save ?? save, all = PURRS[temperOf(s.things, companion(s.pals))]; coo(companion(s.pals)); return all[(said = said + 1) % all.length]!; };
+const purr = (): string => { const s = away?.guest?.save ?? save, who = companion(s.pals); coo(who); return play.pet(who, PURRS[temperOf(s.things, who)]); };
 const tell = (p: Place): void => toast(p.id === 'pal' ? nameOfPal(shownIsland().pals) : p.at && !away?.guest ? `${p.name} ได้มาตอนครบ ${p.at} รอบ` : p.name);
 const paintPlaces = setupPlaces(() => save, (p) => { if (flat()) return; rooms!.out(); if (!p || p.id === 'pal') see(!!p); else { world?.visit(p); tell(p); } }, () => nameOfPal(save.pals), (d) => { void rooms!.go(d); }, ({ room }) => { const { by } = room$(room); if ('good' in by) shop!.open(by.good); }, (g) => shop!.open(g));
 
@@ -958,6 +972,9 @@ function paintStill(): void {
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth(), status === 'idle' ? 'wave' : status === 'running' && phase === 'focus' ? 'read' : 'sleep');
 }
+/** On the still picture too it does something by itself now and then. */
+const stirStill = (): void => { setTimeout(() => { const a = !still.hidden && muse(false); if (a) quietly.answer(a); stirStill(); }, 35_000 + Math.random() * 50_000); };
+stirStill();
 const stillThere = (): void => { dropFirst(true); setTimeout(paintShore); quietly.show(level() === 'none'); paintStill(); paintLook(); };
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
@@ -982,7 +999,7 @@ leaving.then((gone) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    fresh: newcomer, growth, hour, air, talk, chat, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
+    fresh: newcomer, growth, hour, air, talk, muse, chat, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),

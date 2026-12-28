@@ -1332,6 +1332,19 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .still .ring { position: relative; width: min(230px, 26vh, var(--room, 100vh) - 104px); transition: width 260ms var(--out); aspect-ratio: 1; border-radius: 50%; } .still img { position: absolute; inset: 8%; width: 84%; height: 84%; border-radius: 50%; object-fit: cover; object-position: 50% 30%; }
 .still svg:not(.more svg) { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; fill: none; stroke: rgb(255 255 255 / .34); stroke-width: 5; stroke-linecap: round; } .still .fills { stroke: #ffe08a; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1s linear; }
 .still.tight :is(p, .more) { display: none; } .still.tight .ring { width: min(190px, 22vh, var(--room, 100vh) - 14px); } .still.full .ring { visibility: hidden; }
+/* The picture answers a tap with a little movement of its own. */
+.still button.ring { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.still .ring:is([data-move=hop], [data-move=cheer], [data-move=wave], [data-move=show]) { animation: friend-hop 620ms var(--out); }
+.still .ring:is([data-move=nod], [data-move=snack], [data-move=stretch], [data-move=sit]) { animation: friend-nod 620ms var(--out); }
+.still .ring:is([data-move=shake], [data-move=leave]) { animation: friend-shake 520ms var(--out); }
+.still .ring:is([data-move=turn], [data-move=spin], [data-move=stare]) { animation: friend-turn 800ms var(--out); }
+.still .ring[data-move=nap] { animation: friend-nap 1400ms var(--out); }
+@keyframes friend-hop { 30% { translate: 0 -12px; } 55% { translate: 0 0; } 75% { translate: 0 -6px; } }
+@keyframes friend-nod { 30% { translate: 0 6px; scale: 1.03 .96; } 65% { translate: 0 -2px; } }
+@keyframes friend-shake { 20% { translate: -9px 0; } 45% { translate: 8px 0; } 70% { translate: -5px 0; } }
+@keyframes friend-turn { 40% { rotate: y 70deg; } }
+@keyframes friend-nap { 45% { rotate: 7deg; translate: 0 4px; } }
+@media (prefers-reduced-motion: reduce) { .still .ring[data-move] { animation: none; } }
 .still p { max-width: 260px; font-weight: 500; line-height: 1.4; text-wrap: balance; }
 .still .more { min-height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 6px; border-radius: 20px; background: rgb(255 253 248 / .92); color: var(--ink); font-size: 14px; text-shadow: none; transition: opacity 700ms; } .still .more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; } .calm .still .more { opacity: 0; pointer-events: none; }
 
