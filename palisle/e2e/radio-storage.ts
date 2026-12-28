@@ -43,22 +43,27 @@ try {
     await page.goto(site.base + '/play');
     await page.locator('#song').click();
     if (mode === 'native') {
+      await page.locator('#radio [data-action=original]').click();
+      await page.waitForFunction(() =>
+        document.querySelector('#radio [data-radio-title]')?.textContent === 'Quiet Harbor' &&
+        document.querySelector('#radio .radio-transport [data-action=toggle]')?.getAttribute('aria-label') === 'พัก'
+      );
+      await page.locator('#radio .radio-transport [data-action=toggle]').click();
       await page.locator('#radio .radio-own').click();
       await page.locator('#radio-import-from-mixer').click();
       await page.locator('#radio-files').waitFor();
       assert.equal(await page.locator('#radio-files').count(), 1);
       assert.equal(await page.locator('#sounds:popover-open').count(), 0);
-      await page.locator('#radio [data-action="tab:Island Radio"]').click();
     }
     await page.locator('#radio-files').setInputFiles({ name: 'palisle-test.wav', mimeType: 'audio/wav', buffer: wave });
-    await page.locator('.radio-recent-import').waitFor();
-    const action = await page.locator('.radio-recent-import').getAttribute('data-action');
+    await page.locator('#radio [data-action=library]').click();
+    const imported = page.locator('#radio #radio-tracks [data-action^="track:"]').first();
+    const action = await imported.getAttribute('data-action');
     assert.ok(action?.startsWith('track:'));
     await page.reload();
     await page.locator('#song').click();
-    await page.locator('.radio-more > summary').click();
-    await page.locator('[data-action="tab:My Music"]').click();
-    const track = page.locator(`#radio [data-action="${action}"]`).first();
+    await page.locator('#radio [data-action=library]').click();
+    const track = page.locator(`#radio .radio-library [data-action="${action}"]`).first();
     await track.click();
     await page.waitForFunction(() =>
       document.querySelector('#radio [data-radio-title]')?.textContent === 'palisle-test' &&

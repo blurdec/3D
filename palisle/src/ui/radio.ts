@@ -2,6 +2,7 @@ import { ID } from '../ident';
 import { Radio, repeats, shuffled, type FocusMusic } from '../radio';
 import { importTrack, keep, list, remove, safeCover, type Playlist, type Track } from '../radio-library';
 import { BLENDS, stateOf, blend, islandDuration, islandPosition, seekIsland, type Blend, type Sound } from '../sound';
+import harborFile from '../sounds/quiet-harbor.mp3?url';
 import type { Timer } from '../timer';
 import type { Species } from '../card';
 import { holdOn } from '../offline';
@@ -14,6 +15,7 @@ const tabs = ['Island Radio', 'My Music', 'My Playlists', 'Favorites', 'Recently
 const libraryTabs = ['My Music', 'My Playlists', 'Favorites', 'Recently Played'] as const;
 const libraryTab = (tab: typeof tabs[number]): boolean => libraryTabs.some(name => name === tab);
 const sections = [tabs[0], tabs[1], tabs[5]] as const;
+const harbor: Track = { id: 'palisle-quiet-harbor', title: 'Quiet Harbor', artist: 'Palisle', duration: 56, added: 0, favorite: false };
 const mixes: (Blend & { volume: number })[] = [
   { name: 'Rainy Study', volume: 0.45, on: ['rain'], loud: { rain: 0.30 } },
   { name: 'Seaside Focus', volume: 0.35, on: ['waves', 'wind'], loud: { waves: 0.40, wind: 0.10 } },
@@ -49,7 +51,8 @@ interface Access {
 export function setupRadio(access: Access) {
   const box = $('radio'), mini = $('radio-mini'), body = $('radio-body'), prefs = preferences();
   const tracks = new Map<string, Track>(), playlists = new Map<string, Playlist>();
-  const player = new Radio((id) => tracks.get(id));
+  const trackOf = (id: string) => id === harbor.id ? harbor : tracks.get(id);
+  const player = new Radio(trackOf, (id) => id === harbor.id ? harborFile : undefined);
   let tab: typeof tabs[number] = tabs[0], openedList = '', query = '', sort = 'recent', busy = false, message = '', hidden = false, expanded = false;
   const covers = new Map<Blob, string>();
   let lastTrack: Track | undefined, builtin: 'song' | 'music' = 'song';
@@ -203,15 +206,16 @@ export function setupRadio(access: Access) {
       <nav class="radio-shortcuts" aria-label="ทางลัดวิทยุ">${([['library', 'music', 'คลังเพลง'], ['setup', 'clock', 'ตั้งค่าเพลง'], ['tab:Ambient Sounds', 'waves', 'เสียงธรรมชาติ']] as const).map(([act, pic, name]) => `<button type="button" data-action="${act === 'tab:Ambient Sounds' ? 'ambient' : act}" data-k="go-${pic}">${icon(pic)}<span>${name}</span></button>`).join('')}</nav>
       ${home ? `<section class="radio-quick" aria-label="เริ่มฟัง">${importControl()}
       ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('play')} <span>${esc(recentImport.title)}</span></button>` : ''}
+      <button type="button" class="radio-pill" data-action="original">${icon('play')} Quiet Harbor · Palisle</button>
       <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name, '', ambient() && playingMix?.name === m.name)).join('')}${ambient() ? button('stopmix', 'หยุดเสียงแนะนำ') : ''}<button type="button" class="radio-own" data-k="own" popovertarget="sounds">${icon('plus')}<span>ผสมเสียงเอง</span></button></div></section>` : ''}
       <p class="radio-status" role="status" data-status></p>
       <details class="radio-details radio-more" data-details="more"><summary>คลังเพลงและการตั้งค่า</summary>
       <nav class="radio-tabs" aria-label="คลังเพลง">${sections.map((name) => button('tab:' + name, name === 'My Music' ? 'คลังของฉัน' : name, '', tab === name || name === 'My Music' && libraryTab(tab))).join('')}</nav>
       <div class="radio-buttons radio-utilities">${button('mute', 'ปิดเสียงเพลง', '', player.settings.muted)}${button('shuffle', 'สุ่มเพลง', '', player.settings.shuffle)}${button('repeat', ({ off: 'ไม่เล่นซ้ำ', one: 'ซ้ำเพลงเดียว', all: 'ซ้ำทั้งคิว' })[player.settings.repeat])}
-      ${personalView && player.track ? button('fav:' + player.track.id, 'เพลงโปรด', 'star', player.track.favorite) : ''}
+      ${personalView && player.track && tracks.has(player.track.id) ? button('fav:' + player.track.id, 'เพลงโปรด', 'star', player.track.favorite) : ''}
       <select id="radio-sleep" aria-label="ตั้งเวลาปิดเพลง">${option('', 'ตั้งเวลาปิดเพลง')}${option('0', 'ยกเลิกเวลาปิด')}${[15, 30, 60, 90].map((n) => option(String(n), n + ' min')).join('')}</select><span data-sleep></span></div>
       <details class="radio-details" data-details="queue"><summary>คิวเพลง · ${player.queue.filter((id) => tracks.has(id)).length}</summary><ol class="radio-list">${player.queue.flatMap((id) => { const t = tracks.get(id); return t ? [`<li class="radio-buttons">${button('queued:' + id, t.title)}${button('unqueue:' + id, 'เอาออกจากคิว', 'close')}</li>`] : []; }).join('')}</ol>
-      ${personalView && player.track && playlists.size ? `<select data-add="${player.track.id}" aria-label="เพิ่มในเพลย์ลิสต์">${option('', 'เพิ่มในเพลย์ลิสต์')}${playlistOptions()}</select>` : ''}</details>
+      ${personalView && player.track && tracks.has(player.track.id) && playlists.size ? `<select data-add="${player.track.id}" aria-label="เพิ่มในเพลย์ลิสต์">${option('', 'เพิ่มในเพลย์ลิสต์')}${playlistOptions()}</select>` : ''}</details>
       ${libraryTab(tab) ? `<div class="radio-buttons" role="group" aria-label="ตัวกรองคลังเพลง">${libraryTabs.map(name => button('tab:' + name, name, '', tab === name)).join('')}</div>` : ''}
       <div class="radio-library">${content()}</div></details>`);
     for (const el of body.querySelectorAll<HTMLDetailsElement>('details[data-details]')) el.open = details.includes(el.dataset.details) || (el.dataset.details === 'more' && !home);
@@ -300,6 +304,7 @@ export function setupRadio(access: Access) {
     switch (kind) {
       case 'tab': tab = tabs.find((x) => x === id) ?? tabs[0]; break;
       case 'built': playIsland(id === 'music' ? 'music' : 'song'); return;
+      case 'original': play(harbor.id, [harbor.id]); break;
       case 'toggle':
         if (personalView && player.track) { hidden = false; player.toggle(); }
         else if (builtinOn()) pauseIsland();
@@ -485,7 +490,7 @@ export function setupRadio(access: Access) {
     useTemplateMusic(id:unknown) {
       playingMix=undefined;
       if(id==='song'||id==='music')playIsland(id);
-      else if(typeof id==='string'&&id.startsWith('file:')&&tracks.has(id.slice(5)))play(id.slice(5));
+      else if(typeof id==='string'&&id.startsWith('file:')&&trackOf(id.slice(5)))play(id.slice(5));
       else { player.pause(); access.changed(); }
     },
     open: show, player, listening, ambient, islandLevel: () => islandLevel, islandTrack: () => manualIsland ? builtin : undefined,

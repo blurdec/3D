@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'; import { readFileSync } from 'node:
 export const { chromium, webkit, devices } = createRequire('/usr/')('playwright');
 export const S = process.env.OUT ?? '/tmp/palisle-e2e', site = JSON.parse(readFileSync(process.env.SITE ?? S + '/site.json', 'utf8'));
 export const phone = { width: 390, height: 844 }, small = { width: 360, height: 640 }, desk = { width: 1280, height: 800 }, tab = { width: 820, height: 1180 };
-export const launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+export const launch = () => chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 export const token = (sub: string, name: string) => fetch(`${site.google}?sub=${sub}&name=${encodeURIComponent(name)}`).then((r) => r.text());
 /** Opens a page of its own. seed = the localStorage to begin with; flat = no 3D, which is quick. */
 export async function open(b: any, o: { vp?: any; url?: string; seed?: Record<string, string>; flat?: boolean; low?: boolean; name?: string; lang?: string; dsf?: number; ctx?: any; google?: [string, string] } = {}) {
@@ -13,7 +13,7 @@ export async function open(b: any, o: { vp?: any; url?: string; seed?: Record<st
   if (o.google) await c.route('https://accounts.google.com/gsi/client', async (r: any) => r.fulfill({ contentType: 'text/javascript', body: `window.google={accounts:{id:{initialize(o){this.o=o},renderButton(el){const b=document.createElement('button');b.type='button';b.id='fake-google';b.textContent='Google';b.onclick=()=>this.o.callback({credential:${JSON.stringify(await token(o.google[0], o.google[1]))}});el.append(b)}}}}` }));
   const p = await c.newPage(), errs: string[] = []; p.errs = errs; p.setDefaultTimeout(15000);
   p.on('pageerror', (e: any) => { errs.push('ERR ' + e.message); console.log(o.name ?? '', 'ERR', e.message); }); p.on('console', (m: any) => { if (m.type() === 'error' && !/accounts\.google/.test(m.text())) { errs.push(m.text()); console.log(o.name ?? '', 'console', m.text().slice(0, 220)); } });
-  await p.goto(site.base + (o.url ?? '/')); if (!o.flat) await p.waitForSelector('#view.on', { timeout: 60000 });
+  await p.goto(site.base + (o.url ?? '/play')); if (!o.flat) await p.waitForSelector('#view.on', { timeout: 60000 });
   p.tap1 = (q: string) => p.evaluate((q: string) => { const x = document.querySelector<HTMLElement>(q); if (!x) throw new Error('none: ' + q); x.click(); }, q);
   return p;
 }

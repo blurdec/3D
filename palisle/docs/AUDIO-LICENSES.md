@@ -48,3 +48,7 @@
 รายการเพลงในตัวใช้เฉพาะเพลงประจำเกาะและดนตรีเบาๆ ที่ระบุในตารางว่าเป็นของโปรเจกต์ ทั้งสองชิ้นสร้างด้วย `src/noise.ts` ตามเดิม ไม่มีไฟล์เพลงของสถานีภายนอกในคลัง วิทยุมีเพียงลิงก์ช่องทางการ และภาพคู่หูจากงานของ Palisle ส่วนเสียงบรรยากาศยังใช้รายการและเครดิตด้านบน
 
 ไฟล์ที่ผู้ใช้นำเข้าและภาพปกของไฟล์นั้นอยู่ในเบราว์เซอร์ ควรนำเข้าเฉพาะไฟล์ที่มีสิทธิ์ใช้ การทดสอบใช้สัญญาณไซน์ที่สร้างเพื่อทดสอบกับภาพปกที่วาดขึ้นเอง
+
+## Quiet Harbor
+
+Original instrumental generated with OpenAI Sound for Palisle. The request used no reference recording or samples. The game uses a 56-second MP3 with short fades at both ends. This is a standalone Radio track alongside the existing score.

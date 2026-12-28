@@ -52,7 +52,7 @@ export class Radio {
   get position(): number { return this.media?.currentTime ?? this.settings.position?.at ?? 0; }
   get duration(): number { return Number.isFinite(this.media?.duration) ? this.media!.duration : this.track?.duration ?? 0; }
 
-  constructor(private readonly find: (id: string) => Track | undefined) {
+  constructor(private readonly find: (id: string) => Track | undefined, private readonly recording?: (id: string) => string | undefined) {
     addEventListener('pagehide', () => this.persist());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.persist();
@@ -127,7 +127,7 @@ export class Radio {
     this.revision++;
     clearTimeout(this.pauseTimer); this.pauseTimer = 0;
     this.media?.pause(); this.media?.removeAttribute('src'); this.media?.load();
-    if (this.url) URL.revokeObjectURL(this.url);
+    if (this.url?.startsWith('blob:')) URL.revokeObjectURL(this.url);
     this.url = undefined;
   }
   async play(id = this.track?.id ?? this.queue.find((x) => this.find(x)), order?: readonly string[]): Promise<void> {
@@ -147,10 +147,11 @@ export class Radio {
       const ticket = this.revision;
       this.changed();
       try {
-        const audio = await audioFile(id);
+        const recording = this.recording?.(id), audio = recording ? undefined : await audioFile(id);
         if (ticket !== this.revision) return;
-        if (!audio) { this.error = 'missing'; this.changed(); return; }
-        media.src = this.url = URL.createObjectURL(audio);
+        const url = recording ?? (audio && URL.createObjectURL(audio));
+        if (!url) { this.error = 'missing'; this.changed(); return; }
+        media.src = this.url = url;
         if (resumeAt > 0 && resumeAt < track.duration - 0.5) media.currentTime = resumeAt;
       } catch { if (ticket === this.revision) { this.error = 'missing'; this.changed(); } return; }
     }
