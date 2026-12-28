@@ -50,7 +50,7 @@ describe('what a goal pays', () => {
 describe('the shop', () => {
   test('everything in it has a whole price, a name and a place on a shelf', () => {
     expect(Object.keys(GOODS)).toEqual(expect.arrayContaining(FOR_SALE));
-    expect(FOR_SALE.length).toBe(Object.keys(GOODS).filter((g) => !/^(pot_|seed_(daisy|skydaisy|hearttulip|duskrose|starbell|pinkberry)$|(bed_wood|table_round|rug_round|lamp_floor|shelf_low|wall_picture|corner_plant)$)/.test(g) && good$(g as keyof typeof GOODS).shelf !== 'sweet').length);
+    expect(FOR_SALE.length).toBe(Object.keys(GOODS).filter((g) => !/^(pot_|seed_(daisy|skydaisy|hearttulip|duskrose|starbell|pinkberry)$|(bed_wood|table_round|rug_round|lamp_floor|shelf_low|wall_picture|corner_plant|ukulele)$)/.test(g) && good$(g as keyof typeof GOODS).shelf !== 'sweet').length);
     for (const g of FOR_SALE) { expect(Number.isInteger(priceOf(g)) && priceOf(g)! > 0).toBe(true); expect(good$(g).name && good$(g).say).toBeTruthy(); }
   });
   test('takes only today\'s price for something it has', () => {
@@ -65,7 +65,7 @@ describe('the shop', () => {
     things = buy({ log, things }, 'tub', now)!;
     things = buy({ log, things }, 'tilestone', now)!;
     expect(purse({ log, things }, now).left).toBe(start - 100);
-    expect([...owned(things)]).toEqual([['planter', 1], ['tub', 1], ['tilestone', 4]]);
+    expect([...owned(things)]).toEqual([['planter', 1], ['ukulele', 1], ['tub', 1], ['tilestone', 4]]);
     expect(buy({ log, things }, 'tub', now)).toBeUndefined();
     expect(buy({ log, things }, 'picket', now, false, 2)).toBeUndefined();
   });

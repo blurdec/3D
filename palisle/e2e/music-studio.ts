@@ -1,0 +1,166 @@
+/** Isolated guest studio, audio, inventory, and two Study Together members. */
+import assert from 'node:assert/strict';
+import { chromium, site } from './kit.ts';
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--disable-webgl'] });
+const screen = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-GB' };
+const studio = (lang = 'en') => site.base + '/play?lang=' + lang + '&open=studio';
+const count = (page: any): Promise<number> => page.evaluate(() => (window as any).studioAudio.samples.length);
+const ready = (page: any) => page.locator('#studio:popover-open').waitFor();
+const details = (page: any, id: string) => page.locator(id).evaluate((e: HTMLElement) => (e.closest('details') as HTMLDetailsElement).open = true);
+const note = async (page: any, offset: number) => page.locator(`#studio [data-note="${offset}"]`).tap();
+
+async function meter(page: any): Promise<void> {
+  await page.addInitScript(() => {
+    const counts = { samples: [] as number[], ticks: 0 };
+    Object.assign(window, { studioAudio: counts });
+    const create = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function () {
+      const source = create.call(this), start = source.start.bind(source);
+      source.start = (...args) => {
+        const samples = source.buffer?.getChannelData(0);
+        if (samples?.length) counts.samples.push(samples.reduce((p, v) => Math.max(p, Math.abs(v)), 0));
+        return start(...args);
+      };
+      return source;
+    };
+    const oscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const voice = oscillator.call(this), start = voice.start.bind(voice);
+      voice.start = (...args) => {
+        if ([740,1050].includes(voice.frequency.value)) counts.ticks++;
+        return start(...args);
+      };
+      return voice;
+    };
+  });
+}
+
+try {
+  const page = await browser.newPage(screen);
+  await meter(page);
+  await page.goto(studio(), { waitUntil: 'domcontentloaded' });
+  await ready(page);
+  const select = page.locator('#studio-instrument');
+  assert.equal(await select.inputValue(), 'ukulele');
+  assert.match(await page.locator('#studio-ownership').innerText(), /starter ukulele/);
+  await select.selectOption('guitar');
+  assert.match(await page.locator('#studio-ownership').innerText(), /270 shells/);
+  assert.equal(await page.locator('#studio-record').isDisabled(), true);
+  await note(page, 0);
+  await page.waitForFunction(() => (window as any).studioAudio.samples.length === 1);
+  assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('palisle') || '{}').things || {}).filter(k => k.startsWith('buy:')).length), 0);
+  await page.locator('#studio-shop').click();
+  await page.locator('#shop [data-do=studio]').click();
+  await ready(page);
+  for (const id of ['piano', 'drums', 'kalimba', 'xylophone', 'ukulele']) {
+    const prior = await count(page);
+    await select.selectOption(id);
+    await note(page, 0);
+    await page.waitForFunction((n) => (window as any).studioAudio.samples.length > n, prior);
+  }
+  assert.ok(await page.evaluate(() => (window as any).studioAudio.samples.every((p: number) => p > .05 && p < 1.2)));
+
+  await page.locator('#studio-octave').selectOption('5');
+  await page.locator('#studio-chord').selectOption('major');
+  const before = await count(page);
+  await page.locator('#studio-chord').blur();
+  await page.keyboard.press('a');
+  await page.waitForFunction((n) => (window as any).studioAudio.samples.length === n + 3, before);
+  await page.locator('#studio-chord').selectOption('');
+  const touchStart = await count(page);
+  await page.locator('#studio-keys').scrollIntoViewIfNeeded();
+  const touchPoints = await Promise.all([0, 2].map(async (i) => {
+    const r = await page.locator(`#studio [data-note="${i}"]`).boundingBox();
+    return { x: r.x + r.width / 2, y: r.y + r.height - 20, id: i + 1 };
+  }));
+  const input = await page.context().newCDPSession(page);
+  await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+  await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction((n) => (window as any).studioAudio.samples.length === n + 2, touchStart);
+  await input.detach();
+  await details(page, '#studio-practice');
+  await page.locator('#studio-practice').click();
+  for (const i of [0,2,4,5,7,9,11,12]) await note(page, i);
+  assert.match(await page.locator('#studio-exercise').innerText(), /Scale complete/);
+  await page.locator('#studio-meter').click();
+  await page.waitForFunction(() => (window as any).studioAudio.ticks >= 2);
+  await page.locator('#studio-meter').click();
+
+  await details(page, '#studio-record');
+  await page.locator('#studio-record').click();
+  await note(page, 0);
+  await note(page, 4);
+  await page.locator('#studio-record').click();
+  await page.locator('#studio-save input').fill('Island theme');
+  await page.locator('#studio-save button').click();
+  assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
+  await page.goto(studio(), {waitUntil:'domcontentloaded'});
+  await ready(page);
+  await details(page, '#studio-load');
+  await page.locator('#studio-load').click();
+  await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
+  await page.locator('#studio-stop').click();
+  await page.locator('#studio-concert').click();
+  await page.locator('#studio.concert').waitFor();
+  await page.locator('#studio-stop').click();
+  await page.locator('#studio-pet').click();
+  await page.waitForFunction(() => (window as any).studioAudio.samples.length > 2);
+  await page.locator('#studio-stop').click();
+  await page.waitForFunction(async () => !!navigator.serviceWorker.controller && !!(await caches.match('/play')), undefined, { timeout: 45_000 });
+  await page.context().setOffline(true);
+  await page.goto(studio(), { waitUntil: 'domcontentloaded' });
+  await ready(page);
+  await details(page, '#studio-load');
+  assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
+  await page.locator('#studio-load').click();
+  await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
+  await page.context().setOffline(false);
+  await page.locator('#studio-stop').click();
+  await page.locator('#studio-volume').fill('32');
+  await page.locator('#studio-volume').dispatchEvent('change');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).things['studio:volume'].v === 32);
+  await page.locator('#studio [data-swap=sounds]').click();
+  await page.locator('#sounds:popover-open').waitFor();
+  await page.goto(site.base+'/play?lang=en&go=start', {waitUntil:'domcontentloaded'});
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).timer.status === 'running');
+  await page.goto(studio(), {waitUntil:'domcontentloaded'});
+  await ready(page);
+  assert.match(await page.locator('#studio-status').innerText(), /quiet during focus/);
+  await note(page,0);
+  assert.equal(await count(page),0);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('palisle')!).timer.status), 'running');
+  await page.close();
+  console.log('PASS studio on mobile: six sounds, chords, touch and keyboard, practice, metronome, recording, performance, companion mode, mixer, and quiet focus');
+
+  const first = await browser.newPage(screen);
+  const second = await browser.newPage(screen);
+  await meter(second);
+  await first.goto(site.base+'/play?lang=en&open=group');
+  await first.locator('#group input[name=who]').fill('First musician');
+  await first.locator('#group input[name=name]').fill('A little band');
+  await first.locator('#group [data-do=new] button[type=submit]').click();
+  await first.locator('.room-qr summary').click();
+  const invite = await first.locator('.room-qr a').getAttribute('href');
+  assert.ok(invite);
+  await second.goto(invite);
+  await second.locator('a[href*="join="]').first().click();
+  await second.locator('#group input[name=who]').fill('Second musician');
+  await second.locator('#group [data-do=join] button[type=submit]').click();
+  await second.locator('[data-ready]').waitFor();
+  for (const musician of [first, second]) {
+    await musician.goto(studio(), {waitUntil:'domcontentloaded'});
+    await ready(musician);
+    await details(musician,'#studio-jam');
+    await musician.locator('#studio-rooms option').filter({hasText:'A little band'}).waitFor({state:'attached'});
+    await musician.locator('#studio-jam').click();
+    await musician.waitForFunction(() => document.getElementById('studio-connection')?.textContent === 'You are in the jam.');
+  }
+  await note(first,0);
+  await second.waitForFunction(() => (window as any).studioAudio.samples.length > 0);
+  await second.locator('#studio-jam').click();
+  assert.equal(await second.locator('#studio-jam').getAttribute('aria-pressed'), 'false');
+  console.log('PASS two members join the studio, exchange a playable note, and leave the jam');
+} finally {
+  await browser.close();
+}

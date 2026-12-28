@@ -52,6 +52,41 @@ try {
   await tap('#build-redo');
   assert.equal((await receipts()).length, 2);
   console.log('PASS moving requires a new confirmation, cancel is free, and a purchase writes one receipt and one placement');
+
+  const beforeInstrument = await receipts();
+  await tap('#build-done');
+  await page.locator('.tool[popovertarget=bag]').click();
+  await page.locator('#bag').getByRole('button', { name: 'ร้านค้า', exact: true }).click();
+  await tap('#shop [data-shelf=studio]');
+  await tap('#shop [data-good=guitar]');
+  await tap('#shop [data-do=try]');
+  await tap('#build-panel [data-dye=pink]');
+  await tap('#build-panel [data-do=tune]');
+  await page.locator('#build-panel [data-size=s]').evaluate((slider: HTMLInputElement) => {
+    slider.value = '1.2'; slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('r');
+  assert.deepEqual(await receipts(), beforeInstrument);
+  const confirmInstrument = page.locator('#build-panel [data-do=pay]');
+  await tap('#build-panel [data-do=sure]');
+  // The scaled, rotated guitar may need more room than the original preview.
+  for (const direction of ['ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowRight']) {
+    if (await confirmInstrument.isVisible()) break;
+    await page.keyboard.press(direction);
+    await tap('#build-panel [data-do=sure]');
+  }
+  assert.equal(await confirmInstrument.isVisible(), true, await page.locator('#build-why').textContent());
+  await confirmInstrument.click();
+  await page.locator('#build-panel [data-do=pay]').waitFor({ state: 'detached' });
+  const instruments = (await receipts()).filter(([, entry]) => (entry.v as { g: string }).g === 'guitar');
+  assert.equal(instruments.filter(([key]) => key.startsWith('buy:')).length, 1);
+  assert.deepEqual(instruments.find(([key]) => key.startsWith('buy:'))?.[1].v, { g: 'guitar', p: 270 });
+  const placement = instruments.find(([key]) => key.startsWith('put:'))?.[1].v as { c: string; s: number; r: number };
+  assert.equal(placement.r, 1);
+  assert.equal(placement.c, 'pink');
+  assert.equal(placement.s, 1.2);
+  console.log('PASS Music Studio instrument preview, purchase, size and dye with the existing island editor');
 } finally {
   await browser.close();
 }

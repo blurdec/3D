@@ -107,7 +107,8 @@ export async function groups(request: Request, env: Env, call: string, user: Use
     const { mate } = await mateOf(request, env, user);
     if (!mate) throw new Refused(404, 'group');
     const { id } = await standing(env.DB, mate, url.searchParams.get('id'));
-    return live.getByName(id).fetch('https://room/', { headers: { Upgrade: 'websocket', member: mate.id } });
+    const studio = url.searchParams.get('mode') === 'studio';
+    return live.getByName(id).fetch('https://room/', { headers: { Upgrade: 'websocket', member: mate.id, ...(studio && { mode: 'studio' }) } });
   }
   const what = /^(?:POST|PUT) \/groups\/(now|look|new|join|leave|edit|kick|cheer|focus|ready|react)$/.exec(call)?.[1];
   if (!what) throw new Refused(404, 'path');
