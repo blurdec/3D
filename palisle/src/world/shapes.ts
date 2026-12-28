@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import goodsFile from '../assets/3d/goods.glb?url';
+import instrumentsFile from '../assets/3d/instruments.glb?url';
 import housesFile from '../assets/3d/houses.glb?url';
 import findsFile from '../assets/3d/finds.glb?url';
 import sweetsFile from '../assets/3d/sweets.glb?url';
@@ -62,7 +63,7 @@ function potted(p: PlantId): Promise<Shapes> {
 }
 /** A room, not kept: it is large, and only one is ever open. */
 export const roomShapes = (id: string): Promise<Shapes> => fetchShapes(SHELL[`../assets/3d/rooms/room_${id}.glb`]!);
-const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!), feast: (g) => turn.then(() => pack(FEAST[`../assets/3d/festive/fe_${g}.glb`]!)) };
+const FILES: Partial<Record<Shelf, (g: GoodId) => Promise<Shapes>>> = { studio: (g) => pack(g === 'piano' ? goodsFile : instrumentsFile), house: () => pack(housesFile), sweet: () => pack(sweetsFile), indoor: (g) => pack(PIECES[`../assets/3d/indoor/in_${g}.glb`]!), feast: (g) => turn.then(() => pack(FEAST[`../assets/3d/festive/fe_${g}.glb`]!)) };
 /** Umbrellas, bats, sky lanterns and what falls from the sky. */
 export const airShapes = (): Promise<Shapes> => turn.then(() => pack(FEAST['../assets/3d/festive/air.glb']!));
 /** Butterflies, whole and in parts, and what the sea brings. */

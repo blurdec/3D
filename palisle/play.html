@@ -223,6 +223,29 @@
   <div class="row"><a id="showcase-browse" class="btn main" href="/islands" target="_blank" rel="noopener">เปิดรายชื่อเกาะ</a><button id="showcase-card" class="btn" type="button">การแชร์ของฉัน</button></div></div>
 </section>
 
+<section id="studio" class="win sheet" data-tone="lilac" popover aria-labelledby="studio-title">
+  <header class="bar"><h2 id="studio-title">Palisle Music Studio</h2><button class="close" type="button" popovertarget="studio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
+  <div class="body studio-body">
+    <div class="studio-instrument"><div id="studio-art" aria-hidden="true"></div><div><label class="field">เครื่องดนตรี <select id="studio-instrument"></select></label><small id="studio-ownership"></small><div class="row"><button id="studio-shop" class="text" type="button">ดูในร้านค้า</button><button id="studio-place" class="text" type="button">วางบนเกาะ</button></div></div></div>
+    <p id="studio-status" class="hint" role="status"></p>
+    <div id="studio-keys" class="studio-keys" role="group" aria-label="แป้นเล่นโน้ต"></div>
+    <div class="studio-controls">
+      <label class="field">อ็อกเทฟ <select id="studio-octave"><option>3</option><option selected>4</option><option>5</option></select></label>
+      <label class="field">คอร์ด <select id="studio-chord"><option value="">โน้ตเดี่ยว</option><option value="major">เมเจอร์</option><option value="minor">ไมเนอร์</option></select></label>
+      <label class="field">ความดังสตูดิโอ <input id="studio-volume" type="range" min="0" max="100" value="65"></label>
+    </div>
+    <details class="studio-details"><summary>ฝึกเล่นและตั้งจังหวะ</summary><div class="row"><button id="studio-practice" type="button" class="btn" aria-pressed="false">ฝึกไล่โน้ต</button><button id="studio-meter" type="button" class="btn" aria-pressed="false">เมโทรนอม</button><label> BPM <input id="studio-tempo" type="number" min="40" max="200" value="92"></label></div><p id="studio-exercise" role="status"></p></details>
+    <details class="studio-details"><summary>บันทึกและการแสดง</summary>
+      <div class="row"><button id="studio-record" class="btn" type="button" aria-pressed="false">อัดโน้ต</button><button id="studio-pet" class="btn" type="button">ให้คู่หูเล่น</button><button id="studio-stop" class="btn" type="button">หยุดเล่น</button></div>
+      <form id="studio-save" class="row" hidden><label class="field">ชื่อเพลง <input name="title" maxlength="36" required></label><button class="btn main" type="submit">บันทึกเพลง</button></form>
+      <label class="field">เพลงที่บันทึก <select id="studio-takes"></select></label>
+      <div class="row"><button id="studio-load" class="btn" type="button">เล่นเพลงที่เลือก</button><button id="studio-concert" class="btn" type="button">แสดงบนเกาะ</button><button id="studio-delete" class="text" type="button">ลบเพลงที่เลือก</button></div>
+    </details>
+    <details class="studio-details" id="studio-jam-panel"><summary>บรรเลงกับเพื่อน</summary><p class="hint">เลือกกลุ่มอ่านที่เป็นสมาชิก แล้วให้เพื่อนเปิดสตูดิโอและเข้ากลุ่มเดียวกัน</p><label class="field">กลุ่มอ่าน <select id="studio-rooms"></select></label><div class="row"><button id="studio-jam" class="btn" type="button" aria-pressed="false">เข้าวงดนตรี</button><button id="studio-group" class="text" type="button">เปิดกลุ่มอ่าน</button></div><p id="studio-connection" class="hint" role="status"></p></details>
+    <div class="row"><button class="text" type="button" data-swap="sounds">เปิดมิกเซอร์</button><button id="studio-radio" class="text" type="button">เปิด Island Radio</button></div>
+  </div>
+</section>
+
 <section id="focus-widget" class="win sheet" data-tone="sky" popover aria-labelledby="widget-title">
   <header class="bar"><h2 id="widget-title">นาฬิกาโฟกัส</h2><button class="close" type="button" popovertarget="focus-widget" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
   <div class="body widget-clock"><p id="widget-phase"></p><b id="widget-time" role="timer"></b>

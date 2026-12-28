@@ -11,7 +11,7 @@ export type Dye = keyof typeof DYES;
 /** The same colours as paint on a wall, over its own cream. In the order of `DYES`. */
 export const PAINT: Readonly<Record<Dye, string>> = { pink: '#ffd3dc', blue: '#cfe3fb', butter: '#ffeab0', mint: '#cdf0dd', lilac: '#e2d6fb', peach: '#ffd9c0', berry: '#ffc6c6', cream: '#ffffff' };
 
-export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', feast: 'เทศกาล', theme: 'ธีมเกาะ', land: 'ที่ดิน' } as const;
+export const SHELVES = { house: 'อาคาร', indoor: 'ในบ้าน', seat: 'ที่นั่ง', studio: 'เครื่องดนตรี', light: 'โคมไฟ', garden: 'สวน', study: 'มุมอ่าน', fun: 'ของเล่น', path: 'ทางเดิน', wear: 'เสื้อผ้า', paper: 'เครื่องเขียน', seed: 'เมล็ดพันธุ์', pot: 'จากสวน', sweet: 'ขนมอบเอง', feast: 'เทศกาล', theme: 'ธีมเกาะ', land: 'ที่ดิน' } as const;
 export type Shelf = keyof typeof SHELVES;
 export interface Good {
   name: string; shelf: Shelf;
@@ -34,7 +34,12 @@ const SOLD = {
   teaset: good('seat', 'โต๊ะน้ำชา', 'ชาหนึ่งกากับขนมหนึ่งจาน', 1.6, 0.85, 'pink'),
   lounger: good('seat', 'เก้าอี้ชายหาด', 'วางริมทะเลแล้วสวยที่สุด', 1.5, 1.1, 'blue'),
   campfire: good('seat', 'กองไฟ', 'นั่งล้อมวงปิ้งมาร์ชเมลโลว์', 1.6, 1.5),
-  piano: good('seat', 'เปียโน', 'มีโน้ตเพลงวางอยู่แล้ว', 1.05, 1, 'lilac'),
+  piano: good('studio', 'เปียโน', 'เสียงคีย์นุ่มสำหรับคอร์ดและทำนอง', 1.05, 1, 'lilac'),
+  guitar: good('studio', 'กีตาร์', 'สายอุ่นๆ สำหรับดีดทีละโน้ตหรือเล่นคอร์ด', .59, .45, 'peach'),
+  ukulele: good('studio', 'อูคูเลเล่', 'เครื่องสายเล็กสำหรับเริ่มเล่นบนเกาะ', .48, .43, 'mint'),
+  drums: good('studio', 'กลอง', 'กลองนุ่มๆ กับฉาบสำหรับเคาะจังหวะ', 1.26, .96, 'pink'),
+  kalimba: good('studio', 'คาลิมบา', 'ลิ้นโลหะเสียงใสกังวาน', .55, .62, 'lilac'),
+  xylophone: good('studio', 'ไซโลโฟน', 'ไม้เรียงสี เสียงสั้นใส', .83, .58, 'blue'),
   starlamp: good('light', 'โคมดาว', 'ดาวดวงเล็กที่ไม่เคยตก', 0.5, 0.3, 'blue'),
   moonlamp: good('light', 'โคมพระจันทร์', 'พระจันทร์เสี้ยวบนก้อนเมฆ', 0.9, 0.5),
   garland: good('light', 'ไฟราว', 'ขึงต่อกันได้หลายช่วง', 2, 0.2, 'pink'),

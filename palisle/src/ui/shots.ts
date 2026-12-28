@@ -8,6 +8,7 @@ import worn from './clothes.webp';
 import feasts from './festive.webp';
 import found from './finds.webp';
 import sheet from './goods.webp';
+import studio from './instruments.webp';
 import homes from './homes.webp';
 import lands from './land.webp';
 import landmarks from './marks.webp';
@@ -37,6 +38,8 @@ const PAPER_GOODS: readonly string[] = [...COVER_IDS, ...INK_IDS, ...SHEET_IDS.s
 const LANDS: readonly string[] = PLOTS.map((p) => goodOf(p.id));
 /** Packets of seeds go through these colours. */
 const PAPER = ['#fde3a8', '#fbd0da', '#d9d0f5', '#f9c9c9', '#cfe0f8', '#d3ecd6'];
+const INSTRUMENT_SHOTS = ['guitar', 'ukulele', 'drums', 'kalimba', 'xylophone'];
+document.documentElement.style.setProperty('--instrument-shots', `url("${studio}")`);
 document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
 document.documentElement.style.setProperty('--grown', `url("${grown}")`);
 document.documentElement.style.setProperty('--homes', `url("${homes}")`);
@@ -53,6 +56,8 @@ document.documentElement.style.setProperty('--stickers', `url("${stickers}")`);
 /** One sticker with its white edge, six to a row. */
 export const sticker = (id: StickerId): string => { const i = STICKERS.indexOf(id); return `<i class="sticker" style="--x:${i % 6};--y:${Math.floor(i / 6)}"></i>`; };
 export function shot(name: string): string {
+  const instrument = INSTRUMENT_SHOTS.indexOf(name);
+  if (instrument >= 0) return `<i class="shot instrument" style="--x:${instrument};--y:0"></i>`;
   const seed = /^seed_(.+)$/.exec(name)?.[1];
   if (seed) return `<i class="shot packet" style="--c:${PAPER[PLANT_IDS.findIndex((p) => p === seed) % PAPER.length]}"><i>${shot(`${seed}_2`)}</i></i>`;
   const paper = PAPER_GOODS.indexOf(name);

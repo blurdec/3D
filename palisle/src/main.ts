@@ -75,6 +75,8 @@ import { setupGarden } from './ui/garden';
 import { setupInside, type Rooms } from './ui/inside';
 import { room$, shut, spotOf } from './rooms';
 import type { ClothId } from './clothes';
+import { setupMusicStudio } from './ui/music-studio';
+import studioIcon from './ui/icons/fb_look.webp';
 import { setupShop } from './ui/shop';
 import { setupCloset } from './ui/closet';
 import { setupPrefs } from './ui/prefs';
@@ -330,7 +332,7 @@ function paint(): void {
   tour.paint();
   paintClock(tour.timer ?? timer, Date.now(), lengthOf(timer.phase)); paintStill();
   paintSounds();
-  radio.timer(timer, save.subject);
+  radio.timer(timer, save.subject); musicStudio?.paint();
   playSounds();
   beat(timer.status === 'running' || !!tour.timer);
   stay(save.settings.awake && timer.status === 'running' && timer.phase === 'focus');
@@ -573,6 +575,14 @@ const kept = (): readonly [icon: string, words: string, fine: boolean] => {
   }
 };
 const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l), far, { closed: () => shown.site.off.includes('waiting'), joined: () => tries(save.things) });
+const musicStudio = setupMusicStudio({
+  save: () => save, commit: (things) => commit({ things }), allowed: () => !save.settings.sound.hush && !(save.timer.phase === 'focus' && save.timer.status === 'running'),
+  mixer: () => slide(save.settings.sound, 'music'), hasWorld: () => !!world && !away?.guest,
+  shop: (g) => shop!.open(g), place: (g) => { rooms!.out(); builder!.open(g); },
+  radio: radio.open, groups: () => groups.room?.circles ?? [], refreshGroups: () => void groups.act('now'), group: () => $('group').showPopover(),
+  perform: (accent) => world?.act(accent ? 'Celebrating' : 'Waving'),
+  stage: (active) => { if (!away?.guest) world?.musicStage(active); },
+});
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: photoNear, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { photoNear = near; world?.settle(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let photoNear = true;
@@ -602,7 +612,7 @@ shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, 
 }, (g, c) => {
   const spot = spotOf(g);
   if (spot) void rooms!.go({ room: 'home' }, { spot, attempt: { g, ...(c && { c }) } }); else { rooms!.out(); builder!.attempt(g, c); }
-});
+}, (g) => musicStudio.open(g));
 builder = setupBuild({ world: () => world, none: flat, save: () => save, decor, commit, again: paint, shop: (at) => shop!.open(at) });
 /** The round that is running, for what grows with it. */
 function live(): Live | undefined {
@@ -731,6 +741,7 @@ const paintBag = setupBag([
     { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
     { picture: afloatIcon, name: 'นาฬิกาโฟกัส', go: 'focus-widget' },
     { picture: radioIcon, name: 'Island Radio', go: radio.open },
+    { picture: studioIcon, name: 'Palisle Music Studio', go: () => musicStudio.open() },
     { picture: chartIcon, name: 'สถิติ', go: 'stats' },
     { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
   ]],
@@ -768,7 +779,7 @@ const paintBag = setupBag([
     { picture: screenIcon, name: 'เต็มจอ', go: full, here: () => document.fullscreenEnabled },
   ]],
 ], { picture: bellIcon, ...bell }, kept);
-const circle = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } }); paintGroup = circle.paint;
+const circle = setupGroup(groups, me, name, toast, (n) => { if (n !== reading) { reading = n; paintTool(); } }); paintGroup = () => { circle.paint(); musicStudio.paint(); };
 /** Send what is here and fetch what is there. Test mode has nothing to send. */
 const matched = async (): Promise<boolean> => (await account?.sync()) ?? false;
 const report = setupReport(async (kind, ref, why) => {
@@ -889,7 +900,7 @@ void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':
 
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
-if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group' || wanted === 'storage' || wanted === 'showcase') $(wanted).showPopover(); else if (wanted === 'updates') paper.updates(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group' || wanted === 'storage' || wanted === 'showcase') $(wanted).showPopover(); else if (wanted === 'studio') musicStudio.open(); else if (wanted === 'updates') paper.updates(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
 if (!wanted && !errand && !location.search && !location.hash && !newcomer) {
   void leaving.then(gone => {
     if (gone || save.timer.status!=='idle' || document.querySelector(':popover-open')) return;
@@ -1020,7 +1031,7 @@ leaving.then((gone) => {
   if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
   const { createWorld } = scene;
   world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
-    fresh: newcomer, growth, hour, air, talk, muse, chat, purr, visited: tell, pick: (id) => void pickUp(id), radio: () => setTimeout(radio.open),
+    fresh: newcomer, growth, hour, air, talk, muse, chat, purr, visited: tell, pick: (id) => void pickUp(id), music: (instrument) => { setTimeout(() => musicStudio.open(instrument)); },
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),

@@ -26,6 +26,7 @@ import toy
 # The colour each one comes in until someone picks another (src/goods.ts keeps the same names).
 DYES = {'pink': '#f7a9b8', 'blue': '#a9c9ee', 'butter': '#f8d383', 'mint': '#a5dcc0', 'lilac': '#c8b6f0', 'peach': '#f9bb94', 'berry': '#f3a0a0', 'cream': '#fff3e2'}
 FIRST = dict(zip(goods.GOODS, 'pink mint butter pink blue cream lilac blue cream pink mint peach pink pink peach blue lilac pink cream cream cream mint pink lilac peach blue berry butter lilac pink blue blue mint cream pink pink cream peach butter mint'.split()))
+FIRST.update(globals().get('STUDIO_DYES', {}))
 SECOND = {**{n: f for n, f in houses.HOUSES.items() if n != 'museumhouse'}, **indoor.INDOOR, **indoor.SWEETS, 'museumhouse': houses.museumhouse}
 # Its colours (`dye` in src/goods.ts).
 FIRST2 = dict(zip(SECOND, 'blue pink butter berry lilac blue lilac butter pink lilac mint mint pink butter butter blue peach lilac pink blue mint peach peach blue butter pink blue peach mint butter lilac pink cream peach mint blue'.split()))

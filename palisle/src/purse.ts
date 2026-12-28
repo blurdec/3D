@@ -43,9 +43,9 @@ export const readCrop = (v: unknown): Crop | undefined => { const c = (v && type
 export const cropsOf = (all: Things): Map<PlantId, Crop> => new Map(under(all, 'crop:').flatMap(([p, v]) => { const c = readCrop(v); return isPlant(p) && c?.n ? [[p, c] as const] : []; }));
 /** What came out of the oven (bakery.ts), counted like the harvest. */
 export const bakedOf = (all: Things): Map<GoodId, Crop> => new Map(under(all, 'bake:').flatMap(([g, v]) => { const c = readCrop(v); return isGood(g) && good$(g).shelf === 'sweet' && c?.n ? [[g, c] as const] : []; }));
-/** How many of each thing someone owns, before any are put somewhere. The first planter is a gift. */
+/** How many of each thing someone owns, before any are put somewhere. Every island starts with one planter and one ukulele. */
 export function owned(all: Things): Map<GoodId, number> {
-  const out = new Map<GoodId, number>([['planter', 1]]);
+  const out = new Map<GoodId, number>([['planter', 1], ['ukulele', 1]]);
   for (const { g } of receipts(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));
   for (const { good } of gotten(all)) out.set(good, (out.get(good) ?? 0) + 1);
   for (const { g } of presents(all)) out.set(g, (out.get(g) ?? 0) + packOf(g));

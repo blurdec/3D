@@ -1,5 +1,6 @@
 import type { Act } from '../banter';
 import { buildTreasure, type Find } from './treasure';
+import { isInstrument, type Instrument } from '../studio';
 import { buildMusicCorner } from './music-corner';
 import type { Level } from '../gear';
 import gsap from 'gsap';
@@ -28,7 +29,7 @@ import { buildFeast } from './feast';
 import { buildFolk } from './folk';
 import { buildGhost, buildGoods, dyeOf } from './goods';
 import { buildInside, type Inside, type Visit } from './inside';
-import { CAT, GUEST as BESIDE, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
+import { MUSIC_CORNER, CAT, GUEST as BESIDE, castleAt, fromTown, grown as grownOf, height, inland, KEEP_Y, LOTS, OWN, plotsOf, SPECIAL } from './layout';
 import type { Play } from '../play';
 import { buildLife } from './life';
 import { buildLighting } from './lighting';
@@ -108,6 +109,7 @@ export interface World {
   play(p: Play): void;
   /** The companion does this once. */
   act(clip: Clip): void;
+  musicStage(active: boolean): void;
   listen(on: boolean): void;
 }
 export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit };
@@ -135,7 +137,7 @@ export interface Ways {
   purr(): string;
   /** Someone tapped a place. */
   visited(place: Place): void;
-  radio(): void;
+  music(instrument?: Instrument): void;
   /** Someone picked up this shell of the day. */
   pick(id: number): void;
   /** What grows in the planters now. */
@@ -172,7 +174,7 @@ function shore(stage: number): THREE.Vector3[] {
  */
 /** What an animal answers with. */
 export type Answer = Pick<Act, 'gesture' | 'face' | 'line'>;
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, radio, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
   const nature = await fetchShapes(natureFile);
   shared.noise.value = makeNoise();
@@ -188,6 +190,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const chum = buildBuddy(shadows, still, { x: BESIDE.x, z: BESIDE.z, turn: -0.62, walks: true, floor: nest.floor });
   let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
+  let concert = false;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -404,11 +407,12 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       return !!s;
     }
     const found = treasure.hit(ray); if (found) { finds = finds.filter((f) => f.id !== found.id); scatter(); if (!stage.still) burst.at(found.x, found.y, found.z); pick(found.id); return true; }
-    if (corner.hit(ray)) { radio(); return true; }
+    if (corner.hit(ray)) { music(); return true; }
     if (ray.intersectsSphere(ball.set(buddy.head(above).setY(above.y - 0.42), 0.62))) { answer(buddy, talk(company.who, buddy.asleep), crown); return true; }
     if (along && chum.here && ray.intersectsSphere(ball.set(chum.head(above).setY(above.y - 0.42), 0.62))) { chum.greet(); say(chat(), brow); return true; }
     for (const { who, at } of folk.heads()) if (ray.intersectsSphere(ball.set(at, 0.6))) { const a = talk(who, false); if (a.line) say(a.line, () => { const v = folk.heads().find((h) => h.who === who)?.at ?? at; return v.setY(v.y + 0.75); }); return true; }
     const on = goods.hit(ray), thing = on && dressed?.placed.find((p) => p.id === on.id), sold = thing && SOLD_ROOMS.get(thing.g);
+    if (isInstrument(thing?.g)) { music(thing.g); return true; }
     if (thing?.g === 'planter') { tend(thing.id); return true; }
     if (thing && sold) { stage.visit({ x: thing.x, y: terrain.ground(thing.x, thing.z) + 1, z: thing.z, away: 7.5, tilt: 0.4 }); knock({ room: sold }); return true; }
     // A shop or a home of the village, unless something large is in front of it.
@@ -519,7 +523,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const me: World = {
     listen(on) {
       if (on === listening) return;
-      listening = on; corner.light(on); buddy.listen(on); rooms?.buddy?.listen(on); stage.touch();
+      listening = on; corner.light(on || concert); buddy.listen(on); rooms?.buddy?.listen(on); stage.touch();
     },
     get inside() { return !!inside; },
     async enter(v) {
@@ -535,6 +539,12 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     leave() { if (!inside) return; inside = undefined; bubble.classList.remove('on'); posing = false; stage.enter(undefined); rooms!.leave(); lit = -1; },
     look(spot) { rooms?.look(spot); },
     act(clip) { pal().act(clip); },
+    musicStage(active) {
+      if (concert === active) return;
+      concert = active; corner.light(active || listening);
+      if (active && !inside) stage.visit({ ...MUSIC_CORNER, y: terrain.ground(MUSIC_CORNER.x, MUSIC_CORNER.z) + 0.7, away: 6.4, tilt: .34 });
+      stage.touch();
+    },
     async chum(v) {
       clearTimeout(turns); along = !!v; buddy.face(v && 0.5); bubble.classList.remove('on');
       if (!v) { chum.dismiss(); return; }

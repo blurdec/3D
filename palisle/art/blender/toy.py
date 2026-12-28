@@ -217,7 +217,7 @@ def studio(w, h, samples=48, sky=(.96, .93, .95), power=1.):
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
     s.cycles.samples = samples
-    s.cycles.use_denoising = True
+    s.cycles.use_denoising = os.environ.get('PALISLE_RENDER_DENOISE', '1') != '0'
     s.cycles.max_bounces = 5
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
     s.view_settings.view_transform = 'Standard'
