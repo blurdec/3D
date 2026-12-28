@@ -67,7 +67,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
     if (!s) return;
     drop(); (forward ? done : undone).push(s); commit({ things: go(save().things, s, Date.now(), !forward) });
   }
-  function drop(): void { sure = false; hand = undefined; lot = undefined; swapping = false; hold(); world()?.mark([]); paint(); }
+  function drop(): void { sure = false; tool = 'move'; startPose = undefined; hand = undefined; lot = undefined; swapping = false; hold(); world()?.mark([]); paint(); }
 
   /** Take one out of the bag, where there is room for it. */
   function take(what: { g: GoodId; c?: Dye } | { item: number }, near?: Pose): boolean {
@@ -149,16 +149,20 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   }
 
   /* ---- size and height of the thing in hand ---- */
-  let tuning = false;
+  let tuning = false, tool: 'move' | 'rotate' | 'scale' = 'move', startPose: Pose | undefined;
   const SIZE = { s: ['ขนาด', SIZES], y: ['ความสูง', LIFTS] } as const;
   const shown = (axis: 's' | 'y', v: number): string => (axis === 's' ? `${Math.round(v * 100)}%` : `${Math.round(v * 100) / 100}`);
   const sliders = (pose: Pose): string => `<div class="adjust">${(['s', 'y'] as const).map((a) => { const [name, [least, most, step]] = SIZE[a], v = pose[a] ?? (a === 's' ? 1 : 0); return `<label class="adjust-line"><span>${name}</span><input type="range" data-size="${a}" min="${least}" max="${most}" step="${step}" value="${v}"><output>${shown(a, v)}</output></label>`; }).join('')}</div>`;
+  function preview(pose: Pose): void {
+    if (!hand) return;
+    sure = false; hand = { ...hand, pose, no: refuse(pose) }; hold();
+  }
   /** While the slider is held the thing follows; the panel is drawn again only when it is let go. */
   const resize = (e: Event): void => {
     const el = e.target as HTMLInputElement, axis = el.dataset.size as 's' | 'y' | undefined;
     if (!axis || !hand || !('g' in hand)) return;
     const { s: _, y: __, ...at } = hand.pose, next = { ...hand.pose, [axis]: Number(el.value) }, pose = { ...at, ...sizing(hand.g, next.s, next.y) };
-    sure = false; hand = { ...hand, pose, no: refuse(pose) }; hold();
+    preview(pose);
     el.nextElementSibling!.textContent = shown(axis, Number(el.value));
     if (e.type === 'change') { paint(); panel.querySelector<HTMLElement>(`[data-size="${axis}"]`)?.focus({ preventScroll: true }); }
   };
@@ -178,8 +182,13 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function inHand(h: Hand): string {
     const name = 'item' in h ? KINDS[save().items[h.item]!.kind].name : good$(h.g).name, dye = 'g' in h ? dots(h.c ?? good$(h.g).dye, good$(h.g).dye ? '' : `<button type="button" class="plain" data-dye="" aria-pressed="${!h.c}" aria-label="สีเดิม"></button>`) : '';
     const more = 'g' in h && !good$(h.g).flat ? `<button type="button" class="text" data-do="tune" aria-expanded="${tuning}">${tuning ? 'ซ่อนขนาดและความสูง' : 'ปรับขนาดและความสูง'}</button>${tuning ? `${sliders(h.pose)}<button type="button" class="text" data-do="plain">รีเซ็ตขนาดและความสูง</button>` : ''}` : '';
-    if ('g' in h && h.trial) return `${offer(save(), h.g, sure)}${sure ? '' : dye + more}${deal(save(), h.g, sure, act$('turn', 'หมุน', 'turn'))}`;
-    return `<p class="hint"><b>${name}</b> ลากหรือแตะพื้นเพื่อเลือกที่</p>${dye}${more}<div class="row">${h.from ? act$('store', 'เก็บ', 'box') : act$('cancel', 'ยกเลิก', 'close')}${act$('turn', 'หมุน', 'turn')}${act$('place', 'วาง', 'check', true)}</div>`;
+    const tools = `<div class="adjust-row">
+      <button type="button" class="btn" data-tool="move" aria-pressed="${tool === 'move'}">ย้าย</button>
+      <button type="button" class="btn" data-tool="rotate" aria-pressed="${tool === 'rotate'}">ลากเพื่อหมุน</button>
+      ${'g' in h && !good$(h.g).flat ? `<button type="button" class="btn" data-tool="scale" aria-pressed="${tool === 'scale'}">ลากเพื่อย่อขยาย</button>` : ''}
+      </div>`;
+    if ('g' in h && h.trial) return `${offer(save(), h.g, sure)}${sure ? '' : dye + more + tools}${deal(save(), h.g, sure, act$('turn', 'หมุน', 'turn'))}`;
+    return `<p class="hint"><b>${name}</b> ลากหรือแตะพื้นเพื่อเลือกที่</p>${dye}${more}${tools}<div class="row">${h.from ? act$('store', 'เก็บ', 'box') : act$('cancel', 'ยกเลิก', 'close')}${act$('turn', 'หมุน', 'turn')}${act$('place', 'วาง', 'check', true)}</div>`;
   }
   function building(n: number): string {
     const b = decor().town.find((t) => t.lot === n);
@@ -257,6 +266,7 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
   panel.onclick = (e) => {
     const d = (e.target as Element).closest<HTMLButtonElement>('button')?.dataset;
     if (!d) return;
+    if (d.tool === 'move' || d.tool === 'rotate' || d.tool === 'scale') { tool = d.tool; paint(); return; }
     if (d.take) { last = undefined; take({ g: d.take as GoodId }); }
     else if (d.item) take({ item: Number(d.item) });
     else if (d.shelf) { shelf = d.shelf as Shelf; paint(); }
@@ -294,9 +304,23 @@ ${dream ? '<div class="row"><button type="button" class="btn" data-do="copy">เ
         return;
       }
       const same = hand?.from && hand.from.x === hand.pose.x && hand.from.z === hand.pose.z && hand.from.r === hand.pose.r && hand.from.s === hand.pose.s && hand.from.y === hand.pose.y && ('item' in hand || hand.c === hand.was);
-      if (hand && !(on && same)) move(x, z); else if (on) pick(on); else if (lot !== undefined) drop();
+      if (hand && !(on && same)) { if (tool === 'move') move(x, z); } else if (on) pick(on); else if (lot !== undefined) drop();
     },
-    drag(x: number, z: number): void { if (hand) move(x, z); },
+    startDrag(): void { startPose = hand?.pose; },
+    drag(x: number, z: number, over: boolean): void {
+      const from = startPose;
+      if (!hand || !from) return;
+      if (tool === 'move') move(x, z);
+      else if (tool === 'rotate') {
+        const step = 'g' in hand && good$(hand.g).flat ? 2 : 1;
+        move(from.x, from.z, ((from.r + Math.round((x - from.x) * 2 / step) * step) % 8 + 8) % 8);
+      } else if ('g' in hand && !good$(hand.g).flat) {
+        const { s, y, ...position } = from;
+        const pose = { ...position, ...sizing(hand.g, (s ?? 1) + (from.z - z) * 0.25, y) };
+        if (pose.s !== hand.pose.s) { preview(pose); paint(); }
+      }
+      if (over) startPose = undefined;
+    },
   };
   back.onclick = () => rewind(false); forth.onclick = () => rewind(true);
   $('build-done').onclick = shut;

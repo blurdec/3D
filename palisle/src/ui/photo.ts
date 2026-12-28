@@ -1,9 +1,10 @@
 import type { Species } from '../card';
+import { readCamera, type CameraPreset } from '../camera-preset';
 import { once } from '../count';
+import { KEY } from '../save';
 import type { Clip } from '../world/pals';
 import type { World } from '../world/world';
 import { $ } from './dom';
-import { keep } from './keep';
 import { SHADES } from './portraits';
 import { toast } from './toast';
 
@@ -44,9 +45,38 @@ function frame(g: CanvasRenderingContext2D, trim: Trim, w: number, h: number, na
 /** Taking a photo: everything else steps aside, and what is inside the frame becomes a picture. */
 export function setupPhoto(world: () => World | undefined, about: () => Subject, see: (near: boolean) => void, done: () => void, album: (picture: HTMLCanvasElement, words: string) => Promise<boolean>): () => void {
   const page = $('photo'), box = $('photo-box'), trimmed = $<HTMLCanvasElement>('photo-trim'), take = $<HTMLButtonElement>('photo-take');
+  const preview = $<HTMLImageElement>('photo-preview'), review = $('photo-review'), share = $<HTMLButtonElement>('photo-share');
+  const useView = $<HTMLButtonElement>('photo-use-view');
   let pose: Clip = 'Waving', trim: Trim = 'card', size: Size = 'post', on = false;
+  let shotFile: File | undefined, shotUrl: string | undefined, opening: CameraPreset | undefined, openingNear = true, session = 0;
+  const storedView = (): CameraPreset | undefined => {
+    try { return readCamera(JSON.parse(localStorage.getItem(`${KEY}:camera:${world()?.inside ? 'room' : 'island'}`) ?? 'null')); } catch { return undefined; }
+  };
+  function discard(): void {
+    shotFile = undefined;
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = undefined; preview.removeAttribute('src'); preview.hidden = true; review.hidden = true; take.hidden = false;
+  }
+  $('photo-story').onclick = () => { discard(); size = 'story'; paint(); };
+  $('photo-keep-view').onclick = () => {
+    const view = world()?.framing();
+    if (!view) return;
+    try { localStorage.setItem(`${KEY}:camera:${view.kind}`, JSON.stringify(view.kind === 'island' ? { ...view, manual: true } : view)); paint(); }
+    catch { toast('บันทึกมุมกล้องไม่ได้'); }
+  };
+  useView.onclick = () => { const view = storedView(); if (view) { discard(); paint(); world()?.setFraming(view); } };
+  $('photo-retake').onclick = () => { discard(); paint(); take.focus({ preventScroll: true }); };
+  $('photo-download').onclick = () => {
+    if (!shotFile || !shotUrl) return;
+    const link = document.createElement('a'); link.href = shotUrl; link.download = shotFile.name; link.click();
+  };
+  share.onclick = async () => {
+    if (!shotFile || !navigator.canShare?.({ files: [shotFile] })) return;
+    try { await navigator.share({ files: [shotFile] }); }
+    catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) toast('แชร์รูปไม่ได้ ลองดาวน์โหลดรูป'); }
+  };
   const chips = <T extends string>(id: string, all: readonly (readonly [T, string])[], now: () => T, pick: (v: T) => void): (() => void) => {
-    const row = $(id), made = all.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { pick(v); paint(); }; row.append(b); return { v, b }; });
+    const row = $(id), made = all.map(([v, name]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => { discard(); pick(v); paint(); }; row.append(b); return { v, b }; });
     return () => { for (const { v, b } of made) b.ariaPressed = String(v === now()); };
   };
   const rows = [
@@ -55,24 +85,28 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
     chips('photo-sizes', (Object.keys(SIZES) as Size[]).map((k) => [k, SIZES[k][2]] as const), () => size, (v) => { size = v; }),
   ];
   const views = [...$('photo-views').querySelectorAll('button')];
-  for (const b of views) b.onclick = () => { see(b.value === 'near'); paint(); };
+  for (const b of views) b.onclick = () => { discard(); see(b.value === 'near'); paint(); };
 
   /** As large as fits in the space the controls leave. */
   function paint(): void {
     if (!on) return;
     const { who, name, town, near } = about(), [w, h] = SIZES[size], panel = $('photo-panel').getBoundingClientRect(), aside = panel.left > innerWidth * 0.4;
-    const W = aside ? panel.left : innerWidth, H = aside ? innerHeight : panel.top, k = Math.min((W - 32) / w, (H - 32) / h);
+    const W = aside ? panel.left : innerWidth, H = aside ? innerHeight : panel.top, k = Math.max(.03, Math.min((W - 32) / w, (H - 32) / h));
     const width = Math.round(w * k), height = Math.round(h * k), left = Math.round((W - width) / 2), top = Math.round((H - height) / 2);
     Object.assign(box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
     trimmed.width = w; trimmed.height = h; frame(trimmed.getContext('2d')!, trim, w, h, near ? name : town, who);
     const inner = hole(trim, width, height); world()?.within({ ...inner, x: inner.x + left, y: inner.y + top });
     for (const r of rows) r();
+    useView.disabled = !storedView();
     $('photo-poses').hidden = !near;
     views[0]!.textContent = name; views[1]!.textContent = about().whole; for (const b of views) b.ariaPressed = String((b.value === 'near') === near);
   }
   function shut(): void {
     if (!on) return;
-    on = false; page.hidden = true; document.body.classList.remove('photo'); world()?.pose(undefined); world()?.within(undefined); done();
+    on = false; session++; discard(); page.hidden = true; document.body.classList.remove('photo');
+    world()?.pose(undefined); world()?.within(undefined); done();
+    if (openingNear !== about().near) see(openingNear);
+    if (opening) world()?.setFraming(opening);
     document.querySelector<HTMLElement>('.tool[popovertarget=bag]')?.focus();
   }
   $('photo-close').onclick = shut;
@@ -80,17 +114,20 @@ export function setupPhoto(world: () => World | undefined, about: () => Subject,
   addEventListener('resize', () => requestAnimationFrame(paint));
   take.onclick = async () => {
     const { who, name, town, near } = about(), [w, h] = SIZES[size], at = hole(trim, w, h), seen = box.getBoundingClientRect(), k = seen.width / w;
-    take.disabled = true;
+    const mine = session; take.disabled = true;
     try {
       const shot = world()!.snap({ x: seen.left + at.x * k, y: seen.top + at.y * k, width: at.width * k, height: at.height * k }, Math.round(at.width));
       const out = document.createElement('canvas'), over = document.createElement('canvas'); out.width = over.width = w; out.height = over.height = h;
       frame(over.getContext('2d')!, trim, w, h, near ? name : town, who);
       const g = out.getContext('2d')!; g.drawImage(shot, at.x, at.y, at.width, at.height); g.drawImage(over, 0, 0);
       const blob = await new Promise<Blob>((done, fail) => out.toBlob((b) => (b ? done(b) : fail(new Error('photo'))), 'image/png'));
-      // The album is an extra: the picture itself is handed over whatever happens to it.
-      const kept = await album(out, near ? name : town).catch((e: unknown) => { console.error(e); return false; });
-      if (await keep(blob, `palisle-${Date.now()}.png`) || kept) toast(kept ? 'ถ่ายรูปแล้ว เก็บไว้ในอัลบั้มด้วย' : 'ถ่ายรูปแล้ว');
+      if (mine !== session) return;
+      shotFile = new File([blob], `palisle-${Date.now()}.png`, { type: 'image/png' });
+      shotUrl = URL.createObjectURL(shotFile); preview.src = shotUrl; preview.hidden = false;
+      share.hidden = !navigator.canShare?.({ files: [shotFile] });
+      take.hidden = true; review.hidden = false; paint(); $('photo-retake').focus({ preventScroll: true });
+      void album(out, near ? name : town).catch((e: unknown) => console.error(e));
     } catch (e) { console.error(e); toast('ถ่ายรูปไม่สำเร็จ ลองอีกครั้ง'); } finally { take.disabled = false; }
   };
-  return () => { once('use:photo'); on = true; page.hidden = false; document.body.classList.add('photo'); if (!about().near) see(true); world()?.pose(pose); void document.fonts.ready.then(paint); paint(); take.focus(); };
+  return () => { once('use:photo'); session++; opening = world()?.framing(); openingNear = about().near; on = true; page.hidden = false; document.body.classList.add('photo'); if (!openingNear) see(true); world()?.pose(pose); void document.fonts.ready.then(paint); paint(); take.focus({ preventScroll: true }); };
 }

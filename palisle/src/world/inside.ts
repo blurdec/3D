@@ -172,6 +172,13 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
     fit(freeW, freeH, all) { W = Math.max(freeW, 60); H = Math.max(freeH, 60); high = all; moving = true; },
     turn(dx, dy) { want.yaw = THREE.MathUtils.clamp(want.yaw - dx * 0.006, 0.12, 1.42); want.pitch = THREE.MathUtils.clamp(want.pitch + dy * 0.004, 0.16, 1.05); moving = true; },
     zoom(by) { want.zoom = THREE.MathUtils.clamp(want.zoom * by, 1, 2.6); if (want.zoom < 1.02) close = false; moving = true; },
+    framing() { return { kind: 'room', ...now }; },
+    setFraming({ pitch, yaw, zoom }) {
+      watched = undefined;
+      Object.assign(want, { pitch, yaw, zoom });
+      Object.assign(now, want);
+      moving = true;
+    },
     near(on) {
       close = on || close; want.zoom = on ? 1.9 : 1;
       // In the studio the photographer stands in the usual line of sight, so look past them.

@@ -17,6 +17,7 @@ import type { Outfit } from '../wardrobe';
 import type { Temper } from '../temper';
 import type { Clip } from './pals';
 import type { Air } from '../weather';
+import type { CameraPreset } from '../camera-preset';
 import { FESTIVALS } from '../seasons';
 import { buildAir } from './air';
 import { buildBeds, type Growing } from './beds';
@@ -65,6 +66,8 @@ export interface World {
   visit(place?: Place): void;
   /** Stay close to the companion, or see the whole island. */
   settle(near: boolean): void;
+  framing(): CameraPreset;
+  setFraming(view: CameraPreset): boolean;
   /** How much the picture may ask of the device. */
   gear(l: Level): void;
   /** Stop drawing while something covers the whole island. */
@@ -109,7 +112,7 @@ export interface World {
 export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit };
 /** Something that can be moved: what was put down, what the island earned, or a building of the village by its own lot. */
 export type Target = { put: string } | { item: number } | { lot: number } | { fixed: string };
-export interface Ears { tap(on: Target | undefined, x: number, z: number): void; drag(x: number, z: number, over: boolean): void }
+export interface Ears { tap(on: Target | undefined, x: number, z: number): void; drag(x: number, z: number, over: boolean): void; startDrag(): void }
 export type Held = Pose & { ok: boolean } & ({ g: GoodId; c?: Dye; id?: string } | { item: number });
 export interface Ways {
   /** Nobody has seen this island before. */
@@ -170,7 +173,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground, () => stage.touch()), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);
@@ -367,7 +370,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const marks = new THREE.InstancedMesh(new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false }), LOTS.length);
   marks.count = 0; marks.visible = false; marks.frustumCulled = false; marks.renderOrder = 2; scene.add(marks);
   stage.touching = (ray) => {
-    if (ears) { const on = held && ghost.hit(ray) ? footing(ray) : undefined; grab = on && { x: held!.x - on.x, z: held!.z - on.z }; return !!on; }
+    if (ears) { const on = held && ghost.hit(ray) ? footing(ray) : undefined; grab = on && { x: held!.x - on.x, z: held!.z - on.z }; if (grab) ears.startDrag(); return !!on; }
     return !posing && ray.intersectsSphere(ball.set(pal().head(above), 0.4 * pal().group.scale.y));
   };
   stage.stroke = (far, over, ray) => {
@@ -472,7 +475,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     buddy.move(dt, feel); if (along) chum.move(dt, feel); folk.move(dt, feel === 'focus' && !along); follow();
     if ((tended -= dt) <= 0) { tended = 0.25; tendAll(); }
     if (garden.move(time, dt, stage.still)) shadows();
-    if (weather.move(dt, camera, stage.still)) shadows();
+    if (weather.move(dt, camera, stage.still, renderer.domElement.height, renderer.getPixelRatio())) shadows();
     feast.move(time, dt, feel === 'focus', stage.still);
     treasure.move(time, stage.still);
     village.watch(camera, scale); props.watch(eye.copy(camera.position), scale); plots.watch(eye, scale); goods.watch(eye, scale);
@@ -563,6 +566,8 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     },
     update(next, now, look) { decor = look; want = next; meet(now, next.rounds); if (shown) stand(next.rounds, false, 0); },
     onCamera(fn) { stage.moved = fn; },
+    framing: () => stage.framing(),
+    setFraming: (view) => stage.setFraming(view),
     visit(place) {
       tour?.kill();
       // The tree of the round may still be a seedling, so go as close as its size asks for.

@@ -578,6 +578,8 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .photo-panel .wears { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
 .photo-panel .wears button { flex: none; }
 .photo-panel .row { margin: 0; }
+.photo-panel { max-height: 56dvh; overflow-y: auto; }
+#photo-preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .photo-panel, .build-panel { overscroll-behavior: contain; }
 /* Small enough to miss with a thumb, and under 16px an iPhone zooms in on the list. */
 #radio input[type="range"] { min-height: 32px; }
@@ -585,7 +587,7 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .photo-panel .pick { margin: 0; }
 .photo-two { display: grid; gap: 8px; }
 @media (min-width: 700px), (orientation: landscape) and (max-height: 500px) {
-  .photo-panel { inset: 0 0 0 auto; width: 320px; align-content: safe center; border-radius: 22px 0 0 22px; overflow-y: auto; }
+  .photo-panel { inset: 0 0 0 auto; width: 320px; max-height: none; align-content: safe center; border-radius: 22px 0 0 22px; overflow-y: auto; }
   .photo-panel .wears { flex-wrap: wrap; overflow: visible; }
 }
 
@@ -774,12 +776,15 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 .fitting { display: flex; align-items: center; gap: 8px; min-height: 48px; } .fitting > div { flex: 1; min-width: 0; } .fitting h3 { font-size: 17px; font-weight: 500; line-height: 1.3; } .fitting p { color: var(--soft); font-size: 14px; line-height: 1.35; } .fitting .btn { flex: none; min-height: 46px; padding: 0 16px; border-radius: 23px; } .fitting .btn .shells { color: inherit; }
 #closet-foot .btn.wide { margin-top: 10px; }
 /* Moving a piece into place: the racks make way, the mirror grows. */
+#closet.tuning #closet-mirror canvas { touch-action: none; }
+#closet-foot details { max-height: 29dvh; overflow: auto; }
+#closet-foot details .adjust-row { grid-template-columns: auto 1fr 1.5fr; align-items: center; margin-block: .25rem; }
 #closet.tuning #closet-foot { flex: 1; min-height: 0; overflow-y: auto; }
 .adjust { display: grid; gap: 2px; margin: 4px 0; }
 .adjust-line { display: grid; grid-template-columns: 66px 1fr 48px; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .adjust-line input { width: 100%; min-height: 40px; accent-color: var(--deep); touch-action: pan-y; }
 .adjust-line output { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
-.adjust-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .adjust-row .btn { padding: 0 4px; min-width: 0; }
+.adjust-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(55px, 1fr)); gap: 6px; } .adjust-row .btn { padding: 0 4px; min-width: 0; }
 #closet-foot .dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; margin: 4px -6px -4px; } #closet-foot .dots button { width: 100%; min-width: 0; }
 .racks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 0 6px; list-style: none; }
 .racks button { width: 100%; height: 100%; padding: 6px 4px 10px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; border-radius: 18px; background: #f3f6fa; font-size: 14px; line-height: 1.35; text-align: center; transition: transform 140ms var(--out); }
@@ -1578,7 +1583,6 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .room-qr summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
 .room-qr svg { display: block; margin-bottom: 6px; border-radius: 10px; }
 
-
 .schedule-import { width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; padding: 1rem 1.25rem; border: 0; border-radius: 1rem; color: #30475c; background: #fffaf1; overflow: auto; }
 .schedule-import::backdrop { background: #17294378; }
 .schedule-import .field, .schedule-import [data-import-preview] label { display: grid; gap: .3rem; margin-block: .6rem; }
@@ -1587,3 +1591,5 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .schedule-import [data-import-preview] small { display: block; }
 .flash-picture { display: block; max-width: 100%; max-height: 14rem; object-fit: contain; border-radius: .75rem; }
 .flash-picture[hidden] { display: none; }
+
+@media (max-height: 480px) { #closet.tuning #closet-foot { max-height: calc(100% - 58px); } }

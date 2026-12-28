@@ -10,6 +10,7 @@ export interface Mannequin {
   show(who: Species, outfit: Outfit): void;
   /** Look at the part of it where this is worn. */
   look(slot: Slot): void;
+  edit(drag?: (phase: 'start' | 'move' | 'end' | 'cancel', x: number, y: number) => void): void;
   /** It likes what it sees. */
   glad(): void;
   /** Off the screen again. It is kept for the next time. */
@@ -46,9 +47,23 @@ function build(): (failed: (e: unknown) => void) => Mannequin {
   scene.background = backdrop();
   let pal: Pal | undefined, want: Species | undefined, wearing: Outfit = {}, on = false, tick = 0, failed: (e: unknown) => void = () => {}, then = 0, W = 0, H = 0, from: number | undefined, own: number | undefined, next = 6;
   let [turn, high, far] = VIEWS.head, to = VIEWS.head;
-  canvas.onpointerdown = (e) => { from = e.clientX; canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointermove = (e) => { if (from === undefined) return; own = (own ?? turn) + (e.clientX - from) * 0.012; turn = own; from = e.clientX; };
-  canvas.onpointerup = canvas.onpointercancel = () => { from = undefined; };
+  let drag: Parameters<Mannequin['edit']>[0], pointer: number | undefined, startX = 0, startY = 0;
+  canvas.onpointerdown = (e) => {
+    if (pointer !== undefined || e.button !== 0) return;
+    pointer = e.pointerId; startX = from = e.clientX; startY = e.clientY;
+    canvas.setPointerCapture(pointer); drag?.('start', 0, 0);
+  };
+  canvas.onpointermove = (e) => {
+    if (pointer !== e.pointerId || from === undefined) return;
+    if (drag) drag('move', e.clientX - startX, e.clientY - startY);
+    else { own = (own ?? turn) + (e.clientX - from) * 0.012; turn = own; from = e.clientX; }
+  };
+  const finish = (e: PointerEvent): void => {
+    if (pointer !== e.pointerId) return;
+    pointer = from = undefined;
+    drag?.(e.type === 'pointerup' ? 'end' : 'cancel', e.clientX - startX, e.clientY - startY);
+  };
+  canvas.onpointerup = canvas.onpointercancel = canvas.onlostpointercapture = finish;
   function draw(now: number): void {
     if (!on) return;
     tick = requestAnimationFrame(draw);
@@ -81,8 +96,9 @@ function build(): (failed: (e: unknown) => void) => Mannequin {
       }, (e: unknown) => { if (want === who) { want = undefined; if (on) failed(e); } });
     },
     look(slot) { to = VIEWS[slot]; own = undefined; },
+    edit(next) { drag = next; },
     glad() { if (!still.matches) { pal?.bliss(1.4); pal?.play('Celebrating', 0.2); } },
-    stop() { on = false; cancelAnimationFrame(tick); canvas.remove(); renderer.setSize(1, 1, false); W = H = 0; },
+    stop() { drag = pointer = from = undefined; on = false; cancelAnimationFrame(tick); canvas.remove(); renderer.setSize(1, 1, false); W = H = 0; },
   };
   return (f) => {
     failed = f; cancelAnimationFrame(tick); own = from = undefined; next = 6; then = performance.now(); on = true;

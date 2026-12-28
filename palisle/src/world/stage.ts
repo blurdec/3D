@@ -1,4 +1,5 @@
 import { gearOf, level, type Gear, type Level } from '../gear';
+import type { CameraPreset } from '../camera-preset';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import { shared } from './shared';
@@ -20,6 +21,8 @@ export interface Inside {
   /** Dragged this many dots. */
   turn(dx: number, dy: number): void;
   zoom(by: number): void;
+  framing(): Extract<CameraPreset, { kind: 'room' }>;
+  setFraming(view: Extract<CameraPreset, { kind: 'room' }>): void;
 }
 export interface Stage {
   scene: THREE.Scene;
@@ -36,6 +39,8 @@ export interface Stage {
   within(box?: { x: number; y: number; width: number; height: number }): void;
   /** The view that is kept: close to the companion, or everything. */
   settle(near: boolean, smooth: boolean): void;
+  framing(): CameraPreset;
+  setFraming(view: CameraPreset): boolean;
   /** Where the companion is, and how much around it must be seen. */
   hero: { x: number; y: number; z: number; tilt: number; turn: number; high: number; wide: number };
   /** Has someone moved the camera since it last came to rest by itself? */
@@ -375,6 +380,19 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       controls.mouseButtons = on ? { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     },
     settle(on, smooth) { me.moved(false); near = on; visiting = false; if (on) close(smooth ? 1.9 : 0); else if (smooth) me.visit(); else { touched = false; aim(false); } },
+    framing() { return inside?.framing() ?? { kind: 'island', target: controls.target.toArray(), eye: camera.position.toArray(), manual: visiting }; },
+    setFraming(view) {
+      if (view.kind === 'room') {
+        if (!inside) return false;
+        inside.setFraming(view);
+      } else {
+        if (inside) return false;
+        visiting = view.manual ?? true;
+        fly(new THREE.Vector3(...view.target), new THREE.Vector3(...view.eye), 0);
+      }
+      me.lively(); me.touch();
+      return true;
+    },
     visit(to) {
       me.moved(!!to);
       visiting = !!to;

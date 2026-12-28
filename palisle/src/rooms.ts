@@ -100,3 +100,23 @@ export function paintHome(all: Things, who: Species, part: 'wall' | 'floor', c: 
   const h = homeOf(all, who), next = { ...h, [part]: c };
   return put(all, `room:${who}:paint`, { ...(next.wall && { w: next.wall }), ...(next.floor && { f: next.floor }) }, now);
 }
+
+/** A layout is a snapshot of existing room slots. Applying it never grants an item. */
+export function roomLayout(all: Things, who: Species, slot: string): Home | undefined {
+  const v = get(all, `room-layout:${who}:${slot}`) as Partial<Home> | undefined;
+  if (!v?.pieces || typeof v.pieces !== 'object' || Array.isArray(v.pieces)) return undefined;
+  const pieces: Partial<Record<Spot, Piece>> = {};
+  for (const spot of SPOT_IDS) {
+    const p = v.pieces[spot];
+    if (p === undefined) continue;
+    if (!isGood(p?.g) || !piecesFor(all, who, spot).includes(p.g)) return undefined;
+    pieces[spot] = { g: p.g, c: dye(p.c) ?? good$(p.g).dye! };
+  }
+  const wall = dye(v.wall), floor = dye(v.floor);
+  return { pieces, ...(wall && { wall }), ...(floor && { floor }) };
+}
+export function useRoomLayout(all: Things, who: Species, home: Home, now: number): Things {
+  for (const spot of SPOT_IDS) all = furnish(all, who, spot, home.pieces[spot], now);
+  all = paintHome(all, who, 'wall', home.wall, now);
+  return paintHome(all, who, 'floor', home.floor, now);
+}

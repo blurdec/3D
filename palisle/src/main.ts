@@ -568,9 +568,9 @@ const kept = (): readonly [icon: string, words: string, fine: boolean] => {
 };
 const post = setupLetters(() => save, commit, social, () => cards!), paintPrefs = setupPrefs(() => save, commit, () => kept()[1], (l) => world?.gear(l), far, { closed: () => shown.site.off.includes('waiting'), joined: () => tries(save.things) });
 const album = setupAlbum(() => photo(), () => paintBag());
-const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: rooms?.at ? indoors : save.near, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { if (rooms?.at) { indoors = near; world?.settle(near); } else see(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
-let indoors = true;
-const photo = (): void => { indoors = true; camera(); if (rooms?.at) world?.settle(true); };
+const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: photoNear, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { photoNear = near; world?.settle(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
+let photoNear = true;
+const photo = (): void => { if (flat()) return; photoNear = rooms?.at ? false : save.near; camera(); };
 /** Goes with everything said about a piece of land. */
 const dressLand = (at: PlotId): { label: string; run(): void } => ({ label: 'แต่งที่ดิน', run: () => builder!.open(undefined, undefined, at) });
 shop = setupShop(() => save, commit, (g, c) => { rooms!.out(); builder!.open(g, c); }, (g) => {
