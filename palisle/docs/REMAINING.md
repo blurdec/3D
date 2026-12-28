@@ -7,7 +7,7 @@
 - การตรวจจากเครือข่ายทดสอบยังได้ 403 และ Security Events ระบุว่าเป็นกฎ Block OpenAI personal AI agent พบคำขอไทยตอบ 200 ที่หน้าแรกและเกมใน Analytics ต้องตรวจผู้ใช้จริงบน Wi-Fi และมือถือ และตรวจ Sitemap บน Search Console
 - Radio, ป้าย Early Islander, ของขวัญ 100 Shells, Planner, สำรับ, Shared Timer, Reaction, History และภาพหมู่มีโค้ดใช้งานแล้ว การทดสอบบัญชีจริงและมือถือจริงยังค้าง
 - Quick Focus, Backup และสรุปสัปดาห์มีอยู่ ส่วน Reminder ในเกมพร้อม Quiet Hours, Focus Templates แบบรวม และ Custom Home มีแล้ว การส่งเตือนเมื่อเกมปิดและการทดสอบ Open Beta กับผู้ใช้ใหม่ยังค้าง
-- OCR, นำเข้า CSV/ICS และ Google Calendar, ภาพประกอบ Flashcard และ UI ที่เกี่ยวข้องอยู่ใน `focus/academic-integration` ส่วนการบันทึกเพลงสำหรับ WebKit ถูกปรับบน main โดยเก็บคีย์เดิม
+- OCR, CSV/ICS และภาพ Flashcard ย้ายมาจาก `focus/academic-integration` แล้ว การนำเข้าจาก Google Calendar ยังต้องตั้ง OAuth และลองด้วยบัญชีจริง รูป Flashcard และเพลงนำเข้าเก็บในเครื่อง
 - ฟังเสียงจริงทั้ง 15 ไฟล์และเชื่อมผู้ให้บริการอีเมลยังค้าง การขายจริงยังปิด
 
 แก้ล่าสุด 27 ธันวาคม 2569 (UTC)
@@ -19,7 +19,7 @@
 
 ## 1. เว็บจริง
 
-**Production ใช้ Worker `0732ad0f` ที่ 100% และ D1 ถึง 0019** ตรวจยืนยันจาก Cloudflare วันที่ 27 ธันวาคม 2569 ข้อมูลด้านล่างเป็นประวัติการ deploy รุ่นก่อน
+**Production ใช้ Worker `e571828f` ที่ 100% จาก `a5b309a`** ตรวจยืนยันจาก Cloudflare วันที่ 28 ธันวาคม 2569 ข้อมูลด้านล่างเป็นประวัติการ deploy และฐานข้อมูลของรุ่นก่อน
 
 - ก่อน deploy ทุกครั้งให้ดึง `main` ล่าสุดมารวม แล้ว push เข้า `main` ก่อน รอบนี้ version 35 เคยถูก version 37 จาก branch ที่ยังไม่ได้รวมทับไปราว 16 นาที
 - หลัง deploy ไม่ถึงนาทีแรก บางไฟล์อาจตอบ 404 เพราะ Cloudflare สลับเวอร์ชันไม่พร้อมกันทุกเครื่อง ให้รอแล้วตรวจซ้ำ
