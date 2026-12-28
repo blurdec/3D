@@ -47,3 +47,10 @@ describe('whether the site works', () => {
     for (const bad of [{ title: '' }, { began: 'x' }, { ended: now - 5000 }, { began: now + 3_600_000 }]) expect(readIncident({ ...good, ...bad }, now)).toBeUndefined();
   });
 });
+
+test('counts, for each day, how many started the clock and how far they got', () => {
+  expect(readCounts({ focus: 5 })).toEqual([['focus', 1]]);
+  const s = sums([{ day: '2026-12-01', name: 'day', n: 9 }, { day: '2026-12-01', name: 'focus', n: 4 }, { day: '2026-12-01', name: 'round:done', n: 6 }, { day: '2026-12-01', name: 'round:min', n: 150 }], ['2026-11-30', '2026-12-01']);
+  expect(s.days).toEqual([{ day: '2026-11-30', n: 0, fresh: 0, focus: 0, done: 0, min: 0 }, { day: '2026-12-01', n: 9, fresh: 0, focus: 4, done: 6, min: 150 }]);
+  expect(s.focused).toBe(4);
+});

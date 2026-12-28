@@ -14,7 +14,7 @@ export type Wait = keyof typeof WAITS;
 export const waitOf = (seconds: number): Wait => (Object.keys(WAITS) as Wait[]).find((w) => seconds < WAITS[w]) ?? 'long';
 
 /** Said once by a browser: on its first day, and each day, week and month it comes. */
-export const ONCE = ['new', 'day', 'week', 'month', 'app', 'oops', 'tour:begin', 'tour:done', 'tour:skip'] as const;
+export const ONCE = ['new', 'day', 'week', 'month', 'focus', 'app', 'oops', 'tour:begin', 'tour:done', 'tour:skip'] as const;
 /** Each time it happens. Minutes come as a number. */
 export const EACH = ['round:begin', 'round:done', 'round:min'] as const;
 export const NAMES: ReadonlySet<string> = new Set([...ONCE, ...EACH, ...DEVICES.map((d) => `dev:${d}`), ...Object.keys(WAITS).map((w) => `load:${w}`), ...USES.map((u) => `use:${u}`)]);
@@ -50,7 +50,8 @@ export const first = (said: Said, name: string): boolean => !said.names.includes
 /* ---- for the office ---- */
 export interface Row { day: string; name: string; n: number }
 export interface Sums {
-  /** People on each day, oldest first. */ days: { day: string; n: number; fresh: number }[];
+  /** People on each day, oldest first, and of those how many started the clock. */ days: { day: string; n: number; fresh: number; focus: number; done: number; min: number }[];
+  /** How many started the clock today. */ focused: number;
   today: number; week: number; month: number; fresh: number; back: number;
   tour: { begin: number; done: number; skip: number };
   rounds: { begin: number; done: number; min: number };
@@ -66,7 +67,8 @@ export function sums(rows: readonly Row[], all: readonly string[]): Sums {
   const list = <K extends string>(names: readonly K[], prefix: string): [K, number][] => names.map((k) => [k, get(`${prefix}:${k}`)]);
   const visits = get('day'), fresh = get('new');
   return {
-    days: all.map((day) => ({ day, n: on(day, 'day'), fresh: on(day, 'new') })),
+    days: all.map((day) => ({ day, n: on(day, 'day'), fresh: on(day, 'new'), focus: on(day, 'focus'), done: on(day, 'round:done'), min: on(day, 'round:min') })),
+    focused: on(now, 'focus'),
     today: on(now, 'day'), week: within('week', weekOf(now)), month: within('month', `${now.slice(0, 7)}-01`), fresh, back: Math.max(0, visits - fresh),
     tour: { begin: get('tour:begin'), done: get('tour:done'), skip: get('tour:skip') },
     rounds: { begin: get('round:begin'), done: get('round:done'), min: get('round:min') },
