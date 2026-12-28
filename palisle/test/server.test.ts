@@ -340,7 +340,7 @@ describe('the card', () => {
 
   test('is private until shared, and the old link stays dead', async () => {
     const { cookie } = await signIn();
-    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(3, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 0 }, cookie);
+    await call('POST', '/sync', { rounds: [round(1, 25, 'secret'), round(2, 50), round(51, 25, '', '2026-11-02')], prefs: { subjects: ['ชีวะ'] }, saved: 0 }, cookie);
     const first = (await call('POST', '/share', { on: true }, cookie)).body.user.slug as string;
     expect(first).toMatch(/^[A-Za-z0-9]{11}$/);
     expect((await call('POST', '/share', { on: true }, cookie)).body.user.slug).toBe(first);
