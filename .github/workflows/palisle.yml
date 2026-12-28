@@ -1,0 +1,106 @@
+name: Palisle release checks
+on:
+  pull_request:
+    paths: ['palisle/**', '.github/workflows/palisle.yml']
+  push:
+    branches: [main]
+    paths: ['palisle/**', '.github/workflows/palisle.yml']
+  workflow_dispatch:
+    inputs:
+      release_sha:
+        description: Full reviewed main commit SHA
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: palisle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    working-directory: palisle
+    shell: bash
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: palisle/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npx --no-install vitest run --maxWorkers=2 --testTimeout=30000
+      - run: npm install --prefix "$RUNNER_TEMP/palisle-e2e" --no-package-lock --no-save playwright@1.61.0
+      - run: |
+          "$RUNNER_TEMP/palisle-e2e/node_modules/.bin/playwright" install --with-deps chromium
+      - name: E2E on a disposable Worker
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/palisle-e2e/node_modules"
+          export CHROMIUM_PATH="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+          export SITE="$RUNNER_TEMP/palisle-site.json"
+          node e2e/serve.ts "$SITE" >"$RUNNER_TEMP/palisle-worker.log" 2>&1 &
+          worker=$!
+          trap 'kill "$worker" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            if test -s "$SITE"; then break; fi
+            kill -0 "$worker" || { cat "$RUNNER_TEMP/palisle-worker.log"; exit 1; }
+            sleep 1
+          done
+          test -s "$SITE"
+          node e2e/offline-update.ts
+          node e2e/radio-storage.ts
+          node e2e/try-before-buy.ts
+          node e2e/group-reconnect.ts
+          node e2e/cloud-sync.ts
+  production:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: palisle-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Allow only the approved revision currently on main
+        env:
+          APPROVED: ${{ vars.PALISLE_RELEASE_SHA }}
+          REQUESTED: ${{ inputs.release_sha }}
+        run: |
+          git fetch --no-tags origin refs/heads/main
+          test "$APPROVED" = "$GITHUB_SHA"
+          test "$REQUESTED" = "$GITHUB_SHA"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+      - run: npm run build
+      - name: Deploy existing Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          BASE_VERSION: ${{ vars.PALISLE_BASE_VERSION }}
+          MSG: Palisle ${{ github.sha }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          git fetch --no-tags origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          test -n "$BASE_VERSION"
+          active="$(curl --fail --silent --show-error --max-time 15 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/focus-island/deployments" \
+            | jq -er '.result.deployments[0].versions | select(length == 1) | .[0] | select(.percentage == 100) | .version_id')"
+          test "$active" = "$BASE_VERSION"
+          npx --no-install cf deploy --prebuilt --message "$MSG"
+      - name: Verify the published Worker
+        run: |
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 10 https://focus-island.blurdec.workers.dev/api/status | jq -e '.parts | type == "array"' >/dev/null &&
+              curl --fail --silent --show-error --max-time 10 https://focus-island.blurdec.workers.dev/sitemap.xml | grep '<urlset' >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
