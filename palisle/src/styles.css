@@ -226,7 +226,13 @@ summary { list-style: none; } summary::-webkit-details-marker { display: none; }
 .new .btn { flex: none; }
 
 /* ---- the islander's card ---- */
-#me { width: 428px; }
+#me { width: 428px; max-width: calc(100vw - 20px); }
+#me > .body { min-width: 0; overflow-x: hidden; overscroll-behavior-x: none; }
+#me-card > .idcard { display: block; }
+#me .pair, #me .ticks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#me .row { flex-wrap: wrap; }
+#me .row .btn { min-width: 0; white-space: normal; text-align: center; }
+#me .tints { flex-wrap: wrap; }
 .idcard { width: 100%; height: auto; fill: #000; stroke: none; stroke-width: 1; border-radius: 4%/6.5%; }
 .show { aspect-ratio: 640/400; margin: -2px -4px 16px; border-radius: 16px; background: #f6f0e8; box-shadow: 0 6px 20px rgb(60 30 50 / .18); }
 .lead { font-size: 17px; font-weight: 500; line-height: 1.4; }
@@ -453,8 +459,35 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; } .ticks legend { grid-column: 1 / -1; }
 .showit { position: relative; min-height: 48px; display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; cursor: pointer; } .showit input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .showit small { display: block; font-size: 12px; color: var(--soft); }
 .showit i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 2px #cdbfb0; color: transparent; } .showit i svg { width: 16px; height: 16px; stroke-width: 3; } .showit :checked + i { background: var(--deep); box-shadow: none; color: #fff; } .showit :disabled ~ * { opacity: .5; }
-/* The card stays in sight while it is being dressed. */
-.dressing .show::before { content: ""; position: absolute; z-index: -1; inset: -24px -24px 40%; background: var(--paper); }
+/* The card editor stays within the sheet in both directions. */
+#me.dressing .show { top: 0; }
+#me.dressing .show::before { content: ""; position: absolute; z-index: -1; inset: -19px -9px 45%; background: var(--paper); }
+#me .poses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(61px, 100%), 1fr)); margin: 0; padding: 2px 0; overflow: visible; }
+#me .poses legend { position: static; }
+#me .poses label { width: auto; min-width: 0; overflow-wrap: anywhere; }
+#me .poses img { width: min(100% - 4px, 68px); height: auto; aspect-ratio: 1; }
+.card-looks { display: block; }
+.card-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.card-choice { display: block; min-width: 0; }
+.card-choice-body { display: grid; height: 100%; align-content: start; justify-items: center; gap: 5px; padding: 8px 4px 7px; border: 1px solid var(--dash); border-radius: 12px; background: #f8f3eb; font-size: 12px; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.card-choice :checked + .card-choice-body { border-color: var(--deep); background: var(--bar); box-shadow: inset 0 0 0 1px var(--deep); }
+.card-choice :focus-visible + .card-choice-body { outline: 3px solid #4d8fc4; outline-offset: 2px; }
+.card-choice i { display: block; position: relative; width: min(68px, 100%); aspect-ratio: 8 / 5; overflow: hidden; border: 1px solid var(--sample-ink); border-radius: 5px; background: linear-gradient(var(--sample) 26%, var(--sample-ink) 26% 28%, #fff9ec 28%); }
+.card-choice i::before, .card-choice i::after { content: ""; position: absolute; }
+.card-choice i::before { inset: 38% 66% 15% 8%; border: 1px solid var(--sample-ink); background: var(--sample); }
+.card-choice i::after { inset: 44% 12% 16% 43%; background: repeating-linear-gradient(transparent 0 4px, var(--sample-ink) 4px 5px); opacity: .66; }
+.card-choice:is([data-look=passport], [data-look=collector], [data-look=polaroid], [data-look=garden], [data-look=observatory]) i { background: linear-gradient(90deg, var(--sample) 47%, var(--sample-ink) 47% 49%, #fff9ec 49%); }
+.card-choice:is([data-look=passport], [data-look=collector], [data-look=polaroid], [data-look=garden], [data-look=observatory]) i::before { top: 18%; right: 62%; }
+.card-choice:is([data-look=passport], [data-look=collector], [data-look=polaroid], [data-look=garden], [data-look=observatory]) i::after { left: 59%; top: 23%; }
+.card-choice:is([data-look=ticket], [data-look=library], [data-look=workshop], [data-look=shore], [data-look=journal]) i::before { left: 71%; right: 8%; }
+.card-choice:is([data-look=ticket], [data-look=library], [data-look=workshop], [data-look=shore], [data-look=journal]) i::after { left: 10%; right: 38%; }
+.card-choice[data-look=radio] i::before { left: 9%; right: 66%; height: auto; aspect-ratio: 1; border-radius: 50%; background: var(--sample-ink); }
+.card-choice[data-look=member] i::after { inset: auto 8% 11%; height: 13%; background: radial-gradient(circle, var(--sample-ink) 15%, transparent 36%) 0 50% / 9px 100% repeat-x; }
+@media (hover: hover) { .card-choice:hover .card-choice-body { border-color: var(--deep); } }
+/* Leave room for the native select and the sticky editor buttons at narrow widths. */
+@media (max-width: 360px) {
+  #me .btn { padding-inline: 10px; }
+}
 #me .btn.wide + .lead { margin-top: 22px; }
 .pages { gap: 10px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pad, 20px) * -1); padding: 0 var(--pad, 20px) 4px; } .pages::-webkit-scrollbar { display: none; } .pages legend { position: sticky; left: 0; }
 .body .pages, .body .poses { align-items: start; }

@@ -8,7 +8,7 @@ export const COLORS = ['pink', 'mint', 'sky', 'lemon', 'lilac'] as const;
 export type Color = (typeof COLORS)[number];
 
 /** The papers a card can be drawn on. */
-export const LOOKS = ['resident', 'passport', 'member', 'journal', 'collector', 'ticket', 'polaroid', 'postcard'] as const;
+export const LOOKS = ['resident', 'passport', 'member', 'journal', 'collector', 'ticket', 'polaroid', 'postcard', 'library', 'radio', 'garden', 'observatory', 'workshop', 'shore'] as const;
 export type Look = (typeof LOOKS)[number];
 /** What the animal does on a picture. */
 export const POSES = ['smile', 'wave', 'read', 'write', 'sleep', 'cheer', 'snack'] as const;

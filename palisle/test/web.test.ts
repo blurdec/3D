@@ -74,7 +74,7 @@ describe('what the pages say about the game', () => {
     const page = PAGES.find((p) => p.path === '/how-to-play')!, c = ctxOf('th', live), steps = [...page.body(c).matchAll(/<li><b>(\d+)<\/b>/g)].map((m) => Number(m[1]));
     expect(steps).toEqual(UNLOCKS.map((m) => m.at));
     expect(PAGES.map((p) => p.body(c)).join('')).toContain(`${CLOTH_IDS.length} แบบ`);
-    expect(LOOKS).toHaveLength(8);
+    expect(LOOKS).toHaveLength(14);
     expect(Object.keys(SOUNDS).sort()).toEqual(LAYERS.filter((l) => l !== 'beat' && l !== 'music').sort()); expect(Object.keys(SOUNDS)).toHaveLength(18);
   });
   test('calls every button by its name', () => {

@@ -10,7 +10,7 @@ import { $, esc, icon } from './dom';
 import { googleButton, INSIDE } from './google';
 import { keep } from './keep';
 import { dropHere, here, holderOf, keepHere, untouched, whose } from './holder';
-import { cardSvg, LOOK_NAMES, MONTHS, TINTS, type Holder } from './idcard';
+import { cardSvg, LOOK_COLORS, LOOK_NAMES, MONTHS, TINTS, type Holder } from './idcard';
 import { BACKS, photoOf, PHOTOS } from './portraits';
 import { ago } from '../group';
 import { PRIVACY, TERMS } from '../tongue';
@@ -26,6 +26,7 @@ export interface MeHands { /** Codes can be used now. */ codes(): boolean; save(
 /** The window of the card: signing in, the card itself, changing and sharing it. */
 export function setupMe({ save: current, things, story, known, codes, wears }: MeHands, account: Members | undefined): () => void {
   const box = $('me'), face = $('me-card'), body = $('me-body'), town = $('me-town');
+  const sheet = box.querySelector<HTMLElement>(':scope > .body')!;
   let naming = false, view: 'card' | 'edit' | 'remove' | 'spots' = 'card', spots: Spot[] | 'late' | undefined, draft: Draft | undefined, was = '', shot: { of: string; src: string } | undefined, taking = '';
 
   const mineNow = (user = account?.user): { name: string; card: Card; created: number } => whose(current(), user);
@@ -69,11 +70,14 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
   }
   function edit({ name, card, town }: Draft): string {
     const kinds = (Object.keys(SPECIES) as Species[]).map((k) => `<label><input type="radio" name="species" value="${k}"${k === card.species ? ' checked' : ''}><img src="${PHOTOS[k]}" alt="" width="138" height="138" style="background:${BACKS[k]}"><span class="sr">${SPECIES[k]}</span></label>`);
-    const looks = LOOKS.map((k) => `<label><input type="radio" name="look" value="${k}"${k === card.look ? ' checked' : ''}><span>${LOOK_NAMES[k]}</span></label>`);
+    const looks = LOOKS.map((look) => {
+      const tone = TINTS[LOOK_COLORS[look]];
+      return `<label class="card-choice" data-look="${look}" style="--sample:${tone.soft};--sample-ink:${tone.ink}"><input type="radio" name="look" value="${look}"${look === card.look ? ' checked' : ''}><span class="card-choice-body"><i aria-hidden="true"></i><span>${LOOK_NAMES[look]}</span></span></label>`;
+    });
     const poses = POSES.map((k) => `<label><input type="radio" name="pose" value="${k}"${k === card.pose ? ' checked' : ''}><img data-pose="${k}" src="${photoOf(card.species, k)}" alt="" width="96" height="96" style="background:${BACKS[card.species]}"><span>${POSE_NAMES[k]}</span></label>`);
     const tints = COLORS.map((c) => `<label style="--c:${TINTS[c].hot}"><input type="radio" name="color" value="${c}"${c === card.color ? ' checked' : ''}><span class="sr">สี${TINTS[c].name}</span></label>`);
     const shows = HIDES.map((k) => `<label class="showit"><input type="checkbox" name="show" value="${k}"${card.hide.includes(k) ? '' : ' checked'}><i>${icon('check')}</i><span>${HIDE_NAMES[k][0]}${HIDE_NAMES[k][1] ? `<small>${HIDE_NAMES[k][1]}</small>` : ''}</span></label>`);
-    return `<form id="me-form" class="form"><fieldset class="looks"><legend>แบบบัตร</legend>${looks.join('')}</fieldset>
+    return `<form id="me-form" class="form"><fieldset class="card-looks"><legend>แบบบัตร</legend><div class="card-choices">${looks.join('')}</div></fieldset>
 <div class="pair"><label class="field">ชื่อเกาะ<input name="town" maxlength="${TOWN_NAME}" autocomplete="off" placeholder="ตั้งชื่อเกาะ" value="${esc(town)}"></label><label class="field">ชื่อบนบัตร<input name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}"></label></div>
 <fieldset class="kinds"><legend>ชนิด</legend>${kinds.join('')}</fieldset><fieldset class="poses"><legend>ท่าทาง</legend>${poses.join('')}</fieldset><fieldset class="tints"><legend>สี</legend>${tints.join('')}</fieldset>
 <div class="pair"><label class="field">เดือนเกิด<select name="month"><option value="0">ไม่บอก</option>${MONTHS.map((m, i) => `<option value="${i + 1}"${card.month === i + 1 ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
@@ -119,7 +123,12 @@ ${others > 1 ? `<button class="btn wide" type="button" data-do="end">ให้�
     const f = new FormData(form), text = (k: string): string => line(f.get(k), NAME_LONG), shown = f.getAll('show');
     return { name: text('name') || mineNow().name, town: line(f.get('town'), TOWN_NAME).slice(0, TOWN_NAME), card: { species: f.get('species') as Species, color: f.get('color') as Card['color'], month: Number(f.get('month')), sign: text('sign'), look: f.get('look') as Look, pose: f.get('pose') as Pose, hide: HIDES.filter((k) => !shown.includes(k)) } };
   };
-  const go = (v: typeof view): void => { view = v; draft = undefined; was = ''; paint(); };
+  const go = (v: typeof view): void => {
+    view = v; draft = undefined; was = ''; paint();
+    sheet.scrollTop = 0;
+    if (v === 'edit') body.querySelector<HTMLInputElement>('input[name=look]:checked')?.focus({ preventScroll: true });
+    else if (v === 'card') body.querySelector<HTMLButtonElement>('[data-do=edit]')?.focus({ preventScroll: true });
+  };
 
   body.addEventListener('input', () => { const form = document.getElementById('me-form') as HTMLFormElement | null; if (!form) return;
     draft = read(form);
