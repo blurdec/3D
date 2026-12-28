@@ -180,6 +180,12 @@ describe('keeping devices alike', () => {
     expect((await call('POST', '/sync', { user: 'different', rounds: [round(1)] }, a.cookie)).status).toBe(409);
     expect((await call('POST', '/sync', {}, a.cookie)).body.rounds).toEqual([]);
   });
+  test('keeps legacy daily totals in history and bounds individual focus rounds', async () => {
+    const { cookie } = await signIn();
+    const sent = [[at(1), '2026-11-01', 480, '', 1], round(2, 480)];
+    const r = await call('POST', '/sync', { rounds: sent }, cookie);
+    expect(r.body.rounds).toEqual([[at(1), 480, '', 1], [at(2), economy.rates.longest, '', 0]]);
+  });
   test('rounds from two devices come together, and sending twice changes nothing', async () => {
     const { cookie } = await signIn();
     const a = await call('POST', '/sync', { rounds: [round(1), round(2, 50, 's1')], cursor: 0 }, cookie);

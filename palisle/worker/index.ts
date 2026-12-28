@@ -105,7 +105,8 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     if (date === first || date === last) return date;
     return new Date(at).toISOString().slice(0, 10);
   };
-  const good = rounds.filter((r): r is [number, string, number, string, number, unknown?] => Array.isArray(r) && whole(r[0], 1.5e12, now + 10 * 60_000) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1)).map((r) => [r[0], calendarDay(r[1], r[0]), Math.min(r[2], RATES.longest), r[3], r[4], typeof r[5] === 'string' ? r[5].slice(0, 12) : '']);
+  // Old imports contain daily totals. Preserve those for history; income independently caps reward credit.
+  const good = rounds.filter((r): r is [number, string, number, string, number, unknown?] => Array.isArray(r) && whole(r[0], 1.5e12, now + 10 * 60_000) && typeof r[1] === 'string' && /^\d{4}-\d\d-\d\d$/.test(r[1]) && whole(r[2], 0, 1440) && typeof r[3] === 'string' && r[3].length <= 12 && (r[4] === 0 || r[4] === 1)).map((r) => [r[0], calendarDay(r[1], r[0]), r[4] === 1 ? r[2] : Math.min(r[2], RATES.longest), r[3], r[4], typeof r[5] === 'string' ? r[5].slice(0, 12) : '']);
   if (good.length) work.push(db.prepare("INSERT OR IGNORE INTO rounds (user, at, day, min, sub, vague, job) SELECT ?1, value->>0, value->>1, value->>2, value->>3, value->>4, value->>5 FROM json_each(?2)").bind(user.id, JSON.stringify(good)));
   const isle = b.island as { rounds?: unknown } | undefined;
   if (isle && typeof isle === 'object' && whole(isle.rounds, 0, 1e6)) {
