@@ -37,3 +37,13 @@ test('calendar exports local occurrences with UTF-8 line folding and escaped tex
   expect(file).toContain('LOCATION:A\\,B\\nEND:VEVENT');
   expect(file.split('\r\n').every((line) => new TextEncoder().encode(line).length <= 75)).toBe(true);
 });
+
+test('bounded recurring classes stop on their inclusive end date without phantom conflicts', () => {
+  const bounded = { ...a, until: '2027-01-11' };
+  expect(validLesson(bounded)).toBe(true);
+  expect(validLesson({ ...bounded, until: '2026-12-01' })).toBe(false);
+  expect(occurs(bounded, '2027-01-11')).toBe(true);
+  expect(occurs(bounded, '2027-01-25')).toBe(false);
+  expect(overlaps(bounded, { ...a, day: '2027-01-18', repeat: 7 })).toBe(false);
+  expect(overlaps(bounded, { ...a, day: '2027-01-04', repeat: 7 })).toBe(true);
+});

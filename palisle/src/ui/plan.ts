@@ -1,4 +1,5 @@
 import { spread } from '../revision';
+import { toast } from './toast';
 import { study } from './study';
 import { goalOf } from '../goals';
 import { lessons, occurs, collision, schedule, exceptionKey, holidayKey, validLesson, type Week } from '../classes';
@@ -76,7 +77,7 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
     const changed = original.filter((x) => s.things[exceptionKey(x.id, day)]?.v != null);
     const overview = `<details class="weekly"><summary>ตารางรายสัปดาห์</summary>
     ${week.map((x) => `<button type="button" data-day="${x.day}" aria-current="${x.day === day}"><b>${x.label}</b>${x.periods.map((p) => `<span>${p.start}–${p.end} · ${esc(p.title)} ${esc(p.room)}</span>`).join('')}</button>`).join('')}
-    <div class="row"><button type="button" class="btn" data-export-week="png">PNG</button><button type="button" class="btn" data-export-week="ics">ICS</button></div><p role="alert"></p></details>
+    <button type="button" class="btn" data-import-week>นำเข้าตารางเรียน</button><div class="row"><button type="button" class="btn" data-export-week="png">PNG</button><button type="button" class="btn" data-export-week="ics">ICS</button></div><p role="alert"></p></details>
     <button class="text" type="button" data-holiday aria-pressed="${current.holiday}">${current.holiday ? 'ยกเลิกวันหยุด' : 'กำหนดเป็นวันหยุด'}</button>`;
     if (current.holiday) return `<section class="lessons">${overview}<p>วันหยุด ไม่มีคาบเรียน</p></section>`;
     return `<section class="lessons">${overview}
@@ -91,6 +92,7 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
 <form data-lesson="${edit?.id ?? ''}">
 <label>ชื่อวิชา<input name="title" required maxlength="80" value="${esc(edit?.title ?? '')}"></label>
 <div><label>อาจารย์<input name="teacher" maxlength="80" value="${esc(edit?.teacher ?? '')}"></label><label>หน่วยกิต<input name="credits" type="number" step="0.01" min="0" max="100" value="${edit?.credits ?? ''}"></label></div>
+<label>อาคาร<input name="building" maxlength="80" value="${esc(edit?.building ?? '')}"></label>
 <label>ห้องเรียน<input name="room" maxlength="80" value="${esc(edit?.room ?? '')}"></label>
 <div><label>เริ่ม<input name="start" type="time" required value="${edit?.start ?? '09:00'}"></label><label>สิ้นสุด<input name="end" type="time" required value="${edit?.end ?? '10:00'}"></label></div>
 <select${edit && once ? ' hidden' : ''} name="repeat" aria-label="เรียนซ้ำ"><option value="0">ครั้งเดียว</option><option value="7"${edit?.repeat === 7 ? ' selected' : ''}>ทุกสัปดาห์</option><option value="14"${edit?.repeat === 14 ? ' selected' : ''}>สัปดาห์เว้นสัปดาห์</option></select>
@@ -182,7 +184,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     const j = open ? jobOf(s.things, open) : undefined; if (!j || j.gone) open = undefined;
     for (const b of tabs) b.ariaPressed = String(b.value === tab);
     const html = dressing ? h.desk.page('plan') : open ? jobPage(j!) : tab === 'study' ? school.page() : tab === 'books' ? books.page() : tab === 'day' ? dayPage() : tab === 'all' ? allPage() : monthPage();
-    if (html !== was) { was = html; swap(body, html); }
+    if (html !== was) { was = html; swap(body, html); if (tab === 'study' && !dressing) school.pictures(body); }
   }
   /** Turn to another page. */
   function turn(next: { tab?: Tab; day?: string; job?: string | undefined }): void {
@@ -212,6 +214,11 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
         [layout.order[i],layout.order[j]]=[other,panel];
       }
       things(put(s.things,'planner:today',layout,now));
+      return;
+    }
+    if (d.importWeek !== undefined) {
+      const selected = day;
+      void import('./schedule-import').then(({ scheduleImport }) => scheduleImport(box, () => h.save().things, things, selected, weekOf(selected)[0]!)).catch(() => toast('เปิดการนำเข้าไม่ได้ ลองอีกครั้ง'));
       return;
     }
     if (d.exportWeek) {
@@ -299,7 +306,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
       const id = form.dataset.lesson, list = lessons(s.things), edit = list.find((x) => x.id === id);
       if (id && !edit) { editingLesson = ''; paint(); return; }
       const single = !!edit && once;
-      const lesson = { day: single ? day : edit?.day ?? day, teacher: String(data.get('teacher')).trim(), ...(data.get('credits') && { credits: Number(data.get('credits')) }), title: text, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: single ? 0 : Number(data.get('repeat')) };
+      const lesson = { day: single ? day : edit?.day ?? day, teacher: String(data.get('teacher')).trim(), ...(data.get('credits') && { credits: Number(data.get('credits')) }), title: text, building: String(data.get('building')).trim(), subject: edit?.subject, until: !single && Number(data.get('repeat')) ? edit?.until : undefined, room: String(data.get('room')).trim(), start: data.get('start'), end: data.get('end'), repeat: single ? 0 : Number(data.get('repeat')) };
       const error = form.querySelector('p')!;
       if (!text) { field.focus(); return; }
       if (!validLesson(lesson)) { error.textContent = 'เวลาเลิกต้องอยู่หลังเวลาเริ่ม'; return; }
@@ -342,7 +349,7 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
     else { const j = open ? jobOf(s.things, open) : undefined; if (j) change(j.id, { steps: [...j.steps, { t: text, ok: false }].slice(0, MOST.steps) }); }
   });
   box.addEventListener('beforetoggle', (e) => {
-    if ((e as ToggleEvent).newState !== 'open') { if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur(); return; }
+    if ((e as ToggleEvent).newState !== 'open') { school.reset(); if (document.activeElement instanceof HTMLElement && body.contains(document.activeElement)) document.activeElement.blur(); return; }
     editingLesson = ''; day = today(); tab = first?.tab ?? 'day'; dressing = !!first?.dress; books.reset(); school.reset(); if (tab === 'books') { open = undefined; if (first?.job && bookOf(h.save().things, first.job)) books.open(first.job); } else open = first?.job; only = undefined; all = false; months = 0; first = undefined; was = ''; paint(true);
   });
   box.addEventListener('toggle', () => { body.scrollTop = 0; });

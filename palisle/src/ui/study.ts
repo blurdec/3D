@@ -1,9 +1,25 @@
 import { matchesAnswer, transcript, cards, decks, courses, gradeAverage, review, validCard, validCourse, type Course } from '../academic';
+import { loadFlashImage, saveFlashImage } from '../flash-images';
 import { uid } from '../purse';
 import { put, type Things } from '../things';
 import { esc } from './dom';
 
 export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void) {
+  let urls: string[] = [], generation = 0;
+  function release(): void { urls.forEach((url) => URL.revokeObjectURL(url)); urls = []; generation++; }
+  function pictures(root: HTMLElement): void {
+    release();
+    const render = generation;
+    root.querySelectorAll<HTMLImageElement>('[data-flash-picture]').forEach(async (img) => {
+      try {
+        const blob = await loadFlashImage(img.dataset.flashPicture!);
+        if (render !== generation || !img.isConnected || !blob) return;
+        const url = URL.createObjectURL(blob);
+        urls.push(url); img.src = url; img.hidden = false;
+      } catch { /* Keep the original text usable when local storage is unavailable. */ }
+    });
+  }
+  const picture = (id: string): string => `<img class="flash-picture" data-flash-picture="${esc(id)}" alt="ภาพประกอบคำถาม" hidden>`;
   let revealed = '', editor = '', selected = 'all';
   const deckFor = (item: {deck?:string}) => decks(save()).some(d => d.id===item.deck) ? item.deck! : '';
   const filtered = () => cards(save()).filter(c => selected === 'all' || deckFor(c) === selected);
@@ -16,7 +32,7 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     const current = all.find((c) => c.id === quiz);
     if (!all.length) return '';
     const score = tried ? `<p role="status">ตอบถูก ${right} จาก ${tried}</p>` : '';
-    if (current) return `<div class="review-card">${score}<b>${esc(current.front)}</b>
+    if (current) return `<div class="review-card">${score}<b>${esc(current.front)}</b>${picture(current.id)}
       ${feedback ? `<p role="status">${feedback}</p><p>${esc(quizBack)}</p><button class="btn main" type="button" data-next-quiz>ข้อต่อไป</button>` :
         `<form data-answer="${current.id}"><label>คำตอบ<input name="answer" autocomplete="off" required maxlength="280"></label><button class="btn main">ตรวจคำตอบ</button></form>`}
       <button class="text" type="button" data-stop-quiz>จบแบบทดสอบ</button></div>`;
@@ -56,11 +72,12 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       <button class="btn" name="addDeck" value="yes">เพิ่มสำรับ</button>
       ${decks(save()).some(d=>d.id===selected) ? '<button class="btn" name="renameDeck" value="yes">เปลี่ยนชื่อสำรับ</button><button class="text" type="button" data-remove-deck>ลบสำรับโดยเก็บบัตรไว้</button>' : ''}</form></details>
       ${practice()}
-      ${quiz && flash.some((c) => c.id === quiz) ? '' : next ? `<p role="status">เหลือ ${due.length} ใบที่ต้องทบทวนวันนี้</p><div class="review-card"><b>${esc(next.front)}</b>
+      ${quiz && flash.some((c) => c.id === quiz) ? '' : next ? `<p role="status">เหลือ ${due.length} ใบที่ต้องทบทวนวันนี้</p><div class="review-card"><b>${esc(next.front)}</b>${picture(next.id)}
       ${shown ? `<p>${esc(next.back)}</p><div class="row"><button type="button" class="btn" data-forgot="${next.id}">จำไม่ได้</button><button type="button" class="btn main" data-remember="${next.id}">จำได้</button></div>` : `<button type="button" class="btn" data-reveal="${next.id}">ดูคำตอบ</button>`}</div>` : '<p>วันนี้ไม่มีบัตรที่ต้องทบทวน</p>'}
       <details><summary>เพิ่มแฟลชการ์ด</summary><form data-new-flash>
       <label>คำถาม<input name="front" required maxlength="160"></label><label>คำตอบ<input name="back" required maxlength="280"></label>
       <label>สำรับ<select name="deck">${options(selected)}</select></label>
+      <label>รูปประกอบ (เก็บในเครื่องนี้)<input type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label><p role="status" data-picture-status></p>
       <button class="btn main" type="submit">บันทึกแฟลชการ์ด</button></form></details>
       ${flash.length ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small><form data-move-card="${c.id}"><label>สำรับ<select name="deck">${options(deckFor(c))}</select></label><button class="text">ย้ายบัตร</button></form></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
     </section><section class="lessons grades" aria-label="ผลการเรียน">${grades.length ? `<div class="summary-gpa"><b>GPA สะสม ${total.gpa?.toFixed(2)}</b><p>หน่วยกิตรวม ${total.credits} · เกรดสูงกว่า 0 จำนวน ${total.passed} หน่วยกิต</p></div>` : ''}
@@ -138,7 +155,16 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     }
     if (form.dataset.newFlash !== undefined) {
       const card = { front: text('front'), back: text('back'), box: 0, due: today(), ...((decks(save()).find(d=>d.id===text('deck'))?.id) && {deck:text('deck')}) };
-      if (validCard(card)) { form.reset(); write(put(save(), 'flash:' + uid(), card, Date.now())); }
+      if (!validCard(card)) return true;
+      const id = uid(), file = data.get('picture');
+      const keep = () => { form.reset(); write(put(save(), 'flash:' + id, card, Date.now())); };
+      if (!(file instanceof File) || !file.size) { keep(); return true; }
+      const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!, status = form.querySelector<HTMLElement>('[data-picture-status]')!;
+      if (button.disabled) return true;
+      button.disabled = true; status.textContent = 'กำลังบันทึกรูป';
+      void saveFlashImage(id, file).then(keep, () => {
+        button.disabled = false; status.textContent = 'บันทึกรูปไม่ได้ ใช้ PNG, JPEG หรือ WebP ไม่เกิน 8 MB';
+      });
       return true;
     }
     if (form.dataset.course !== undefined) {
@@ -151,5 +177,5 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     }
     return false;
   }
-  return { page, click, submit, reset() { selected = 'all'; queue = []; tried = right = 0; quiz = feedback = quizBack = revealed = editor = ''; } };
+  return { page, click, submit, pictures, reset() { release(); selected = 'all'; queue = []; tried = right = 0; quiz = feedback = quizBack = revealed = editor = ''; } };
 }

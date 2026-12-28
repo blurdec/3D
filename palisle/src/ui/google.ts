@@ -2,10 +2,13 @@ import { emailForm } from './email';
 import type { Members } from '../account';
 import { toast } from './toast';
 
-interface Google { accounts: { id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
+interface CalendarOAuth {
+  initTokenClient(o: { client_id: string; scope: string; callback(token: { access_token?: string }): void; error_callback(): void }): { requestAccessToken(): void };
+}
+interface Google { accounts: { oauth2?: CalendarOAuth; id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
 let script: Promise<Google> | undefined, ready = false;
 /** Google's own button. Its script is only fetched once someone is about to sign in. */
-const gis = (): Promise<Google> => (script ??= new Promise<Google>((done, fail) => {
+export const gis = (): Promise<Google> => (script ??= new Promise<Google>((done, fail) => {
   const s = document.createElement('script');
   s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
   s.onload = () => { const g = (window as unknown as { google?: Google }).google; if (g) done(g); else s.onerror!(new Event('error')); };
