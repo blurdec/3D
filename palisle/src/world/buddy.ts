@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Species } from '../card';
+import { buildBand, FIT, type Band } from './band';
+import type { Instrument } from '../studio';
 import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
 import type { Temper } from '../temper';
@@ -58,6 +60,9 @@ export interface Buddy {
   dismiss(): void;
   readonly doing: Clip | undefined;
   listen(on: boolean): void;
+  /** Stand with this instrument and play what sounds. Without one, go back to the day. */
+  play(instrument: Instrument | undefined): void;
+  readonly band: Band;
   /** Someone is here, dressed and ready to be seen. */
   readonly here: boolean;
 }
@@ -66,7 +71,8 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   const group = new THREE.Group();
   group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
-  let listening = false, toward: number | undefined, request = 0;
+  let listening = false, toward: number | undefined, request = 0, playing = false;
+  const band = buildBand(group, changed);
   /** Looking away or at whoever tapped, for a moment. */
   let aside: { off: number; at?: THREE.Vector3; t: number } | undefined, hop = 0, spin = 0;
   const HOP = 0.7, SPIN = 1;
@@ -102,6 +108,14 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   let coming = Promise.resolve();
   return {
     group,
+    band,
+    play(instrument) {
+      const was_ = playing;
+      playing = !!instrument; band.hold(instrument);
+      if (playing) { leg = -1; busy = false; aside = undefined; hop = spin = 0; group.position.x = home.x; group.position.z = home.z; }
+      else if (was_) { was = undefined; left = 0; group.rotation.set(0, ahead(), 0); }
+      changed();
+    },
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.5 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
       outfit = w; size = s; temper = t; dress();
@@ -121,6 +135,14 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       if (mood === 'focus' && was !== 'focus') { busy = false; aside = undefined; hop = spin = 0; }
       hop = Math.max(0, hop - dt); spin = Math.max(0, spin - dt); if (aside && (aside.t -= dt) <= 0) aside = undefined;
       group.position.y = home.floor(group.position.x, group.position.z) + (hop ? Math.sin((((HOP - hop) % (HOP / 2)) / (HOP / 2)) * Math.PI) * 0.16 * size : 0);
+      if (playing) {
+        // Standing still with the instrument. Everything that moves now comes from the notes.
+        if (pal.doing !== 'Idle') pal.play('Idle', still() ? 0 : 0.25);
+        const to = home.turn + (band.instrument ? FIT[band.instrument].face ?? 0 : 0);
+        group.rotation.y = still() ? to : turnTo(group.rotation.y, to, dt * 4);
+        group.scale.setScalar(size); pal.listen(true, still()); pal.move(dt); band.move(dt, pal, still()); changed();
+        return;
+      }
       if (held) {
         if (pal.doing !== held || pal.done) { pal.play(held, still() ? 0 : 0.3); if (still()) pal.move(1.1); }
         const to = eye ? Math.atan2(eye.x - group.position.x, eye.z - group.position.z) : ahead();

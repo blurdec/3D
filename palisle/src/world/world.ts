@@ -112,6 +112,11 @@ export interface World {
   musicStage(active: boolean): void;
   /** The studio took part of the screen: keep the companion in what is left, close enough to watch. */
   studio(box?: { x: number; y: number; width: number; height: number }): void;
+  /** What the companion holds in the studio, and each note that sounds there. */
+  musicHold(instrument: Instrument | undefined): void;
+  musicNote(instrument: Instrument, note: number, key?: number): void;
+  /** Where the companion's paws last struck, for tests. */
+  struck(): unknown;
   listen(on: boolean): void;
 }
 export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit };
@@ -193,6 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
   let concert = false, atStudio = false;
+  let wide: typeof stage.hero | undefined;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -544,13 +550,18 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     musicStage(active) {
       if (concert === active) return;
       concert = active; corner.light(active || listening);
-      if (active && !inside) stage.visit({ ...MUSIC_CORNER, y: terrain.ground(MUSIC_CORNER.x, MUSIC_CORNER.z) + 0.7, away: 6.4, tilt: .34 });
-      else if (atStudio && !inside) stage.settle(true, true);
+      if (active && !inside && !atStudio) stage.visit({ ...MUSIC_CORNER, y: terrain.ground(MUSIC_CORNER.x, MUSIC_CORNER.z) + 0.7, away: 6.4, tilt: .34 });
       stage.touch();
     },
+    struck: () => buddy.band.struck,
+    musicHold(instrument) { buddy.play(instrument); stage.touch(); },
+    musicNote(instrument, note, key) { buddy.band.note(instrument, note, key); stage.touch(); },
     studio(box) {
       const was = atStudio;
       atStudio = !!box;
+      // With an instrument the view is closer, so that the paws can be seen at work.
+      if (box && !was) { wide = stage.hero; stage.hero = { ...wide, x: CAT.x, y: wide.y - 0.14, high: 1.5, wide: 1.45, tilt: 0.3, near: 2.2 }; }
+      else if (!box && wide) { stage.hero = wide; wide = undefined; }
       stage.within(box);
       // The companion's own close view, which is fitted to whatever part of the screen is free.
       if (box && !was && !inside) stage.settle(true, true);

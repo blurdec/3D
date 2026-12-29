@@ -580,7 +580,8 @@ const musicStudio = setupMusicStudio({
   mixer: () => slide(save.settings.sound, 'music'), hasWorld: () => !!world && !away?.guest,
   shop: (g) => shop!.open(g), place: (g) => { rooms!.out(); builder!.open(g); },
   radio: radio.open, groups: () => groups.room?.circles ?? [], refreshGroups: () => void groups.act('now'), group: () => $('group').showPopover(),
-  perform: (accent) => world?.act(accent ? 'Celebrating' : 'Waving'),
+  hold: (instrument) => { if (!away?.guest) world?.musicHold(instrument); },
+  note: (instrument, note, key) => { if (!away?.guest) world?.musicNote(instrument, note, key); },
   stage: (active) => { if (!away?.guest) world?.musicStage(active); },
   room: (box) => { if (away?.guest) return; world?.studio(box); if (!box) world?.settle(save.near); },
 });
@@ -1048,6 +1049,8 @@ leaving.then((gone) => {
   $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
   world.listen(radio.listening());
   musicStudio.paint();
+    // For the browser checks: what the paws did, in the test mode only.
+    if (debug) Object.assign(window, { palisleStruck: () => world?.struck() });
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
   requestAnimationFrame(() => { view.classList.add('on'); dropFirst(); });

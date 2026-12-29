@@ -42,7 +42,7 @@ export interface Stage {
   framing(): CameraPreset;
   setFraming(view: CameraPreset): boolean;
   /** Where the companion is, and how much around it must be seen. */
-  hero: { x: number; y: number; z: number; tilt: number; turn: number; high: number; wide: number };
+  hero: { x: number; y: number; z: number; tilt: number; turn: number; high: number; wide: number; near?: number };
   /** Has someone moved the camera since it last came to rest by itself? */
   readonly held: boolean;
   /** Seconds since a hand last moved the camera. */
@@ -251,8 +251,8 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }
   /** Near the companion: all of it on the free part of the screen, the tree and the house behind. */
   function close(long: number): void {
-    const { x, y, z, tilt, turn, high, wide } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), at = new THREE.Vector3(x, y, z);
-    const d = Math.max((high * unit) / freeH, (wide * unit) / freeW, 3.4), dir = new THREE.Vector3(Math.sin(turn), tilt, Math.cos(turn)).normalize();
+    const { x, y, z, tilt, turn, high, wide, near: least = 3.4 } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), at = new THREE.Vector3(x, y, z);
+    const d = Math.max((high * unit) / freeH, (wide * unit) / freeW, least), dir = new THREE.Vector3(Math.sin(turn), tilt, Math.cos(turn)).normalize();
     fly(at, at.clone().addScaledVector(dir, d), long); snug = d; held = false;
   }
 

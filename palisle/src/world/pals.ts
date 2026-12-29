@@ -17,6 +17,8 @@ type Extra = 'Blink' | 'EarTwitch' | 'TailWag';
 const ONCE: readonly Clip[] = ['Waving', 'Celebrating', 'Stretching'];
 const FACE = new Set(['eyes', 'joy', 'mouth', 'shut', 'yum']);
 
+export type Side = 'L' | 'R';
+
 export interface Pal {
   readonly who: Species;
   readonly group: THREE.Group;
@@ -35,6 +37,10 @@ export interface Pal {
   sway(how: 'nod' | 'shake', seconds: number): void;
   listen(on: boolean, still: boolean): void;
   move(dt: number): void;
+  /** After `move`: turn an arm so that its paw goes to this place in the world, stretching at most `give`. Says where the paw got to. */
+  reach(side: Side, to: THREE.Vector3, give: number): THREE.Vector3 | undefined;
+  /** After `move`: a nod and a tilt of the head on top of the pose. */
+  lean(nod: number, tilt: number): void;
   /** Take it out of the scene and give back what only it was using. */
   leave(): void;
 }
@@ -91,6 +97,11 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
   let listening = false, pulled: Face | undefined, pulling = 0, swaying: 'nod' | 'shake' = 'nod', swayed = 0;
   // What a nod added to the head last time, taken off again before the movement is worked out anew.
   const extraHead = new THREE.Quaternion(), turned = new THREE.Euler();
+  // The same for the arms that `reach` moved and the head that `lean` tipped: back as they were before the next pose.
+  const moved_ = new Map<THREE.Object3D, { q: THREE.Quaternion; p: THREE.Vector3 }>();
+  const keep = (bone: THREE.Object3D): void => { if (!moved_.has(bone)) moved_.set(bone, { q: bone.quaternion.clone(), p: bone.position.clone() }); };
+  const unmove = (): void => { for (const [bone, was] of moved_) { bone.quaternion.copy(was.q); bone.position.copy(was.p); } moved_.clear(); };
+  const shoulder = new THREE.Vector3(), wrist = new THREE.Vector3(), turn = new THREE.Quaternion(), parent = new THREE.Quaternion(), want = new THREE.Vector3(), now = new THREE.Vector3();
   action.play();
   const look = (): void => {
     const f = faces.get(doing)!, t = action.time;
@@ -155,6 +166,7 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       if (wait < 0) { blink = 0.13; wait = 2.2 + Math.random() * 3.6; }
       if (twitch < 0) { const a = Math.random() < 0.6 ? ears : tail; a.reset().play(); twitch = 4 + Math.random() * 7; }
       pulling -= dt;
+      unmove();
       const head = bones.get('head');
       head?.quaternion.multiply(extraHead.invert()); extraHead.identity();
       mixer.update(dt);
@@ -169,6 +181,30 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       }
       look(); fur?.keep();
       if (lean > 0.01) bones.get('head')!.rotateZ(lean * Math.sin(clock * 4.4) * 0.07);
+    },
+    reach(side, to, give) {
+      const arm = bones.get(`arm${side}`), hand = bones.get(`hand${side}`);
+      if (!arm?.parent || !hand) return undefined;
+      keep(arm); keep(hand);
+      arm.getWorldPosition(shoulder); hand.getWorldPosition(wrist);
+      // The paw goes on a little past the bone that leads it.
+      const tip = (): THREE.Vector3 => hand.getWorldPosition(now).addScaledVector(want.subVectors(now, arm.getWorldPosition(shoulder)), .5);
+      const from = wrist.sub(shoulder).normalize();
+      turn.setFromUnitVectors(from, want.subVectors(to, shoulder).normalize());
+      arm.parent.getWorldQuaternion(parent);
+      arm.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+      arm.updateMatrixWorld(true);
+      // Short arms: the paw stretches the last bit of the way, as a soft toy's would.
+      const gap = to.clone().sub(tip()), most = give * group.getWorldScale(want).x;
+      if (gap.length() > most) gap.setLength(most);
+      hand.position.copy(arm.worldToLocal(hand.getWorldPosition(now).add(gap)));
+      hand.updateMatrixWorld(true);
+      return tip().clone();
+    },
+    lean(nod, tilt) {
+      const head = bones.get('head');
+      if (!head) return;
+      keep(head); head.rotateX(nod); head.rotateZ(tilt);
     },
   };
   return me;
