@@ -110,8 +110,8 @@ export interface World {
   /** The companion does this once. */
   act(clip: Clip): void;
   musicStage(active: boolean): void;
-  /** The studio took part of the screen: keep the companion in what is left, close enough to watch. */
-  studio(box?: { x: number; y: number; width: number; height: number }): void;
+  /** The studio took part of the screen: keep the companion in what is left, seen from a little above. */
+  studio(box?: { x: number; y: number; width: number; height: number }, instrument?: Instrument): void;
   /** What the companion holds in the studio, and each note that sounds there. */
   musicHold(instrument: Instrument | undefined): void;
   musicNote(instrument: Instrument, note: number, key?: number): void;
@@ -198,7 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
   let concert = false, atStudio = false;
-  let wide: typeof stage.hero | undefined;
+  let wide: typeof stage.hero | undefined, back: (() => void) | undefined;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -556,15 +556,21 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     struck: () => buddy.band.struck,
     musicHold(instrument) { buddy.play(instrument); stage.touch(); },
     musicNote(instrument, note, key) { buddy.band.note(instrument, note, key); stage.touch(); },
-    studio(box) {
+    studio(box, instrument) {
       const was = atStudio;
       atStudio = !!box;
-      // With an instrument the view is closer, so that the paws can be seen at work.
-      if (box && !was) { wide = stage.hero; stage.hero = { ...wide, x: CAT.x, y: wide.y - 0.14, high: 1.5, wide: 1.45, tilt: 0.3, near: 2.2 }; }
-      else if (!box && wide) { stage.hero = wide; wide = undefined; }
-      stage.within(box);
-      // The companion's own close view, which is fitted to whatever part of the screen is free.
-      if (box && !was && !inside) stage.settle(true, true);
+      if (box) {
+        if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); }
+        // Looked down on, so that the top of the animal and of the instrument are seen. A kit of drums is wider.
+        const span = instrument === 'drums' || instrument === 'xylophone' ? 1.95 : 1.72, changed = !was || stage.hero.wide !== span;
+        stage.hero = { ...wide!, x: CAT.x, y: ground + .56, high: 1.5, wide: span, tilt: .56, turn: -.12, near: 5 };
+        stage.within(box, true);
+        if (changed && !inside) stage.settle(true, true);
+      } else if (was) {
+        stage.hero = wide!; wide = undefined;
+        stage.within(undefined, true);
+        if (!inside) back?.(); back = undefined;
+      }
       stage.touch();
     },
     async chum(v) {

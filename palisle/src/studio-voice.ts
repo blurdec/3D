@@ -35,6 +35,15 @@ export function studioVoice() {
     notes.set(key, buffer);
     return buffer;
   }
+  /** Work out samples ahead of the first touch, one at a time so nothing stutters. */
+  let warming = 0;
+  function warm(instrument: Instrument, values: readonly number[]): void {
+    clearTimeout(warming);
+    const [first, ...rest] = values;
+    if (first === undefined || !ctx || ctx.state === 'closed') return;
+    sample(ctx, instrument, first);
+    warming = window.setTimeout(warm, 16, instrument, rest);
+  }
   function play(instrument: Instrument, values: readonly number[], when?: number): void {
     const c = ctx;
     if (!c || !bus || c.state === 'closed') return;
@@ -64,5 +73,5 @@ export function studioVoice() {
     oscillator.onended = () => { live.delete(voice); oscillator.disconnect(); gain.disconnect(); };
     oscillator.start(when); oscillator.stop(when + .07);
   }
-  return { wake, level, stop, play, click };
+  return { wake, level, stop, play, click, warm };
 }

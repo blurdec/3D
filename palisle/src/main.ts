@@ -583,7 +583,7 @@ const musicStudio = setupMusicStudio({
   hold: (instrument) => { if (!away?.guest) world?.musicHold(instrument); },
   note: (instrument, note, key) => { if (!away?.guest) world?.musicNote(instrument, note, key); },
   stage: (active) => { if (!away?.guest) world?.musicStage(active); },
-  room: (box) => { if (away?.guest) return; world?.studio(box); if (!box) world?.settle(save.near); },
+  room: (box, instrument) => { if (!away?.guest) world?.studio(box, instrument); },
 });
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: photoNear, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { photoNear = near; world?.settle(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
@@ -817,7 +817,7 @@ const friends = setupFriends(social, {
 });
 paintFriends = () => { friends.paint(); post.paint(); writing.paint(); away!.paint(); rooms?.paint(); paintTool(); paintBag(); };
 // Friends and groups are two pages of the same book.
-document.addEventListener('click', (e) => { const to = (e.target as Element).closest<HTMLElement>('[data-swap]')?.dataset.swap; if (!to || $(to).matches(':popover-open')) return; const box = $(to), from = (e.target as Element).closest<HTMLElement>('.sheet')!; box.classList.add('swapped'); from.classList.add('swapped'); from.hidePopover(); box.showPopover(); box.querySelector<HTMLElement>(`[data-swap="${to}"]`)?.focus({ preventScroll: true }); setTimeout(() => { box.classList.remove('swapped'); from.classList.remove('swapped'); }, 60); });
+document.addEventListener('click', (e) => { const to = (e.target as Element).closest<HTMLElement>('[data-swap]')?.dataset.swap; if (!to || $(to).matches(':popover-open')) return; const box = $(to), from = (e.target as Element).closest<HTMLElement>('[popover]')!; box.classList.add('swapped'); from.classList.add('swapped'); from.hidePopover(); box.showPopover(); box.querySelector<HTMLElement>(`[data-swap="${to}"]`)?.focus({ preventScroll: true }); setTimeout(() => { box.classList.remove('swapped'); from.classList.remove('swapped'); }, 60); });
 const paintSubjects = setupSubjects(() => save, commit, (text, run) => toast(text, { label: 'เอากลับ', run }));
 $('places').addEventListener('beforetoggle', () => paintPlaces());
 // A finger counts as a tap only once it lifts.
@@ -1039,7 +1039,7 @@ leaving.then((gone) => {
     beds: () => (away?.guest ? away.guest.beds : builder!.dream ? [] : bedsOf(save, live(), debug).flatMap((b) => (b.plant && b.out ? [{ id: b.id, plant: b.plant, v: b.v }] : []))),
     mood: () => { const f = away?.guest && away.friend(); return away?.guest ? (f && readingNow(f, Date.now()) ? 'focus' : 'rest') : tour.timer ? 'focus' : save.timer.phase !== 'focus' ? 'rest' : save.timer.status === 'running' ? 'focus' : save.timer.status === 'paused' ? 'paused' : 'idle'; },
     // The camera is on its way to the building. Whoever does something else meanwhile stays outside.
-    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open') && !document.body.matches('.build, .photo, .bygone, .away, .touring')) void rooms!.go(door); }, 620); },
+    knock: (door) => { setTimeout(() => { if (!document.querySelector('.sheet:popover-open, .jam:popover-open') && !document.body.matches('.build, .photo, .bygone, .away, .touring')) void rooms!.go(door); }, 620); },
     spot: (s) => rooms!.spot(s),
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,

@@ -64,6 +64,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.500l4 4 8-9"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.500 5.800v12.400a.8.8 0 0 0 1.200.7l9.800-6.200a.8.8 0 0 0 0-1.400L9.700 5.100a.8.8 0 0 0-1.200.7z" fill="currentColor"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.500 9V6A1.500 1.500 0 0 1 6 4.500h3M15 4.500h3A1.500 1.500 0 0 1 19.500 6v3M19.500 15v3a1.500 1.500 0 0 1-1.500 1.500h-3M9 19.500H6A1.500 1.500 0 0 1 4.500 18v-3"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12" stroke-width="3.600"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M5 19l1-4.500L16 4.500l3.500 3.500-10 10zM14 6.500l3.500 3.500"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></symbol>
@@ -223,29 +224,50 @@
   <div class="row"><a id="showcase-browse" class="btn main" href="/islands" target="_blank" rel="noopener">เปิดรายชื่อเกาะ</a><button id="showcase-card" class="btn" type="button">การแชร์ของฉัน</button></div></div>
 </section>
 
-<section id="music-studio" class="win sheet" data-tone="lilac" popover aria-labelledby="music-studio-title">
-  <header class="bar"><h2 id="music-studio-title">Palisle Music Studio</h2><button class="close" type="button" popovertarget="music-studio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button></header>
-  <div class="body studio-body">
-    <div id="studio-picks" class="studio-picks" role="group" aria-label="เครื่องดนตรี"></div>
-    <div class="studio-own"><small id="studio-ownership"></small><button id="studio-shop" class="text" type="button">ดูในร้านค้า</button><button id="studio-place" class="text" type="button">วางบนเกาะ</button></div>
-    <p id="studio-status" class="hint" role="status"></p>
-    <div id="studio-keys" class="studio-keys" role="group" aria-label="แป้นเล่นโน้ต"></div>
-    <div id="studio-pads" class="studio-pads" role="group" aria-label="แป้นกลอง" hidden></div>
-    <div id="studio-tune" class="studio-tune">
-      <label>อ็อกเทฟ <select id="studio-octave"><option>3</option><option selected>4</option><option>5</option></select></label>
-      <label>คอร์ด <select id="studio-chord"><option value="">โน้ตเดี่ยว</option><option value="major">เมเจอร์</option><option value="minor">ไมเนอร์</option></select></label>
+<section id="music-studio" class="jam" popover="manual" aria-labelledby="music-studio-title">
+  <header id="studio-top" class="jam-top">
+    <button class="jam-round" type="button" popovertarget="music-studio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="music-studio-title" class="jam-glass"><svg aria-hidden="true"><use href="#i-music"/></svg><span>Palisle Music Studio</span></h2>
+    <button id="studio-mute" class="jam-round" type="button" aria-pressed="false" aria-label="ปิดเสียงสตูดิโอ"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
+    <button id="studio-more-open" class="jam-round" type="button" aria-expanded="false" aria-controls="studio-more" aria-label="เพิ่มเติม"><svg aria-hidden="true"><use href="#i-dots"/></svg></button>
+    <button id="studio-full" class="jam-round" type="button" aria-label="เต็มจอ"><svg aria-hidden="true"><use href="#i-full"/></svg></button>
+  </header>
+  <div class="jam-own"><small id="studio-ownership"></small><button id="studio-shop" class="text" type="button">ดูในร้านค้า</button><button id="studio-place" class="text" type="button">วางบนเกาะ</button></div>
+  <p id="studio-status" class="jam-status" role="status"></p>
+  <p id="studio-exercise" class="jam-status" role="status"></p>
+  <div id="studio-dock" class="jam-dock">
+    <p id="studio-choose" class="jam-choose">เลือกเครื่องดนตรี</p>
+    <div class="jam-strip jam-glass"><div id="studio-picks" class="studio-picks" role="group" aria-label="เครื่องดนตรี"></div></div>
+    <div id="studio-board" class="jam-board">
+      <div id="studio-chords" class="studio-chords" role="group" aria-label="คอร์ดสำหรับดีด" hidden></div>
+      <div id="studio-strum" class="studio-strum" role="group" aria-label="สาย" hidden></div>
+      <div id="studio-keys" class="studio-keys" role="group" aria-label="แป้นเล่นโน้ต"></div>
+      <div id="studio-pads" class="studio-pads" role="group" aria-label="แป้นกลอง" hidden></div>
     </div>
-    <div class="row studio-acts"><button id="studio-record" class="btn" type="button" aria-pressed="false">อัดโน้ต</button><button id="studio-pet" class="btn" type="button">ให้คู่หูเล่น</button><button id="studio-stop" class="btn" type="button" hidden>หยุดเล่น</button><button id="studio-more-open" class="btn" type="button" aria-expanded="false" aria-controls="studio-more">เพิ่มเติม</button></div>
-    <form id="studio-save" class="row" hidden><label class="field">ชื่อเพลง <input name="title" maxlength="36" required></label><button class="btn main" type="submit">บันทึกเพลง</button></form>
-    <div id="studio-more" hidden>
-      <div id="studio-songs"><label class="field">เพลงที่บันทึก <select id="studio-takes"></select></label>
-        <div class="row"><button id="studio-load" class="btn" type="button">เล่นเพลงที่เลือก</button><button id="studio-concert" class="btn" type="button">แสดงบนเกาะ</button></div>
-        <button id="studio-delete" class="text" type="button">ลบเพลงที่เลือก</button></div>
-      <label class="field">ความดังสตูดิโอ <input id="studio-volume" type="range" min="0" max="100" value="65"></label>
-      <details class="studio-details"><summary>ฝึกเล่นและตั้งจังหวะ</summary><div class="row"><button id="studio-practice" type="button" class="btn" aria-pressed="false">ฝึกไล่โน้ต</button><button id="studio-meter" type="button" class="btn" aria-pressed="false">เมโทรนอม</button><label> BPM <input id="studio-tempo" type="number" min="40" max="200" value="92"></label></div><p id="studio-exercise" role="status"></p></details>
-      <details class="studio-details" id="studio-jam-panel"><summary>บรรเลงกับเพื่อน</summary><p class="hint">เลือกกลุ่มอ่านที่เป็นสมาชิก แล้วให้เพื่อนเปิดสตูดิโอและเข้ากลุ่มเดียวกัน</p><label class="field">กลุ่มอ่าน <select id="studio-rooms"></select></label><div class="row"><button id="studio-jam" class="btn" type="button" aria-pressed="false">เข้าวงดนตรี</button><button id="studio-group" class="text" type="button">เปิดกลุ่มอ่าน</button></div><p id="studio-connection" class="hint" role="status"></p></details>
-      <div class="row"><button class="text" type="button" data-swap="sounds">เปิดมิกเซอร์</button><button id="studio-radio" class="text" type="button">เปิด Island Radio</button></div>
+    <form id="studio-save" class="jam-save jam-glass" hidden><label class="field">ชื่อเพลง <input name="title" maxlength="36" required></label><button class="btn main" type="submit">บันทึกเพลง</button></form>
+    <div id="studio-bar" class="jam-bar">
+      <div class="jam-glass jam-deck">
+        <button id="studio-record" type="button" aria-pressed="false" aria-label="อัดโน้ต"><i class="jam-dot" aria-hidden="true"></i></button>
+        <button id="studio-replay" type="button" aria-label="เล่นเพลงที่เลือก"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button id="studio-stop" type="button" hidden aria-label="หยุดเล่น"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+        <button id="studio-pet" type="button" aria-label="ให้คู่หูเล่น"><svg aria-hidden="true"><use href="#i-paw"/></svg></button>
+      </div>
+      <div id="studio-tune" class="studio-tune">
+        <label class="jam-glass">อ็อกเทฟ <select id="studio-octave"><option>3</option><option selected>4</option><option>5</option></select></label>
+        <label class="jam-glass" id="studio-chord-label">คอร์ด <select id="studio-chord"><option value="">โน้ตเดี่ยว</option><option value="major">เมเจอร์</option><option value="minor">ไมเนอร์</option></select></label>
+      </div>
+      <div class="jam-glass jam-tempo"><button id="studio-meter" type="button" aria-pressed="false" aria-label="เมโทรนอม"><svg aria-hidden="true"><use href="#i-beat"/></svg></button><label><input id="studio-tempo" type="number" min="40" max="200" value="92" aria-label="BPM"> BPM</label></div>
+      <label class="jam-glass jam-volume"><svg aria-hidden="true"><use href="#i-sound"/></svg><input id="studio-volume" type="range" min="0" max="100" value="65" aria-label="ความดังสตูดิโอ"></label>
     </div>
+  </div>
+  <div id="studio-more" class="jam-more" hidden>
+    <div id="studio-songs"><label class="field">เพลงที่บันทึก <select id="studio-takes"></select></label>
+      <div class="row"><button id="studio-load" class="btn" type="button">เล่นเพลงที่เลือก</button><button id="studio-concert" class="btn" type="button">แสดงบนเกาะ</button></div>
+      <button id="studio-delete" class="text" type="button">ลบเพลงที่เลือก</button></div>
+    <div id="studio-extra"></div>
+    <details class="studio-details"><summary>ฝึกเล่น</summary><div class="row"><button id="studio-practice" type="button" class="btn" aria-pressed="false">ฝึกไล่โน้ต</button></div></details>
+    <details class="studio-details" id="studio-jam-panel"><summary>บรรเลงกับเพื่อน</summary><p class="hint">เลือกกลุ่มอ่านที่เป็นสมาชิก แล้วให้เพื่อนเปิดสตูดิโอและเข้ากลุ่มเดียวกัน</p><label class="field">กลุ่มอ่าน <select id="studio-rooms"></select></label><div class="row"><button id="studio-jam" class="btn" type="button" aria-pressed="false">เข้าวงดนตรี</button><button id="studio-group" class="text" type="button">เปิดกลุ่มอ่าน</button></div><p id="studio-connection" class="hint" role="status"></p></details>
+    <div class="row"><button class="text" type="button" data-swap="sounds">เปิดมิกเซอร์</button><button id="studio-radio" class="text" type="button">เปิด Island Radio</button></div>
   </div>
 </section>
 

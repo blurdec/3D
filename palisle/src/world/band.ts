@@ -28,7 +28,8 @@ interface Fit {
 const DRUM: Record<Exclude<Pad, 'clap'>, Point> = { kick: [0, .29, .1], snare: [-.3, .41, -.065], tom: [.3, .46, -.1], hat: [-.47, .56, -.1], cymbal: [.37, .71, -.3] };
 /* Tines of a kalimba, the lowest in the middle. The same order as in the studio. */
 const TINES: Record<number, number> = { 11: 0, 7: 1, 4: 2, 0: 3, 2: 4, 5: 5, 9: 6, 12: 7 };
-const white = (i: number): number => ([0, 2, 4, 5, 7, 9, 11, 12].includes(i) ? [0, 2, 4, 5, 7, 9, 11, 12].indexOf(i) : [0, 2, 4, 5, 7, 9, 11, 12].indexOf(i - 1) + .5);
+const WHITES = [0, 2, 4, 5, 7, 9, 11, 12];
+const white = (i: number): number => (WHITES.includes(i) ? WHITES.indexOf(i) : WHITES.indexOf(i - 1) + .5);
 
 export const FIT: Record<Instrument, Fit> = {
   drums: { scale: .62, at: [.03, 0, .4], stick: true, key: () => DRUM.kick, rest: { R: [-.3, .52, -.02], L: [.3, .57, -.05] } },
@@ -37,14 +38,18 @@ export const FIT: Record<Instrument, Fit> = {
   // Its keys face the player. Both are turned side on, so that the keys and the paws can be seen.
   piano: { scale: .42, at: [0, 0, .29], turn: Math.PI, face: 1.45, key: (i) => [-.32 + white(i) * .09, .53, .13], rest: { R: [.14, .62, .13], L: [-.14, .62, .13] } },
   // Held across the body, in front of the tummy, the neck up to its left.
-  guitar: { scale: .62, at: [-.24, .06, .29], lean: -1.0, give: .18, key: (i) => [-.045 + (i / 12) * .09, .42, .13], rest: { R: [0, .42, .2], L: [0, .8, .08] } },
-  ukulele: { scale: .74, at: [-.22, .07, .28], lean: -1.0, give: .18, key: (i) => [-.035 + (i / 12) * .07, .33, .13], rest: { R: [0, .33, .19], L: [0, .6, .09] } },
+  // The strumming paw goes across the strings, from the lowest down to the highest.
+  guitar: { scale: .62, at: [-.24, .06, .29], lean: -1.0, give: .18, key: (i) => [-.045 + (i / 12) * .09, .47 - (i / 12) * .1, .2], rest: { R: [0, .42, .2], L: [0, .8, .08] } },
+  ukulele: { scale: .74, at: [-.22, .07, .28], lean: -1.0, give: .18, key: (i) => [-.035 + (i / 12) * .07, .37 - (i / 12) * .08, .19], rest: { R: [0, .33, .19], L: [0, .6, .09] } },
 };
 const HELD: Partial<Record<Instrument, true>> = { guitar: true, ukulele: true };
 /** How it shows that it is enjoying itself. */
 const MOODS = ['joy', 'shut', 'nod', 'hop', 'wiggle', 'sway'] as const;
 type Mood = (typeof MOODS)[number];
-const DOWN = .045, STAY = .05, UP = .2;
+const DOWN = .06, STAY = .05, UP = .28, MOOD = 1.6;
+const ease = (u: number): number => u * u * (3 - 2 * u);
+/** How much of the way to a new value one frame goes. */
+const near = (dt: number, speed: number): number => 1 - Math.exp(-dt * speed);
 
 export interface Band {
   /** What it plays from now on. Without one it puts it away. */
@@ -58,6 +63,28 @@ export interface Band {
   readonly struck: Readonly<Record<Side, { pad?: Pad; key?: number; miss: number }>>;
 }
 
+/** A guitar from the shop stands on two blocks. In the paws they would hang in the air, so whatever is wholly that low comes off. */
+export function offItsStand(shape: THREE.BufferGeometry, below = .14): THREE.BufferGeometry {
+  const at = shape.getAttribute('position'), index = shape.index, corner = (i: number): number => (index ? index.getX(i) : i), count = index ? index.count : at.count;
+  // Points in the same place are the same point, whatever their shading. Joined points make one piece.
+  const places = new Map<string, number>(), up: number[] = [];
+  const of = Array.from({ length: at.count }, (_, i) => {
+    const key = `${at.getX(i).toFixed(3)},${at.getY(i).toFixed(3)},${at.getZ(i).toFixed(3)}`;
+    let n = places.get(key);
+    if (n === undefined) places.set(key, n = up.push(up.length) - 1);
+    return n;
+  });
+  const root = (n: number): number => { while (up[n] !== n) n = up[n] = up[up[n]!]!; return n; };
+  for (let i = 0; i < count; i += 3) for (const k of [1, 2]) up[root(of[corner(i + k)]!)] = root(of[corner(i)]!);
+  const top: number[] = [];
+  for (let i = 0; i < at.count; i++) { const r = root(of[i]!); top[r] = Math.max(top[r] ?? -Infinity, at.getY(i)); }
+  const kept: number[] = [];
+  for (let i = 0; i < count; i += 3) if (top[root(of[corner(i)]!)]! >= below) kept.push(corner(i), corner(i + 1), corner(i + 2));
+  const out = shape.clone();
+  out.setIndex(kept);
+  return out;
+}
+
 export function buildBand(group: THREE.Group, changed: () => void): Band {
   const stand = new THREE.Group(), v = new THREE.Vector3(), to = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   group.add(stand); stand.visible = false;
@@ -69,7 +96,11 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(.015, .018, 1, 8), stickMat), knob = new THREE.Mesh(new THREE.SphereGeometry(.042, 12, 10), knobMat);
     rod.position.y = .5; knob.position.y = 1; s.add(rod, knob); group.add(s); s.visible = false;
   }
-  interface Hit { t: number; at: Point; pad?: Pad; key?: number; miss: number; landed?: boolean }
+  interface Hit { t: number; at: Point; pad?: Pad; key?: number; miss: number; landed?: boolean; from?: THREE.Vector3 }
+  /* Where each paw is now, beside the companion. It only ever moves on from here, so nothing snaps back between notes. */
+  const paws: Record<Side, THREE.Vector3 | undefined> = { L: undefined, R: undefined };
+  const home = new THREE.Vector3(), world = new THREE.Vector3();
+  let phase = 0, energy = 0, pace = .5, dip = 0, watching = 0;
   const hits: Record<Side, Hit | undefined> = { L: undefined, R: undefined };
   const struck: Record<Side, { pad?: Pad; key?: number; miss: number }> = { L: { miss: 0 }, R: { miss: 0 } };
   const rings = Array.from({ length: 6 }, () => {
@@ -85,7 +116,7 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
   }
   function react(): void {
     const free = MOODS.filter((m) => !recent.includes(m));
-    mood = free[Math.floor(Math.random() * free.length)]!; moodFor = 1.6;
+    mood = free[Math.floor(Math.random() * free.length)]!; moodFor = MOOD;
     recent.push(mood); if (recent.length > 3) recent.shift();
     streak = 0; next = 7 + Math.floor(Math.random() * 12);
   }
@@ -95,7 +126,8 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
     hold(i) {
       if (i === instrument) return;
       instrument = i; hits.L = hits.R = undefined; streak = 0; mood = undefined;
-      if (mesh) { stand.remove(mesh); (mesh.material as THREE.Material).dispose(); mesh = undefined; }
+      if (!i) { paws.L = paws.R = undefined; energy = dip = watching = bob = 0; }
+      if (mesh) { stand.remove(mesh); (mesh.material as THREE.Material).dispose(); if (mesh.userData.own) mesh.geometry.dispose(); mesh = undefined; }
       stand.visible = !!i;
       if (!i) { sticks.L.visible = sticks.R.visible = false; changed(); return; }
       const f = FIT[i];
@@ -104,7 +136,7 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
         const shape = pack.get(i);
         if (instrument !== i || !shape || mesh) return;
         const material = toyMaterial(); material.color.set(dyeOf(i));
-        mesh = new THREE.Mesh(shape, material); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; stand.add(mesh); changed();
+        mesh = new THREE.Mesh(HELD[i] ? offItsStand(shape) : shape, material); mesh.userData.own = !!HELD[i]; mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; stand.add(mesh); changed();
       }, (e: unknown) => console.error(e));
       changed();
     },
@@ -127,7 +159,8 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
         hits[side] = { t: 0, at, pad, miss: 0 }; ripple(at);
         return;
       }
-      const k = key ?? ((note % 12) + 12) % 12, at = f.key(k);
+      // A second octave of keys is played in the same places.
+      const k = key === undefined ? ((note % 12) + 12) % 12 : key > 12 ? key - 12 : key, at = f.key(k);
       // A string is strummed by the right paw while the left one holds the neck. Elsewhere the nearer paw goes.
       const side: Side = HELD[i] ? 'R' : place(at, v).x > 0 ? 'L' : 'R';
       hits[side] = { t: 0, at, key: k, miss: 0 }; ripple(at);
@@ -143,39 +176,63 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
       if (!instrument || !pal) return;
       const f = FIT[instrument], playing = clock - last < 1.6;
       group.updateMatrixWorld(true);
+      let aim = 0, busy = 0;
       for (const side of ['L', 'R'] as const) {
         const hit = hits[side], rest = f.rest[side];
-        let k = 0;
+        place(rest, home);
+        // It starts from where the movement has the paw, and goes over to the instrument from there.
+        let at = paws[side];
+        if (!at) { const now = pal.paw(side, world); at = paws[side] = now ? group.worldToLocal(now).clone() : home.clone(); }
+        let on = false, done = false;
         if (hit) {
           hit.t += dt;
-          k = hit.t < DOWN ? .35 + .65 * (hit.t / DOWN) : hit.t < DOWN + STAY ? 1 : Math.max(0, 1 - (hit.t - DOWN - STAY) / UP);
+          place(hit.at, to);
+          if (hit.pad === 'clap') to.x += side === 'L' ? .03 : -.03;
+          aim += to.x; busy++;
+          hit.from ??= at.clone();
           // However slow the frames, one of them shows the paw on what it struck.
-          if (!hit.landed && hit.t >= DOWN) { k = 1; hit.landed = true; } else if (hit.t > DOWN + STAY + UP) hits[side] = undefined;
-        }
+          if (!still && hit.t < DOWN && !hit.landed) {
+            const u = ease(hit.t / DOWN);
+            at.lerpVectors(hit.from, to, u);
+            // A stick is lifted before it comes down.
+            if (f.stick) at.y += Math.sin(Math.PI * u) * .05;
+          } else if (!hit.landed || hit.t < DOWN + STAY) { at.copy(to); on = !hit.landed || hit.t < DOWN + STAY; hit.landed = true; }
+          else { const u = Math.min(1, (hit.t - DOWN - STAY) / UP); at.lerpVectors(to, home, ease(u)); done = u >= 1; }
+        } else at.lerp(home, still ? 1 : near(dt, 9));
         // Where the tip of the paw, or of its stick, should be this very moment.
-        place(rest, to); if (hit) to.lerp(place(hit.at, v), still ? 1 : k);
-        if (hit?.pad === 'clap') to.x += (side === 'L' ? .03 : -.03);
+        world.copy(at).applyMatrix4(group.matrixWorld); to.copy(world);
         const stick = f.stick && hit?.pad !== 'clap';
-        const paw = pal.reach(side, to.applyMatrix4(group.matrixWorld), stick ? .02 : f.give ?? .1);
+        const paw = pal.reach(side, world, stick ? .02 : f.give ?? .1);
         const s = sticks[side];
         s.visible = !!stick && !!paw;
+        if (done) hits[side] = undefined;
         if (!paw) continue;
         group.worldToLocal(to); group.worldToLocal(paw);
         if (stick) { v.subVectors(to, paw); const long = v.length(); s.position.copy(paw); s.scale.set(1, long, 1); s.quaternion.setFromUnitVectors(up, v.normalize()); }
-        if (hit && k === 1) { hit.miss = stick ? 0 : paw.distanceTo(to); struck[side] = { miss: hit.miss, ...(hit.pad && { pad: hit.pad }), ...(hit.key !== undefined && { key: hit.key }) }; }
+        if (hit && on) { hit.miss = stick ? 0 : paw.distanceTo(to); struck[side] = { miss: hit.miss, ...(hit.pad && { pad: hit.pad }), ...(hit.key !== undefined && { key: hit.key }) }; }
       }
       if (still) return;
-      // The head nods with each note, and everything sways in time while the playing goes on.
-      bob = Math.max(0, bob - dt * 5);
-      const swing = playing ? Math.sin((clock / Math.max(.25, Math.min(1.2, beat))) * Math.PI) : 0;
+      // Everything goes over gently: the sway builds while the playing goes on and dies away after it.
+      energy += ((playing ? 1 : 0) - energy) * near(dt, playing ? 4 : 1.8);
+      pace += (Math.max(.3, Math.min(1.2, beat)) - pace) * near(dt, 2);
+      // Kept as a running angle: a new pace changes how fast it sways, never where it is.
+      phase += dt * Math.PI / pace;
+      bob = Math.max(0, bob - dt * 4);
+      dip += (bob - dip) * near(dt, 14);
+      watching += ((busy ? aim / busy : 0) - watching) * near(dt, 5);
+      const swing = Math.sin(phase) * energy;
       moodFor -= dt; if (moodFor <= 0) mood = undefined;
-      let tilt = swing * .08, nod = bob * .11;
+      // A mood comes and goes rather than switching on.
+      const much = mood ? Math.sin(Math.PI * (1 - moodFor / MOOD)) : 0;
+      // Keys, bars and tines are looked down at. The head follows the paw that is playing.
+      let tilt = swing * .06 + watching * .2, nod = dip * .09 + (HELD[instrument] ? 0 : energy * .07);
       if (mood === 'joy' || mood === 'shut') pal.face(mood, .1);
-      else if (mood === 'nod') nod += Math.abs(Math.sin(clock * 9)) * .16;
-      else if (mood === 'sway') tilt = Math.sin(clock * 4) * .2;
+      else if (mood === 'nod') nod += Math.abs(Math.sin(clock * 6)) * .1 * much;
+      else if (mood === 'sway') tilt += Math.sin(clock * 3) * .12 * much;
       pal.lean(nod, tilt);
-      group.position.y += mood === 'hop' ? Math.abs(Math.sin(clock * 10)) * .09 * Math.min(1, moodFor) : 0;
-      group.rotation.z = mood === 'wiggle' ? Math.sin(clock * 12) * .06 : swing * .025;
+      group.position.y += (mood === 'hop' ? Math.abs(Math.sin(clock * 8)) * .05 * much : 0) - dip * .012;
+      group.rotation.x = dip * .025;
+      group.rotation.z = swing * .024 - watching * .06 + (mood === 'wiggle' ? Math.sin(clock * 7) * .035 * much : 0);
       changed();
     },
   };

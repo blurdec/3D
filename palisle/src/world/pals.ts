@@ -39,6 +39,8 @@ export interface Pal {
   move(dt: number): void;
   /** After `move`: turn an arm so that its paw goes to this place in the world, stretching at most `give`. Says where the paw got to. */
   reach(side: Side, to: THREE.Vector3, give: number): THREE.Vector3 | undefined;
+  /** Where the tip of this paw is now, in the world. */
+  paw(side: Side, to: THREE.Vector3): THREE.Vector3 | undefined;
   /** After `move`: a nod and a tilt of the head on top of the pose. */
   lean(nod: number, tilt: number): void;
   /** Take it out of the scene and give back what only it was using. */
@@ -200,6 +202,11 @@ export async function buildPal(who: Species, far = false): Promise<Pal> {
       hand.position.copy(arm.worldToLocal(hand.getWorldPosition(now).add(gap)));
       hand.updateMatrixWorld(true);
       return tip().clone();
+    },
+    paw(side, to) {
+      const arm = bones.get(`arm${side}`), hand = bones.get(`hand${side}`);
+      if (!arm || !hand) return undefined;
+      return hand.getWorldPosition(to).addScaledVector(want.subVectors(to, arm.getWorldPosition(shoulder)), .5);
     },
     lean(nod, tilt) {
       const head = bones.get('head');
