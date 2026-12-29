@@ -158,8 +158,10 @@ try {
   }
   await note(first,0);
   await second.waitForFunction(() => (window as any).studioAudio.samples.length > 0);
-  await second.locator('#studio-jam').click();
-  assert.equal(await second.locator('#studio-jam').getAttribute('aria-pressed'), 'false');
+  await second.bringToFront();
+  const leave = second.getByRole('button', { name: 'Leave the jam', exact: true });
+  await leave.press('Enter');
+  await second.getByRole('button', { name: 'Join the jam', exact: true, pressed: false }).waitFor();
   console.log('PASS two members join the studio, exchange a playable note, and leave the jam');
 } finally {
   await browser.close();
