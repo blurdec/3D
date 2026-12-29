@@ -6,9 +6,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const screen = { viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'en-GB' };
 const studio = (lang = 'en') => site.base + '/play?lang=' + lang + '&open=studio';
 const count = (page: any): Promise<number> => page.evaluate(() => (window as any).studioAudio.samples.length);
-const ready = (page: any) => page.locator('#studio:popover-open').waitFor();
+const ready = (page: any) => page.locator('#music-studio:popover-open').waitFor();
 const details = (page: any, id: string) => page.locator(id).evaluate((e: HTMLElement) => (e.closest('details') as HTMLDetailsElement).open = true);
-const note = async (page: any, offset: number) => page.locator(`#studio [data-note="${offset}"]`).tap();
+const note = async (page: any, offset: number) => page.locator(`#music-studio [data-note="${offset}"]`).tap();
 
 async function meter(page: any): Promise<void> {
   await page.addInitScript(() => {
@@ -37,6 +37,26 @@ async function meter(page: any): Promise<void> {
 }
 
 try {
+  const navigation = await browser.newPage(screen);
+  await navigation.goto(studio(), { waitUntil: 'domcontentloaded' });
+  await ready(navigation);
+  assert.equal(await navigation.locator('#music-studio').count(), 1);
+  assert.equal(await navigation.locator('#studio').count(), 1);
+  assert.equal(await navigation.locator('#music-studio-title').count(), 1);
+  assert.equal(await navigation.locator('#studio-title').count(), 1);
+  await navigation.locator('#music-studio [popovertargetaction=hide]').click();
+  await navigation.locator('#music-studio:popover-open').waitFor({ state: 'hidden' });
+  await navigation.locator('#tool-me').click();
+  await navigation.locator('#me [data-do=story]').click();
+  await navigation.locator('#studio:popover-open').waitFor();
+  await navigation.locator('#studio [popovertargetaction=hide]').click();
+  await navigation.locator('#studio:popover-open').waitFor({ state: 'hidden' });
+  await navigation.locator('.tool[popovertarget=bag]').click();
+  await navigation.getByRole('button', { name: 'Palisle Music Studio', exact: true }).click();
+  await ready(navigation);
+  await navigation.close();
+  console.log('PASS Music Studio and Story Studio open independently from the app menus');
+
   const page = await browser.newPage(screen);
   await meter(page);
   await page.goto(studio(), { waitUntil: 'domcontentloaded' });
@@ -71,7 +91,7 @@ try {
   const touchStart = await count(page);
   await page.locator('#studio-keys').scrollIntoViewIfNeeded();
   const touchPoints = await Promise.all([0, 2].map(async (i) => {
-    const r = await page.locator(`#studio [data-note="${i}"]`).boundingBox();
+    const r = await page.locator(`#music-studio [data-note="${i}"]`).boundingBox();
     return { x: r.x + r.width / 2, y: r.y + r.height - 20, id: i + 1 };
   }));
   const input = await page.context().newCDPSession(page);
@@ -102,7 +122,7 @@ try {
   await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
   await page.locator('#studio-stop').click();
   await page.locator('#studio-concert').click();
-  await page.locator('#studio.concert').waitFor();
+  await page.locator('#music-studio.concert').waitFor();
   await page.locator('#studio-stop').click();
   await page.locator('#studio-pet').click();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length > 2);
@@ -120,7 +140,7 @@ try {
   await page.locator('#studio-volume').fill('32');
   await page.locator('#studio-volume').dispatchEvent('change');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).things['studio:volume'].v === 32);
-  await page.locator('#studio [data-swap=sounds]').click();
+  await page.locator('#music-studio [data-swap=sounds]').click();
   await page.locator('#sounds:popover-open').waitFor();
   await page.goto(site.base+'/play?lang=en&go=start', {waitUntil:'domcontentloaded'});
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).timer.status === 'running');

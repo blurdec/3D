@@ -31,7 +31,7 @@ interface Hooks {
 }
 
 export function setupMusicStudio(h: Hooks) {
-  const box = $('studio'), select = $<HTMLSelectElement>('studio-instrument'), octave = $<HTMLSelectElement>('studio-octave'), chord = $<HTMLSelectElement>('studio-chord');
+  const box = $('music-studio'), select = $<HTMLSelectElement>('studio-instrument'), octave = $<HTMLSelectElement>('studio-octave'), chord = $<HTMLSelectElement>('studio-chord');
   const volume = $<HTMLInputElement>('studio-volume'), bpm = $<HTMLInputElement>('studio-tempo'), form = $<HTMLFormElement>('studio-save'), picks = $<HTMLSelectElement>('studio-takes'), rooms = $<HTMLSelectElement>('studio-rooms');
   const keybed = $('studio-keys'), status = $('studio-status'), voice = studioVoice();
   let instrument: Instrument = 'ukulele', selected: string | undefined, roomState = '', roomChoices = '';

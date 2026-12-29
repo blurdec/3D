@@ -1691,5 +1691,5 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .studio-details input[type="number"] { width: 4.3rem; }
 #studio-save[hidden] { display: none; }
 #studio-status:empty, #studio-exercise:empty, #studio-connection:empty { display: none; }
-#studio.concert .studio-keys { border-color: #a269a9; box-shadow: 0 0 0 4px #efd5ec; }
+#music-studio.concert .studio-keys { border-color: #a269a9; box-shadow: 0 0 0 4px #efd5ec; }
 @media (max-width: 375px) { .studio-instrument { grid-template-columns: 64px minmax(0, 1fr); } .studio-key { font-size: .82rem; } }
