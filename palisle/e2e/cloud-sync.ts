@@ -44,6 +44,51 @@ try {
     .filter((t: any) => t.v?.n === 'Guest study notes').length);
   assert.equal(count, 1);
   console.log('PASS guest migration and two devices merge independent offline and online edits once');
+
+  // The real import UI, with only the external Google consent and Calendar responses simulated.
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Bangkok' });
+  await ctx.route('https://accounts.google.com/gsi/client', (r: any) => r.fulfill({
+    contentType: 'text/javascript',
+    body: `window.google={accounts:{oauth2:{initTokenClient(o){window.calendarOptions={id:o.client_id,scope:o.scope,include:o.include_granted_scopes};return {requestAccessToken(){o.callback({access_token:'test-calendar-token'})}}}}}}`,
+  }));
+  let requests = 0;
+  await ctx.route('https://www.googleapis.com/calendar/v3/calendars/primary/events?**', async (r: any) => {
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization', 'access-control-allow-methods': 'GET, OPTIONS' };
+    if (r.request().method() === 'OPTIONS') { await r.fulfill({ status: 204, headers }); return; }
+    assert.equal(r.request().method(), 'GET');
+    assert.equal(r.request().headers().authorization, 'Bearer test-calendar-token');
+    const query = new URL(r.request().url()).searchParams;
+    assert.equal(query.get('singleEvents'), 'true');
+    const monday = new Date(Date.parse(query.get('timeMin')!) + 86400000).toISOString().slice(0, 10);
+    const lesson = { summary: 'Calendar QA Chemistry', location: 'Room 2', start: { dateTime: monday + 'T09:00:00+07:00' }, end: { dateTime: monday + 'T10:00:00+07:00' } };
+    requests++;
+    await r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ items: [lesson, lesson] }) });
+  });
+  const calendarPage = await open(browser, { ctx, flat: true, url: '/play?open=scan', seed: { palisle: guest } });
+  const dialog = calendarPage.locator('dialog.schedule-import');
+  const button = dialog.locator('[data-calendar-import]');
+  const status = dialog.locator('[data-import-status]');
+  await button.click();
+  await status.filter({ hasText: 'กดอ่านสัปดาห์นี้อีกครั้งเพื่อเลือกบัญชี' }).waitFor();
+  await button.click();
+  await dialog.locator('[data-row]').first().waitFor();
+  assert.equal(await dialog.locator('[data-row]').count(), 2);
+  const options = await calendarPage.evaluate(() => (window as any).calendarOptions);
+  assert.equal(options.id, '855821522917-0v0i2hah6gh7okjs9s0t0mbtc83n9grl.apps.googleusercontent.com');
+  assert.equal(options.scope, 'https://www.googleapis.com/auth/calendar.events.readonly');
+  assert.equal(options.include, false);
+  await dialog.locator('[data-import-save]').click();
+  await status.filter({ hasText: 'เพิ่มแล้ว 1 คาบ ข้ามคาบซ้ำหรือชนกัน 1 คาบ' }).waitFor();
+  await button.click();
+  await dialog.locator('[data-row]').first().waitFor();
+  await dialog.locator('[data-import-save]').click();
+  await status.filter({ hasText: 'เพิ่มแล้ว 0 คาบ ข้ามคาบซ้ำหรือชนกัน 2 คาบ' }).waitFor();
+  const savedLessons = await calendarPage.evaluate(() => Object.values(JSON.parse(localStorage.getItem('palisle') ?? '{}').things ?? {})
+    .filter((t: any) => t.v?.title === 'Calendar QA Chemistry').length);
+  assert.equal(savedLessons, 1);
+  assert.equal(requests, 2);
+  await ctx.close();
+  console.log('PASS read-only Calendar consent, GET-only fetch, and duplicate import prevention');
 } finally {
   await browser.close();
 }
