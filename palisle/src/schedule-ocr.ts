@@ -6,7 +6,7 @@ declare const __OCR_MODELS__: string;
 export type OcrLanguage = 'tha' | 'eng' | 'tha+eng';
 
 export async function recognizeSchedule(file: File, language: OcrLanguage, signal: AbortSignal, progress: (value: number) => void): Promise<string> {
-  if (file.size > 10_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('unsupported image');
+  if (file.size > 20_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('unsupported image');
   const bitmap = await createImageBitmap(file);
   let pixels: Blob;
   try {

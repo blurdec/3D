@@ -70,3 +70,10 @@ test('Google Calendar previews preserve wall time and ignore events outside the 
   expect(result.periods[0]?.lesson).toMatchObject({ title: 'Chemistry', start: '08:00', end: '09:00', day: '2027-01-04', repeat: 0 });
   expect(result.rejected).toBe(1);
 });
+
+test('OCR lines under day names land on those days of the same week', async () => {
+  const { readScheduleLines } = await import('../src/schedule-files');
+  const days = readScheduleLines('จันทร์\n09:00-10:00 คณิต\nวันพุธ 13:00-14:00 ฟิสิกส์\nพฤ. 09:00-10:00 เคมี\nFri 10:00-11:00 Art\nอาทิตย์ 08:00-09:00 ว่ายน้ำ', '2027-01-06')
+    .periods.map(({ lesson }) => [lesson.title, lesson.day]);
+  expect(days).toEqual([['คณิต', '2027-01-04'], ['ฟิสิกส์', '2027-01-06'], ['เคมี', '2027-01-07'], ['Art', '2027-01-08'], ['ว่ายน้ำ', '2027-01-10']]);
+});

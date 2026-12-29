@@ -32,7 +32,7 @@ interface Hands {
   undo(text: string, run: () => void): void;
   desk: Desk;
 }
-export interface Plan { paint(): void; /** Open at a flap, at a job or a book, or where its cover is chosen. */ open(tab?: Tab, id?: string): void; dress(): void }
+export interface Plan { paint(): void; /** Open at a flap, at a job or a book, or where its cover is chosen. */ open(tab?: Tab, id?: string): void; dress(): void; /** Straight to reading a timetable from a picture. */ scan(): void }
 
 /** The notebook: a page for each day, every job there is, and a calendar with the days that matter. */
 export function setupPlan(h: Hands): Plan {
@@ -77,10 +77,11 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
     const changed = original.filter((x) => s.things[exceptionKey(x.id, day)]?.v != null);
     const overview = `<details class="weekly"><summary>ตารางรายสัปดาห์</summary>
     ${week.map((x) => `<button type="button" data-day="${x.day}" aria-current="${x.day === day}"><b>${x.label}</b>${x.periods.map((p) => `<span>${p.start}–${p.end} · ${esc(p.title)} ${esc(p.room)}</span>`).join('')}</button>`).join('')}
-    <button type="button" class="btn" data-import-week>นำเข้าตารางเรียน</button><div class="row"><button type="button" class="btn" data-export-week="png">PNG</button><button type="button" class="btn" data-export-week="ics">ICS</button></div><p role="alert"></p></details>
+    <div class="row"><button type="button" class="btn" data-export-week="png">PNG</button><button type="button" class="btn" data-export-week="ics">ICS</button></div><p role="alert"></p></details>
     <button class="text" type="button" data-holiday aria-pressed="${current.holiday}">${current.holiday ? 'ยกเลิกวันหยุด' : 'กำหนดเป็นวันหยุด'}</button>`;
-    if (current.holiday) return `<section class="lessons">${overview}<p>วันหยุด ไม่มีคาบเรียน</p></section>`;
-    return `<section class="lessons">${overview}
+    const scan = '<button type="button" class="btn main wide" data-import-week>สแกนตารางเรียน</button>';
+    if (current.holiday) return `<section class="lessons">${scan}${overview}<p>วันหยุด ไม่มีคาบเรียน</p></section>`;
+    return `<section class="lessons">${scan}${overview}
     ${current.periods.map((x) => {
       const recurring = original.find((p) => p.id === x.id)?.repeat;
       return `<div class="lesson class-row"><span><b>${x.start} – ${x.end}</b> ${esc(x.title)}<small>${[x.room, x.teacher, x.credits != null ? `${x.credits} หน่วยกิต` : '', x.repeat === 14 ? 'สัปดาห์เว้นสัปดาห์' : x.repeat ? 'ทุกสัปดาห์' : ''].filter(Boolean).map((v) => esc(v!)).join(' · ')}</small></span>
@@ -362,5 +363,5 @@ ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ ร�
   box.addEventListener('toggle', () => { body.scrollTop = 0; });
   const show = (at: NonNullable<typeof first>): void => { first = at; if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); };
   $('plan-dress').onclick = () => { dressing = !dressing; paint(); body.scrollTop = 0; };
-  return { paint: () => paint(), open: (to = 'day', id) => show({ tab: to, ...(id && { job: id }) }), dress: () => show({ tab: 'day', dress: true }) };
+  return { paint: () => paint(), open: (to = 'day', id) => show({ tab: to, ...(id && { job: id }) }), dress: () => show({ tab: 'day', dress: true }), scan: () => { show({ tab: 'day' }); paint(); body.querySelector<HTMLButtonElement>('[data-import-week]')?.click(); } };
 }

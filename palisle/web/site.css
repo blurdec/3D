@@ -291,4 +291,6 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
   .crew [data-touch="ear"].hop img { animation: wiggle-ear .52s ease-out; transform-origin: 50% 80%; }
   @keyframes wiggle-ear { 25% { rotate: -9deg; } 65% { rotate: 7deg; } }
 }
+button, .btn, summary, .tongue, .crew { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button, .btn, summary, a { touch-action: manipulation; }
 .crew button { touch-action: pan-y pinch-zoom; } .crew button img { pointer-events: none; }

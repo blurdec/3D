@@ -50,3 +50,8 @@
 - ดูคำที่คนเห็นแต่ไม่คลิกใน Search Console แล้วแก้ title จากหลังบ้าน
 - กดตรวจหน้าและลิงก์ในแท็บ "ค้นเจอ"
 - อัปเดต SEO-KEYWORD-MAP.md ด้วยตัวเลขจริง
+
+## 29 ธ.ค. 2026: หน้าใหม่ `/schedule-scanner` และ `/music-studio`
+
+- [x] บนเครื่องทดสอบ: 74 หน้าใน sitemap ตอบ 200, canonical ตรง, title ไม่ซ้ำ, JSON-LD อ่านได้, รูปแชร์และลิงก์ไม่เสีย
+- [ ] หลัง deploy: ใน Search Console ส่ง `sitemap.xml` อีกครั้ง แล้วใช้ URL Inspection ขอ index ให้ `/schedule-scanner`, `/music-studio` และหน้าอังกฤษ

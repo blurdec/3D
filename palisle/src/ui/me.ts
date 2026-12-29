@@ -7,7 +7,7 @@ import type { Outfit } from '../wardrobe';
 import { avatar, bare } from './avatar';
 import { cardFonts, inline } from './cardfonts';
 import { $, esc, icon } from './dom';
-import { googleButton, INSIDE } from './google';
+import { googleButton } from './google';
 import { keep } from './keep';
 import { dropHere, here, holderOf, keepHere, untouched, whose } from './holder';
 import { cardSvg, LOOK_COLORS, LOOK_NAMES, MONTHS, TINTS, type Holder } from './idcard';
@@ -45,7 +45,7 @@ export function setupMe({ save: current, things, story, known, codes, wears }: M
   function guest(): string {
     if (!account) return `${tools}<p class="hint">โหมดทดสอบไม่เชื่อมกับบัญชี</p>`;
     return `${tools}<h3 class="lead">${account.state === 'closed' ? 'เข้าสู่ระบบอีกครั้ง' : 'กำลังเล่นแบบผู้เยี่ยมชม'}</h3><p class="note">เข้าสู่ระบบเพื่อเก็บความคืบหน้าและเล่นต่อบนอุปกรณ์อื่น</p>${account.state === 'closed' ? '' : `<p class="note">สมัครครั้งแรกรับ ${RATES.hello} เปลือกหอย แตะรับได้ในกล่องแจ้งเตือน</p>`}
-<div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>${INSIDE}
+<div id="me-google" class="google"><p class="hint">กำลังโหลด</p></div>
 <p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a></p>
 <p class="hint">ล็อกอินแล้วถือว่ารับ<a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p>`;
   }

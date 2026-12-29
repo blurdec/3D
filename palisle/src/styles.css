@@ -33,6 +33,7 @@ body { font: 400 16px/1.5 Digits, Mitr, system-ui, sans-serif; color: var(--ink)
 :is(input, textarea, .told, body.office) { -webkit-touch-callout: default; user-select: text; }
 body[data-sky="evening"] { background: #b7a3c4; }
 body[data-sky="night"] { background: #1c3358; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px #2f6f9f; }
@@ -1323,6 +1324,7 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .things { margin: 10px 0 0; padding: 0; list-style: none; } .things li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 12px; padding: 5px 0; line-height: 1.35; } .things img { width: 44px; height: 44px; } .things b { display: block; font-weight: 500; } .things span { color: var(--soft); font-size: 15px; } .things b { color: var(--ink); font-size: 16px; }
 .walk { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 14px; } .walk .btn { flex: none; min-height: 48px; border-radius: 24px; padding: 0 22px; } .walk .back { margin: 0; padding: 0 16px; } .paws { flex: 1; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; } .paws li { width: 7px; height: 7px; border-radius: 50%; background: #ddd3c4; transition: width 220ms var(--out), background-color 220ms; } .paws .past { background: var(--tone); } .paws .now { width: 20px; border-radius: 4px; background: var(--deep); }
 :is(.touring, .at-door) :is(.dock, .friend, .work) { visibility: hidden; }
+@media (max-height: 520px) { .at-door :is(.tools, .hud) { visibility: hidden; } }
 .lit { position: relative; } .tools.lit { position: fixed; } .lit::after { content: ""; position: absolute; inset: -8px -14px; border-radius: 30px; border: 3px solid #fff; box-shadow: 0 0 0 5px rgb(255 255 255 / .32); pointer-events: none; animation: lit 1.6s ease-in-out infinite; } .tools.lit::after { inset: -8px; } .clock.lit::after { inset: -10px -20px; } @keyframes lit { 50% { box-shadow: 0 0 0 11px rgb(255 255 255 / .12); } }
 @media (max-height: 520px) { .tour { left: auto; right: var(--side); translate: none; } .guide { display: none; } }
 :is(.touring, .at-door) .toast { bottom: auto; top: calc(var(--top) + 60px); }
@@ -1629,12 +1631,19 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .room-qr summary { min-height: 44px; padding-block: 10px; cursor: pointer; }
 .room-qr svg { display: block; margin-bottom: 6px; border-radius: 10px; }
 
-.schedule-import { width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; padding: 1rem 1.25rem; border: 0; border-radius: 1rem; color: #30475c; background: #fffaf1; overflow: auto; }
+.schedule-import { margin: auto; width: min(36rem, calc(100% - 2rem)); max-height: 85dvh; overscroll-behavior: contain; padding: 1rem 1.25rem; border: 0; border-radius: 1rem; color: #30475c; background: #fffaf1; overflow: auto; }
 .schedule-import::backdrop { background: #17294378; }
-.schedule-import .field, .schedule-import [data-import-preview] label { display: grid; gap: .3rem; margin-block: .6rem; }
+.schedule-import .field { display: grid; gap: .3rem; margin-block: .6rem; }
 .schedule-import .field :is(input, select, textarea) { max-width: 100%; min-width: 0; }
-.schedule-import [data-import-preview] label { grid-template-columns: auto 1fr; align-items: center; }
-.schedule-import [data-import-preview] small { display: block; }
+.schedule-import .scan { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.schedule-import .scan label { position: relative; display: grid; place-items: center; min-height: 48px; padding: 6px 10px; text-align: center; cursor: pointer; }
+.schedule-import .scan input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.schedule-import .scan label:focus-within { outline: 3px solid #4d8fc4; outline-offset: 2px; }
+.schedule-import .period { margin: 10px 0; padding: 4px 12px; border: 2px solid #eadfce; border-radius: 16px; min-width: 0; }
+.schedule-import .period.wrong { border-color: #c4453f; }
+.schedule-import .times { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.schedule-import .keep { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.schedule-import :is(input:not([type=checkbox], [type=file]), select, textarea) { font-size: 16px; }
 .flash-picture { display: block; max-width: 100%; max-height: 14rem; object-fit: contain; border-radius: .75rem; }
 .flash-picture[hidden] { display: none; }
 

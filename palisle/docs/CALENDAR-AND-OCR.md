@@ -6,7 +6,7 @@ The planner previews imports before saving. Files and screen captures are read i
 | --- | --- |
 | CSV | Columns `title,date,start,end`, with optional `room,teacher,credits,building,repeat,until`. Dates use YYYY-MM-DD. |
 | ICS | Timed events, local time zones, weekly and alternate-week series, multiple weekdays, end dates or counts, exclusions, and single overridden occurrences. The planner uses the calendar's wall time. Timed UTC single events use the device's local time. All-day, overnight, and unsupported recurrence rules are skipped. |
-| Images | PNG, JPG, or WebP up to 10 MB. Crop to one day's schedule and choose its language. Review the extracted text and set the date. Each recognized class needs a time range and a title, for example `09:00 - 10:30 Chemistry`. |
+| Images | PNG, JPG, or WebP up to 20 MB, from the camera or the device. A timetable written in lines; a line that starts with a day name (Thai or English) puts the classes below it on that day of the chosen week, otherwise the chosen date is used. Each class needs a time range and a title. Every field is edited and checked in the preview before saving, with one switch for repeating weekly. Grid timetables are not read reliably. `/play?open=scan` opens it directly. |
 | Google Calendar | After OAuth configuration, the user can read the selected week of their primary calendar and choose which classes to save. This action uses read-only access for the current request. Reimporting will skip matching saved classes. |
 
 ## Google Calendar configuration

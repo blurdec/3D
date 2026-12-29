@@ -176,18 +176,33 @@ export function readSchedule(text: string, format: 'ics' | 'csv'): ScheduleFile 
   return (format === 'csv' ? csv : ics)(text.replace(/^\uFEFF/, ''));
 }
 
-/** Treat the editable OCR output as suggestions for one day, never as saved classes. */
+/** Day names that may head a part of a timetable, Sunday first. A short Thai one needs its dot. */
+const DAY_NAMES: readonly RegExp[] = [
+  /^(?:(?:วัน)?อาทิตย์(?![\u0E00-\u0E7F])|อา\.|sun[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?จันทร์(?![\u0E00-\u0E7F])|จ\.|mon[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?อังคาร(?![\u0E00-\u0E7F])|อ\.|tue[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?พุธ(?![\u0E00-\u0E7F])|พ\.|wed[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?พฤหัส(?:บดี)?(?![\u0E00-\u0E7F])|พฤ\.|thu[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?ศุกร์(?![\u0E00-\u0E7F])|ศ\.|fri[a-z]*\b)[\s:.|,-]*/i,
+  /^(?:(?:วัน)?เสาร์(?![\u0E00-\u0E7F])|ส\.|sat[a-z]*\b)[\s:.|,-]*/i,
+];
+
+/** Treat the editable OCR output as suggestions, never as saved classes. A line that begins with a day's name moves what follows to that day of the same week. */
 export function readScheduleLines(text: string, day: string): ScheduleFile {
   const result: ScheduleFile = { periods: [], rejected: 0 };
   const digits = Array.from({ length: 10 }, (_, i) => String.fromCharCode(0x0e50 + i)).join('');
+  const monday = plus(day, -((weekday(day) + 6) % 7));
+  let on = day;
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+    let line = raw.trim();
+    const named = DAY_NAMES.findIndex((name) => name.test(line));
+    if (named >= 0) { on = plus(monday, (named + 6) % 7); line = line.replace(DAY_NAMES[named]!, ''); }
     if (!line) continue;
     const normalized = line.replace(/[๐-๙]/g, (d) => String(digits.indexOf(d)));
     const match = /^(\d{1,2})\s*[:.]\s*(\d{2})\s*[-–—]\s*(\d{1,2})\s*[:.]\s*(\d{2})\s+(.+)$/.exec(normalized);
     if (!match || result.periods.length >= 250) { result.rejected++; continue; }
     const [, h1, m1, h2, m2, title] = match;
-    const lesson: Lesson = { title: title!.trim(), room: '', day, start: h1!.padStart(2, '0') + ':' + m1, end: h2!.padStart(2, '0') + ':' + m2, repeat: 0 };
+    const lesson: Lesson = { title: title!.trim(), room: '', day: on, start: h1!.padStart(2, '0') + ':' + m1, end: h2!.padStart(2, '0') + ':' + m2, repeat: 0 };
     if (validLesson(lesson)) result.periods.push({ lesson, skipped: [] });
     else result.rejected++;
   }

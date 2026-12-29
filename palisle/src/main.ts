@@ -902,7 +902,7 @@ void leaving.then((gone) => { if (gone || !newcomer || document.querySelector(':
 
 // /account, /settings, /inventory and /friends lead here with the window they mean (worker/web.ts).
 const wanted = new URLSearchParams(location.search).get('open');
-if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group' || wanted === 'storage' || wanted === 'showcase') $(wanted).showPopover(); else if (wanted === 'studio') musicStudio.open(); else if (wanted === 'updates') paper.updates(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
+if (wanted) { const u = new URL(location.href); u.searchParams.delete('open'); history.replaceState(null, '', u); if (wanted === 'bag' || wanted === 'group' || wanted === 'storage' || wanted === 'showcase') $(wanted).showPopover(); else if (wanted === 'studio') musicStudio.open(); else if (wanted === 'scan') plan.scan(); else if (wanted === 'updates') paper.updates(); else if (Object.hasOwn(DOORS, wanted) && wanted !== 'build') into(wanted as Door); }
 if (!wanted && !errand && !location.search && !location.hash && !newcomer) {
   void leaving.then(gone => {
     if (gone || save.timer.status!=='idle' || document.querySelector(':popover-open')) return;

@@ -19,6 +19,17 @@ export const gis = (): Promise<Google> => (script ??= new Promise<Google>((done,
 const inside = /\bLine\/|FBAN|FBAV|Instagram/.exec(navigator.userAgent)?.[0];
 export const INSIDE = inside ? `<p class="hint">Google ไม่ให้เข้าสู่ระบบในแอป${inside.startsWith('Line') ? ' LINE' : 'นี้'} เปิดหน้านี้ใน Safari หรือ Chrome ก่อน</p>` : '';
 
+/** Buttons that take this page to the phone's own browser. LINE and Android can be asked; on an iPhone the others only have their menu. */
+function wayOut(at: HTMLElement): void {
+  const line = inside!.startsWith('Line'), android = /Android/.test(navigator.userAgent), here = new URL(location.href);
+  if (line) here.searchParams.set('openExternalBrowser', '1');
+  const to = line ? here.href : android ? `intent://${here.host}${here.pathname}${here.search}#Intent;scheme=https;package=com.android.chrome;end` : '';
+  at.innerHTML = `${INSIDE}<div class="row">${to ? `<a class="btn main" href="${to.replace(/"/g, '%22')}">เปิดในเบราว์เซอร์</a>` : ''}<button type="button" class="btn" data-copy-link>คัดลอกลิงก์</button></div>
+<p class="hint">ถ้าไม่เปิด ให้กดปุ่มเมนู ••• ของแอป แล้วเลือกเปิดในเบราว์เซอร์ เกาะที่เล่นในแอปนี้จะอยู่ในแอปนี้เท่านั้น</p>`;
+  const copy = at.querySelector<HTMLButtonElement>('[data-copy-link]')!;
+  copy.onclick = () => void (navigator.clipboard?.writeText(location.href) ?? Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => toast(location.href));
+}
+
 /** Who wants to know that someone came in. The button that was drawn last does. */
 let entered: (() => void) | undefined;
 /** Draws the button in this place, or says there why it cannot be. */
@@ -30,6 +41,7 @@ export async function googleButton(account: Members, at: HTMLElement, then?: () 
     void emailForm(account, at, then);
     // The cookie was still good, so there is nothing left to do.
     if (account.user && account.state !== 'closed') { then?.(); return; }
+    if (inside) { wayOut(at); return; }
     if (!id) { say('ระบบล็อกอินกำลังจะเปิด ตอนนี้เกาะเก็บในเครื่องนี้ตามปกติ'); return; }
     const g = await gis(), made = document.createElement('div');
     if (!at.isConnected) return;

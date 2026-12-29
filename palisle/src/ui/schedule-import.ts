@@ -1,4 +1,4 @@
-import { collision, exceptionKey, lessons } from '../classes';
+import { collision, exceptionKey, lessons, validLesson } from '../classes';
 import { CALENDAR_SCOPE, calendarClient, fromCalendar } from '../google-calendar';
 import { uid } from '../purse';
 import { readSchedule, readScheduleLines, type ScheduleFile } from '../schedule-files';
@@ -13,11 +13,13 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
   box.className = 'schedule-import';
   box.setAttribute('aria-labelledby', 'schedule-import-title');
   box.innerHTML = `<h2 id="schedule-import-title">นำเข้าตารางเรียน</h2>
-    <label class="field">เลือกไฟล์ CSV หรือ ICS<input type="file" data-schedule-file accept=".csv,.ics,text/calendar,text/csv"></label>
-    <details><summary>อ่านจากรูปภาพ</summary><label class="field">ภาษาบนภาพ<select data-language><option value="tha+eng">ไทยและอังกฤษ</option><option value="tha">ไทย</option><option value="eng">อังกฤษ</option></select></label>
-    <p>ใช้ภาพตารางหนึ่งวัน อ่านและแก้ข้อความก่อนบันทึก</p><label class="field">เลือกรูป<input type="file" data-schedule-image accept="image/png,image/jpeg,image/webp"></label>
-    <label class="field">วันที่ของตาราง<input type="date" data-ocr-date value="${esc(day)}"></label>
-    <label class="field">ข้อความที่อ่านได้<textarea data-ocr-text rows="4"></textarea></label><button type="button" class="btn" data-ocr-preview>ตรวจคาบจากข้อความ</button></details>
+    <p class="hint">ถ่ายรูปหรือเลือกรูปตารางที่เขียนเป็นบรรทัด เช่น “จันทร์ 09:00-10:30 คณิต” ตารางแบบช่องยังอ่านไม่ได้แม่น ให้ถ่ายทีละวัน แล้วตรวจแก้ก่อนเพิ่ม รูปอ่านในเครื่องนี้ ไม่ถูกส่งออกไป</p>
+    <div class="scan"><label class="btn main">ถ่ายรูปตาราง<input type="file" data-schedule-image accept="image/png,image/jpeg,image/webp" capture="environment"></label>
+    <label class="btn">เลือกรูปในเครื่อง<input type="file" data-schedule-image accept="image/png,image/jpeg,image/webp"></label></div>
+    <label class="field">ภาษาบนภาพ<select data-language><option value="tha+eng">ไทยและอังกฤษ</option><option value="tha">ไทย</option><option value="eng">อังกฤษ</option></select></label>
+    <label class="field">วันที่ของตาราง (ใช้เมื่อในรูปไม่มีชื่อวัน)<input type="date" data-ocr-date value="${esc(day)}"></label>
+    <details><summary>ข้อความที่อ่านได้</summary><label class="field">แก้แล้วกดตรวจอีกครั้ง<textarea data-ocr-text rows="5"></textarea></label><button type="button" class="btn" data-ocr-preview>ตรวจคาบจากข้อความ</button></details>
+    <label class="field">หรือเลือกไฟล์ CSV หรือ ICS<input type="file" data-schedule-file accept=".csv,.ics,text/calendar,text/csv"></label>
     ${calendarClient ? '<button type="button" class="btn" data-calendar-import>อ่านสัปดาห์นี้จาก Google Calendar</button>' : ''}
     <p role="status" data-import-status></p><div data-import-preview></div>
     <div class="row"><button type="button" class="btn" data-import-close>ปิด</button><button type="button" class="btn main" data-import-save disabled>เพิ่มคาบที่เลือก</button></div>`;
@@ -33,13 +35,18 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
     result = undefined; list.replaceChildren(); add.disabled = true;
     return active;
   };
-  function preview(value: ScheduleFile): void {
+  /** `weekly` asks whether these repeat: a picture of a timetable does not say. */
+  function preview(value: ScheduleFile, weekly = false): void {
     result = value;
     status.textContent = value.invalid ? 'อ่านไฟล์นี้ไม่ได้ ตรวจชนิดไฟล์แล้วลองอีกครั้ง' : `พบ ${value.periods.length} คาบ ข้าม ${value.rejected} รายการ`;
-    list.innerHTML = value.periods.map(({ lesson: l }, i) => `<label><input type="checkbox" data-period value="${i}" checked><span><b>${esc(l.title)}</b><small>${l.day} · ${l.start}–${l.end} ${esc(l.room)}</small></span></label>`).join('');
+    list.innerHTML = value.periods.map(({ lesson: l }, i) => `<div class="period" role="group" data-row="${i}"><label class="keep"><input type="checkbox" data-period value="${i}" checked> เพิ่มคาบนี้</label>
+<label class="field">ชื่อวิชา<input data-f="title" maxlength="80" value="${esc(l.title)}"></label><label class="field">วันที่<input type="date" data-f="day" value="${esc(l.day)}"></label>
+<div class="times"><label class="field">เริ่ม<input type="time" data-f="start" value="${esc(l.start)}"></label><label class="field">สิ้นสุด<input type="time" data-f="end" value="${esc(l.end)}"></label></div>
+<label class="field">ห้อง<input data-f="room" maxlength="80" value="${esc(l.room)}"></label></div>`).join('');
+    if (weekly && value.periods.length) list.insertAdjacentHTML('afterbegin', '<label class="keep"><input type="checkbox" data-weekly checked> เรียนแบบนี้ทุกสัปดาห์</label>');
     add.disabled = !value.periods.length;
   }
-  list.onchange = () => { add.disabled = !list.querySelector(':checked'); };
+  list.onchange = () => { add.disabled = !list.querySelector('[data-period]:checked'); };
   box.querySelector<HTMLButtonElement>('[data-import-close]')!.onclick = () => box.close();
   box.onclose = () => { active?.abort(); box.remove(); };
   box.querySelector<HTMLInputElement>('[data-schedule-file]')!.onchange = async (event) => {
@@ -52,19 +59,26 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
       if (!operation.signal.aborted) preview(parsed);
     } catch { if (!operation.signal.aborted) status.textContent = 'อ่านไฟล์นี้ไม่ได้ ตรวจชนิดไฟล์แล้วลองอีกครั้ง'; }
   };
-  box.querySelector<HTMLInputElement>('[data-schedule-image]')!.onchange = async (event) => {
-    const file = (event.target as HTMLInputElement).files?.[0];
+  const read = async (input: HTMLInputElement): Promise<void> => {
+    const file = input.files?.[0];
+    // So that taking the same picture again is noticed.
+    input.value = '';
     if (!file) return;
     const operation = start();
     text.value = ''; status.textContent = 'กำลังอ่านภาพในเครื่อง';
     try {
       const { recognizeSchedule } = await import('../schedule-ocr');
       const lang = box.querySelector<HTMLSelectElement>('[data-language]')!.value as OcrLanguage;
-      const value = await recognizeSchedule(file, lang, operation.signal, () => {});
-      if (!operation.signal.aborted) { text.value = value; status.textContent = 'ตรวจข้อความแล้วกดตรวจคาบจากข้อความ'; }
+      const value = await recognizeSchedule(file, lang, operation.signal, (n) => { status.textContent = `กำลังอ่านภาพในเครื่อง ${Math.round(n * 100)}%`; });
+      if (operation.signal.aborted) return;
+      text.value = value;
+      const found = readScheduleLines(value, date.value);
+      if (found.periods.length) preview(found, true);
+      else { status.textContent = 'ยังอ่านคาบเรียนไม่เจอ แก้ข้อความด้านล่างให้เป็นบรรทัดละคาบ หรือถ่ายใหม่ให้ชัด'; text.closest('details')!.open = true; }
     } catch { if (!operation.signal.aborted) status.textContent = 'อ่านรูปไม่ได้ ลองใช้ภาพที่ชัดขึ้น'; }
   };
-  box.querySelector<HTMLButtonElement>('[data-ocr-preview]')!.onclick = () => { start(); preview(readScheduleLines(text.value, date.value)); };
+  for (const input of box.querySelectorAll<HTMLInputElement>('[data-schedule-image]')) input.onchange = () => void read(input);
+  box.querySelector<HTMLButtonElement>('[data-ocr-preview]')!.onclick = () => { start(); preview(readScheduleLines(text.value, date.value), true); };
   const calendar = box.querySelector<HTMLButtonElement>('[data-calendar-import]');
   if (calendar) {
     calendar.onclick = async () => {
@@ -102,20 +116,24 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
   }
   add.onclick = () => {
     if (!result) return;
-    let next = current(), kept = 0, skipped = 0;
-    const now = Date.now();
-    const checked = Array.from(list.querySelectorAll<HTMLInputElement>('input:checked'));
-    for (const field of checked) {
-      const item = result.periods[Number(field.value)];
-      if (!item) continue;
-      const l = item.lesson;
+    let next = current(), kept = 0, skipped = 0, wrong = 0;
+    const now = Date.now(), weekly = !!list.querySelector<HTMLInputElement>('[data-weekly]')?.checked;
+    for (const row of list.querySelectorAll<HTMLElement>('[data-row]')) {
+      const item = result.periods[Number(row.dataset.row)];
+      if (!item || !row.querySelector<HTMLInputElement>('[data-period]')!.checked) continue;
+      const field = (name: string): string => row.querySelector<HTMLInputElement>(`[data-f="${name}"]`)!.value.trim();
+      const l = { ...item.lesson, title: field('title'), day: field('day'), start: field('start'), end: field('end'), room: field('room'), ...(weekly && { repeat: 7 as const }) };
+      if (!validLesson(l)) { wrong++; row.classList.add('wrong'); continue; }
       if (lessons(next).some((x) => x.day === l.day && x.start === l.start && x.end === l.end && x.title === l.title) || collision(next, l, '')) { skipped++; continue; }
       const id = uid();
       next = put(next, 'lesson:' + id, l, now);
       for (const day of item.skipped) next = put(next, exceptionKey(id, day), false, now);
       kept++;
     }
+    // Nothing is lost when one row is wrong: it stays on the screen to be put right.
+    if (wrong) { status.textContent = `ตรวจชื่อวิชา วันที่ และเวลาของ ${wrong} คาบที่มีกรอบแดง แล้วกดเพิ่มอีกครั้ง`; if (!kept) return; }
     if (kept) save(next);
+    if (wrong) { for (const row of list.querySelectorAll<HTMLElement>('[data-row]:not(.wrong)')) row.remove(); return; }
     result = undefined; list.replaceChildren(); add.disabled = true;
     status.textContent = `เพิ่มแล้ว ${kept} คาบ ข้ามคาบซ้ำหรือชนกัน ${skipped} คาบ`;
   };

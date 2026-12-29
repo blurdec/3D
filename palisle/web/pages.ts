@@ -3,7 +3,7 @@ import { TOPICS, wordsIn, type Topic } from '../src/help';
 import { along } from '../src/road';
 import { mixer, planner, SOUNDS, soundName, timer, type SoundId } from './gadgets';
 import { cards, HOME_PAGE, tools } from './home';
-import { animal, ask, asked, esc, longDay, PALS, phone, prose, tool, view, type Both, type Ctx, type Live, type Page } from './parts';
+import { animal, ask, asked, esc, icon, longDay, PALS, phone, prose, tool, view, type Both, type Ctx, type Live, type Page } from './parts';
 import privacyEn from './legal/privacy.en.html?raw';
 import privacyTh from './legal/privacy.th.html?raw';
 import rulesEn from './legal/rules.en.html?raw';
@@ -62,6 +62,24 @@ free({
   <button class="btn" type="button" data-add-course>${c.t('เพิ่มวิชา','Add course')}</button><button class="btn main">${c.t('คำนวณ GPA','Calculate GPA')}</button><output></output></form></div>`,
   words: (c) => say(c, '## คิดตามหน่วยกิต\nนำแต้มเกรดคูณหน่วยกิตแต่ละวิชา รวมแล้วหารด้วยหน่วยกิตทั้งหมด แสดงผลสองตำแหน่ง ไม่นำวิชาที่สถาบันไม่นับเกรดมารวม', '## How credits count\nMultiply each grade point by its credits, sum the products and divide by total credits. We round to two decimals. Omit courses your school excludes.'),
   asks: (c) => [[c.t('ใช้เกณฑ์เต็มห้าได้ไหม','Can I use a five-point scale?'), c.t('ได้ เปลี่ยนเกรดเต็มเป็น 5 แล้วกรอกแต้มตามเกณฑ์เดียวกันทุกวิชา','Yes. Set the maximum to 5 and use that scale for every course.')]],
+}),
+free({
+  path: '/schedule-scanner', day: '2026-12-29', who: 'fox-write', name: two('สแกนตารางเรียน', 'Timetable scanner'), near: ['/study-planner', '/exam-countdown', '/music-studio'],
+  head: head('สแกนตารางเรียนจากรูปถ่าย ใส่สมุดงานฟรี | Palisle', 'ถ่ายรูปตารางเรียน อ่านข้อความในเครื่องของคุณ ตรวจและแก้ชื่อวิชา วัน เวลา ก่อนบันทึก รองรับหลายวันและไฟล์ CSV, ICS', 'Scan a class timetable from a photo, free | Palisle', 'Photograph your timetable, read it on your own device, correct each class before saving. Several days at once, plus CSV and ICS files.'),
+  h1: two('สแกนตารางเรียนจากรูป', 'Scan your class timetable'), lead: two('ถ่ายรูป ตรวจแก้ แล้วเก็บลงสมุดงานบนเกาะ รูปไม่ถูกส่งออกจากเครื่อง', 'Take a picture, correct it, keep it in your island notebook. The picture stays on your device.'),
+  use: (c) => `<p><a class="btn main big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=scan">${icon('play')}${c.t('เปิดตัวสแกนตาราง', 'Open the scanner')}</a></p>`,
+  words: (c) => say(c, '## ใช้ยังไง\n1. กดปุ่มด้านบน แล้วเลือกถ่ายรูปหรือเลือกรูปจากเครื่อง\n2. รอให้อ่านข้อความ ครั้งแรกอาจนานกว่าปกติ\n3. ตรวจชื่อวิชา วันที่ เวลา และห้อง แก้ได้ทุกช่อง\n4. กดเพิ่มคาบที่เลือก\n## รูปแบบไหนอ่านได้ดี\nตารางที่เขียนเป็นบรรทัด เช่น จันทร์ 09:00-10:30 คณิตศาสตร์ ถ่ายตรง ๆ แสงพอ ตัวหนังสือไม่เบลอ หนึ่งรูปมีได้หลายวันถ้ามีชื่อวันนำหน้า ส่วนตารางแบบช่องที่วันอยู่ด้านข้างและเวลาอยู่ด้านบนยังอ่านไม่ได้แม่น ให้ครอบตัดทีละวันหรือพิมพ์แก้ในช่องข้อความ',
+    '## How it works\n1. Press the button above, then take a photo or choose a picture\n2. Wait while the text is read; the first time takes longer\n3. Check the name, date, time and room of each class. Every field can be changed\n4. Add the classes you ticked\n## What reads well\nA timetable written in lines, such as Monday 09:00-10:30 Maths, photographed straight on, in good light. One picture can hold several days when each has its day name. Grid timetables, with days down the side and times across the top, are not read reliably yet: crop one day at a time or correct the text by hand.'),
+  asks: (c) => [[c.t('รูปของฉันถูกอัปโหลดไหม', 'Is my picture uploaded?'), c.t('ไม่ อ่านข้อความในเครื่องของคุณ แล้วทิ้งรูปเมื่ออ่านเสร็จ', 'No. The text is read on your device and the picture is dropped afterwards.')], [c.t('ต้องเสียเงินไหม', 'Does it cost anything?'), c.t('ไม่ ใช้ได้ฟรี ไม่ต้องสมัครสมาชิก', 'No. It is free and needs no account.')]],
+}),
+free({
+  path: '/music-studio', day: '2026-12-29', who: 'cat-cheer', name: two('สตูดิโอดนตรี', 'Music studio'), near: ['/ambient-sounds', '/companions', '/schedule-scanner'],
+  head: head('เล่นเปียโน กีตาร์ กลองออนไลน์กับสัตว์คู่หู | Palisle', 'สตูดิโอดนตรีบนเว็บ มีเปียโน กีตาร์ อูคูเลเล่ กลอง คาลิมบา และไซโลโฟน แตะหรือใช้คีย์บอร์ด คู่หูตีและดีดตามโน้ตที่คุณเล่น', 'Play piano, guitar and drums online with a pet | Palisle', 'A music studio in your browser: piano, guitar, ukulele, drums, kalimba and xylophone, by touch or keyboard. Your companion plays each note with you.'),
+  h1: two('เล่นดนตรีกับเพื่อนตัวจิ๋ว', 'Make music with a small friend'), lead: two('กดตรงไหน คู่หูก็ตีตรงนั้น เล่นได้ทั้งมือถือและคอม', 'Where you play, your companion plays too, on a phone or a computer.'),
+  use: (c) => `<p><a class="btn main big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=studio">${icon('play')}${c.t('เปิดสตูดิโอ', 'Open the studio')}</a></p>`,
+  words: (c) => say(c, '## มีเครื่องอะไรบ้าง\nเปียโน กีตาร์ อูคูเลเล่ กลองชุด คาลิมบา และไซโลโฟน แตะพร้อมกันได้หลายนิ้ว บนคอมใช้แป้น A ถึง K สำหรับโน้ต และ A S D F G H สำหรับกลอง\n## ลองก่อนได้ เก็บด้วยเปลือกหอย\nลองเสียงได้ทุกชิ้นโดยไม่ต้องมีก่อน เมื่อโฟกัสจนได้เปลือกหอยพอ ก็ซื้อเครื่องดนตรีไว้บนเกาะ แล้วอัดโน้ตหรือให้คู่หูเล่นเองได้ ระหว่างจับเวลาโฟกัส สตูดิโอจะเงียบ',
+    '## The instruments\nPiano, guitar, ukulele, drum kit, kalimba and xylophone. Several fingers can play at once; on a computer the keys A to K play notes and A S D F G H play the drums.\n## Try first, keep with shells\nEvery instrument can be heard before you have it. Once focusing has earned you enough shells, buy one for your island, then record notes or let your companion play. The studio stays quiet during a focus round.'),
+  asks: (c) => [[c.t('เล่นบนมือถือได้ไหม', 'Does it work on a phone?'), c.t('ได้ แตะบนจอได้เลย ถ้าไม่มีเสียงให้เช็กว่าเครื่องไม่ได้ปิดเสียงอยู่', 'Yes, by touch. If there is no sound, check that the phone is not on silent.')], [c.t('ต้องติดตั้งแอปไหม', 'Do I need to install anything?'), c.t('ไม่ต้อง เปิดในเบราว์เซอร์ได้เลย', 'No, it runs in the browser.')]],
 }),
 {
   path: '/features', kind: 'page', who: 'fox-cheer', name: two('ฟีเจอร์', 'Features'), near: ['/companions', '/how-to-play', '/ambient-sounds'],
