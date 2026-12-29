@@ -99,3 +99,4 @@ body.office {
   .goods.plain li { grid-template-columns: 1fr 84px; padding: 6px 0; } .goods.plain .text { grid-column: 1 / -1; } .person { margin-bottom: 14px; padding: 14px 18px; border-radius: 16px; background: #f8f3ea; } .written .letter { margin-top: 14px; }
   @media (max-width: 520px) { .clubs { display: grid; grid-template-columns: repeat(3, 1fr); } .fromto { grid-template-columns: 1fr; } .aim { grid-template-columns: 1fr 1fr; } .aim > :first-child { grid-column: 1 / -1; } }
 }
+#desk .beside, .beside { margin: 0 0 14px; }
