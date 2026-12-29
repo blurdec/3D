@@ -114,6 +114,8 @@ try {
   assert.equal(Object.keys((await sceneSave()).things).filter((key) => /^(buy|put):/.test(key)).length, 0);
   await press('#build-done');
   await scene.locator('#build').waitFor({ state: 'hidden' });
+  // The build sheet fades out for a moment, and a tap in that moment does not open the companion.
+  await scene.waitForTimeout(1200);
   await press('#friend');
   await press('#pal [data-go=home]');
   await press('#inside-panel [data-do=lamp]');
