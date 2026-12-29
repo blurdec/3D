@@ -101,7 +101,7 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
           };
           try {
             oauth.initTokenClient({
-              client_id: calendarClient, scope: CALENDAR_SCOPE, error_callback: failed,
+              client_id: calendarClient, scope: CALENDAR_SCOPE, include_granted_scopes: false, error_callback: failed,
               callback({ access_token }) {
                 if (!access_token) { failed(); return; }
                 if (reading.signal.aborted) return;

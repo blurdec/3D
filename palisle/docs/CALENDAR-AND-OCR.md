@@ -13,7 +13,7 @@ The planner previews imports before saving. Files and screen captures are read i
 
 1. In the Google Cloud project, enable the Google Calendar API and configure the OAuth consent screen and test users where applicable.
 2. Create a Web application OAuth client with the actual HTTPS application origin in Authorized JavaScript origins.
-3. Set `VITE_GOOGLE_CALENDAR_CLIENT_ID` to the public Web application client ID before the production build. The application uses the Google Identity Services token client with the `calendar.events.readonly` scope. The build enables the Calendar API in the app's content security policy only when this setting is present.
+3. Set `VITE_GOOGLE_CALENDAR_CLIENT_ID` to the public Web application client ID before the production build. The checked-in `.env.production` supplies the owner-approved public web client ID for standard production builds; local environment overrides are still possible. Never add credentials or tokens to VITE variables. The application uses the Google Identity Services token client with the `calendar.events.readonly` scope. The build enables the Calendar API in the app's content security policy only when this setting is present.
 4. Verify the consent popup and import with an account authorized to use that OAuth client. The client ID and allowed origin can differ from the login client.
 
 Refreshes are initiated by the user. Access tokens stay in browser memory for the fetch and are not stored alongside the planner records.

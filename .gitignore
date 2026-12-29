@@ -4,3 +4,5 @@ dist/
 .DS_Store
 .vercel/
 .env*
+# Only the public browser OAuth client ID belongs in version control.
+!/palisle/.env.production
