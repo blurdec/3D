@@ -1,7 +1,8 @@
 import { occurs, validLesson, type Lesson, type Week } from './classes';
 import { count, plus, weekday } from './jobs';
 
-export interface ImportPeriod { lesson: Lesson; skipped: string[] }
+/** `guess`: the time was worked out from where the words sit, not read. */
+export interface ImportPeriod { lesson: Lesson; skipped: string[]; guess?: true }
 export interface ScheduleFile { periods: ImportPeriod[]; rejected: number; invalid?: true }
 const columns = ['title', 'date', 'start', 'end', 'room', 'teacher', 'credits', 'building', 'repeat', 'until'] as const;
 const essential = columns.slice(0, 4);
@@ -207,4 +208,79 @@ export function readScheduleLines(text: string, day: string): ScheduleFile {
     else result.rejected++;
   }
   return result;
+}
+
+/** A piece of text and where OCR saw it. */
+export interface Word { text: string; x0: number; y0: number; x1: number; y1: number }
+
+const middle = (values: number[]): number => [...values].sort((a, b) => a - b)[values.length >> 1]!;
+// Only real clock times, so a misread one ("E201 - 1530") falls back to the box's position.
+const RANGE = /(?<!\d)([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)\s*[-–—~]\s*([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)(?!\d)/;
+// OCR hands Thai over a few letters at a time; Thai is written without the gaps.
+const THAI_GAP = /(?<=[\u0e00-\u0e7f]) +(?=[\u0e00-\u0e7f])/g;
+const clock = (minutes: number): string => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+
+/**
+ * A timetable drawn as a grid: days down the side, hours across the top, a class in each box.
+ * Nothing when it does not look like one. What comes out is a suggestion to be checked, and a box whose words were not all read may lack a name.
+ */
+export function readScheduleGrid(words: readonly Word[], day: string): ScheduleFile | undefined {
+  if (!words.length) return;
+  const width = Math.max(...words.map((w) => w.x1)), tall = middle(words.map((w) => w.y1 - w.y0));
+  const cx = (w: Word): number => (w.x0 + w.x1) / 2, cy = (w: Word): number => (w.y0 + w.y1) / 2;
+  const sides = words.flatMap((w) => {
+    const named = w.x0 < width * 0.25 ? DAY_NAMES.findIndex((name) => name.test(w.text)) : -1;
+    return named < 0 ? [] : [{ w, named }];
+  }).sort((a, b) => cy(a.w) - cy(b.w));
+  if (sides.length < 2) return;
+  const row = middle(sides.slice(1).map((s, i) => cy(s.w) - cy(sides[i]!.w)));
+  const top = cy(sides[0]!.w) - row / 2;
+  // Hours along the top, as points (where, minutes), and the straight line most of them agree on.
+  const marks = words.filter((w) => cy(w) < top).flatMap((w) => {
+    const m = /^(\d{1,2})(?:[:.](\d{2})|(00|30))$/.exec(w.text), hour = Number(m?.[1]);
+    return m && hour >= 6 && hour <= 22 ? [{ x: cx(w), at: hour * 60 + Number(m[2] ?? m[3]) }] : [];
+  });
+  const slopes = marks.flatMap((a, i) => marks.slice(i + 1).flatMap((b) => Math.abs(b.x - a.x) > tall ? [(b.at - a.at) / (b.x - a.x)] : []));
+  const slope = slopes.length ? middle(slopes) : 0, base = slope > 0 ? middle(marks.map((m) => m.at - slope * m.x)) : 0;
+
+  const monday = plus(day, -((weekday(day) + 6) % 7));
+  const boxes = sides.flatMap(({ w: side, named }, i) => {
+    const from = i ? (cy(sides[i - 1]!.w) + cy(side)) / 2 : top, to = i + 1 < sides.length ? (cy(side) + cy(sides[i + 1]!.w)) / 2 : cy(side) + row / 2;
+    const inside = words.filter((w) => w !== side && w.x0 > side.x1 && cy(w) >= from && cy(w) < to).sort((a, b) => a.x0 - b.x0);
+    const groups: { words: Word[]; x0: number; x1: number }[] = [];
+    for (const w of inside) {
+      const last = groups.at(-1);
+      if (last && w.x0 <= last.x1 + tall) { last.words.push(w); last.x1 = Math.max(last.x1, w.x1); }
+      else groups.push({ words: [w], x0: w.x0, x1: w.x1 });
+    }
+    return groups.map((g) => ({
+      ...g, on: plus(monday, (named + 6) % 7),
+      text: g.words.sort((a, b) => Math.abs(cy(a) - cy(b)) > tall / 2 ? cy(a) - cy(b) : a.x0 - b.x0).map((w) => w.text).join(' '),
+    }));
+  }).filter((b) => /[\p{L}\p{M}\p{N}]{2}/u.test(b.text.replace(THAI_GAP, '')));
+
+  const timed = boxes.map((b) => ({ ...b, range: RANGE.exec(b.text) }));
+  // A header may label the start of a column or its middle: boxes that say their own time show which.
+  const shift = slope > 0 ? timed.flatMap((b) => b.range ? [(Number(b.range[1]) * 60 + Number(b.range[2]) + Number(b.range[3]) * 60 + Number(b.range[4])) / 2 - (base + slope * (b.x0 + b.x1) / 2)] : []) : [];
+  const nudge = shift.length ? middle(shift) : 0;
+  const result: ScheduleFile = { periods: [], rejected: 0 };
+  for (const b of timed) {
+    let start: string, end: string, rest = b.text, room = '', guess = false;
+    if (b.range) {
+      start = b.range[1]!.padStart(2, '0') + ':' + b.range[2]; end = b.range[3]!.padStart(2, '0') + ':' + b.range[4];
+      const before = b.text.slice(0, b.range.index), place = /([A-Za-z]{0,3}\d{3,5})\s*,\s*$/.exec(before);
+      room = place?.[1] ?? '';
+      rest = (place ? before.slice(0, place.index) : before) + ' ' + b.text.slice(b.range.index + b.range[0].length);
+    } else if (slope > 0) {
+      // Words seldom fill their box: round outwards to the half hour.
+      const at = (x: number, round: (n: number) => number): number => round((base + slope * x + nudge) / 30) * 30;
+      const from = at(b.x0, Math.floor), to = Math.max(from + 60, at(b.x1, Math.ceil));
+      if (from < 0 || to >= 1440) { result.rejected++; continue; }
+      start = clock(from); end = clock(to); guess = true;
+    } else { result.rejected++; continue; }
+    const title = rest.replace(/(^|\s)\S?["'`“”‘’]+(?=\s|$)/g, ' ').replace(/[|_[\]{}()]+/g, ' ').replace(/\s+/g, ' ').replace(THAI_GAP, '').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '').slice(0, 80);
+    if (start >= end || result.periods.length >= 250) { result.rejected++; continue; }
+    result.periods.push({ lesson: { title, room, day: b.on, start, end, repeat: 0 }, skipped: [], ...(guess && { guess: true as const }) });
+  }
+  return result.periods.length ? result : undefined;
 }

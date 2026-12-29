@@ -3848,16 +3848,20 @@
   "คัดลอกลิงก์": "Copy the link",
   "ถ้าไม่เปิด ให้กดปุ่มเมนู ••• ของแอป แล้วเลือกเปิดในเบราว์เซอร์ เกาะที่เล่นในแอปนี้จะอยู่ในแอปนี้เท่านั้น": "If it does not open, use the app's ••• menu and choose to open in the browser. An island played inside this app stays inside it.",
   "สแกนตารางเรียน": "Scan a timetable",
-  "ถ่ายรูปหรือเลือกรูปตารางที่เขียนเป็นบรรทัด เช่น “จันทร์ 09:00-10:30 คณิต” ตารางแบบช่องยังอ่านไม่ได้แม่น ให้ถ่ายทีละวัน แล้วตรวจแก้ก่อนเพิ่ม รูปอ่านในเครื่องนี้ ไม่ถูกส่งออกไป": "Take or choose a picture of a timetable written in lines, such as “Monday 09:00-10:30 Maths”. Grid timetables are not read reliably yet: take one day at a time. Check the result before adding. The picture is read on this device and is not sent anywhere.",
   "ถ่ายรูปตาราง": "Take a photo",
   "เลือกรูปในเครื่อง": "Choose a picture",
   "วันที่ของตาราง (ใช้เมื่อในรูปไม่มีชื่อวัน)": "Date of the timetable (used when the picture names no day)",
   "แก้แล้วกดตรวจอีกครั้ง": "Correct it, then check again",
-  "หรือเลือกไฟล์ CSV หรือ ICS": "Or choose a CSV or ICS file",
   "เพิ่มคาบนี้": "Add this class",
   "ห้อง": "Room",
   "เรียนแบบนี้ทุกสัปดาห์": "The same every week",
   "กำลังอ่านภาพในเครื่อง {0}%": "Reading the picture on this device {0}%",
   "ยังอ่านคาบเรียนไม่เจอ แก้ข้อความด้านล่างให้เป็นบรรทัดละคาบ หรือถ่ายใหม่ให้ชัด": "No classes found yet. Edit the text below to one class per line, or take a clearer picture",
-  "ตรวจชื่อวิชา วันที่ และเวลาของ {0} คาบที่มีกรอบแดง แล้วกดเพิ่มอีกครั้ง": "Check the name, date and time of the {0} classes outlined in red, then add again"
+  "ตรวจชื่อวิชา วันที่ และเวลาของ {0} คาบที่มีกรอบแดง แล้วกดเพิ่มอีกครั้ง": "Check the name, date and time of the {0} classes outlined in red, then add again",
+  "ถ่ายรูปหรือเลือกรูปตารางเรียน ได้ทั้งตารางแบบช่อง (วันอยู่ซ้าย เวลาอยู่บน) และแบบบรรทัด เช่น “จันทร์ 09:00-10:30 คณิต” ถ่ายตรงๆ ให้เห็นแถวเวลา แล้วตรวจแก้ก่อนเพิ่ม รูปอ่านในเครื่องนี้ ไม่ถูกส่งออกไป": "Take or choose a picture of your timetable: a grid (days down the side, hours across the top) or lines such as “Monday 09:00-10:30 Maths”. Shoot it straight on with the hours in view, then check before adding. The picture is read on this device and is not sent anywhere.",
+  "ตั้งค่าการอ่านรูป": "Picture reading options",
+  "หรือนำเข้าจากที่อื่น": "Or import from elsewhere",
+  "เลือกไฟล์ CSV หรือ ICS": "Choose a CSV or ICS file",
+  "จาก Google Calendar สัปดาห์นี้ พบ {0} คาบ ข้าม {1} รายการที่เป็นกิจกรรมทั้งวันหรือข้ามวัน": "From Google Calendar this week: {0} classes found, {1} all-day or multi-day events left out",
+  "เวลาประมาณจากตำแหน่งช่อง ตรวจอีกครั้ง": "Time guessed from the box’s position, please check"
 }

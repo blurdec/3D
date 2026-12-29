@@ -9,12 +9,12 @@ export function premiumPanel(owner: boolean): Response {
 :root{font:1rem/1.5 system-ui;color:#243e38;background:#fff8e6}body{max-width:62rem;margin:auto;padding:1rem}
 h1{font-size:1.6rem}section,details{padding:1rem;background:#fffdf7;border:1px solid #d8dfca;border-radius:1rem;margin-block:.75rem}
 form{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin-block:1rem}label{display:grid;gap:.2rem;min-width:0}
-input,select,button{font:inherit;box-sizing:border-box;min-height:44px;border:1px solid #6f8a76;border-radius:.55rem;padding:.35rem;max-width:100%}
-button{background:#d4eed8;color:inherit;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}
-li{margin-bottom:.45rem}summary{min-height:36px;cursor:pointer}a{color:#285c4b}
+input,select,button{font:inherit;box-sizing:border-box;min-height:44px;border:1px solid #cdd8c4;border-radius:.8rem;padding:.35rem .7rem;max-width:100%}
+button{background:#c8e8d6;color:inherit;border:0;border-radius:999px;padding:.35rem 1.1rem;font-weight:600;cursor:pointer}input[type=checkbox]{width:1.4rem;min-height:1.4rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+li{margin-bottom:.45rem}summary{min-height:44px;cursor:pointer}a{color:#285c4b}nav a{display:inline-block;margin-right:.5rem;padding:.55rem 1.1rem;border-radius:999px;background:#f1ead8;font-weight:600;text-decoration:none}
 </style>
 <body><h1>Palisle · Premium Sandbox</h1><p>พื้นที่ทดสอบส่วนตัว ทุกรายการเป็นรายการจำลอง</p>
-${owner ? '<nav><a href="/office">กลับหลังบ้าน</a> · <a href="/api/premium/panel">ดูร้านทดสอบ</a></nav>' : ''}
+${owner ? '<nav><a href="/office">กลับหลังบ้าน</a> <a href="/api/premium/panel">ดูร้านทดสอบ</a></nav>' : ''}
 <p id="status" role="status"></p><main id="panel" aria-label="Premium"></main>
 <script nonce="${nonce}">
 const owner=${owner}, panel=document.querySelector('#panel'), status=document.querySelector('#status');

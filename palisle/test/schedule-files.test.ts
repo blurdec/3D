@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { calendar, type Week } from '../src/classes';
-import { readSchedule, weeklyCsv } from '../src/schedule-files';
+import { readSchedule, readScheduleGrid, weeklyCsv } from '../src/schedule-files';
 
 const one = { id: 'abcdefghi', title: '=Math, "Calculus"', room: 'Room 2', building: 'North', teacher: 'Taylor', credits: 3, day: '2026-12-14', start: '13:00', end: '14:00', repeat: 7 as const };
 const week: Week = [{ day: '2026-12-21', label: 'Monday', holiday: false, periods: [one] }];
@@ -76,4 +76,36 @@ test('OCR lines under day names land on those days of the same week', async () =
   const days = readScheduleLines('จันทร์\n09:00-10:00 คณิต\nวันพุธ 13:00-14:00 ฟิสิกส์\nพฤ. 09:00-10:00 เคมี\nFri 10:00-11:00 Art\nอาทิตย์ 08:00-09:00 ว่ายน้ำ', '2027-01-06')
     .periods.map(({ lesson }) => [lesson.title, lesson.day]);
   expect(days).toEqual([['คณิต', '2027-01-04'], ['ฟิสิกส์', '2027-01-06'], ['เคมี', '2027-01-07'], ['Art', '2027-01-08'], ['ว่ายน้ำ', '2027-01-10']]);
+});
+
+/** A word where OCR would report it: left edge, row middle. */
+const word = (text: string, x: number, y: number, w = text.length * 14) => ({ text, x0: x, y0: y - 12, x1: x + w, y1: y + 12 });
+// Hours head the columns, each label centred on the line it names: 100 apart from x=200 at 08:00. One is misread.
+const header = [word('วัน', 20, 30), ...['8:00', '9:00', '1000', 'moo', '1200', '1300', '14:00', '1500', '16:00'].map((text, i) => word(text, 172 + i * 100, 30, 56))];
+
+describe('a timetable drawn as a grid', () => {
+  it('takes the day from the row and the time written in the cell', () => {
+    const found = readScheduleGrid([...header,
+      word('Mon', 20, 130), word('CS101', 300, 115), word('B1405,', 300, 145, 70), word('0900', 380, 145, 45), word('-', 430, 145, 10), word('1100', 445, 145, 45),
+      word('Tue', 20, 230), word('MA202', 820, 215), word('1430', 800, 245), word('-', 865, 245, 10), word('1600', 885, 245),
+    ], '2026-12-30')!;
+    expect(found.periods.map((p) => [p.lesson.day, p.lesson.start, p.lesson.end, p.lesson.title, p.lesson.room, !!p.guess])).toEqual([
+      ['2026-12-28', '09:00', '11:00', 'CS101', 'B1405', false],
+      ['2026-12-29', '14:30', '16:00', 'MA202', '', false],
+    ]);
+  });
+  it('estimates a time from where the cell sits, and says it is a guess', () => {
+    const found = readScheduleGrid([...header, word('จันทร์', 20, 130), word('คณิตศาสตร์', 405, 130, 190), word('ศุกร์', 20, 230), word('อังกฤษ', 805, 230, 90)], '2026-12-30')!;
+    expect(found.periods.map((p) => [p.lesson.day, p.lesson.start, p.lesson.end, p.lesson.title, p.guess])).toEqual([
+      ['2026-12-28', '10:00', '12:00', 'คณิตศาสตร์', true],
+      ['2027-01-01', '14:00', '15:00', 'อังกฤษ', true],
+    ]);
+  });
+  it('does not trust a time that no clock shows, and joins Thai letters back up', () => {
+    const found = readScheduleGrid([...header, word('จันทร์', 20, 130), word('ค ณิ ต', 405, 130, 190), word('E201,', 700, 145, 50), word('-', 760, 145, 10), word('1530', 780, 145, 40), word('ศุกร์', 20, 230)], '2026-12-30')!;
+    expect(found.periods.map((p) => [p.lesson.title.startsWith('คณิต'), !!p.guess])).toEqual([[true, true], [false, true]]);
+  });
+  it('is not a grid without days down the side', () => {
+    expect(readScheduleGrid([word('จันทร์', 20, 30), word('09:00-10:00', 120, 30), word('คณิต', 320, 30)], '2026-12-30')).toBeUndefined();
+  });
 });

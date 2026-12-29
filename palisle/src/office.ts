@@ -388,7 +388,7 @@ function paint(): void {
   if (tab === 'seo') seek_.need();
   if (tab === 'club') giving.need();
   swap(tabs, all.map((t) => `<button type="button" data-k="t-${t}" data-tab="${t}"${t === tab ? ' aria-current="page"' : ''}>${TABS[t]}${many[t] ? `<small>${many[t]}</small>` : ''}</button>`).join(''));
-  swap(desk, (data.me.role === 'owner' ? '<p><a href="/api/office/premium/panel">Premium Sandbox</a></p>' : '') + PAGES[tab]());
+  swap(desk, (data.me.role === 'owner' ? '<p class="row beside"><a class="btn small" href="/api/office/premium/panel">Premium Sandbox</a></p>' : '') + PAGES[tab]());
   // A form has its own buttons, and the bar would lie over them.
   bar.hidden = !n || !!editing || (tab === 'club' && giving.writing); say($('bar-text'), `แก้ไว้ ${n} อย่าง ยังไม่ขึ้นเว็บ`); $<HTMLButtonElement>('bar-save').ariaBusy = String(busy); say($('bar-save'), busy ? 'กำลังส่ง' : 'ขึ้นเว็บ');
 }
