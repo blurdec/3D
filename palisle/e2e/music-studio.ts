@@ -11,6 +11,7 @@ const details = (page: any, id: string) => page.locator(id).evaluate((e: HTMLEle
 const note = async (page: any, offset: number) => page.locator(`#music-studio [data-note="${offset}"]`).tap();
 const pick = (page: any, id: string) => page.locator(`#studio-picks [data-instrument="${id}"]`).tap();
 const more = async (page: any) => { if (await page.locator('#studio-more').isHidden()) await page.locator('#studio-more-open').click(); };
+const less = async (page: any) => { if (await page.locator('#studio-more').isVisible()) await page.locator('#studio-more-open').click(); };
 const pressed = (page: any) => page.locator('#studio-picks [aria-pressed="true"]').getAttribute('data-instrument');
 
 async function meter(page: any): Promise<void> {
@@ -64,22 +65,30 @@ try {
   await meter(page);
   await page.goto(studio(), { waitUntil: 'domcontentloaded' });
   await ready(page);
-  assert.equal(await pressed(page), 'ukulele');
+  // Nothing is in its paws until the player picks.
+  assert.equal(await page.locator('#studio-keys').isVisible(), false);
+  await pick(page, 'ukulele');
   assert.match(await page.locator('#studio-ownership').innerText(), /starter ukulele/);
   await pick(page, 'guitar');
   assert.match(await page.locator('#studio-ownership').innerText(), /270 shells/);
   assert.equal(await page.locator('#studio-record').isDisabled(), true);
-  await note(page, 0);
+  await page.locator('#studio-strum [data-string="0"]').tap();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length === 1);
   assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('palisle') || '{}').things || {}).filter(k => k.startsWith('buy:')).length), 0);
   await page.locator('#studio-shop').click();
   await page.locator('#shop [data-do=studio]').click();
   await ready(page);
-  for (const id of ['piano', 'drums', 'kalimba', 'xylophone', 'ukulele']) {
+  for (const id of ['drums', 'kalimba', 'xylophone', 'ukulele', 'piano']) {
     const prior = await count(page);
     await pick(page, id);
     // Drums are played on pads, everything else on keys, strings, bars or tines.
-    if (id === 'drums') await page.locator('#studio-pads [data-drum="kick"]').tap(); else await note(page, 0);
+    if (id === 'drums') await page.locator('#studio-pads [data-drum="kick"]').tap();
+    else if (id === 'ukulele') {
+      // Strings are strummed by the chord that is held, or played note by note on the neck.
+      await page.locator('#studio-strum [data-string="0"]').tap();
+      await page.locator('#studio-chords [data-chord=""]').tap();
+      await note(page, 0);
+    } else await note(page, 0);
     await page.waitForFunction((n) => (window as any).studioAudio.samples.length > n, prior);
   }
   assert.ok(await page.evaluate(() => (window as any).studioAudio.samples.every((p: number) => p > .05 && p < 1.2)));
@@ -107,10 +116,15 @@ try {
   await page.locator('#studio-practice').click();
   for (const i of [0,2,4,5,7,9,11,12]) await note(page, i);
   assert.match(await page.locator('#studio-exercise').innerText(), /Scale complete/);
+  await more(page);
   await page.locator('#studio-meter').click();
   await page.waitForFunction(() => (window as any).studioAudio.ticks >= 2);
   await page.locator('#studio-meter').click();
+  await less(page);
 
+  // Only what is owned can be recorded: the island's own ukulele.
+  await less(page);
+  await pick(page, 'ukulele');
   await page.locator('#studio-record').click();
   await note(page, 0);
   await note(page, 4);
@@ -120,10 +134,12 @@ try {
   assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
   await page.goto(studio(), {waitUntil:'domcontentloaded'});
   await ready(page);
+  await pick(page, 'piano');
   await more(page);
   await page.locator('#studio-load').click();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
   await page.locator('#studio-stop').click();
+  await more(page);
   await page.locator('#studio-concert').click();
   await page.locator('#music-studio.concert').waitFor();
   await page.locator('#studio-stop').click();
@@ -134,12 +150,14 @@ try {
   await page.context().setOffline(true);
   await page.goto(studio(), { waitUntil: 'domcontentloaded' });
   await ready(page);
+  await pick(page, 'piano');
   await more(page);
   assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
   await page.locator('#studio-load').click();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
   await page.context().setOffline(false);
   await page.locator('#studio-stop').click();
+  await more(page);
   await page.locator('#studio-volume').fill('32');
   await page.locator('#studio-volume').dispatchEvent('change');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).things['studio:volume'].v === 32);
@@ -149,6 +167,7 @@ try {
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).timer.status === 'running');
   await page.goto(studio(), {waitUntil:'domcontentloaded'});
   await ready(page);
+  await pick(page, 'piano');
   assert.match(await page.locator('#studio-status').innerText(), /quiet during focus/);
   await note(page,0);
   assert.equal(await count(page),0);
@@ -174,12 +193,14 @@ try {
   for (const musician of [first, second]) {
     await musician.goto(studio(), {waitUntil:'domcontentloaded'});
     await ready(musician);
+    await pick(musician, 'piano');
     await more(musician);
     await details(musician,'#studio-jam');
     await musician.locator('#studio-rooms option').filter({hasText:'A little band'}).waitFor({state:'attached'});
     await musician.locator('#studio-jam').click();
     await musician.waitForFunction(() => document.getElementById('studio-connection')?.textContent === 'You are in the jam.');
   }
+  await less(first);
   await note(first,0);
   await second.waitForFunction(() => (window as any).studioAudio.samples.length > 0);
   await second.bringToFront();

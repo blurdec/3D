@@ -831,6 +831,8 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .racks button:hover:not(:disabled) .shot { transform: translateY(-2px); } .racks .shot { transition: transform 160ms var(--out); } }
 /* Six in one column would be too low to tap here, so they stand two by two. */
 @media (max-height: 760px) { #closet-folk { grid-template-columns: auto auto; left: 4px; } #closet-folk button { height: 44px; } #closet-folk img { width: 36px; height: 36px; } #closet-mirror img { margin-left: 72px; } }
+/* A narrow phone has room for the name or for one more button: the name wins. */
+@media (max-width: 400px) and (orientation: portrait) { #studio-full { display: none; } }
 @media (max-width: 359px) { .plank b, .racks b { font-size: 13px; } #closet .signs { gap: 4px; } #closet .signs button { padding: 0 4px; font-size: 14px; } }
 @media (max-height: 620px) { .mirror { height: 34dvh; } .fitting p { display: none; } .fitting { min-height: 46px; } #closet-foot { padding: 8px 20px 10px; } #closet .signs { padding: 10px 20px 6px; } }
 @media (max-height: 480px) { #closet { flex-direction: row; flex-wrap: wrap; width: min(640px, calc(100vw - 2 * var(--side))); } #closet:not(:popover-open) { display: none; } #closet .bar { width: 100%; } #closet .mirror { width: 42%; height: calc(100% - 58px); } #closet .body { width: 58%; flex: none; height: calc(100% - 58px); padding-bottom: 106px; } #closet-foot { position: absolute; inset: auto 0 0 42%; background: var(--paper); } #closet-purse { inset: 6px 8px auto auto; } }
@@ -1678,94 +1680,159 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 
 /* The radio table's playable studio. Large white keys remain separated on small phones. */
 .shot.instrument { background: var(--instrument-shots) calc(var(--x) * 25%) 0 / 500% 100%; }
-/* The studio is a low sheet, so that the companion can be watched playing above it. */
-#music-studio.sheet { inset: auto auto calc(8px + env(safe-area-inset-bottom)) 50%; translate: -50% 0; width: min(520px, calc(100vw - 16px)); max-height: min(520px, 62dvh); transform-origin: 50% 100%; }
-#music-studio .bar { min-height: 40px; padding: 0 14px 0 18px; }
-#music-studio .body { padding: 8px 12px 12px; }
-body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view) { visibility: hidden; }
-@media (orientation: landscape) and (max-height: 500px) { #music-studio.sheet { inset: 8px 8px 8px auto; translate: none; width: min(380px, 52vw); height: calc(100dvh - 16px); max-height: none; } }
-#music-studio .body { min-height: 0; flex: 1; }
-@media (orientation: portrait) and (max-height: 640px) { #music-studio.sheet { max-height: 68dvh; } }
-.studio-body { --studio-sharp: #584768; }
-.studio-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.studio-picks button { display: grid; justify-items: center; gap: 1px; padding: 4px 0 3px; border-radius: 14px; font-size: 11px; line-height: 1.3; color: var(--soft); min-width: 0; }
-.studio-picks .shot { width: 38px; height: 38px; }
+/* The studio is a way of being on the island, not a window on it: nothing covers the scene but the instrument. */
+.jam { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; pointer-events: none; color: var(--ink); --studio-sharp: #5c524e; --studio-soft: #f3ece2; --studio-picked: #f3e9db; }
+.jam:popover-open { display: flex; flex-direction: column; animation: jam-in .35s var(--out); }
+@keyframes jam-in { from { opacity: 0; } }
+.jam::backdrop { background: transparent; }
+.jam [hidden] { display: none !important; }
+.jam :is(button, select, input, .jam-glass, .jam-board, .jam-own, .jam-more) { pointer-events: auto; }
+/* The same cream pills and soft lift as everything else on the island. */
+.jam-glass, .jam-round, .jam-board, .jam-own, .jam-status, .jam-choose { background: var(--cream); box-shadow: var(--lift); }
+.jam-top, .jam-strip, .jam-own { color: #6b5f58; font-weight: 500; }
+.jam svg { width: 20px; height: 20px; flex: none; }
+body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view, #friend, #debug) { visibility: hidden; }
+
+.jam-top { display: flex; align-items: center; gap: 8px; padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left)); }
+.jam-round { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; }
+.jam-round { transition: transform 140ms var(--out); }
+.jam-round:active, .jam-deck button:active { transform: scale(.95); }
+.jam-round[aria-expanded="true"], .jam-round[aria-pressed="true"] { background: var(--studio-picked); }
+.jam-top h2 { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; margin: 0 auto 0 0; padding: 0 16px; border-radius: 22px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.jam-top h2 span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.jam-own { display: flex; align-items: center; gap: 10px; align-self: flex-start; max-width: calc(100% - 20px); margin: 6px calc(10px + env(safe-area-inset-left)) 0; padding: 2px 12px; border-radius: 16px; font-size: 12px; white-space: nowrap; }
+.jam-own small { overflow: hidden; text-overflow: ellipsis; }
+.jam-own .text { min-height: 28px; padding: 0 2px; font-size: 12px; color: var(--mint-deep); }
+.jam-status { align-self: center; margin: 6px 12px 0; padding: 4px 14px; border-radius: 16px; font-size: 13px; text-align: center; }
+.jam-status:empty { display: none; }
+
+.jam-dock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-self: center; width: min(100%, 940px); margin-top: auto; padding: 0 calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
+.jam-choose { justify-self: center; margin: 0; padding: 4px 14px; border-radius: 16px; font-size: 14px; }
+.jam-strip { display: flex; align-items: center; justify-self: center; max-width: 100%; padding: 4px; border-radius: 26px; }
+.studio-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 84px)); gap: 2px; min-width: 0; }
+.studio-picks button { display: grid; justify-items: center; min-width: 0; padding: 3px 0; border-radius: 18px; font-size: 11px; line-height: 1.3; }
+.studio-picks .shot { width: 36px; height: 36px; }
 .studio-picks span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.studio-picks [aria-pressed="true"] { background: #f0e6f8; color: var(--ink); box-shadow: inset 0 0 0 2px #a98bc4; }
-.studio-own { display: flex; align-items: center; flex-wrap: wrap; gap: 0 10px; min-height: 30px; color: var(--soft); }
-.studio-own small { margin-right: auto; }
-.studio-body > .hint:empty { display: none; }
-.studio-keys { display: flex; position: relative; align-items: flex-start; border: 3px solid #bdaacb; border-radius: 14px; background: #bdaacb; height: 132px; overflow: hidden; isolation: isolate; }
-.studio-keys, .studio-pads { touch-action: none; user-select: none; -webkit-user-select: none; }
-.studio-keys[hidden], .studio-pads[hidden], .studio-tune[hidden] { display: none; }
-.studio-key { width: 12.5%; flex: none; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .18rem; padding: 0 0 .5rem; background: #fffaf3; color: #453955; border: 1px solid #c4b2cf; border-radius: 0 0 9px 9px; }
-.studio-key small { opacity: .78; }
-.studio-key.sharp { position: absolute; z-index: 1; width: 8%; height: 60%; transform: translateX(-50%); background: var(--studio-sharp); color: #fff; }
-.studio-key[data-note="1"] { left: 12.5%; } .studio-key[data-note="3"] { left: 25%; } .studio-key[data-note="6"] { left: 50%; } .studio-key[data-note="8"] { left: 62.5%; } .studio-key[data-note="10"] { left: 75%; }
-.studio-key.hit, .studio-key.target { background: #dbcaef; color: #332541; }
-.studio-key.target { box-shadow: inset 0 -4px #7d5e99; }
-.studio-key:focus-visible, .studio-pad:focus-visible { outline: 3px solid #9467b0; outline-offset: -4px; }
+.studio-picks [aria-pressed="true"] { background: var(--studio-picked); color: var(--ink); }
+
+.jam-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; border-radius: 22px; --tall: clamp(122px, 23dvh, 190px); }
+.studio-keys, .studio-pads, .studio-strum { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.studio-keys { display: flex; position: relative; align-items: flex-start; height: var(--tall); overflow: hidden; isolation: isolate; border-radius: 14px; }
+.studio-key { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .18rem; padding: 0 0 .5rem; background: var(--paper); color: var(--ink); border: 1px solid var(--dash); border-radius: 0 0 12px 12px; box-shadow: inset 0 -4px 0 rgb(92 78 62 / .1); }
+.studio-key small { opacity: .6; font-size: 11px; }
+.studio-key.sharp { position: absolute; z-index: 1; left: calc(var(--after) * 100% / var(--whites)); width: calc(100% / var(--whites) * .66); height: 60%; translate: -50% 0; background: var(--studio-sharp); color: #fff; }
+.studio-key.hit, .studio-key.target { background: var(--mint); color: var(--ink); }
+.studio-key.target { box-shadow: inset 0 -4px var(--mint-deep); }
+.studio-key:focus-visible, .studio-pad:focus-visible, .studio-strum button:focus-visible { outline: 3px solid var(--mint-deep); outline-offset: -4px; }
 /* Strings, bars and tines have no black keys. The computer keyboard still plays them. */
 .studio-keys:not([data-kind="piano"]) .sharp { display: none; }
-/* Guitar and ukulele: strings to pluck or strum across, over the sound hole. */
-.studio-keys[data-kind="strings"] { border-color: #b9845a; background: radial-gradient(circle at 50% 42%, #5d3b27 0 34px, #f0c58c 35px 41px, transparent 42px), linear-gradient(90deg, #dca674, #eec08e 50%, #dca674); }
-.studio-keys[data-instrument="ukulele"] { border-color: #5fa892; background: radial-gradient(circle at 50% 42%, #2f5f53 0 28px, #fdf3dc 29px 35px, transparent 36px), linear-gradient(90deg, #a9ded0, #c4ece2 50%, #a9ded0); }
-.studio-keys[data-kind="strings"] .studio-key { position: relative; background: transparent; border: 0; border-radius: 0; color: #3c2c22; }
-.studio-keys[data-kind="strings"] .studio-key::before { content: ""; position: absolute; top: 6px; bottom: 48px; left: calc(50% - 1.5px); width: 3px; border-radius: 2px; background: #fffdf7; box-shadow: 1px 0 1px rgb(60 30 10 / .45); }
-.studio-keys[data-instrument="guitar"] .studio-key:nth-child(-n+5)::before { width: 4px; background: #ecd9a8; }
-.studio-keys[data-kind="strings"] .studio-key.hit::before { animation: studio-twang 190ms linear; background: #fff; box-shadow: 0 0 8px #fff; }
-.studio-keys[data-kind="strings"] .studio-key.target::before { background: #7d5e99; }
-@keyframes studio-twang { 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }
-/* Xylophone: coloured wooden bars, longer for lower notes. */
-.studio-keys[data-kind="bars"] { align-items: center; gap: 5px; padding: 0 7px; border-color: #c79a6b; background: linear-gradient(transparent 24%, #c79a6b 24% 29%, transparent 29% 71%, #c79a6b 71% 76%, transparent 76%), #fbeedb; }
-.studio-keys[data-kind="bars"] .studio-key { flex: 1; width: auto; border: 0; border-radius: 12px; height: calc(96% - var(--step, 0) * 4.5%); background: var(--bar-colour); color: #3b2f45; box-shadow: inset 0 -4px rgb(60 30 50 / .14), inset 0 8px 0 -4px rgb(255 255 255 / .5); transition: scale 80ms var(--out); }
+@media (pointer: coarse) { .studio-key small, .studio-pad small { display: none; } }
+
+/* One string's neck, fret by fret. */
+.studio-keys[data-kind="strings"] { background: linear-gradient(transparent 46%, #fdf6e3 46% 49%, transparent 49%), linear-gradient(90deg, #9a6a48, #b17c55); padding: 0; }
+.studio-keys[data-kind="strings"] .studio-key { background: transparent; border: 0; border-right: 3px solid #e3d3ae; border-radius: 0; color: #fff8ec; }
+.studio-keys[data-kind="strings"] .studio-key.hit, .studio-keys[data-kind="strings"] .studio-key.target { background: rgb(255 255 255 / .35); }
+
+/* The body of a guitar or a ukulele, strings across the sound hole. */
+.studio-chords { display: flex; gap: 6px; }
+.studio-chords button { flex: 1; min-width: 0; min-height: 40px; border-radius: 20px; background: var(--studio-soft); font-weight: 500; }
+.studio-chords [aria-pressed="true"] { background: var(--mint); }
+.studio-strum { display: flex; flex-direction: column; height: var(--tall); padding: 6px 0; border-radius: 14px; background: radial-gradient(circle at 50% 50%, #4f3121 0 calc(var(--tall) * .27), #f3cd97 calc(var(--tall) * .27 + 1px) calc(var(--tall) * .32), transparent calc(var(--tall) * .32 + 1px)), linear-gradient(90deg, rgb(214 155 105 / .92), rgb(240 196 143 / .92) 50%, rgb(214 155 105 / .92)); }
+[data-instrument="ukulele"] .studio-strum { background: radial-gradient(circle at 50% 50%, #2f5f53 0 calc(var(--tall) * .27), #fdf3dc calc(var(--tall) * .27 + 1px) calc(var(--tall) * .32), transparent calc(var(--tall) * .32 + 1px)), linear-gradient(90deg, rgb(150 210 192 / .92), rgb(200 238 227 / .92) 50%, rgb(150 210 192 / .92)); }
+.studio-strum button { position: relative; flex: 1; min-height: 0; }
+.studio-strum button::before { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1px); height: 2px; background: #fffdf7; box-shadow: 0 2px 2px rgb(60 30 10 / .45); }
+.studio-strum button:nth-child(-n+3)::before { height: 3px; }
+.studio-strum button.hit::before { animation: studio-twang 190ms linear; box-shadow: 0 0 9px #fff; }
+@keyframes studio-twang { 25% { translate: 0 -3px; } 50% { translate: 0 3px; } 75% { translate: 0 -2px; } }
+
+.studio-keys[data-kind="bars"] { align-items: center; gap: 5px; padding: 0 7px; background: linear-gradient(transparent 24%, #c79a6b 24% 29%, transparent 29% 71%, #c79a6b 71% 76%, transparent 76%); }
+.studio-keys[data-kind="bars"] .studio-key { border: 0; border-radius: 12px; height: calc(96% - var(--step, 0) * 4.5%); background: var(--bar-colour); color: #3b2f45; box-shadow: inset 0 -4px rgb(60 30 50 / .14), inset 0 8px 0 -4px rgb(255 255 255 / .5); transition: scale 80ms var(--out); }
 .studio-key[data-note="0"] { --step: 0; --bar-colour: #f6a2a8; } .studio-key[data-note="2"] { --step: 1; --bar-colour: #f9c08c; } .studio-key[data-note="4"] { --step: 2; --bar-colour: #f9dd84; } .studio-key[data-note="5"] { --step: 3; --bar-colour: #b5dc9c; } .studio-key[data-note="7"] { --step: 4; --bar-colour: #9bd8d2; } .studio-key[data-note="9"] { --step: 5; --bar-colour: #a3c6ee; } .studio-key[data-note="11"] { --step: 6; --bar-colour: #bcb0ec; } .studio-key[data-note="12"] { --step: 7; --bar-colour: #e6aede; }
 .studio-keys[data-kind="bars"] .studio-key.hit { scale: .95; filter: brightness(1.12); }
-/* Kalimba: metal tines on a wooden box, the lowest in the middle. */
-.studio-keys[data-kind="tines"] { gap: 6px; padding: 0 10px; border-color: #a87352; background: linear-gradient(#8f8a94 0 0) 0 16px / 100% 7px no-repeat, linear-gradient(90deg, #d9a27c, #edbf98 50%, #d9a27c); }
-.studio-keys[data-kind="tines"] .studio-key { flex: 1; width: auto; border: 0; border-radius: 0 0 16px 16px; height: calc(96% - var(--step, 0) * 4%); background: linear-gradient(90deg, #b9bcc8, #f6f7fb 45%, #c3c6d2); box-shadow: 0 3px 3px rgb(70 35 15 / .3); }
+
+.studio-keys[data-kind="tines"] { gap: 6px; padding: 0 10px; background: linear-gradient(#8f8a94 0 0) 0 16px / 100% 7px no-repeat, linear-gradient(90deg, rgb(217 162 124 / .92), rgb(237 191 152 / .92) 50%, rgb(217 162 124 / .92)); }
+.studio-keys[data-kind="tines"] .studio-key { border: 0; border-radius: 0 0 16px 16px; height: calc(96% - var(--step, 0) * 4%); background: linear-gradient(90deg, #b9bcc8, #f6f7fb 45%, #c3c6d2); box-shadow: 0 3px 3px rgb(70 35 15 / .3); }
 .studio-keys[data-kind="tines"] .studio-key[data-note="11"] { order: 1; } .studio-keys[data-kind="tines"] .studio-key[data-note="7"] { order: 2; } .studio-keys[data-kind="tines"] .studio-key[data-note="4"] { order: 3; } .studio-keys[data-kind="tines"] .studio-key[data-note="0"] { order: 4; } .studio-keys[data-kind="tines"] .studio-key[data-note="2"] { order: 5; } .studio-keys[data-kind="tines"] .studio-key[data-note="5"] { order: 6; } .studio-keys[data-kind="tines"] .studio-key[data-note="9"] { order: 7; } .studio-keys[data-kind="tines"] .studio-key[data-note="12"] { order: 8; }
-.studio-keys[data-kind="tines"] .studio-key.hit { translate: 0 3px; background: #e4d3f4; }
-.studio-keys[data-kind="tines"] .studio-key.target, .studio-keys[data-kind="bars"] .studio-key.target { box-shadow: 0 0 0 3px #7d5e99; }
-/* Drums: round heads to tap. */
+.studio-keys[data-kind="tines"] .studio-key.hit { translate: 0 3px; background: var(--mint-bar); }
+.studio-keys[data-kind="tines"] .studio-key.target, .studio-keys[data-kind="bars"] .studio-key.target { box-shadow: 0 0 0 3px var(--mint-deep); }
+
 /* A little drum kit, set out as the companion's own: hi-hat and snare on the left, tom and cymbal on the right. */
-.studio-pads { position: relative; height: 176px; }
+.studio-pads { position: relative; width: min(100%, 520px); justify-self: center; height: calc(var(--tall) + 24px); }
 .studio-pad { position: absolute; display: grid; place-content: center; justify-items: center; aspect-ratio: 1; line-height: 1.3; font-size: 14px; border-radius: 50%; color: #453955; border: 6px solid var(--rim); background: radial-gradient(circle, #fffaf2 0 52%, #efe3d6 53% 56%, #fffaf2 57%); box-shadow: 0 0 0 2px #cfc6d6, 0 6px 0 1px color-mix(in srgb, var(--rim) 70%, #5a4256); transition: scale 80ms var(--out), rotate 80ms var(--out); }
 .studio-pad small { font-size: 11px; opacity: .6; }
-.studio-pad[data-drum="kick"] { --rim: #f2a7b4; width: min(36%, 116px); left: 50%; translate: -50% 0; bottom: 8px; }
-.studio-pad[data-drum="snare"] { --rim: #a9c8ef; width: min(29%, 98px); left: 2%; bottom: 8px; }
-.studio-pad[data-drum="tom"] { --rim: #a5dcc4; width: min(29%, 98px); right: 2%; bottom: 8px; }
-.studio-pad[data-drum="hat"], .studio-pad[data-drum="cymbal"] { aspect-ratio: auto; width: min(29%, 108px); height: 52px; top: 2px; border: 2px solid #d9ad45; background: radial-gradient(ellipse, #c99c3c 0 7%, #fdeaa6 8% 24%, #f3d57a 25% 27%, #fbe293 28% 46%, #efcd6c 47% 49%, #f9dd86 50%); box-shadow: 0 3px 0 rgb(120 85 20 / .35); }
+.studio-pad[data-drum="kick"] { --rim: #f2a7b4; height: 62%; left: 50%; translate: -50% 0; bottom: 8px; }
+.studio-pad[data-drum="snare"] { --rim: #a9c8ef; height: 52%; left: 2%; bottom: 8px; }
+.studio-pad[data-drum="tom"] { --rim: #a5dcc4; height: 52%; right: 2%; bottom: 8px; }
+.studio-pad[data-drum="hat"], .studio-pad[data-drum="cymbal"] { aspect-ratio: auto; width: min(29%, 130px); height: 32%; top: 2px; border: 2px solid #d9ad45; background: radial-gradient(ellipse, #c99c3c 0 7%, #fdeaa6 8% 24%, #f3d57a 25% 27%, #fbe293 28% 46%, #efcd6c 47% 49%, #f9dd86 50%); box-shadow: 0 3px 0 rgb(120 85 20 / .35); }
 .studio-pad[data-drum="hat"] { left: 1%; } .studio-pad[data-drum="cymbal"] { right: 1%; }
-.studio-pad[data-drum="clap"] { --rim: #c9b4ea; aspect-ratio: auto; width: min(24%, 84px); height: 46px; top: 2px; left: 50%; translate: -50% 0; border-width: 4px; border-radius: 23px; background: #f4eefc; }
+.studio-pad[data-drum="clap"] { --rim: #c9b4ea; aspect-ratio: auto; width: min(24%, 110px); height: 28%; top: 2px; left: 50%; translate: -50% 0; border-width: 4px; border-radius: 23px; background: #f4eefc; }
 .studio-pad.hit { scale: .92; background: var(--rim); }
 .studio-pad[data-drum="hat"].hit, .studio-pad[data-drum="cymbal"].hit { background: #fff3c4; rotate: -7deg; }
-.studio-tune { display: flex; gap: 10px; margin-top: 8px; }
-.studio-tune label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); white-space: nowrap; }
-.studio-tune select { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 12px; background: #f6f0e8; font: inherit; font-size: 16px; color: var(--ink); }
-.studio-acts { margin-top: 8px; }
-@media (max-height: 640px) { .studio-picks .shot { width: 30px; height: 30px; } .studio-keys { height: 100px; } .studio-keys[data-kind="strings"] .studio-key::before { bottom: 48px; } .studio-pads { height: 136px; } .studio-pad { font-size: 12px; } .studio-pad[data-drum="kick"] { width: min(36%, 94px); } .studio-pad:is([data-drum="snare"], [data-drum="tom"]) { width: min(29%, 80px); } .studio-pad:is([data-drum="hat"], [data-drum="cymbal"], [data-drum="clap"]) { height: 42px; } }
-@media (orientation: landscape) and (max-height: 500px) {
-  #music-studio .bar { min-height: 34px; } #music-studio .body { padding: 4px 10px 8px; }
-  .studio-picks .shot { width: 24px; height: 24px; } .studio-picks button { padding: 2px 0; }
-  .studio-own { min-height: 22px; font-size: 12px; } .studio-keys { height: 92px; }
-  .studio-pads { height: 132px; } .studio-pad small { display: none; } .studio-pad[data-drum="kick"] { width: 86px; } .studio-pad:is([data-drum="snare"], [data-drum="tom"]) { width: 74px; }
-  .studio-tune { margin-top: 5px; } .studio-tune select { height: 32px; } .studio-acts { margin-top: 5px; } .studio-acts .btn { min-height: 40px; }
-}
-.studio-acts .btn { padding: 0 8px; min-height: 44px; }
-.studio-acts [aria-pressed="true"] { background: #f4b9c4; }
-.studio-acts [aria-expanded="true"] { background: #e7dbf3; }
-#studio-save { margin-top: 8px; align-items: flex-end; }
-#studio-more { display: grid; gap: 8px; margin-top: 10px; }
-#studio-more[hidden] { display: none; }
-#studio-more .row { align-items: center; flex-wrap: wrap; }
-#studio-songs { display: grid; gap: 8px; } #studio-songs[hidden] { display: none; }
+
+.jam-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.jam-bar > * { pointer-events: auto; }
+.jam-bar .jam-glass, .jam-tempo, .jam-volume { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 13px; white-space: nowrap; }
+.jam-bar .jam-deck { padding: 0 4px; gap: 4px; }
+.jam-deck button, .jam-tempo button { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--studio-soft); }
+#studio-replay:not(:disabled) { background: var(--mint); color: var(--mint-deep); }
+.jam-deck [aria-pressed="true"], .jam-tempo [aria-pressed="true"] { background: var(--pink); }
+.jam button:disabled { opacity: .45; }
+.jam-dot { width: 14px; height: 14px; border-radius: 50%; background: #d9586a; }
+.jam-deck [aria-pressed="true"] .jam-dot { border-radius: 3px; }
+.studio-tune { display: contents; }
+.studio-tune select, .jam-tempo input { height: 34px; border: 0; border-radius: 12px; background: var(--studio-soft); font: inherit; font-size: 16px; color: var(--ink); }
+.studio-tune select { padding: 0 6px; max-width: 8.5rem; }
+.jam-tempo input { width: 3.6rem; padding: 0 0 0 6px; }
+.jam-volume input { width: 130px; accent-color: var(--mint-deep); }
+.jam-save { display: flex; align-items: flex-end; gap: 8px; justify-self: center; max-width: 100%; margin: 0; padding: 8px; border-radius: 18px; }
+.jam-save .field { flex: 1; min-width: 0; margin: 0; }
+.jam-save input { min-width: 0; width: 100%; }
+
+.jam-more { position: absolute; top: calc(60px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: grid; gap: 8px; width: min(340px, calc(100% - 20px)); max-height: calc(100% - 72px - env(safe-area-inset-top)); overflow: auto; overscroll-behavior: contain; padding: 12px; border-radius: 20px; background: var(--paper); box-shadow: 0 18px 50px rgb(14 30 44 / .3); z-index: 2; }
+.jam-more .row { align-items: center; flex-wrap: wrap; margin: 0; }
+.jam-more input[type="range"] { width: 100%; }
+#studio-songs, #studio-extra { display: grid; gap: 8px; } #studio-extra:empty { display: none; }
 #studio-delete { justify-self: center; }
-#studio-volume { width: 100%; accent-color: #7b6195; }
-.studio-details { padding: .55rem .65rem; border: 1px solid #e0d5e6; border-radius: .72rem; }
+.studio-details { padding: .55rem .65rem; border: 1px solid var(--dash); border-radius: .72rem; }
 .studio-details summary { cursor: pointer; padding: .23rem 0; font-weight: 500; }
 .studio-details[open] summary { margin-bottom: .6rem; }
 .studio-details select { width: 100%; }
-.studio-details input[type="number"] { width: 4.3rem; }
-#music-studio.concert .studio-keys { border-color: #a269a9; box-shadow: 0 0 0 4px #efd5ec; }
-@media (prefers-reduced-motion: reduce) { .studio-key, .studio-pad { transition: none; } .studio-key.hit::before { animation: none !important; } }
+#music-studio.concert .studio-keys, #music-studio.concert .studio-strum { box-shadow: 0 0 0 4px var(--pink); }
+
+@media (max-width: 599px) {
+    .jam-top h2 { padding: 0 10px; font-size: 12px; }
+  .jam-top h2 svg { display: none; }
+  .studio-picks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .jam-strip { justify-self: stretch; }
+  .jam-strip .studio-picks { flex: 1; }
+  .studio-picks .shot { width: 30px; height: 30px; }
+  .studio-picks button { font-size: 10px; }
+  .studio-chords { gap: 3px; }
+  .jam-bar { gap: 6px; }
+  .jam-bar .jam-glass { padding: 0 8px; }
+  .jam-bar .jam-deck { padding: 0 3px; }
+}
+@media (max-width: 359px) { .jam-top { gap: 4px; } .jam-round { width: 40px; height: 40px; } .jam-top h2 span { font-size: 11px; } }
+/* A short screen held upright gives the instrument less, and the animal keeps its place above it. */
+@media (max-height: 640px) { .jam-board { --tall: 112px; } .jam-own { display: none; } }
+/* Held sideways: the instruments go up beside the buttons, so all the height between is the island's. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .jam-top h2 { padding: 0 12px; }
+  .jam-top h2 span, .jam-own,   .jam-strip { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; padding: 2px; }
+  .studio-picks { grid-template-columns: repeat(6, 44px); }
+  .studio-picks button { font-size: 0; min-height: 40px; align-content: center; }
+  .studio-picks .shot { width: 34px; height: 34px; }
+  .jam-dock { gap: 5px; }
+  .jam-board { --tall: clamp(108px, 32dvh, 140px); padding: 5px; border-radius: 16px; }
+  .studio-pads { height: var(--tall); }
+  .studio-chords button { min-height: 34px; }
+  [data-instrument="guitar"] .jam-board, [data-instrument="ukulele"] .jam-board { grid-template-columns: 90px minmax(0, 1fr); }
+  .studio-chords { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; height: var(--tall); gap: 3px; }
+  .studio-chords button { min-height: 0; font-size: 13px; line-height: 1; border-radius: 9px; }
+  .studio-chords button:first-child { grid-column: 1 / -1; }
+  .jam-bar .jam-glass { min-height: 38px; }
+  .jam-deck button { width: 34px; height: 34px; }
+  .studio-tune select { height: 30px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 620px) { .studio-picks { grid-template-columns: repeat(6, 39px); gap: 0; } .studio-picks .shot { width: 30px; height: 30px; } .jam-top { gap: 4px; } .jam-round { width: 40px; height: 40px; } .jam-top h2 { display: none; } .jam-top .jam-round:first-child { margin-right: auto; } }
+@media (prefers-reduced-motion: reduce) { .jam:popover-open { animation: none; } .studio-key, .studio-pad { transition: none; } .studio-strum button.hit::before { animation: none !important; } }

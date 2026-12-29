@@ -36,7 +36,9 @@ export interface Stage {
   /** Slide over if this place is out of sight. */
   bring(x: number, y: number, z: number): void;
   /** Use only this part of the screen, whatever stands on it. Without one, the part between the clock and the buttons. */
-  within(box?: { x: number; y: number; width: number; height: number }): void;
+  within(box?: { x: number; y: number; width: number; height: number }, smooth?: boolean): void;
+  /** Remember the view as it is now. Calling what comes back flies there again. */
+  keep(): () => void;
   /** The view that is kept: close to the companion, or everything. */
   settle(near: boolean, smooth: boolean): void;
   framing(): CameraPreset;
@@ -229,7 +231,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     if (zoomed || !to || !land.containsPoint(to.setY(1))) me.visit(); else visiting = false, fly(to, camera.position.clone().sub(at).setLength(Math.max(12, far * 0.32)).add(to));
   });
   let left = 0, top = 0, room: { x: number; y: number; width: number; height: number } | undefined;
-  function layout(): void {
+  let shift: gsap.core.Tween | undefined;
+  /** With `long` above nothing, the picture slides to its new place instead of jumping. */
+  function layout(long = 0): void {
+    const was = { left, top, fov: camera.fov };
+    shift?.kill();
     W = innerWidth; H = innerHeight;
     const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
     // On a phone held sideways the clock stands beside the island instead.
@@ -237,7 +243,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     freeW = room ? room.width : W - x0; freeH = y1 - y0;
     camera.fov = freeW < freeH ? 44 : 36;
     left = W / 2 - (x0 + freeW / 2); top = H / 2 - (y0 + freeH / 2);
-    for (const c of [camera, view()]) { c.aspect = W / H; c.setViewOffset(W, H, left, top, W, H); c.updateProjectionMatrix(); }
+    const to = { left, top, fov: camera.fov };
+    const set = (l: number, t: number, fov: number): void => { for (const c of [camera, view()]) { c.aspect = W / H; if (c === camera) c.fov = fov; c.setViewOffset(W, H, l, t, W, H); c.updateProjectionMatrix(); } dirty = true; };
+    if (long && !quiet.matches && !inside) {
+      const s = { t: 0 };
+      set(was.left, was.top, was.fov);
+      shift = gsap.to(s, { t: 1, duration: long, ease: 'power2.inOut', onUpdate: () => set(THREE.MathUtils.lerp(was.left, to.left, s.t), THREE.MathUtils.lerp(was.top, to.top, s.t), THREE.MathUtils.lerp(was.fov, to.fov, s.t)) });
+    } else set(to.left, to.top, to.fov);
     if (selected === 'auto') {
       steps = pixelSteps(devicePixelRatio, W, H);
       step = Math.min(step, steps.length - 1);
@@ -247,11 +259,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     renderer.setSize(W, H, false); told = false; rest = 0;
     inside?.fit(freeW, freeH, H);
     aim(false, true);
-    if (near && !held && !visiting) close(0);
+    if (near && !held && !visiting) close(long);
   }
   /** Near the companion: all of it on the free part of the screen, the tree and the house behind. */
   function close(long: number): void {
-    const { x, y, z, tilt, turn, high, wide, near: least = 3.4 } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)), at = new THREE.Vector3(x, y, z);
+    const { x, y, z, tilt, turn, high, wide, near: least = 3.4 } = me.hero, unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(freeW < freeH ? 44 : 36) / 2)), at = new THREE.Vector3(x, y, z);
     const d = Math.max((high * unit) / freeH, (wide * unit) / freeW, least), dir = new THREE.Vector3(Math.sin(turn), tilt, Math.cos(turn)).normalize();
     fly(at, at.clone().addScaledVector(dir, d), long); snug = d; held = false;
   }
@@ -355,8 +367,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     if (document.hidden || dozing) { edgeSample.discard(); gsap.ticker.sleep(); } else gsap.ticker.wake();
   };
   document.addEventListener('visibilitychange', nap);
-  const watcher = new ResizeObserver(layout); watcher.observe(above); watcher.observe(below);
-  addEventListener('resize', layout);
+  const relayout = (): void => layout();
+  const watcher = new ResizeObserver(relayout); watcher.observe(above); watcher.observe(below);
+  addEventListener('resize', relayout);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); edgeSample.discard(); });
   canvas.addEventListener('webglcontextrestored', () => { lastShadow = -Infinity; me.revived(); me.touch(true); });
 
@@ -368,7 +381,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     get idle() { return idle; },
     get view() { return view(); },
     get near() { return near && !visiting; },
-    within(box) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; layout(); if (near && !visiting) close(0); },
+    within(box, smooth) { if (box?.x === room?.x && box?.y === room?.y && box?.width === room?.width && box?.height === room?.height) return; room = box; const long = smooth ? 0.9 : 0; layout(long); if (near && !visiting) close(long); },
+    keep() {
+      const at = controls.target.clone(), from = camera.position.clone(), was = { near, visiting, held, touched };
+      return () => { ({ near, visiting, held } = was); fly(at, from, 1.1); touched = was.touched; me.moved(visiting); };
+    },
     enter(next) {
       if (next) glide?.kill();
       inside = next; fingers.clear(); hand = undefined; grip(); layout();

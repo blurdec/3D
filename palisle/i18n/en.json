@@ -3819,7 +3819,6 @@
  "เมเจอร์": "Major",
  "ไมเนอร์": "Minor",
  "ความดังสตูดิโอ": "Studio volume",
- "ฝึกเล่นและตั้งจังหวะ": "Practice and tempo",
  "ฝึกไล่โน้ต": "Practice the scale",
  "เมโทรนอม": "Metronome",
  "ให้คู่หูเล่น": "Let your companion play",
@@ -3859,5 +3858,11 @@
   "เรียนแบบนี้ทุกสัปดาห์": "The same every week",
   "กำลังอ่านภาพในเครื่อง {0}%": "Reading the picture on this device {0}%",
   "ยังอ่านคาบเรียนไม่เจอ แก้ข้อความด้านล่างให้เป็นบรรทัดละคาบ หรือถ่ายใหม่ให้ชัด": "No classes found yet. Edit the text below to one class per line, or take a clearer picture",
-  "ตรวจชื่อวิชา วันที่ และเวลาของ {0} คาบที่มีกรอบแดง แล้วกดเพิ่มอีกครั้ง": "Check the name, date and time of the {0} classes outlined in red, then add again"
+  "ตรวจชื่อวิชา วันที่ และเวลาของ {0} คาบที่มีกรอบแดง แล้วกดเพิ่มอีกครั้ง": "Check the name, date and time of the {0} classes outlined in red, then add again",
+  "เลือกเครื่องดนตรี": "Choose an instrument",
+  "ปิดเสียงสตูดิโอ": "Mute the studio",
+  "คอร์ดสำหรับดีด": "Chords to strum",
+  "สาย": "Strings",
+  "ฝึกเล่น": "Practice",
+  "สายที่ {0}": "String {0}"
 }
