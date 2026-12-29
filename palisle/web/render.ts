@@ -36,7 +36,8 @@ export function headOf(page: Page, c: Ctx, tuned?: Tuned, mark?: Mark): string {
   const { lang } = c, own = page.head[lang], title = tuned?.title ?? own.title, desc = tuned?.desc ?? own.desc, url = `${SITE}${c.to(page.path)}`, og = `${SITE}${ogOf(page.path, lang)}`, both = !page.only;
   const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Palisle', url: `${SITE}/`, logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png?v=3`, width: 512, height: 512 } };
   const trail = page.path === '/' ? [] : [{ '@type': 'BreadcrumbList', itemListElement: trailOf(page, c).map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${path}` })) }];
-  const graph = { '@context': 'https://schema.org', '@graph': [org, { '@type': page.path === '/about' ? 'AboutPage' : page.kind === 'list' && page.path !== '/faq' ? 'CollectionPage' : 'WebPage', '@id': url, url, name: title, description: desc, inLanguage: lang, isPartOf: { '@id': `${SITE}/#site` }, primaryImageOfPage: og, ...(page.day && { dateModified: page.day }) }, ...trail, ...(page.ld?.(c, url) ?? [])] };
+  const site = { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: 'Palisle', alternateName: 'เกาะคู่หู', inLanguage: ['th', 'en'], publisher: { '@id': `${SITE}/#org` } };
+  const graph = { '@context': 'https://schema.org', '@graph': [org, site, { '@type': page.path === '/about' ? 'AboutPage' : page.kind === 'list' && page.path !== '/faq' ? 'CollectionPage' : 'WebPage', '@id': url, url, name: title, description: desc, inLanguage: lang, isPartOf: { '@id': `${SITE}/#site` }, primaryImageOfPage: og, ...(page.day && { dateModified: page.day }) }, ...trail, ...(page.ld?.(c, url) ?? [])] };
   return `<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="${tuned?.hide || thin(page.path, c.live) ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">

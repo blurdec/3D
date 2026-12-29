@@ -1,5 +1,6 @@
 import { emailForm } from './email';
 import type { Members } from '../account';
+import { esc } from './dom';
 import { toast } from './toast';
 
 interface CalendarOAuth {
@@ -16,18 +17,40 @@ export const gis = (): Promise<Google> => (script ??= new Promise<Google>((done,
   document.head.append(s);
 }));
 /** Google refuses to open inside the browsers of these apps. */
-const inside = /\bLine\/|FBAN|FBAV|Instagram/.exec(navigator.userAgent)?.[0];
-export const INSIDE = inside ? `<p class="hint">Google ไม่ให้เข้าสู่ระบบในแอป${inside.startsWith('Line') ? ' LINE' : 'นี้'} เปิดหน้านี้ใน Safari หรือ Chrome ก่อน</p>` : '';
+const ua = navigator.userAgent;
+const line = /\bLine\//i.test(ua);
+const inside = line || /FBAN|FBAV|Instagram/i.test(ua);
+export const INSIDE = inside ? '<p class="hint">เปิดหน้านี้ใน Safari หรือ Chrome เพื่อเข้าสู่ระบบด้วย Google</p>' : '';
 
-/** Buttons that take this page to the phone's own browser. LINE and Android can be asked; on an iPhone the others only have their menu. */
+/** LINE supports a handoff link. Android can try Chrome, and any browser can show the address to copy. */
 function wayOut(at: HTMLElement): void {
-  const line = inside!.startsWith('Line'), android = /Android/.test(navigator.userAgent), here = new URL(location.href);
-  if (line) here.searchParams.set('openExternalBrowser', '1');
-  const to = line ? here.href : android ? `intent://${here.host}${here.pathname}${here.search}#Intent;scheme=https;package=com.android.chrome;end` : '';
-  at.innerHTML = `${INSIDE}<div class="row">${to ? `<a class="btn main" href="${to.replace(/"/g, '%22')}">เปิดในเบราว์เซอร์</a>` : ''}<button type="button" class="btn" data-copy-link>คัดลอกลิงก์</button></div>
-<p class="hint">ถ้าไม่เปิด ให้กดปุ่มเมนู ••• ของแอป แล้วเลือกเปิดในเบราว์เซอร์ เกาะที่เล่นในแอปนี้จะอยู่ในแอปนี้เท่านั้น</p>`;
-  const copy = at.querySelector<HTMLButtonElement>('[data-copy-link]')!;
-  copy.onclick = () => void (navigator.clipboard?.writeText(location.href) ?? Promise.reject()).then(() => toast('คัดลอกลิงก์แล้ว'), () => toast(location.href));
+  const here = new URL(location.href);
+  here.searchParams.delete('openExternalBrowser');
+  // The game consumes its one-time navigation parameter on arrival. Restore sign-in for the new browser.
+  if (here.pathname === '/play' && !here.searchParams.has('open')) here.searchParams.set('open', 'me');
+  const address = here.href;
+  let to = '';
+  if (line) {
+    here.searchParams.set('openExternalBrowser', '1');
+    to = here.href;
+  } else if (/Android/i.test(ua) && here.protocol === 'https:') {
+    to = `intent://${here.host}${here.pathname}${here.search}#Intent;scheme=https;package=com.android.chrome;end`;
+  }
+  at.innerHTML = `${INSIDE}<div class="row">${to ? `<a class="btn main" href="${esc(to)}">เปิดในเบราว์เซอร์</a>` : ''}<button type="button" class="btn" data-copy-link>คัดลอกลิงก์</button></div>
+<p class="hint">ถ้าไม่เปิด ให้กดปุ่มเมนู ••• ของแอป แล้วเลือกเปิดในเบราว์เซอร์ เกาะที่เล่นในแอปนี้จะอยู่ในแอปนี้เท่านั้น</p>
+<label class="browser-link" hidden>ลิงก์สำหรับเปิดในเบราว์เซอร์<input type="url" readonly value="${esc(address)}"></label>`;
+  at.querySelector<HTMLButtonElement>('[data-copy-link]')!.onclick = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(address);
+      toast('คัดลอกลิงก์แล้ว');
+    } catch {
+      const field = at.querySelector<HTMLInputElement>('input')!;
+      field.closest('label')!.hidden = false;
+      field.focus();
+      field.select();
+    }
+  };
 }
 
 /** Who wants to know that someone came in. The button that was drawn last does. */
@@ -35,13 +58,14 @@ let entered: (() => void) | undefined;
 /** Draws the button in this place, or says there why it cannot be. */
 export async function googleButton(account: Members, at: HTMLElement, then?: () => void): Promise<void> {
   const say = (text: string): void => { if (at.isConnected) at.innerHTML = `<p class="hint">${text}</p>`; };
+  if (inside) wayOut(at);
+  void emailForm(account, at, then);
   try {
     const id = await account.google();
     if (!at.isConnected) return;
-    void emailForm(account, at, then);
     // The cookie was still good, so there is nothing left to do.
     if (account.user && account.state !== 'closed') { then?.(); return; }
-    if (inside) { wayOut(at); return; }
+    if (inside) return;
     if (!id) { say('ระบบล็อกอินกำลังจะเปิด ตอนนี้เกาะเก็บในเครื่องนี้ตามปกติ'); return; }
     const g = await gis(), made = document.createElement('div');
     if (!at.isConnected) return;
@@ -52,5 +76,5 @@ export async function googleButton(account: Members, at: HTMLElement, then?: () 
     }
     at.replaceChildren(made);
     g.accounts.id.renderButton(made, { theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', locale: document.documentElement.lang, width: Math.min(320, at.clientWidth) });
-  } catch { say('ต่อกับ Google ไม่ได้ ลองเปิดหน้าต่างนี้อีกครั้ง'); }
+  } catch { if (!inside) say('ต่อกับ Google ไม่ได้ ลองเปิดหน้าต่างนี้อีกครั้ง'); }
 }

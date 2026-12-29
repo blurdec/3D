@@ -14,8 +14,8 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
   box.setAttribute('aria-labelledby', 'schedule-import-title');
   box.innerHTML = `<h2 id="schedule-import-title">นำเข้าตารางเรียน</h2>
     <p class="hint">ถ่ายรูปหรือเลือกรูปตารางที่เขียนเป็นบรรทัด เช่น “จันทร์ 09:00-10:30 คณิต” ตารางแบบช่องยังอ่านไม่ได้แม่น ให้ถ่ายทีละวัน แล้วตรวจแก้ก่อนเพิ่ม รูปอ่านในเครื่องนี้ ไม่ถูกส่งออกไป</p>
-    <div class="scan"><label class="btn main">ถ่ายรูปตาราง<input type="file" data-schedule-image accept="image/png,image/jpeg,image/webp" capture="environment"></label>
-    <label class="btn">เลือกรูปในเครื่อง<input type="file" data-schedule-image accept="image/png,image/jpeg,image/webp"></label></div>
+    <div class="scan"><label class="btn main">ถ่ายรูปตาราง<input type="file" data-schedule-image accept="image/*" capture="environment"></label>
+    <label class="btn">เลือกรูปในเครื่อง<input type="file" data-schedule-image accept="image/*"></label></div>
     <label class="field">ภาษาบนภาพ<select data-language><option value="tha+eng">ไทยและอังกฤษ</option><option value="tha">ไทย</option><option value="eng">อังกฤษ</option></select></label>
     <label class="field">วันที่ของตาราง (ใช้เมื่อในรูปไม่มีชื่อวัน)<input type="date" data-ocr-date value="${esc(day)}"></label>
     <details><summary>ข้อความที่อ่านได้</summary><label class="field">แก้แล้วกดตรวจอีกครั้ง<textarea data-ocr-text rows="5"></textarea></label><button type="button" class="btn" data-ocr-preview>ตรวจคาบจากข้อความ</button></details>
@@ -69,13 +69,16 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
     try {
       const { recognizeSchedule } = await import('../schedule-ocr');
       const lang = box.querySelector<HTMLSelectElement>('[data-language]')!.value as OcrLanguage;
-      const value = await recognizeSchedule(file, lang, operation.signal, (n) => { status.textContent = `กำลังอ่านภาพในเครื่อง ${Math.round(n * 100)}%`; });
+      const value = await recognizeSchedule(file, lang, operation.signal, (n) => { if (!operation.signal.aborted) status.textContent = `กำลังอ่านภาพในเครื่อง ${Math.round(n * 100)}%`; });
       if (operation.signal.aborted) return;
       text.value = value;
       const found = readScheduleLines(value, date.value);
       if (found.periods.length) preview(found, true);
       else { status.textContent = 'ยังอ่านคาบเรียนไม่เจอ แก้ข้อความด้านล่างให้เป็นบรรทัดละคาบ หรือถ่ายใหม่ให้ชัด'; text.closest('details')!.open = true; }
-    } catch { if (!operation.signal.aborted) status.textContent = 'อ่านรูปไม่ได้ ลองใช้ภาพที่ชัดขึ้น'; }
+    } catch { if (!operation.signal.aborted) {
+      status.textContent = 'อ่านรูปไม่ได้ ลองใช้ JPG หรือ PNG ขนาดไม่เกิน 20 MB หรือกรอกข้อความเอง';
+      text.closest('details')!.open = true;
+    } }
   };
   for (const input of box.querySelectorAll<HTMLInputElement>('[data-schedule-image]')) input.onchange = () => void read(input);
   box.querySelector<HTMLButtonElement>('[data-ocr-preview]')!.onclick = () => { start(); preview(readScheduleLines(text.value, date.value), true); };

@@ -55,3 +55,5 @@
 
 - [x] บนเครื่องทดสอบ: 74 หน้าใน sitemap ตอบ 200, canonical ตรง, title ไม่ซ้ำ, JSON-LD อ่านได้, รูปแชร์และลิงก์ไม่เสีย
 - [ ] หลัง deploy: ใน Search Console ส่ง `sitemap.xml` อีกครั้ง แล้วใช้ URL Inspection ขอ index ให้ `/schedule-scanner`, `/music-studio` และหน้าอังกฤษ
+
+- [ ] ใช้ URL Inspection → Test live URL ตรวจว่าหน้าโหลดได้จริง หากขึ้น 403 ให้เจ้าของตรวจ Security Events ใน Cloudflare ว่ากฎใดบล็อก Googlebot ที่ผ่านการยืนยัน แล้วทดสอบซ้ำก่อนขอ index

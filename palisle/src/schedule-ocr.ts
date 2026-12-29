@@ -5,20 +5,46 @@ declare const __OCR_MODELS__: string;
 
 export type OcrLanguage = 'tha' | 'eng' | 'tha+eng';
 
-export async function recognizeSchedule(file: File, language: OcrLanguage, signal: AbortSignal, progress: (value: number) => void): Promise<string> {
-  if (file.size > 20_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('unsupported image');
-  const bitmap = await createImageBitmap(file);
-  let pixels: Blob;
+async function photoPixels(file: File, signal: AbortSignal): Promise<Blob> {
+  const supported = /^(image\/(png|jpeg|webp|heic|heif))$/i;
+  if (file.size > 20_000_000 || !(supported.test(file.type) || (!file.type && /\.(png|jpe?g|webp|heic|heif)$/i.test(file.name)))) {
+    throw new Error('unsupported image');
+  }
+  // Some WebKit versions can decode images in <img> that createImageBitmap rejects.
+  const bitmap = await globalThis.createImageBitmap?.(file).catch(() => undefined);
+  const url = bitmap ? undefined : URL.createObjectURL(file);
   try {
-    const scale = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
+    let photo: ImageBitmap | HTMLImageElement;
+    if (bitmap) {
+      photo = bitmap;
+    } else {
+      const image = new Image();
+      image.src = url!;
+      await image.decode();
+      photo = image;
+    }
+    signal.throwIfAborted();
+    const width = 'naturalWidth' in photo ? photo.naturalWidth : photo.width;
+    const height = 'naturalHeight' in photo ? photo.naturalHeight : photo.height;
+    const scale = Math.min(1, 2200 / Math.max(width, height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
     const pen = canvas.getContext('2d');
     if (!pen) throw new Error('canvas unavailable');
-    pen.fillStyle = '#fff'; pen.fillRect(0, 0, canvas.width, canvas.height);
-    pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    pixels = await new Promise<Blob>((done, fail) => canvas.toBlob((b) => b ? done(b) : fail(new Error('OCR image')), 'image/png'));
-  } finally { bitmap.close(); }
+    pen.fillStyle = '#fff';
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(photo, 0, 0, canvas.width, canvas.height);
+    return await new Promise<Blob>((done, fail) => canvas.toBlob((b) => b ? done(b) : fail(new Error('OCR image')), 'image/png'));
+  } finally {
+    bitmap?.close();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
+export async function recognizeSchedule(file: File, language: OcrLanguage, signal: AbortSignal, progress: (value: number) => void): Promise<string> {
+  signal.throwIfAborted();
+  const pixels = await photoPixels(file, signal);
   signal.throwIfAborted();
   let active: Awaited<ReturnType<typeof createWorker>> | undefined;
   const stop = () => { void active?.terminate().catch(() => {}); };

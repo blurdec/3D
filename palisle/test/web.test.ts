@@ -36,6 +36,8 @@ describe('every public page', () => {
       expect(head, path).toContain(`<link rel="canonical" href="https://palisle.blurdec.homes${path}">`);
       for (const l of LANGS) expect(head, path).toContain(`hreflang="${l}" href="https://palisle.blurdec.homes${at(page.path, l)}"`);
       expect(head.match(/hreflang="x-default"/g), path).toHaveLength(1);
+      expect(head.match(/"@type":"WebSite","@id":"https:\/\/palisle.blurdec.homes\/#site"/g), path).toHaveLength(1);
+      expect(head, path).toContain('"isPartOf":{"@id":"https://palisle.blurdec.homes/#site"}');
     }
   });
   test('only leads to pages and pictures that are there', () => {

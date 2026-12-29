@@ -232,7 +232,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 
 }
 @media (max-width: 640px) {
   body { font-size: 16.5px; } section { padding-top: 60px; }
-  .home .meet::before { height: 96px; } .hero { overflow: hidden; } .isle { width: 178%; max-width: none; margin: -34px 0 0 -46%; } .crew { margin-top: -74px; padding: 0 2px 14px; } .crew button { margin: 0 -2.4%; }
+  .home .meet::before { height: 96px; } .hero { overflow: hidden; } .isle { margin-top: -12px; } .crew { margin-top: clamp(-55px, -8vw, -26px); padding: 0 2px 14px; } .crew button { margin: 0 -2.4%; }
   .hero .btn.big { padding: 11px 24px; font-size: 18px; }
   .grow figure { aspect-ratio: 4 / 3; border-radius: 22px; box-shadow: 0 0 0 6px var(--card), 0 12px 24px #7a5b2a30; } .grow figcaption { left: 10px; right: 10px; bottom: 10px; font-size: 15.5px; }
   .pals ul { flex-wrap: wrap; } .pals li { flex: 0 0 33.3%; padding-bottom: 18px; line-height: 1.4; } .pals li img { width: 88%; margin: auto; }
