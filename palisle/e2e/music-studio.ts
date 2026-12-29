@@ -9,6 +9,9 @@ const count = (page: any): Promise<number> => page.evaluate(() => (window as any
 const ready = (page: any) => page.locator('#music-studio:popover-open').waitFor();
 const details = (page: any, id: string) => page.locator(id).evaluate((e: HTMLElement) => (e.closest('details') as HTMLDetailsElement).open = true);
 const note = async (page: any, offset: number) => page.locator(`#music-studio [data-note="${offset}"]`).tap();
+const pick = (page: any, id: string) => page.locator(`#studio-picks [data-instrument="${id}"]`).tap();
+const more = async (page: any) => { if (await page.locator('#studio-more').isHidden()) await page.locator('#studio-more-open').click(); };
+const pressed = (page: any) => page.locator('#studio-picks [aria-pressed="true"]').getAttribute('data-instrument');
 
 async function meter(page: any): Promise<void> {
   await page.addInitScript(() => {
@@ -61,10 +64,9 @@ try {
   await meter(page);
   await page.goto(studio(), { waitUntil: 'domcontentloaded' });
   await ready(page);
-  const select = page.locator('#studio-instrument');
-  assert.equal(await select.inputValue(), 'ukulele');
+  assert.equal(await pressed(page), 'ukulele');
   assert.match(await page.locator('#studio-ownership').innerText(), /starter ukulele/);
-  await select.selectOption('guitar');
+  await pick(page, 'guitar');
   assert.match(await page.locator('#studio-ownership').innerText(), /270 shells/);
   assert.equal(await page.locator('#studio-record').isDisabled(), true);
   await note(page, 0);
@@ -75,8 +77,9 @@ try {
   await ready(page);
   for (const id of ['piano', 'drums', 'kalimba', 'xylophone', 'ukulele']) {
     const prior = await count(page);
-    await select.selectOption(id);
-    await note(page, 0);
+    await pick(page, id);
+    // Drums are played on pads, everything else on keys, strings, bars or tines.
+    if (id === 'drums') await page.locator('#studio-pads [data-drum="kick"]').tap(); else await note(page, 0);
     await page.waitForFunction((n) => (window as any).studioAudio.samples.length > n, prior);
   }
   assert.ok(await page.evaluate(() => (window as any).studioAudio.samples.every((p: number) => p > .05 && p < 1.2)));
@@ -99,6 +102,7 @@ try {
   await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForFunction((n) => (window as any).studioAudio.samples.length === n + 2, touchStart);
   await input.detach();
+  await more(page);
   await details(page, '#studio-practice');
   await page.locator('#studio-practice').click();
   for (const i of [0,2,4,5,7,9,11,12]) await note(page, i);
@@ -107,7 +111,6 @@ try {
   await page.waitForFunction(() => (window as any).studioAudio.ticks >= 2);
   await page.locator('#studio-meter').click();
 
-  await details(page, '#studio-record');
   await page.locator('#studio-record').click();
   await note(page, 0);
   await note(page, 4);
@@ -117,7 +120,7 @@ try {
   assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
   await page.goto(studio(), {waitUntil:'domcontentloaded'});
   await ready(page);
-  await details(page, '#studio-load');
+  await more(page);
   await page.locator('#studio-load').click();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
   await page.locator('#studio-stop').click();
@@ -131,7 +134,7 @@ try {
   await page.context().setOffline(true);
   await page.goto(studio(), { waitUntil: 'domcontentloaded' });
   await ready(page);
-  await details(page, '#studio-load');
+  await more(page);
   assert.equal(await page.locator('#studio-takes option:checked').innerText(), 'Island theme');
   await page.locator('#studio-load').click();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length >= 2);
@@ -171,6 +174,7 @@ try {
   for (const musician of [first, second]) {
     await musician.goto(studio(), {waitUntil:'domcontentloaded'});
     await ready(musician);
+    await more(musician);
     await details(musician,'#studio-jam');
     await musician.locator('#studio-rooms option').filter({hasText:'A little band'}).waitFor({state:'attached'});
     await musician.locator('#studio-jam').click();

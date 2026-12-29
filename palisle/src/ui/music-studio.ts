@@ -2,9 +2,10 @@ import { good$ } from '../goods';
 import { priceOf } from '../economy';
 import { owned, uid } from '../purse';
 import type { Save } from '../save';
-import { INSTRUMENTS, STUDIO_LIMIT, isInstrument, packTake, unpackTake, type Instrument, type RoomNote, type Strike, type Take } from '../studio';
+import { INSTRUMENTS, STUDIO_LIMIT, packTake, unpackTake, type Instrument, type RoomNote, type Strike, type Take } from '../studio';
 import { studioRoom } from '../studio-room';
 import { studioVoice } from '../studio-voice';
+import { PADS, padOf, type Pad } from '../studio-sound';
 import { get, put, under, type Things } from '../things';
 import { $, say } from './dom';
 import { shot } from './shots';
@@ -13,6 +14,10 @@ const KEYS = ['KeyA','KeyW','KeyS','KeyE','KeyD','KeyF','KeyT','KeyG','KeyY','Ke
 const LABELS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B','C'] as const;
 const BLACK = new Set([1, 3, 6, 8, 10]);
 const PRACTICE = [0, 2, 4, 5, 7, 9, 11, 12];
+/** What each instrument is played on. */
+const KIND: Record<Instrument, 'piano' | 'strings' | 'bars' | 'tines' | 'pads'> = { piano: 'piano', guitar: 'strings', ukulele: 'strings', drums: 'pads', kalimba: 'tines', xylophone: 'bars' };
+const PAD_NAMES: Record<Pad, string> = { kick: 'กลองใหญ่', snare: 'สแนร์', hat: 'ไฮแฮต', tom: 'ทอม', clap: 'ตบมือ', cymbal: 'ฉาบ' };
+const PAD_KEYS = ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH'] as const;
 
 interface Hooks {
   save(): Save;
@@ -28,10 +33,12 @@ interface Hooks {
   group(): void;
   perform(accent: boolean): void;
   stage(active: boolean): void;
+  /** The part of the screen left for the island while the studio is open. Without one, the studio is shut. */
+  room(box?: { x: number; y: number; width: number; height: number }): void;
 }
 
 export function setupMusicStudio(h: Hooks) {
-  const box = $('music-studio'), select = $<HTMLSelectElement>('studio-instrument'), octave = $<HTMLSelectElement>('studio-octave'), chord = $<HTMLSelectElement>('studio-chord');
+  const box = $('music-studio'), picker = $('studio-picks'), pads = $('studio-pads'), octave = $<HTMLSelectElement>('studio-octave'), chord = $<HTMLSelectElement>('studio-chord');
   const volume = $<HTMLInputElement>('studio-volume'), bpm = $<HTMLInputElement>('studio-tempo'), form = $<HTMLFormElement>('studio-save'), picks = $<HTMLSelectElement>('studio-takes'), rooms = $<HTMLSelectElement>('studio-rooms');
   const keybed = $('studio-keys'), status = $('studio-status'), voice = studioVoice();
   let instrument: Instrument = 'ukulele', selected: string | undefined, roomState = '', roomChoices = '';
@@ -41,16 +48,32 @@ export function setupMusicStudio(h: Hooks) {
     say(status, h.allowed() ? '' : 'สตูดิโอจะเงียบระหว่างโฟกัสหรือเมื่อปิดเสียงทั้งหมด');
     voice.level(h.allowed() && shown() ? Number(volume.value) / 100 * h.mixer() : 0);
   };
+  /** A finger on a key or pad sounds it, and sliding on to the next one sounds that too, as a strum does. */
+  function playable(surface: HTMLElement, hit: (i: number) => void): void {
+    const under = new Map<number, string>();
+    const at = (e: PointerEvent): string | undefined => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-note], [data-pad]'); return b && surface.contains(b) ? b.dataset.note ?? b.dataset.pad : undefined; };
+    surface.addEventListener('pointerdown', (e) => { const i = e.button === 0 ? at(e) : undefined; if (i === undefined) return; e.preventDefault(); under.set(e.pointerId, i); hit(Number(i)); });
+    surface.addEventListener('pointermove', (e) => { if (!under.has(e.pointerId) || surface.dataset.kind === 'pads') return; const i = at(e); if (i !== undefined && i !== under.get(e.pointerId)) { under.set(e.pointerId, i); hit(Number(i)); } });
+    for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => under.delete(e.pointerId));
+    // Enter and Space on a focused key.
+    surface.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-note], [data-pad]'); if (e.detail === 0 && b) hit(Number(b.dataset.note ?? b.dataset.pad)); });
+  }
+  const drumKeys: HTMLButtonElement[] = PADS.map(([pad], i) => {
+    const b = document.createElement('button'), name = document.createElement('b'), key = document.createElement('small');
+    b.type = 'button'; b.className = 'studio-pad'; b.dataset.pad = String(i); b.dataset.drum = pad;
+    name.textContent = PAD_NAMES[pad]; key.textContent = PAD_KEYS[i]!.slice(3); b.append(name, key); pads.append(b);
+    return b;
+  });
   const keys: HTMLButtonElement[] = KEYS.map((code, i) => {
     const b = document.createElement('button'), note = document.createElement('b'), key = document.createElement('small');
     b.type = 'button'; b.className = BLACK.has(i) ? 'studio-key sharp' : 'studio-key'; b.dataset.note = String(i);
     note.textContent = LABELS[i]!; key.textContent = code.slice(3); b.append(note, key); keybed.append(b);
-    b.addEventListener('pointerdown', (e) => { if (e.button === 0) { e.preventDefault(); strike(i); } });
-    b.addEventListener('click', (e) => { if (e.detail === 0) strike(i); });
     return b;
   });
+  playable(keybed, (i) => strike(i)); playable(pads, (i) => tap(i));
+  pads.dataset.kind = 'pads';
   function light(note: number, from = 0): void {
-    const i = (note - ((Number(octave.value) + 1) * 12) + 120) % 12, key = keys[note - ((Number(octave.value) + 1) * 12)] ?? keys[i];
+    const i = (note - ((Number(octave.value) + 1) * 12) + 120) % 12, key = instrument === 'drums' ? drumKeys[PADS.findIndex(([p]) => p === padOf(note))] : keys[note - ((Number(octave.value) + 1) * 12)] ?? keys[i];
     if (!key) return;
     key.classList.add('hit');
     clearTimeout(flashes[from]); flashes[from] = window.setTimeout(() => key.classList.remove('hit'), 190);
@@ -75,7 +98,7 @@ export function setupMusicStudio(h: Hooks) {
     say($('studio-connection'), state === 'live' ? 'อยู่ในวงดนตรีแล้ว' : state === 'joining' ? 'กำลังเชื่อมต่อวงดนตรี' : state === 'offline' ? 'การเชื่อมต่อขาด กำลังรอเชื่อมใหม่' : state === 'denied' ? 'เข้าวงไม่ได้ ตรวจสมาชิกกลุ่มแล้วลองอีกครั้ง' : '');
   }, (note) => play(note, true));
   function stopPerformance(): void {
-    clearTimeout(playing); playing = 0; voice.stop();
+    clearTimeout(playing); playing = 0; voice.stop(); $('studio-stop').hidden = true;
     if (box.classList.contains('concert')) { box.classList.remove('concert'); h.stage(false); }
   }
   function stopMeter(): void { clearTimeout(metronome); metronome = 0; $('studio-meter').ariaPressed = 'false'; }
@@ -85,13 +108,19 @@ export function setupMusicStudio(h: Hooks) {
     say($('studio-record'), 'อัดโน้ต');
     form.hidden = !recorded.length;
   }
+  function awake(): boolean {
+    if (!shown()) return false;
+    permissions(); if (!h.allowed()) return false;
+    voice.wake(); permissions(); return true;
+  }
+  function tap(i: number): void { if (awake()) sound({ instrument, notes: [PADS[i]![1]] }); }
   function strike(i: number): void {
-    if (!shown()) return;
-    permissions(); if (!h.allowed()) return;
-    voice.wake(); permissions();
+    if (instrument === 'drums' || !awake()) return;
     const root = (Number(octave.value) + 1) * 12 + i;
-    const intervals = instrument === 'drums' || !chord.value ? [0] : chord.value === 'major' ? [0, 4, 7] : [0, 3, 7];
-    const notes = intervals.map(step => root + step), note = { instrument, notes };
+    const intervals = !chord.value ? [0] : chord.value === 'major' ? [0, 4, 7] : [0, 3, 7];
+    sound({ instrument, notes: intervals.map(step => root + step) }, i);
+  }
+  function sound(note: RoomNote, i?: number): void {
     play(note, false, own());
     if (practice >= 0 && i === PRACTICE[practice]) {
       practice++;
@@ -117,11 +146,9 @@ export function setupMusicStudio(h: Hooks) {
   }
   function paint(): void {
     if (!shown()) return;
-    const has = own(), can = h.allowed();
-    if ($('studio-art').dataset.instrument !== instrument) {
-      $('studio-art').dataset.instrument = instrument; $('studio-art').innerHTML = shot(instrument);
-    }
-    select.value = instrument;
+    const has = own(), can = h.allowed(), kind = KIND[instrument];
+    for (const b of picker.children as HTMLCollectionOf<HTMLButtonElement>) b.ariaPressed = String(b.dataset.instrument === instrument);
+    keybed.hidden = kind === 'pads'; pads.hidden = kind !== 'pads'; $('studio-tune').hidden = kind === 'pads'; keybed.dataset.kind = kind; keybed.dataset.instrument = instrument;
     const price = priceOf(instrument);
     say($('studio-ownership'), has ? (instrument === 'ukulele' ? 'อูคูเลเล่ประจำเกาะ' : 'มีในกระเป๋าแล้ว') : price === undefined ? 'ทดลองเสียงได้' : `ทดลองเสียง · ${price} เปลือกหอย`);
     $('studio-shop').hidden = price === undefined;
@@ -141,17 +168,19 @@ export function setupMusicStudio(h: Hooks) {
     if (jam.room && !groups.some(g => g.id === jam.room)) jam.stop();
     $<HTMLButtonElement>('studio-jam').disabled = !rooms.value && !jam.room;
     rooms.disabled = !!jam.room;
-    $<HTMLButtonElement>('studio-record').disabled = !can || !has;
-    $<HTMLButtonElement>('studio-pet').disabled = !can || !has;
+    for (const id of ['studio-record', 'studio-pet']) { const b = $<HTMLButtonElement>(id); b.disabled = !can || !has; b.hidden = !has; }
+    $<HTMLButtonElement>('studio-practice').disabled = instrument === 'drums';
+    // Nothing to choose from until something has been saved.
+    $('studio-songs').hidden = !takes.length;
     $<HTMLButtonElement>('studio-meter').disabled = !can;
     for (const id of ['studio-load', 'studio-concert', 'studio-delete']) $<HTMLButtonElement>(id).disabled = !picks.value || (id !== 'studio-delete' && !can);
-    chord.disabled = instrument === 'drums';
     if (!can) { stopPerformance(); stopMeter(); if (recordingAt !== undefined) finishRecord(); }
-    permissions();
+    permissions(); fit();
   }
   function start(events: readonly Strike[], concert: boolean, relay = false): void {
     if (!events.length || !h.allowed()) return;
     stopPerformance(); voice.wake(); permissions(); lastAnimation = 0;
+    $('studio-stop').hidden = false;
     box.classList.toggle('concert', concert);
     if (concert) h.stage(true);
     let index = 0;
@@ -166,8 +195,20 @@ export function setupMusicStudio(h: Hooks) {
     }
     playing = window.setTimeout(next, events[0]!.ms);
   }
-  select.append(...INSTRUMENTS.map(id => new Option(good$(id).name, id)));
-  select.onchange = () => { if (isInstrument(select.value)) { if (recordingAt !== undefined) finishRecord(); stopPerformance(); instrument = select.value; paint(); } };
+  picker.append(...INSTRUMENTS.map((id) => {
+    const b = document.createElement('button'), name = document.createElement('span');
+    b.type = 'button'; b.dataset.instrument = id; b.innerHTML = shot(id); name.textContent = good$(id).name; b.append(name);
+    b.onclick = () => { if (id === instrument) return; if (recordingAt !== undefined) finishRecord(); stopPerformance(); practice = -1; nextPractice(); $('studio-practice').ariaPressed = 'false'; instrument = id; paint(); };
+    return b;
+  }));
+  $('studio-more-open').onclick = () => { const more = $('studio-more'); more.hidden = !more.hidden; $('studio-more-open').ariaExpanded = String(!more.hidden); if (!more.hidden) more.scrollIntoView({ block: 'nearest' }); };
+  /** The island is framed in what the sheet leaves free: above it, or beside it on a phone held sideways. */
+  function fit(): void {
+    if (!shown()) return;
+    const beside = box.offsetLeft > innerWidth * .4 && box.offsetHeight > innerHeight * .8;
+    h.room({ x: 0, y: 0, width: beside ? box.offsetLeft : innerWidth, height: beside ? innerHeight : box.offsetTop });
+  }
+  new ResizeObserver(fit).observe(box); addEventListener('resize', fit);
   picks.onchange = () => { selected = picks.value; paint(); };
   volume.oninput = permissions;
   volume.value = String(Math.max(0, Math.min(100, Number(get(h.save().things, 'studio:volume') ?? 65) || 0)));
@@ -235,18 +276,18 @@ export function setupMusicStudio(h: Hooks) {
     if (!own()) return;
     const root = (Number(octave.value) + 1) * 12;
     const phrase = instrument === 'drums' ? [0, 2, 1, 2, 0, 2, 1, 3] : [0, 4, 7, 12, 7, 4, 2, 0];
-    start(phrase.map((n,i) => ({ ms: i * 380, instrument, notes: [root + n] })), false);
+    start(phrase.map((n,i) => ({ ms: i * 380, instrument, notes: [instrument === 'drums' ? PADS[n]![1] : root + n] })), false);
   };
   document.addEventListener('keydown', e => {
     if (!shown() || e.defaultPrevented || e.repeat || e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement)?.closest('input, select, textarea, [contenteditable]')) return;
-    const i = KEYS.findIndex(key => key === e.code);
-    if (i >= 0) { e.preventDefault(); strike(i); }
+    const drums = instrument === 'drums', i = (drums ? PAD_KEYS : KEYS as readonly string[]).indexOf(e.code as never);
+    if (i >= 0) { e.preventDefault(); (drums ? tap : strike)(i); }
   });
   function quiet(): void {
     stopPerformance(); stopMeter();
     if (recordingAt !== undefined) finishRecord();
   }
-  box.addEventListener('toggle', () => { if (shown()) paint(); else { quiet(); if (jam.room) jam.stop(); } });
+  box.addEventListener('toggle', () => { if (shown()) { paint(); fit(); } else { quiet(); if (jam.room) jam.stop(); h.room(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) quiet(); });
   return {
     open(id?: Instrument) { if (id) instrument = id; if (!shown()) box.showPopover(); paint(); },

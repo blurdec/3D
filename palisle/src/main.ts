@@ -582,6 +582,7 @@ const musicStudio = setupMusicStudio({
   radio: radio.open, groups: () => groups.room?.circles ?? [], refreshGroups: () => void groups.act('now'), group: () => $('group').showPopover(),
   perform: (accent) => world?.act(accent ? 'Celebrating' : 'Waving'),
   stage: (active) => { if (!away?.guest) world?.musicStage(active); },
+  room: (box) => { if (away?.guest) return; world?.studio(box); if (!box) world?.settle(save.near); },
 });
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: photoNear, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { photoNear = near; world?.settle(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
@@ -1046,6 +1047,7 @@ leaving.then((gone) => {
   world.onCamera((moved) => { $('home-view').hidden = !moved; });
   $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
   world.listen(radio.listening());
+  musicStudio.paint();
   paintLook(); tour.fit(); door?.fit();
   await rooms!.back();
   requestAnimationFrame(() => { view.classList.add('on'); dropFirst(); });

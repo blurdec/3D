@@ -3830,7 +3830,6 @@
  "ฝึกเล่นและตั้งจังหวะ": "Practice and tempo",
  "ฝึกไล่โน้ต": "Practice the scale",
  "เมโทรนอม": "Metronome",
- "บันทึกและการแสดง": "Record and perform",
  "ให้คู่หูเล่น": "Let your companion play",
  "บันทึกเพลง": "Save track",
  "เพลงที่บันทึก": "Saved tracks",
@@ -3841,5 +3840,13 @@
  "เลือกกลุ่มอ่านที่เป็นสมาชิก แล้วให้เพื่อนเปิดสตูดิโอและเข้ากลุ่มเดียวกัน": "Pick a study group you belong to. Ask friends to open the studio and join the same group.",
  "เปิดกลุ่มอ่าน": "Open study groups",
  "เปิดมิกเซอร์": "Open the mixer",
- "เปิด Island Radio": "Open Island Radio"
+ "เปิด Island Radio": "Open Island Radio",
+  "กลองใหญ่": "Kick",
+  "สแนร์": "Snare",
+  "ไฮแฮต": "Hi-hat",
+  "ทอม": "Tom",
+  "ตบมือ": "Clap",
+  "ฉาบ": "Cymbal",
+  "แป้นกลอง": "Drum pads",
+  "เพิ่มเติม": "More"
 }

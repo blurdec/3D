@@ -110,6 +110,8 @@ export interface World {
   /** The companion does this once. */
   act(clip: Clip): void;
   musicStage(active: boolean): void;
+  /** The studio took part of the screen: keep the companion in what is left, close enough to watch. */
+  studio(box?: { x: number; y: number; width: number; height: number }): void;
   listen(on: boolean): void;
 }
 export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit };
@@ -190,7 +192,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   const chum = buildBuddy(shadows, still, { x: BESIDE.x, z: BESIDE.z, turn: -0.62, walks: true, floor: nest.floor });
   let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
-  let concert = false;
+  let concert = false, atStudio = false;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
@@ -543,6 +545,15 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       if (concert === active) return;
       concert = active; corner.light(active || listening);
       if (active && !inside) stage.visit({ ...MUSIC_CORNER, y: terrain.ground(MUSIC_CORNER.x, MUSIC_CORNER.z) + 0.7, away: 6.4, tilt: .34 });
+      else if (atStudio && !inside) stage.settle(true, true);
+      stage.touch();
+    },
+    studio(box) {
+      const was = atStudio;
+      atStudio = !!box;
+      stage.within(box);
+      // The companion's own close view, which is fitted to whatever part of the screen is free.
+      if (box && !was && !inside) stage.settle(true, true);
       stage.touch();
     },
     async chum(v) {
