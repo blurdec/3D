@@ -4,10 +4,20 @@
 
 เปิดใช้: https://quake3d.vercel.app
 
+## โปรเจกต์ใน Repository
+
+| โฟลเดอร์ | โปรเจกต์ | พอร์ตพัฒนา |
+| --- | --- | --- |
+| `.` | เว็บแผ่นดินไหวทั่วโลก | 5290 |
+| [`meet-the-deep/`](meet-the-deep/README.md) | Meet the Deep | 5188 |
+| [`palisle/`](palisle/README.md) | Palisle | 5390 |
+
+ทั้งสามโปรเจกต์มี `package.json` และ lockfile แยกกัน ให้รันคำสั่ง npm จากโฟลเดอร์ของโปรเจกต์นั้น
+
 ## เปิดในเครื่อง
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -46,11 +56,12 @@ npm run dev
 ## ชื่อบนแผนที่
 
 - ชื่อจังหวัดไทย 77 จังหวัดและรัฐในสหรัฐฯ มีครบทุกภาษา ที่อื่นใช้ชื่อตามไฟล์ของ Natural Earth ซึ่งไม่มีภาษาไทย หน้าภาษาไทยจึงแสดงชื่อจังหวัดของประเทศอื่นเป็นภาษาอังกฤษ
-- `public/map/plates.bin` สร้างด้วย `node scripts/build-plates.mjs <PB2002_boundaries.json>` และ `src/map/past.json` สร้างด้วย `node scripts/build-past.mjs`
-- ไฟล์อื่นใน `public/map` และ `src/map` สร้างด้วย `node scripts/build-map.mjs <โฟลเดอร์>` โดยโฟลเดอร์ต้องมี `ne_10m_admin_1_states_provinces.shp` และ `.dbf` จาก [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/)
+- `public/map/plates.bin` สร้างด้วย `npm run map:plates -- <PB2002_boundaries.json>` และ `src/map/past.json` สร้างด้วย `npm run map:history`
+- ไฟล์อื่นใน `public/map` และ `src/map` สร้างด้วย `npm run map:data -- <โฟลเดอร์>` โดยโฟลเดอร์ต้องมี `ne_10m_admin_1_states_provinces.shp` และ `.dbf` จาก [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/)
 
 ## โครงโค้ด
 
+- `scripts/map-data` สคริปต์เตรียมแผนที่และข้อมูลย้อนหลัง
 - `src/data` อ่าน กรอง และดึงข้อมูล
 - `src/geo.ts` แปลงพิกัดและคำนวณระยะ
 - `src/shaking.ts` สูตรแรงสั่นและสี

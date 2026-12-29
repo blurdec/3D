@@ -1,11 +1,11 @@
 // Makes the small map files the page loads, from two public-domain Natural Earth sources:
 //   1. ne_10m_admin_1_states_provinces (.shp and .dbf), https://www.naturalearthdata.com/downloads/10m-cultural-vectors/
 //   2. world-atlas countries-10m.json, already in node_modules
-// Run: node scripts/build-map.mjs <folder with the unzipped shapefile>
+// Run: node scripts/map-data/build-map.mjs <folder with the unzipped shapefile>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { feature } from 'topojson-client';
-import { pack, simplify } from './lines.mjs';
+import { pack, simplify } from './line-codec.mjs';
 
 const folder = process.argv[2];
 if (!folder) throw new Error('Give the folder that holds ne_10m_admin_1_states_provinces.shp');

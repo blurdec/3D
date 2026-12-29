@@ -8,7 +8,7 @@
 
 ```bash
 cd palisle
-npm install
+npm ci
 npm run dev
 ```
 
@@ -36,14 +36,9 @@ npx cf d1 migrations apply fad09877-ce8b-46ff-97a2-4faf7f980d64 --local
 
 ที่อยู่เดิม https://island.blurdec.homes และ https://focus-island.blurdec.workers.dev ยังเปิดได้และเป็น Worker ตัวเดียวกัน ชื่อเก่าที่ยังต้องอ่านอยู่รวมไว้ใน `src/ident.ts` เบราว์เซอร์เก็บข้อมูลแยกตามที่อยู่ หน้าเดิมจึงพาเกาะไปส่งที่ใหม่เองเมื่อที่ใหม่เปิดได้ (`src/move.ts`, `src/ui/moving.ts`) ข้อมูลในที่เดิมไม่ถูกลบ ห้ามปิดที่อยู่เดิมจนกว่าจะแน่ใจว่าทุกคนย้ายแล้ว
 
-อยู่บน Cloudflare Workers ชื่อโปรเจกต์ `focus-island` (ชื่อภายในตั้งแต่ครั้งแรก ห้ามเปลี่ยน เพราะ Cloudflare จะสร้าง Worker ใหม่) push แล้วเว็บจริงไม่อัปเดตเอง ต้องสั่ง:
+อยู่บน Cloudflare Workers ชื่อโครงการ `focus-island` ใช้ Worker เดิมร่วมกันทั้งสองโดเมน การ push ขึ้น `main` จะรันการตรวจบน GitHub Actions การเผยแพร่ Production ใช้ workflow จาก `main` ตาม [ขั้นตอนการอนุมัติและตรวจรุ่น](docs/RELEASE-CHECKLIST.md)
 
-```bash
-npx cf auth login   # ครั้งแรกครั้งเดียว
-npm run deploy
-```
-
-ถ้ามีไฟล์ใหม่ใน `migrations/` ให้สั่ง `npx cf d1 migrations apply fad09877-ce8b-46ff-97a2-4faf7f980d64` ก่อน deploy
+เก็บไฟล์ใน `migrations/` ตามลำดับเดิม ฐานข้อมูลใหม่ต้องใช้ทั้งชุด ส่วนฐานข้อมูลที่มีอยู่ให้ตรวจรายการที่ยังไม่ถูกใช้ก่อนเผยแพร่
 
 `public/_headers` ตั้งให้เบราว์เซอร์จำไฟล์ใน `/assets` ไว้ เปิดครั้งต่อไปจึงเร็ว
 

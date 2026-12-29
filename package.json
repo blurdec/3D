@@ -6,9 +6,12 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --dir test",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "map:data": "node scripts/map-data/build-map.mjs",
+    "map:plates": "node scripts/map-data/build-plates.mjs",
+    "map:history": "node scripts/map-data/build-past.mjs"
   },
   "dependencies": {
     "@fontsource/line-seed-sans-th": "^5.2.1",

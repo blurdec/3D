@@ -4,7 +4,7 @@
  * remembers its job, so the time a job took is counted and never stored. No page here.
  */
 import type { Entry, Save } from './save';
-import { back, dayKey } from './stats';
+import { dayKey } from './stats';
 import { fits, put, under, type Things } from './things';
 
 export interface Step { t: string; ok: boolean }
@@ -117,7 +117,6 @@ export const until = (day: string, today: string): string => { const n = count(d
 
 /** The seven days of the week a day is in, Monday first. */
 export const weekOf = (day: string): string[] => { const first = plus(day, -((weekday(day) + 6) % 7)); return Array.from({ length: 7 }, (_, i) => plus(first, i)); };
-export const daysBack = (now: number, n: number): string => dayKey(back(now, n).getTime());
 
 /** Before there were jobs there was one line of text. It becomes the first of them. */
 export function adopt(save: Save, id: string, now: number): Save {

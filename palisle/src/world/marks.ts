@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPECIES, type Species } from '../card';
+import type { Species } from '../card';
 import castleFile from '../assets/3d/castle.glb?url';
 import homeBear from '../assets/3d/home_bear.glb?url';
 import homeCat from '../assets/3d/home_cat.glb?url';
@@ -15,7 +15,6 @@ import { fetchShapes, toyMaterial, type Shapes } from './toy';
 
 /* The large things the island earns, one of each. */
 const HOMES: Record<Species, string> = { cat: homeCat, dog: homeDog, rabbit: homeRabbit, bear: homeBear, fox: homeFox, panda: homePanda };
-export const KINDRED = Object.keys(SPECIES) as Species[];
 const files = new Map<string, Promise<Shapes>>();
 const get = (url: string): Promise<Shapes> => { let p = files.get(url); if (!p) { p = fetchShapes(url); files.set(url, p); p.catch(() => files.delete(url)); } return p; };
 export const homeShapes = (who: Species): Promise<Shapes> => get(HOMES[who]);

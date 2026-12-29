@@ -1,3 +1,6 @@
-node_modules
-dist
+# Shared local output for all three applications
+node_modules/
+dist/
 .DS_Store
+.vercel/
+.env*

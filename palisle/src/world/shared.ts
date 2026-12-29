@@ -64,15 +64,6 @@ vec3 skyBase(vec3 d) {
   return c + sunColor * min(sunPower, 1.6) * (pow(s, 6.) * .1 + pow(s, 48.) * .22);
 }`;
 
-/** Tilt a surface by a height given in the shader, without a texture. */
-export const BUMP_GLSL = /* glsl */`
-vec3 bump(vec3 n, vec3 p, float h) {
-  vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx);
-  float det = dot(dx, a);
-  return normalize(abs(det) * n - sign(det) * (dFdx(h) * a + dFdy(h) * b));
-}
-float hash2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }`;
-
 /** Add code to a built-in material. Each patch says what to put before or after which part. */
 export function patch(m: THREE.Material, uniforms: Record<string, THREE.IUniform>, vertex: Record<string, string>, fragment: Record<string, string>): void {
   // Three.js would otherwise take all patched materials for the same one and mix up their shaders.
