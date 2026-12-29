@@ -1,12 +1,27 @@
-/* Turns each picture (01-*.html … 06-*.html) into a PNG of 1080 × 1080: `node art/promo/export.mjs`. Change the words or the images in the .html files first. */
+/* Render the promo layouts as PNGs. Pass an HTML filename to export only that layout. */
 import { mkdirSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/')('playwright');
-const here = new URL('./', import.meta.url).pathname; mkdirSync(`${here}png`, { recursive: true });
-const b = await chromium.launch();
-await Promise.all(readdirSync(here).filter((f) => /^\d\d-.*\.html$/.test(f)).map(async (f) => {
-  const p = await b.newPage({ viewport: { width: 1080, height: 1080 } }); await p.goto(`file://${here}${f}`);
-  await p.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())]));
-  await p.screenshot({ path: `${here}png/${f.replace('.html', '.png')}` });
-}));
-await b.close();
+const here = new URL('./', import.meta.url);
+const output = new URL('png/', here);
+const location = process.env.PROMO_URL ? new URL(process.env.PROMO_URL) : here;
+mkdirSync(output, { recursive: true });
+const requested = process.argv.slice(2);
+const pages = readdirSync(here).filter((file) => /^\d\d-.*\.html$/.test(file) && (!requested.length || requested.includes(file)));
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+try {
+  await Promise.all(pages.map(async (file) => {
+    const page = await browser.newPage({ viewport: { width: 1080, height: 1080 } });
+    await page.goto(new URL(file, location).href);
+    await page.evaluate(() => Promise.all([document.fonts.ready, ...Array.from(document.images, (image) => image.decode())]));
+    const stem = file.slice(0, -5);
+    await page.screenshot({ path: new URL(stem + '.png', output).pathname });
+    if (await page.locator('html[data-story]').count()) {
+      await page.setViewportSize({ width: 1080, height: 1920 });
+      await page.screenshot({ path: new URL(stem + '-story.png', output).pathname });
+    }
+    await page.close();
+  }));
+} finally {
+  await browser.close();
+}

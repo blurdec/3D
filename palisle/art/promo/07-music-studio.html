@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="th" data-story>
+<head>
+<meta charset="utf-8">
+<title>โปรโมต Palisle Music Studio</title>
+<style>
+  @font-face { font-family: Seed; src: url(fonts/line-seed-sans-th-thai-400-normal.woff2); font-weight: 400; }
+  @font-face { font-family: Seed; src: url(fonts/line-seed-sans-th-thai-800-normal.woff2); font-weight: 800; }
+  @font-face { font-family: Fredoka; src: url(fonts/fredoka-latin-600-normal.woff2); font-weight: 600; }
+  :root { --ink: #392d4d; --violet: #674f87; --cream: #fffaf3; color: var(--ink); font-family: Seed, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { position: relative; overflow: hidden; width: 1080px; height: 1080px; background: #eee5f6; }
+  .glow { position: absolute; width: 700px; height: 700px; right: -164px; top: 92px; background: #fae4dc; border-radius: 50%; }
+  .waves { position: absolute; left: -100px; right: -100px; bottom: -295px; height: 560px; border-radius: 50% 46% 0 0; background: #ded1f0; transform: rotate(-7deg); }
+  .brand { position: absolute; top: 55px; left: 72px; display: flex; align-items: center; gap: 24px; }
+  .brand img { width: 132px; height: auto; }
+  .brand span { padding: 6px 18px; border: 1px solid #b8a5cd; border-radius: 50px; font-size: 21px; font-weight: 800; color: #54416e; }
+  .title { position: absolute; left: 70px; top: 148px; z-index: 3; margin: 0; line-height: .95; font: 600 98px/.93 Fredoka, sans-serif; letter-spacing: -3px; }
+  .title span { display: block; color: var(--violet); }
+  .intro { position: absolute; top: 364px; left: 77px; z-index: 3; margin: 0; font-size: 30px; line-height: 1.32; }
+  .intro strong { display: block; font-weight: 800; font-size: 37px; }
+  .disc { position: absolute; z-index: 1; left: 89px; top: 503px; width: 466px; height: 330px; border-radius: 50%; background: #f9dca8; transform: rotate(-12deg); border: 6px solid #fbe9c7; box-shadow: 0 12px 0 #d4b9de; }
+  .disc::after { content: ""; position: absolute; inset: 19px; border: 3px solid #fbedcf; border-radius: 50%; }
+  .cat { position: absolute; z-index: 2; top: 486px; left: 132px; width: 337px; height: auto; filter: drop-shadow(0 16px 12px #77528e44); }
+  .note { position: absolute; z-index: 2; font: 600 64px/1 Fredoka, sans-serif; color: #795ba0; }
+  .note.one { left: 86px; top: 502px; transform: rotate(-17deg); }
+  .note.two { left: 484px; top: 503px; transform: rotate(17deg); }
+  .phone { position: absolute; z-index: 3; width: 329px; top: 151px; right: 72px; margin: 0; overflow: hidden; border: 9px solid #463759; border-radius: 38px; background: #957ea6; box-shadow: 0 23px 35px #4b305934, 0 8px 0 #785f8a; transform: rotate(5deg); }
+  .phone img { width: 100%; height: auto; display: block; }
+  .instruments { position: absolute; z-index: 4; left: 72px; top: 756px; display: flex; gap: 16px; }
+  .tile { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 24px; background: var(--cream); border: 3px solid white; box-shadow: 0 5px 0 #bda9cf; }
+  .tile:nth-child(2) { background: #e5f5e8; }
+  .tile:nth-child(3) { background: #fce6dd; }
+  .tile:nth-child(4) { background: #f2e8fa; }
+  .tool { width: 96px; height: 96px; background: url('../../src/ui/instruments.webp') calc(var(--pos) * 25%) 0 / 500% 100%; }
+  .foot { position: absolute; z-index: 5; bottom: 63px; left: 72px; right: 72px; display: flex; align-items: center; justify-content: space-between; gap: 27px; padding: 20px 28px; background: #fff9eb; border-radius: 28px; box-shadow: 0 6px 0 #b8a5cf; }
+  .free { font-size: 34px; font-weight: 800; }
+  .foot small { display: block; font-size: 21px; }
+  .site { flex: none; font: 600 27px Fredoka, sans-serif; color: #62477f; }
+  @media (min-height: 1400px) {
+    main { height: 1920px; }
+    .brand { top: 247px; }
+    .title { top: 337px; }
+    .title span { display: inline; }
+    .intro { top: 468px; }
+    .glow { top: 535px; right: -135px; width: 800px; height: 800px; }
+    .disc { top: 879px; left: 37px; }
+    .cat { top: 741px; left: 59px; width: 421px; }
+    .note.one { top: 827px; left: 60px; }
+    .note.two { top: 713px; left: 439px; }
+    .phone { top: 624px; right: 98px; width: 390px; }
+    .instruments { top: 1320px; }
+    .waves { height: 850px; bottom: -348px; }
+    .foot { bottom: 258px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="waves" aria-hidden="true"></div>
+  <div class="brand"><img src="img/logo-line.svg" alt="Palisle"><span>ตัวอย่างฟีเจอร์</span></div>
+  <h1 class="title">Music <span>Studio</span></h1>
+  <p class="intro"><strong>มาเล่นดนตรีบนเกาะกัน</strong>เลือกจาก 6 เครื่องดนตรี<br>เล่นเอง ให้คู่หูเล่น หรือแจมกับเพื่อน</p>
+  <div class="disc" aria-hidden="true"></div>
+  <img class="cat" src="img/cat-cheer.webp" alt="คู่หูแมวจาก Palisle">
+  <span class="note one" aria-hidden="true">♪</span><span class="note two" aria-hidden="true">♫</span>
+  <figure class="phone"><img src="img/ui-music-studio.png" alt="หน้าจอ Music Studio บนมือถือพร้อมแป้นโน้ต"></figure>
+  <div class="instruments" aria-hidden="true">
+    <div class="tile"><div class="tool" style="--pos:0"></div></div>
+    <div class="tile"><div class="tool" style="--pos:1"></div></div>
+    <div class="tile"><div class="tool" style="--pos:2"></div></div>
+    <div class="tile"><div class="tool" style="--pos:3"></div></div>
+  </div>
+  <footer class="foot"><div><div class="free">อูคูเลเล่ฟรี 1 ชิ้นต่อเกาะ</div><small>เล่นด้วยคีย์บอร์ดหรือแตะหน้าจอ</small></div><span class="site">palisle.blurdec.homes</span></footer>
+</main>
+</body>
+</html>
