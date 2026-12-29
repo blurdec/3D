@@ -1677,7 +1677,6 @@ body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view) { visi
 @media (orientation: landscape) and (max-height: 500px) { #music-studio.sheet { inset: 8px 8px 8px auto; translate: none; width: min(380px, 52vw); height: calc(100dvh - 16px); max-height: none; } }
 #music-studio .body { min-height: 0; flex: 1; }
 @media (orientation: portrait) and (max-height: 640px) { #music-studio.sheet { max-height: 68dvh; } }
-@media (max-height: 640px) { .studio-picks .shot { width: 30px; height: 30px; } .studio-keys { height: 100px; } .studio-keys[data-kind="strings"] .studio-key::before { bottom: 44px; } .studio-pad { height: 62px; border-width: 5px; } }
 .studio-body { --studio-sharp: #584768; }
 .studio-picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .studio-picks button { display: grid; justify-items: center; gap: 1px; padding: 4px 0 3px; border-radius: 14px; font-size: 11px; line-height: 1.3; color: var(--soft); min-width: 0; }
@@ -1720,16 +1719,30 @@ body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view) { visi
 .studio-keys[data-kind="tines"] .studio-key.hit { translate: 0 3px; background: #e4d3f4; }
 .studio-keys[data-kind="tines"] .studio-key.target, .studio-keys[data-kind="bars"] .studio-key.target { box-shadow: 0 0 0 3px #7d5e99; }
 /* Drums: round heads to tap. */
-.studio-pads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.studio-pad { display: grid; place-content: center; justify-items: center; height: 82px; border-radius: 26px; background: #fdf6ee; border: 7px solid var(--rim, #f2a7b4); color: #453955; box-shadow: 0 4px 0 rgb(80 50 90 / .18); transition: scale 80ms var(--out); line-height: 1.35; }
+/* A little drum kit, set out as the companion's own: hi-hat and snare on the left, tom and cymbal on the right. */
+.studio-pads { position: relative; height: 176px; }
+.studio-pad { position: absolute; display: grid; place-content: center; justify-items: center; aspect-ratio: 1; line-height: 1.3; font-size: 14px; border-radius: 50%; color: #453955; border: 6px solid var(--rim); background: radial-gradient(circle, #fffaf2 0 52%, #efe3d6 53% 56%, #fffaf2 57%); box-shadow: 0 0 0 2px #cfc6d6, 0 6px 0 1px color-mix(in srgb, var(--rim) 70%, #5a4256); transition: scale 80ms var(--out), rotate 80ms var(--out); }
 .studio-pad small { font-size: 11px; opacity: .6; }
-.studio-pad[data-drum="snare"] { --rim: #a9c8ef; } .studio-pad[data-drum="tom"] { --rim: #a5dcc4; } .studio-pad[data-drum="clap"] { --rim: #c9b4ea; }
-.studio-pad[data-drum="hat"], .studio-pad[data-drum="cymbal"] { --rim: #e8c25c; background: #fbe7a8; border-radius: 50%; }
-.studio-pad.hit { scale: .93; background: var(--rim, #f2a7b4); }
+.studio-pad[data-drum="kick"] { --rim: #f2a7b4; width: min(36%, 116px); left: 50%; translate: -50% 0; bottom: 8px; }
+.studio-pad[data-drum="snare"] { --rim: #a9c8ef; width: min(29%, 98px); left: 2%; bottom: 8px; }
+.studio-pad[data-drum="tom"] { --rim: #a5dcc4; width: min(29%, 98px); right: 2%; bottom: 8px; }
+.studio-pad[data-drum="hat"], .studio-pad[data-drum="cymbal"] { aspect-ratio: auto; width: min(29%, 108px); height: 52px; top: 2px; border: 2px solid #d9ad45; background: radial-gradient(ellipse, #c99c3c 0 7%, #fdeaa6 8% 24%, #f3d57a 25% 27%, #fbe293 28% 46%, #efcd6c 47% 49%, #f9dd86 50%); box-shadow: 0 3px 0 rgb(120 85 20 / .35); }
+.studio-pad[data-drum="hat"] { left: 1%; } .studio-pad[data-drum="cymbal"] { right: 1%; }
+.studio-pad[data-drum="clap"] { --rim: #c9b4ea; aspect-ratio: auto; width: min(24%, 84px); height: 46px; top: 2px; left: 50%; translate: -50% 0; border-width: 4px; border-radius: 23px; background: #f4eefc; }
+.studio-pad.hit { scale: .92; background: var(--rim); }
+.studio-pad[data-drum="hat"].hit, .studio-pad[data-drum="cymbal"].hit { background: #fff3c4; rotate: -7deg; }
 .studio-tune { display: flex; gap: 10px; margin-top: 8px; }
 .studio-tune label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--soft); white-space: nowrap; }
 .studio-tune select { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 12px; background: #f6f0e8; font: inherit; font-size: 16px; color: var(--ink); }
 .studio-acts { margin-top: 8px; }
+@media (max-height: 640px) { .studio-picks .shot { width: 30px; height: 30px; } .studio-keys { height: 100px; } .studio-keys[data-kind="strings"] .studio-key::before { bottom: 48px; } .studio-pads { height: 136px; } .studio-pad { font-size: 12px; } .studio-pad[data-drum="kick"] { width: min(36%, 94px); } .studio-pad:is([data-drum="snare"], [data-drum="tom"]) { width: min(29%, 80px); } .studio-pad:is([data-drum="hat"], [data-drum="cymbal"], [data-drum="clap"]) { height: 42px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  #music-studio .bar { min-height: 34px; } #music-studio .body { padding: 4px 10px 8px; }
+  .studio-picks .shot { width: 24px; height: 24px; } .studio-picks button { padding: 2px 0; }
+  .studio-own { min-height: 22px; font-size: 12px; } .studio-keys { height: 92px; }
+  .studio-pads { height: 132px; } .studio-pad small { display: none; } .studio-pad[data-drum="kick"] { width: 86px; } .studio-pad:is([data-drum="snare"], [data-drum="tom"]) { width: 74px; }
+  .studio-tune { margin-top: 5px; } .studio-tune select { height: 32px; } .studio-acts { margin-top: 5px; } .studio-acts .btn { min-height: 40px; }
+}
 .studio-acts .btn { padding: 0 8px; min-height: 44px; }
 .studio-acts [aria-pressed="true"] { background: #f4b9c4; }
 .studio-acts [aria-expanded="true"] { background: #e7dbf3; }
