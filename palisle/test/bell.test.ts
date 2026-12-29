@@ -5,7 +5,8 @@ import { readUpdate, type Update } from '../src/road';
 import { put, type Things } from '../src/things';
 
 const at = (day: string, hour = 10): number => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00`).getTime(), now = at('2026-12-26', 15), DAY = 86_400_000;
-const updates = news.flatMap((u): Update[] => { const r = readUpdate(u); return r ? [r] : []; });
+// Only what had come out by the test's own clock, so that writing newer news does not change what these expect.
+const updates = news.flatMap((u): Update[] => { const r = readUpdate(u); return r && r.day <= '2026-12-26' ? [r] : []; });
 const rounds = (n: number, last = at('2026-12-25', 20)) => Array.from({ length: n }, (_, i) => ({ at: last - (n - 1 - i) * 3 * 36e5, min: 25, sub: '' }));
 const from = (more: Partial<Omit<Sources, 'save'>> = {}, things: Things = {}, n = 6): Sources => ({ save: { rounds: n, log: rounds(n), things }, updates, notices: [], answers: 0, ideas: [], asks: [], mail: 0, notes: 0, english: false, ...more });
 const fresh = (s: Sources, t = now): string[] => rings(s, t).filter((r) => unread(s.save.things, r)).map((r) => r.id);
