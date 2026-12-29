@@ -1,6 +1,6 @@
 // Makes src/map/past.json, the past earthquakes that shook Thailand, from the USGS catalogue.
 //
-//   node scripts/build-past.mjs
+//   node scripts/map-data/build-past.mjs
 
 import { writeFileSync } from 'node:fs';
 

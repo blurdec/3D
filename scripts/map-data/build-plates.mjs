@@ -1,10 +1,10 @@
 // Makes public/map/plates.bin, the boundaries between tectonic plates, from PB2002_boundaries.json:
 // https://github.com/fraxen/tectonicplates (Peter Bird 2003, converted by Hugo Ahlenius, Nordpil; ODC-By 1.0).
 //
-//   node scripts/build-plates.mjs <PB2002_boundaries.json>
+//   node scripts/map-data/build-plates.mjs <PB2002_boundaries.json>
 
 import { readFileSync, writeFileSync } from 'node:fs';
-import { pack, simplify } from './lines.mjs';
+import { pack, simplify } from './line-codec.mjs';
 
 const file = process.argv[2];
 if (!file) throw new Error('Give the path of PB2002_boundaries.json');

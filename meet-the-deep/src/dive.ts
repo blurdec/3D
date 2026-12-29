@@ -7,7 +7,7 @@ export const BED = -486;
 /** Real depth in metres to scene height. Deep zones are squeezed so the dive stays watchable. */
 const HEIGHT: Key[] = [[-3, 1.9], [0, 0], [30, -22], [100, -60], [220, -112], [480, -160], [780, -206], [1000, -230], [1150, -238], [1900, -268], [2900, -316], [4100, -384], [5000, -432], [5850, BED + 3.6], [6000, BED + 2.5]];
 
-export const heightAt = (metres: number): number => {
+const heightAt = (metres: number): number => {
   if (metres <= HEIGHT[0]![0]) return HEIGHT[0]![1];
   for (let i = 1; i < HEIGHT.length; i++) {
     const [a, u] = HEIGHT[i - 1]!, [b, v] = HEIGHT[i]!;

@@ -37,8 +37,6 @@ export const writeMove = (n: number, to: Pose | 'away' | 'home', dream: boolean)
 export const writeLook = (lot: number, look: Look, dream: boolean): Write => [place(dream, `look:${lot}`), look.c || look.w || look.r ? look : null];
 /** Two buildings change places. `to` says where each stands now. */
 export const writeSwap = (a: number, b: number, to: (lot: number) => number, dream: boolean): Write[] => ([[a, to(b)], [b, to(a)]] as const).map(([lot, at]) => [place(dream, `site:${lot}`), lot === at ? null : at]);
-/** Move a building to a lot where nothing stands. */
-export const writeSite = (lot: number, at: number, dream: boolean): Write => [place(dream, `site:${lot}`), lot === at ? null : at];
 export const writeTheme = (t: string, dream: boolean): Write => [place(dream, 'town:theme'), t === 'spring' ? null : t];
 
 /* ---- whole arrangements ---- */

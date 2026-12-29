@@ -1,7 +1,7 @@
 import { toUnit, type LonLat } from '../geo';
 import { borderPoints } from './view';
 
-/** Reads provinces.bin, written by scripts/build-map.mjs: whole numbers of variable length, in thousandths of a degree. */
+/** Reads provinces.bin, written by scripts/map-data/build-map.mjs: whole numbers of variable length, in thousandths of a degree. */
 export function unpackLines(bytes: Uint8Array): LonLat[][] {
   let at = 0;
   const next = () => {

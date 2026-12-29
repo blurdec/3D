@@ -40,7 +40,7 @@ function noise(ctx: BaseAudioContext, seconds: number, brown: boolean): AudioBuf
 export interface Water { out: GainNode; set(metres: number, under: boolean, ease?: number): void; bubble(when: number): void; plunge(): void; click(when: number, loud: number, side: number): void; strike(when: number, near: number): void }
 
 /** Wire the whole sea into one node. Works in an offline context too, which is how it is measured. */
-export function buildWater(ctx: BaseAudioContext): Water {
+function buildWater(ctx: BaseAudioContext): Water {
   const pink = noise(ctx, 11, false), brown = noise(ctx, 13, true);
   const gain = (v: number, to: AudioNode | AudioParam) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to as AudioNode); return g; };
   const filter = (type: BiquadFilterType, f: number, q: number, to: AudioNode) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(to); return n; };

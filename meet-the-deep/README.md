@@ -5,7 +5,7 @@
 เปิดดูได้ที่ https://meet-the-deep.vercel.app ผลงานของ [blurdec](https://blurdec-studio.pages.dev/)
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5188
 npm run typecheck
 npm run build      # ได้โฟลเดอร์ dist
