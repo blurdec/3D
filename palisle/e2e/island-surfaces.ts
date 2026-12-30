@@ -66,6 +66,8 @@ try {
   // History also works in this context without WebGL.
   await visit('/play');
   await bag('เกาะวันวาน');
+  await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('palisle')!).things['daily:seen']?.v);
+  assert.equal(await page.locator('#daily:popover-open').count(), 0);
   await tap('#past-history summary');
   const milestone = page.locator('#past-milestones button').last(), round = await milestone.getAttribute('value');
   await milestone.press('Enter');

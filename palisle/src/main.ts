@@ -981,8 +981,7 @@ function welcome(): void {
   const now = Date.now(), came = streak(save.things, now);
   if (came.pay && get(save.things, 'daily:seen') !== dayKey(now)) {
     commit({ things: put(save.things, 'daily:seen', dayKey(now), now) });
-    // The very first visit has enough to look at already.
-    if (save.rounds || came.days > 1) $('daily').showPopover(); else payday();
+    payday();
     return;
   }
   const news = posted(shown.site, dayKey(Date.now())).find((n) => n.loud);
