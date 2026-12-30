@@ -190,13 +190,18 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
     },
     move(dt, pal, still) {
       clock += dt;
+      let rippling = false;
       for (const r of rings) {
         if (!r.m.visible) continue;
-        r.t += dt; r.m.scale.setScalar(1 + r.t * 5); (r.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, .9 - r.t * 3);
+        rippling = true;
+        r.t += dt; r.m.scale.setScalar(still ? 1 : 1 + r.t * 5);
+        (r.m.material as THREE.MeshBasicMaterial).opacity = still ? .9 : Math.max(0, .9 - r.t * 3);
         if (r.t > .3) r.m.visible = false;
       }
       if (!instrument || !pal) return;
       const f = FIT[instrument], playing = clock - last < 1.6;
+      const settling = !paws.L || !paws.R || !!hits.L || !!hits.R || group.rotation.x !== 0 || group.rotation.z !== 0;
+      if (still) { group.rotation.x = 0; group.rotation.z = 0; }
       group.updateMatrixWorld(true);
       let aim = 0, busy = 0;
       for (const side of ['L', 'R'] as const) {
@@ -233,7 +238,7 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
         if (stick) { v.subVectors(to, paw); const long = v.length(); s.position.copy(paw); s.scale.set(1, long, 1); s.quaternion.setFromUnitVectors(up, v.normalize()); }
         if (hit && on) { hit.miss = stick ? 0 : paw.distanceTo(to); struck[side] = { miss: hit.miss, ...(hit.pad && { pad: hit.pad }), ...(hit.key !== undefined && { key: hit.key }) }; }
       }
-      if (still) return;
+      if (still) { if (settling || rippling) changed(); return; }
       // Everything goes over gently: the sway builds while the playing goes on and dies away after it.
       energy += ((playing ? 1 : 0) - energy) * near(dt, playing ? 4 : 1.8);
       pace += (Math.max(.3, Math.min(1.2, beat)) - pace) * near(dt, 2);

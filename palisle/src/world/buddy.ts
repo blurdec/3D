@@ -110,6 +110,7 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
     group,
     band,
     play(instrument) {
+      if (band.instrument === instrument) return;
       const was_ = playing;
       playing = !!instrument; band.hold(instrument);
       if (playing) { leg = -1; busy = false; aside = undefined; hop = spin = 0; group.position.x = home.x; group.position.z = home.z; }
@@ -137,10 +138,13 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       group.position.y = home.floor(group.position.x, group.position.z) + (hop ? Math.sin((((HOP - hop) % (HOP / 2)) / (HOP / 2)) * Math.PI) * 0.16 * size : 0);
       if (playing) {
         // Standing still with the instrument. Everything that moves now comes from the notes.
-        if (pal.doing !== 'Idle') pal.play('Idle', still() ? 0 : 0.25);
+        const quiet = still(), waking = pal.doing !== 'Idle';
+        if (waking) pal.play('Idle', quiet ? 0 : 0.25);
         const to = home.turn + (band.instrument ? FIT[band.instrument].face ?? 0 : 0);
-        group.rotation.y = still() ? to : turnTo(group.rotation.y, to, dt * 4);
-        group.scale.setScalar(size); pal.listen(true, still()); pal.move(dt); band.move(dt, pal, still()); changed();
+        group.rotation.y = quiet ? to : turnTo(group.rotation.y, to, dt * 4);
+        group.scale.setScalar(size);
+        pal.listen(true, quiet); pal.move(quiet ? (waking ? 0.4 : 0) : dt);
+        band.move(dt, pal, quiet);
         return;
       }
       if (held) {

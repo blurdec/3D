@@ -569,8 +569,9 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       if (box) {
         if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); if (inside) rooms!.music(true); }
         // Looked down on, so that the top of the animal and of the instrument are seen. A kit of drums is wider.
-        const span = instrument === 'drums' || instrument === 'piano' ? 2.20 : 1.88, changed = !was || stage.hero.wide !== span;
-        stage.hero = { ...wide!, x: CAT.x, y: ground + .58, high: 1.68, wide: span, tilt: .68, turn: -.17, near: 5 };
+        const piano = instrument === 'piano', turn = piano ? .53 : -.17;
+        const span = instrument === 'drums' || piano ? 2.20 : 1.88, changed = !was || stage.hero.wide !== span || stage.hero.turn !== turn;
+        stage.hero = { ...wide!, x: CAT.x, y: ground + .58, high: 1.68, wide: span, tilt: .68, turn, near: 5 };
         stage.within(box, true);
         if (changed && !inside) stage.settle(true, true);
       } else if (was) {
