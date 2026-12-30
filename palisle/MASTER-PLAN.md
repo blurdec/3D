@@ -1,6 +1,6 @@
 # Palisle Open Beta readiness
 
-This is the earlier 38-item product checklist. See [OPEN-BETA-CHECKLIST.md](OPEN-BETA-CHECKLIST.md) for the latest post-702cd1e verification, Cloudflare findings and release gate. The results below describe the earlier audit. This checklist distinguishes release checks from feature existence. PASS applies to the evidence described. FAIL means a required check is blocked or a required part is absent. NOT TESTED means there is no verification for the requested scope.
+This is the earlier 38-item product checklist. See [OPEN-BETA-CHECKLIST.md](OPEN-BETA-CHECKLIST.md) for the current Final Polish verification, Cloudflare findings and release gate. The results below describe the earlier audit. This checklist distinguishes release checks from feature existence. PASS applies to the evidence described. FAIL means a required check is blocked or a required part is absent. NOT TESTED means there is no verification for the requested scope.
 
 | # | Check | Result | Evidence and remaining work |
 |---|---|---|---|
