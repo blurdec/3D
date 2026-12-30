@@ -562,7 +562,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     },
     struck: () => pal().band.struck,
     musicHold(instrument) { heldInstrument = instrument; pal().play(instrument); stage.touch(); },
-    musicNote(instrument, note, key) { pal().band.note(instrument, note, key); stage.touch(); },
+    musicNote(instrument, note, key) { pal().note(instrument, note, key); stage.touch(); },
     studio(box, instrument, touch) {
       const was = atStudio;
       atStudio = !!box; studioTouch = touch;

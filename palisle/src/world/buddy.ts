@@ -62,6 +62,7 @@ export interface Buddy {
   listen(on: boolean): void;
   /** Stand with this instrument and play what sounds. Without one, go back to the day. */
   play(instrument: Instrument | undefined): void;
+  note(instrument: Instrument, note: number, key?: number): void;
   readonly band: Band;
   /** Someone is here, dressed and ready to be seen. */
   readonly here: boolean;
@@ -116,6 +117,12 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       if (playing) { leg = -1; busy = false; aside = undefined; hop = spin = 0; group.position.x = home.x; group.position.z = home.z; }
       else if (was_) { was = undefined; left = 0; group.rotation.set(0, ahead(), 0); }
       changed();
+    },
+    note(instrument, pitch, key) {
+      band.note(instrument, pitch, key);
+      // A reduced-motion strike is a still pose. Put the paws there on input,
+      // even when a slow renderer has not reached its next animation frame.
+      if (still()) band.move(0, pal, true);
     },
     head(to) { return to.copy(group.position).setY(group.position.y + (pal?.doing === 'Sleeping' ? 0.5 : 1.02) * group.scale.y); },
     invite(who, w, s, t) {
