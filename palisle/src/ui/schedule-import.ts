@@ -103,7 +103,10 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
             if (!reading.signal.aborted) { calendar.disabled = false; status.textContent = 'เชื่อม Google Calendar ไม่สำเร็จ'; }
           };
           const done = (value: Awaited<ReturnType<typeof fromCalendar>>) => {
-            if (!reading.signal.aborted) { calendar.disabled = false; preview(value, false, true); }
+            if (reading.signal.aborted) return;
+            calendar.disabled = false;
+            preview(value, false, true);
+            if (value.limited) status.append(' ', 'รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้');
           };
           try {
             oauth.initTokenClient({

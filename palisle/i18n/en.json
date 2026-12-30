@@ -3799,6 +3799,7 @@
  "การเชื่อมต่อขาด กำลังรอเชื่อมใหม่": "Connection interrupted. Waiting to reconnect.",
  "เข้าวงไม่ได้ ตรวจสมาชิกกลุ่มแล้วลองอีกครั้ง": "Could not join. Check your group membership and try again.",
  "อัดโน้ต": "Record notes",
+ "รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้": "This calendar exceeds the import limit. Only the lessons read so far are shown.",
  "เล่นครบสเกลแล้ว": "Scale complete!",
  "เล่นโน้ต {0}": "Play {0}",
  "อูคูเลเล่ประจำเกาะ": "Your starter ukulele",

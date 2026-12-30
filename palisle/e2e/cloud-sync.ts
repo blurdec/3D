@@ -62,7 +62,10 @@ try {
     const monday = new Date(Date.parse(query.get('timeMin')!) + 86400000).toISOString().slice(0, 10);
     const lesson = { summary: 'Calendar QA Chemistry', location: 'Room 2', start: { dateTime: monday + 'T09:00:00+07:00' }, end: { dateTime: monday + 'T10:00:00+07:00' } };
     requests++;
-    await r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify({ items: [lesson, lesson] }) });
+    const page = query.get('pageToken');
+    assert.equal(page, requests % 2 === 1 ? null : 'next+page/');
+    await r.fulfill({ contentType: 'application/json', headers, body: JSON.stringify(page
+      ? { items: [lesson] } : { items: [lesson], nextPageToken: 'next+page/' }) });
   });
   const calendarPage = await open(browser, { ctx, flat: true, url: '/play?open=scan', seed: { palisle: guest } });
   const dialog = calendarPage.locator('dialog.schedule-import');
@@ -86,9 +89,9 @@ try {
   const savedLessons = await calendarPage.evaluate(() => Object.values(JSON.parse(localStorage.getItem('palisle') ?? '{}').things ?? {})
     .filter((t: any) => t.v?.title === 'Calendar QA Chemistry').length);
   assert.equal(savedLessons, 1);
-  assert.equal(requests, 2);
+  assert.equal(requests, 4);
   await ctx.close();
-  console.log('PASS read-only Calendar consent, GET-only fetch, and duplicate import prevention');
+  console.log('PASS read-only Calendar consent, GET-only pagination, and duplicate import prevention');
 } finally {
   await browser.close();
 }

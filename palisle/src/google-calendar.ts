@@ -23,7 +23,7 @@ export function calendarPeriods(items: readonly unknown[], first: string): Sched
     const lesson = { title: typeof event.summary === 'string' ? event.summary.trim().slice(0, 80) : '',
       room: typeof event.location === 'string' ? event.location.trim().slice(0, 80) : '',
       day: start.day, start: start.time, end: end.time, repeat: 0 as const };
-    if (validLesson(lesson) && result.periods.length < 250) result.periods.push({ lesson, skipped: [] });
+    if (validLesson(lesson)) result.periods.push({ lesson, skipped: [] });
     else result.rejected++;
   }
   return result;
@@ -36,8 +36,16 @@ export async function fromCalendar(token: string, first: string, signal: AbortSi
     // Extend both sides to cover every IANA offset; the wall-time dates are filtered above.
     timeMin: plus(first, -1) + 'T10:00:00Z', timeMax: plus(first, 7) + 'T12:00:00Z',
   }).toString();
-  const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token }, signal });
-  if (!r.ok) throw new Error('calendar response');
-  const data = await r.json() as { items?: unknown[]; nextPageToken?: string };
-  return { ...calendarPeriods(Array.isArray(data.items) ? data.items : [], first), limited: !!data.nextPageToken };
+  const seen = new Set<string>(), items: unknown[] = [];
+  let next: string | undefined;
+  do {
+    if (next) { seen.add(next); url.searchParams.set('pageToken', next); }
+    const response = await fetch(url.toString(), { headers: { Authorization: 'Bearer ' + token }, signal });
+    if (!response.ok) throw new Error('calendar response');
+    const data = await response.json() as { items?: unknown[]; nextPageToken?: string };
+    if (Array.isArray(data.items)) items.push(...data.items);
+    next = data.nextPageToken;
+  } while (next && !seen.has(next) && seen.size < 9);
+  const result = calendarPeriods(items, first), limit = 250;
+  return { ...result, periods: result.periods.slice(0, limit), limited: !!next || result.periods.length > limit };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, test } from 'vitest';
+import { describe, expect, it, test, vi } from 'vitest';
 import { calendar, type Week } from '../src/classes';
 import { readSchedule, readScheduleGrid, weeklyCsv } from '../src/schedule-files';
 
@@ -108,4 +108,32 @@ describe('a timetable drawn as a grid', () => {
   it('is not a grid without days down the side', () => {
     expect(readScheduleGrid([word('จันทร์', 20, 30), word('09:00-10:00', 120, 30), word('คณิต', 320, 30)], '2026-12-30')).toBeUndefined();
   });
+});
+
+test('Google Calendar reads past an empty page and preserves the query and cancellation signal', async () => {
+  const { fromCalendar } = await import('../src/google-calendar');
+  const signal = new AbortController().signal;
+  const fetcher = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json({ nextPageToken: 'next+page/' }))
+    .mockResolvedValueOnce(Response.json({ items: [{ summary: 'Chemistry',
+      start: { dateTime: '2027-01-04T09:00:00+07:00' }, end: { dateTime: '2027-01-04T10:00:00+07:00' } }] }));
+  try {
+    const result = await fromCalendar('test', '2027-01-04', signal);
+    expect(result.periods.map((p) => p.lesson.title)).toEqual(['Chemistry']);
+    expect(result.limited).toBe(false);
+    expect(fetcher.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('pageToken'))).toEqual([null, 'next+page/']);
+    for (const [url, init] of fetcher.mock.calls) {
+      expect(new URL(String(url)).searchParams.get('orderBy')).toBe('startTime');
+      expect(init).toEqual({ headers: { Authorization: 'Bearer test' }, signal });
+    }
+  } finally { fetcher.mockRestore(); }
+});
+
+test('Google Calendar stops when the provider repeats a page token', async () => {
+  const { fromCalendar } = await import('../src/google-calendar');
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ nextPageToken: 'repeat' }));
+  try {
+    expect((await fromCalendar('test', '2027-01-04', new AbortController().signal)).limited).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  } finally { fetcher.mockRestore(); }
 });
