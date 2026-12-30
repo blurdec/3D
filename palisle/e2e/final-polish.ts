@@ -103,9 +103,16 @@ try {
     if (name === 'phone-small') {
       await page.locator('#music-studio [popovertargetaction=hide]').press('Enter');
       await page.locator('#friend').press('Enter');
-      await page.locator('#pal [data-go=home]').press('Enter');
-      await page.locator('#inside-music').press('Enter');
-      await page.locator('#studio-picks [data-instrument="drums"]').press('Enter');
+      const home = page.locator('#pal:popover-open [data-go=home]');
+      await home.waitFor();
+      await home.press('Enter');
+      const insideMusic = page.locator('#inside-music');
+      await insideMusic.waitFor();
+      await insideMusic.press('Enter');
+      const drums = page.locator('#music-studio:popover-open #studio-picks [data-instrument="drums"]');
+      await drums.waitFor();
+      await drums.press('Enter');
+      await page.locator('#music-studio[data-instrument="drums"] #studio-pads [data-drum="snare"]').waitFor();
       await page.keyboard.press('s');
       await page.waitForFunction(() => Object.values((window as any).palisleStruck()).some((hit: any) => hit.pad === 'snare'));
       await page.screenshot({ path: `${S}/studio-inside-phone.png`, timeout: 60_000 });
