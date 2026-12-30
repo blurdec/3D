@@ -112,8 +112,9 @@ try {
       const drums = page.locator('#music-studio:popover-open #studio-picks [data-instrument="drums"]');
       await drums.waitFor();
       await drums.press('Enter');
-      await page.locator('#music-studio[data-instrument="drums"] #studio-pads [data-drum="snare"]').waitFor();
-      await page.keyboard.press('s');
+      const snare = page.locator('#music-studio[data-instrument="drums"] #studio-pads [data-drum="snare"]');
+      await snare.waitFor();
+      await snare.press('Enter');
       await page.waitForFunction(() => Object.values((window as any).palisleStruck()).some((hit: any) => hit.pad === 'snare'));
       await page.screenshot({ path: `${S}/studio-inside-phone.png`, timeout: 60_000 });
       await page.locator('#music-studio [popovertargetaction=hide]').press('Enter');

@@ -12,9 +12,10 @@ try {
     await page.locator('#music-studio:popover-open').waitFor();
     await page.waitForFunction(() => !!(window as any).palisleStruck, undefined, { timeout: 60_000 });
     await page.locator('#studio-picks [data-instrument="drums"]').press('Enter');
+    await page.locator('#music-studio[data-instrument="drums"] #studio-pads').waitFor();
     await page.waitForTimeout(2500);
-    for (const [pad, key] of [['kick', 'a'], ['snare', 's'], ['hat', 'd'], ['tom', 'f'], ['cymbal', 'h']]) {
-      await page.keyboard.press(key);
+    for (const pad of ['kick', 'snare', 'hat', 'tom', 'cymbal']) {
+      await page.locator(`#studio-pads [data-drum="${pad}"]`).press('Enter');
       await page.waitForFunction((n: string) => Object.values((window as any).palisleStruck()).some((s: any) => s.pad === n), pad, { timeout: 20000 });
       const hit = Object.values(await struck(page)).find((s: any) => s.pad === pad) as any;
       assert.ok(hit.miss < 0.12, `${who} ${pad} misses by ${hit.miss}`);
@@ -22,9 +23,10 @@ try {
       await page.waitForTimeout(500);
     }
     await page.locator('#studio-picks [data-instrument="xylophone"]').press('Enter');
+    await page.locator('#music-studio[data-instrument="xylophone"] #studio-keys').waitFor();
     await page.waitForTimeout(2500);
-    for (const [key, press] of [[0, 'a'], [7, 'g'], [12, 'k']] as const) {
-      await page.keyboard.press(press);
+    for (const key of [0, 7, 12]) {
+      await page.locator(`#studio-keys [data-note="${key}"]`).press('Enter');
       await page.waitForFunction((n: number) => Object.values((window as any).palisleStruck()).some((s: any) => s.key === n), key, { timeout: 20000 });
       await page.waitForTimeout(500);
     }
