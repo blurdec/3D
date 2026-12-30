@@ -47,13 +47,15 @@ export function studioVoice() {
   function play(instrument: Instrument, values: readonly number[], when?: number): void {
     const c = ctx;
     if (!c || !bus || c.state === 'closed') return;
-    // Notes requested by touches during browser resume use the same clock once it wakes.
+    // A cold sample can take more than one audio block to render. Prepare the whole
+    // chord first so every voice is still scheduled on the same audio clock.
+    const buffers = values.map((note) => sample(c, instrument, note));
     const at = Math.max(c.currentTime, when ?? c.currentTime) + .006;
     const strum = instrument === 'guitar' || instrument === 'ukulele' ? .026 : 0;
-    for (const [i, note] of values.entries()) {
+    for (const [i, buffer] of buffers.entries()) {
       if (live.size >= MAX_VOICES) release(live.values().next().value!, c);
       const source = c.createBufferSource(), gain = c.createGain(), voice = { source, gain };
-      source.buffer = sample(c, instrument, note);
+      source.buffer = buffer;
       gain.gain.value = .19 / Math.sqrt(values.length);
       source.connect(gain).connect(bus);
       source.onended = () => { live.delete(voice); source.disconnect(); gain.disconnect(); };
