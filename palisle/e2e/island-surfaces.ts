@@ -65,9 +65,10 @@ try {
   console.log('PASS the in-app Changelog and opt-in Community Showcase entry points');
   // History also works in this context without WebGL.
   await visit('/play');
-  await bag('เกาะวันวาน');
-  await page.waitForFunction(() => !!JSON.parse(localStorage.getItem('palisle')!).things['daily:seen']?.v);
+  await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('palisle')!).things).some((key) => key.startsWith('came:')));
+  await page.waitForTimeout(4200);
   assert.equal(await page.locator('#daily:popover-open').count(), 0);
+  await bag('เกาะวันวาน');
   await tap('#past-history summary');
   const milestone = page.locator('#past-milestones button').last(), round = await milestone.getAttribute('value');
   await milestone.press('Enter');
