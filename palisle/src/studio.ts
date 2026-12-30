@@ -3,6 +3,15 @@ export const INSTRUMENTS = ['piano', 'guitar', 'ukulele', 'drums', 'kalimba', 'x
 export type Instrument = typeof INSTRUMENTS[number];
 export const isInstrument = (value: unknown): value is Instrument => INSTRUMENTS.some(id => id === value);
 export const isNote = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 36 && n <= 96;
+/** Keep every chord tone at the top of the keyboard by moving any overflowing tone down an octave. */
+export function keyboardNotes(root: number, chord: '' | 'major' | 'minor'): number[] {
+  const offsets = chord ? [0, chord === 'major' ? 4 : 3, 7] : [0];
+  return offsets.map((offset) => {
+    const pitch = root + offset;
+    return pitch > 96 ? pitch - 12 : pitch;
+  });
+}
+
 export const STUDIO_LIMIT = { takes: 8, strikes: 120, ms: 90_000, chord: 3 } as const;
 export interface Strike { ms: number; instrument: Instrument; notes: number[] }
 export interface Take { name: string; strikes: Strike[] }

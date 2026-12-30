@@ -68,13 +68,27 @@ try {
   // Nothing is in its paws until the player picks.
   assert.equal(await page.locator('#studio-keys').isVisible(), false);
   await pick(page, 'ukulele');
+  await more(page);
   assert.match(await page.locator('#studio-ownership').innerText(), /starter ukulele/);
+  await less(page);
   await pick(page, 'guitar');
+  await more(page);
   assert.match(await page.locator('#studio-ownership').innerText(), /270 shells/);
+  await less(page);
   assert.equal(await page.locator('#studio-record').isDisabled(), true);
   await page.locator('#studio-strum [data-string="0"]').tap();
   await page.waitForFunction(() => (window as any).studioAudio.samples.length === 1);
   assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('palisle') || '{}').things || {}).filter(k => k.startsWith('buy:')).length), 0);
+  const fast = await count(page);
+  const firstString = (await page.locator('#studio-strum [data-string="0"]').boundingBox())!;
+  const sixthString = (await page.locator('#studio-strum [data-string="5"]').boundingBox())!;
+  const x = firstString.x + firstString.width / 2;
+  await page.mouse.move(x, firstString.y + firstString.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, sixthString.y + sixthString.height + 3);
+  await page.mouse.up();
+  await page.waitForFunction((n) => (window as any).studioAudio.samples.length === n + 6, fast);
+  await more(page);
   await page.locator('#studio-shop').click();
   await page.locator('#shop [data-do=studio]').click();
   await ready(page);
@@ -125,6 +139,14 @@ try {
   // Only what is owned can be recorded: the island's own ukulele.
   await less(page);
   await pick(page, 'ukulele');
+  await page.locator('#studio-chords [data-chord="C"]').tap();
+  assert.equal(await page.locator('#studio-keys').isVisible(), false);
+  await more(page);
+  await details(page, '#studio-practice');
+  await page.locator('#studio-practice').click();
+  assert.equal(await page.locator('#studio-keys').isVisible(), true);
+  for (const i of [0, 2, 4, 5, 7, 9, 11, 12]) await note(page, i);
+  assert.match(await page.locator('#studio-exercise').innerText(), /Scale complete/);
   await page.locator('#studio-record').click();
   await note(page, 0);
   await note(page, 4);

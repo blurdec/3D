@@ -111,7 +111,7 @@ export interface World {
   act(clip: Clip): void;
   musicStage(active: boolean): void;
   /** The studio took part of the screen: keep the companion in what is left, seen from a little above. */
-  studio(box?: { x: number; y: number; width: number; height: number }, instrument?: Instrument): void;
+  studio(box?: { x: number; y: number; width: number; height: number }, instrument?: Instrument, touch?: (key: number) => void): void;
   /** What the companion holds in the studio, and each note that sounds there. */
   musicHold(instrument: Instrument | undefined): void;
   musicNote(instrument: Instrument, note: number, key?: number): void;
@@ -198,6 +198,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let along = false, turns = 0;
   const corner = buildMusicCorner(terrain.ground);
   let concert = false, atStudio = false;
+  let studioTouch: ((key: number) => void) | undefined, heldInstrument: Instrument | undefined;
   let wide: typeof stage.hero | undefined, back: (() => void) | undefined;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
@@ -393,7 +394,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let musing = 30 + Math.random() * 30;
   stage.touching = (ray) => {
     if (ears) { const on = held && ghost.hit(ray) ? footing(ray) : undefined; grab = on && { x: held!.x - on.x, z: held!.z - on.z }; if (grab) ears.startDrag(); return !!on; }
-    return !posing && ray.intersectsSphere(ball.set(pal().head(above), 0.4 * pal().group.scale.y));
+    return !atStudio && !posing && ray.intersectsSphere(ball.set(pal().head(above), 0.4 * pal().group.scale.y));
   };
   stage.stroke = (far, over, ray) => {
     if (ears) { const on = footing(ray); if (on && grab) ears.drag(on.x + grab.x, on.z + grab.z, over); if (over) grab = undefined; return; }
@@ -405,6 +406,11 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     hearts = 0;
   };
   stage.tap = (ray) => {
+    if (atStudio) {
+      const key = pal().band.touch(ray);
+      if (key !== undefined) studioTouch?.(key);
+      return key !== undefined;
+    }
     if (ears) { const on = footing(ray); if (on) ears.tap(ghost.hit(ray) && held ? undefined : aimed(ray), on.x, on.z); return true; }
     if (posing) return false;
     if (inside) {
@@ -542,9 +548,10 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       // Build its shaders before it shows, so the curtain opens on a room that already moves.
       await renderer.compileAsync(rooms.scene, rooms.camera).catch(() => {});
       tour?.kill(); bubble.classList.remove('on'); inside = v; lit = -1; stage.enter(rooms);
+      if (atStudio) { buddy.play(undefined); rooms.buddy.play(heldInstrument); rooms.music(true); }
     },
     change(v) { if (inside) { inside = v; rooms!.change(v); } },
-    leave() { if (!inside) return; inside = undefined; bubble.classList.remove('on'); posing = false; stage.enter(undefined); rooms!.leave(); lit = -1; },
+    leave() { if (!inside) return; rooms!.buddy.play(undefined); rooms!.music(false); if (atStudio) buddy.play(heldInstrument); inside = undefined; bubble.classList.remove('on'); posing = false; stage.enter(undefined); rooms!.leave(); lit = -1; },
     look(spot) { rooms?.look(spot); },
     act(clip) { pal().act(clip); },
     musicStage(active) {
@@ -553,23 +560,23 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       if (active && !inside && !atStudio) stage.visit({ ...MUSIC_CORNER, y: terrain.ground(MUSIC_CORNER.x, MUSIC_CORNER.z) + 0.7, away: 6.4, tilt: .34 });
       stage.touch();
     },
-    struck: () => buddy.band.struck,
-    musicHold(instrument) { buddy.play(instrument); stage.touch(); },
-    musicNote(instrument, note, key) { buddy.band.note(instrument, note, key); stage.touch(); },
-    studio(box, instrument) {
+    struck: () => pal().band.struck,
+    musicHold(instrument) { heldInstrument = instrument; pal().play(instrument); stage.touch(); },
+    musicNote(instrument, note, key) { pal().band.note(instrument, note, key); stage.touch(); },
+    studio(box, instrument, touch) {
       const was = atStudio;
-      atStudio = !!box;
+      atStudio = !!box; studioTouch = touch;
       if (box) {
-        if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); }
+        if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); if (inside) rooms!.music(true); }
         // Looked down on, so that the top of the animal and of the instrument are seen. A kit of drums is wider.
-        const span = instrument === 'drums' || instrument === 'xylophone' ? 1.95 : 1.72, changed = !was || stage.hero.wide !== span;
-        stage.hero = { ...wide!, x: CAT.x, y: ground + .56, high: 1.5, wide: span, tilt: .56, turn: -.12, near: 5 };
+        const span = instrument === 'drums' || instrument === 'piano' ? 2.20 : 1.88, changed = !was || stage.hero.wide !== span;
+        stage.hero = { ...wide!, x: CAT.x, y: ground + .58, high: 1.68, wide: span, tilt: .68, turn: -.17, near: 5 };
         stage.within(box, true);
         if (changed && !inside) stage.settle(true, true);
       } else if (was) {
         stage.hero = wide!; wide = undefined;
         stage.within(undefined, true);
-        if (!inside) back?.(); back = undefined;
+        if (inside) rooms!.music(false); else back?.(); back = undefined;
       }
       stage.touch();
     },

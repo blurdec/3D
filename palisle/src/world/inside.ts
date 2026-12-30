@@ -40,6 +40,7 @@ export interface Inside extends Scene {
   change(v: Visit): void;
   /** Close to the companion, or the whole room. */
   near(on: boolean): void;
+  music(on: boolean): void;
   /** The other animal and what someone taps on. */
   other(): { who: Species; at: THREE.Vector3 } | undefined;
   spot(ray: THREE.Ray): Spot | undefined;
@@ -114,6 +115,7 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
   /* The camera: a slow swing from one wall to the other, never behind them. */
   const REST = { yaw: 0.6, pitch: 0.44, zoom: 1 }, want = { ...REST }, now = { ...REST }, aim = new THREE.Vector3(), to = new THREE.Vector3(), corner = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), rise = new THREE.Vector3(), mid = BOX.getCenter(new THREE.Vector3()), center = mid.clone();
   let W = 1, H = 1, high = 1, close = false, watched: Spot | undefined, moving = true;
+  let beforeMusic: { view: typeof want; close: boolean; watched: Spot | undefined } | undefined;
   const CORNERS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? BOX.max.x : BOX.min.x, i & 2 ? BOX.max.y : BOX.min.y, i & 4 ? BOX.max.z : BOX.min.z)).filter((c) => !(c.x > 0 && c.y > 1 && c.z > 0));
   function stand(): void {
     dir.set(Math.sin(now.yaw) * Math.cos(now.pitch), Math.sin(now.pitch), Math.cos(now.yaw) * Math.cos(now.pitch)); side.set(dir.z, 0, -dir.x).normalize(); rise.crossVectors(dir, side);
@@ -127,7 +129,10 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
     }
     center.copy(mid).addScaledVector(side, (l + r) / 2).addScaledVector(rise, (t + b) / 2);
     const k = Math.min(1, Math.max(0, (now.zoom - 1) / 0.9));
-    if (close) { aim.lerpVectors(center, to.set(nest.x, 0.62 * buddy.group.scale.y, nest.z), k); d = THREE.MathUtils.lerp(d, Math.max((1.75 * unit) / H, (1.7 * unit) / W), k); }
+    if (beforeMusic) {
+      aim.lerpVectors(center, to.set(nest.x, 0.58 * buddy.group.scale.y, nest.z + .12), k);
+      d = THREE.MathUtils.lerp(d, Math.max(1.85 * unit / H, 2.15 * unit / W), k);
+    } else if (close) { aim.lerpVectors(center, to.set(nest.x, 0.62 * buddy.group.scale.y, nest.z), k); d = THREE.MathUtils.lerp(d, Math.max((1.75 * unit) / H, (1.7 * unit) / W), k); }
     else { const s = watched && parts.get(watched)?.mesh.position; aim.copy(s ? to.set(s.x * 0.8, Math.max(0.55, s.y), s.z * 0.8) : to.set(nest.x, 0.6, nest.z)); aim.lerpVectors(center, aim, k); d /= now.zoom; }
     camera.position.copy(aim).addScaledVector(dir, d); camera.lookAt(aim);
   }
@@ -192,6 +197,17 @@ export function buildInside(changed: () => void, still: () => boolean): Inside {
       watched = undefined;
       Object.assign(want, { pitch, yaw, zoom });
       Object.assign(now, want);
+      moving = true;
+    },
+    music(on) {
+      if (on && !beforeMusic) {
+        beforeMusic = { view: { ...want }, close, watched };
+        Object.assign(want, { yaw: open?.room === 'studio' ? 0.18 : 0.47, pitch: .68, zoom: 1.9 });
+      } else if (!on && beforeMusic) {
+        Object.assign(want, beforeMusic.view);
+        ({ close, watched } = beforeMusic);
+        beforeMusic = undefined;
+      }
       moving = true;
     },
     near(on) {

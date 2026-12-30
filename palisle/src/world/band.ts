@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { Instrument } from '../studio';
-import { padOf, type Pad } from '../studio-sound';
+import { PADS, padOf, type Pad } from '../studio-sound';
 import { dyeOf } from './goods';
 import type { Pal, Side } from './pals';
 import { shapesOf } from './shapes';
@@ -58,6 +58,8 @@ export interface Band {
   note(instrument: Instrument, note: number, key?: number): void;
   /** After the pose of this frame was worked out. */
   move(dt: number, pal: Pal | undefined, still: boolean): void;
+  /** Note or pad at the point of contact on the actual instrument. */
+  touch(ray: THREE.Ray): number | undefined;
   readonly instrument: Instrument | undefined;
   /** Where each paw last struck, for tests. */
   readonly struck: Readonly<Record<Side, { pad?: Pad; key?: number; miss: number }>>;
@@ -120,7 +122,27 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
     recent.push(mood); if (recent.length > 3) recent.shift();
     streak = 0; next = 7 + Math.floor(Math.random() * 12);
   }
+  const raycast = new THREE.Raycaster(), worldPoint = new THREE.Vector3();
   return {
+    touch(ray) {
+      if (!mesh || !instrument) return;
+      mesh.updateWorldMatrix(true, false);
+      raycast.ray.copy(ray);
+      if (!raycast.intersectObject(mesh).length) return;
+      const f = FIT[instrument];
+      // The model and the paw rig share landmarks for keys, strings, and pads.
+      const points: (Point | undefined)[] = instrument === 'drums'
+        ? PADS.map(([p]) => p === 'clap' ? undefined : DRUM[p])
+        : Array.from({ length: 13 }, (_, i) => instrument !== 'piano' && !HELD[instrument!] && !WHITES.includes(i) ? undefined : f.key(i));
+      let best: number | undefined, distance = Infinity;
+      for (const [i, point] of points.entries()) {
+        if (!point) continue;
+        worldPoint.set(...point).applyMatrix4(stand.matrixWorld);
+        const d = ray.distanceSqToPoint(worldPoint);
+        if (d < distance) { distance = d; best = i; }
+      }
+      return best;
+    },
     get instrument() { return instrument; },
     struck,
     hold(i) {
@@ -160,7 +182,7 @@ export function buildBand(group: THREE.Group, changed: () => void): Band {
         return;
       }
       // A second octave of keys is played in the same places.
-      const k = key === undefined ? ((note % 12) + 12) % 12 : key > 12 ? key - 12 : key, at = f.key(k);
+      const k = key === undefined ? ((note % 12) + 12) % 12 : key > 12 ? (key - 1) % 12 + 1 : key, at = f.key(k);
       // A string is strummed by the right paw while the left one holds the neck. Elsewhere the nearer paw goes.
       const side: Side = HELD[i] ? 'R' : place(at, v).x > 0 ? 'L' : 'R';
       hits[side] = { t: 0, at, key: k, miss: 0 }; ripple(at);

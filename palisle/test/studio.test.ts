@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { owned, purse } from '../src/purse';
 import { placed } from '../src/build';
-import { packTake, readTake, roomNote, STUDIO_LIMIT, unpackTake, type Take } from '../src/studio';
+import { keyboardNotes, packTake, readTake, roomNote, STUDIO_LIMIT, unpackTake, type Take } from '../src/studio';
 import { fits, put } from '../src/things';
 
 test('the starter ukulele can stand once without spending shells', () => {
@@ -27,4 +27,12 @@ test('room notes reject oversized or invalid values and remove duplicated pitche
   for (const note of [-1, 99, '60', Infinity, 60.5, null]) expect(roomNote({ instrument: 'drums', notes: [note] })).toBeUndefined();
   expect(roomNote({ instrument: 'piano', notes: [60, 62, 64, 65] })).toBeUndefined();
   expect(roomNote({ instrument: '__proto__', notes: [60] })).toBeUndefined();
+});
+
+test('the highest piano keys retain three distinct chord tones that are valid for recordings and live rooms', () => {
+  expect(keyboardNotes(96, 'major')).toEqual([96, 88, 91]);
+  expect(keyboardNotes(94, 'minor')).toEqual([94, 85, 89]);
+  expect(keyboardNotes(96, '')).toEqual([96]);
+  const notes = keyboardNotes(96, 'major');
+  expect(roomNote({ instrument: 'piano', notes })?.notes).toEqual(notes);
 });

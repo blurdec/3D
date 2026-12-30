@@ -583,8 +583,9 @@ const musicStudio = setupMusicStudio({
   hold: (instrument) => { if (!away?.guest) world?.musicHold(instrument); },
   note: (instrument, note, key) => { if (!away?.guest) world?.musicNote(instrument, note, key); },
   stage: (active) => { if (!away?.guest) world?.musicStage(active); },
-  room: (box, instrument) => { if (!away?.guest) world?.studio(box, instrument); },
+  room: (box, instrument, touch) => { if (!away?.guest) world?.studio(box, instrument, touch); },
 });
+$('inside-music').onclick = () => musicStudio.open();
 const album = setupAlbum(() => photo(), () => paintBag());
 const camera = setupPhoto(() => world, () => ({ who: rooms?.who ?? companion(save.pals), name: nameOfPal(save.pals, rooms?.who), town: townName(save.things) || 'Palisle', near: photoNear, whole: rooms?.at ? 'ทั้งห้อง' : 'ทั้งเกาะ' }), (near) => { photoNear = near; world?.settle(near); }, () => { if (rooms?.at) world?.settle(false); rooms!.fit(); }, (picture, words) => album.add(picture, words));
 let photoNear = true;
