@@ -583,7 +583,11 @@ const musicStudio = setupMusicStudio({
   hold: (instrument) => { if (!away?.guest) world?.musicHold(instrument); },
   note: (instrument, note, key) => { if (!away?.guest) world?.musicNote(instrument, note, key); },
   stage: (active) => { if (!away?.guest) world?.musicStage(active); },
-  room: (box, instrument, touch) => { if (!away?.guest) world?.studio(box, instrument, touch); },
+  room: (box, instrument, touch) => {
+    if (away?.guest) return;
+    world?.studio(box, instrument, touch);
+    if (!box && rooms?.at) rooms.fit();
+  },
 });
 $('inside-music').onclick = () => musicStudio.open();
 const album = setupAlbum(() => photo(), () => paintBag());
