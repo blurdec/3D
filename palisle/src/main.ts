@@ -55,6 +55,7 @@ import { press, stamp$, unseen } from './stamps';
 import { setupDiary } from './ui/diary';
 import { setupPassport } from './ui/passport';
 import { setupPlan } from './ui/plan';
+import { setupReview } from './ui/review';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
@@ -500,8 +501,15 @@ $('drop').onclick = () => {
 const paintTimes = setupTimes(() => save, commit);
 const desk = setupDesk(() => save, commit, (g) => shop!.open(g)), undo = (text: string, run: () => void): void => toast(text, { label: 'เอากลับ', run });
 const diary = setupDiary({ save: () => save, commit, undo, desk, shop: (g) => shop!.open(g) });
+const review = setupReview({
+  save: () => save.things, write: (things) => commit({ things }), today: () => dayKey(Date.now()),
+  world: () => (world && !away?.guest ? world : undefined),
+  photo: () => PHOTOS[companion(save.pals)],
+  clock: () => (save.timer.phase === 'focus' && save.timer.status === 'running' ? $('clock').textContent ?? undefined : undefined),
+});
 const plan = setupPlan({
   save: () => save, commit, undo, desk,
+  cards(ids, title) { rooms?.out(); review.open(ids, title); },
   /** A break gives way, and a round that is running goes on with this job. */
   focus(id) {
     const now = Date.now(), job = workOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';

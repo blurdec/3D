@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Species } from '../card';
 import { buildBand, FIT, type Band } from './band';
 import type { Instrument } from '../studio';
+import { buildHand, type Hand } from './hand';
 import { buildPal, type Clip, type Pal } from './pals';
 import { shared } from './shared';
 import type { Temper } from '../temper';
@@ -64,6 +65,9 @@ export interface Buddy {
   play(instrument: Instrument | undefined): void;
   note(instrument: Instrument, note: number, key?: number): void;
   readonly band: Band;
+  /** Sit facing whoever looks from here, holding cards. Without it, go back to the day. */
+  study(from: THREE.Vector3 | undefined): void;
+  readonly hand: Hand;
   /** Someone is here, dressed and ready to be seen. */
   readonly here: boolean;
 }
@@ -73,7 +77,8 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   group.position.set(home.x, 0, home.z); group.rotation.y = home.turn;
   let pal: Pal | undefined, want: Species | undefined, outfit: Outfit = {}, size = 1, left = 0, was: Mood | undefined, night = false, leg = -1, pop = 1, busy = false, temper: Temper = 'cuddly', held: Clip | undefined, eye: THREE.Vector3 | undefined;
   let listening = false, toward: number | undefined, request = 0, playing = false;
-  const band = buildBand(group, changed);
+  const band = buildBand(group, changed), hand = buildHand(group, changed);
+  let reader: THREE.Vector3 | undefined;
   /** Looking away or at whoever tapped, for a moment. */
   let aside: { off: number; at?: THREE.Vector3; t: number } | undefined, hop = 0, spin = 0;
   const HOP = 0.7, SPIN = 1;
@@ -110,6 +115,14 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
   return {
     group,
     band,
+    hand,
+    study(from) {
+      if (!reader === !from) { reader = from; return; }
+      reader = from;
+      if (from) { leg = -1; busy = false; aside = undefined; hop = spin = 0; group.position.x = home.x; group.position.z = home.z; }
+      else { hand.leave(); was = undefined; left = 0; group.rotation.set(0, ahead(), 0); }
+      changed();
+    },
     play(instrument) {
       if (band.instrument === instrument) return;
       const was_ = playing;
@@ -143,6 +156,16 @@ export function buildBuddy(changed: () => void, still: () => boolean, home: Nest
       if (mood === 'focus' && was !== 'focus') { busy = false; aside = undefined; hop = spin = 0; }
       hop = Math.max(0, hop - dt); spin = Math.max(0, spin - dt); if (aside && (aside.t -= dt) <= 0) aside = undefined;
       group.position.y = home.floor(group.position.x, group.position.z) + (hop ? Math.sin((((HOP - hop) % (HOP / 2)) / (HOP / 2)) * Math.PI) * 0.16 * size : 0);
+      if (reader) {
+        const quiet = still(), waking = pal.doing !== 'Idle';
+        if (waking) pal.play('Idle', quiet ? 0 : 0.25);
+        const to = Math.atan2(reader.x - group.position.x, reader.z - group.position.z);
+        group.rotation.y = quiet ? to : turnTo(group.rotation.y, to, dt * 4);
+        group.scale.setScalar(size);
+        pal.listen(false, quiet); pal.move(quiet ? (waking ? 0.4 : 0) : dt);
+        hand.move(dt, pal, quiet);
+        return;
+      }
       if (playing) {
         // Standing still with the instrument. Everything that moves now comes from the notes.
         const quiet = still(), waking = pal.doing !== 'Idle';

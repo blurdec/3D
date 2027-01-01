@@ -1,3 +1,4 @@
+import type { Hand } from './hand';
 import type { Act } from '../banter';
 import { buildTreasure, type Find } from './treasure';
 import { isInstrument, type Instrument } from '../studio';
@@ -115,6 +116,9 @@ export interface World {
   /** What the companion holds in the studio, and each note that sounds there. */
   musicHold(instrument: Instrument | undefined): void;
   musicNote(instrument: Instrument, note: number, key?: number): void;
+  /** Going over cards: the camera comes to the companion, in the part of the screen left for it. Without a box, back to the island. */
+  study(box?: { x: number; y: number; width: number; height: number }): void;
+  readonly hand: Hand;
   /** Where the companion's paws last struck, for tests. */
   struck(): unknown;
   listen(on: boolean): void;
@@ -561,6 +565,26 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       stage.touch();
     },
     struck: () => pal().band.struck,
+    get hand() { return pal().hand; },
+    study(box) {
+      const was = atStudio;
+      atStudio = !!box;
+      if (box) {
+        if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); }
+        // From a little above, close enough to read what is held.
+        const moved = !was;
+        stage.hero = { ...wide!, x: CAT.x, y: ground + .6, high: 1.45, wide: 1.04, tilt: .3, near: 2 };
+        stage.within(box, true);
+        if (moved && !inside) stage.settle(true, true);
+        pal().study(stage.view.position);
+      } else if (was) {
+        pal().study(undefined);
+        stage.hero = wide!; wide = undefined;
+        stage.within(undefined, true);
+        back?.(); back = undefined;
+      }
+      stage.touch();
+    },
     musicHold(instrument) { heldInstrument = instrument; pal().play(instrument); stage.touch(); },
     musicNote(instrument, note, key) { pal().note(instrument, note, key); stage.touch(); },
     studio(box, instrument, touch) {
