@@ -78,7 +78,8 @@ try {
     await rough.emulateMedia({ reducedMotion: 'no-preference' });
     await go(rough);
     await phase(rough, 'live');
-    // Touch and many pixels make this the light start, which keeps a picture for the next visit too.
+    // Touch and many pixels give up smooth edges, yet a picture is kept for the next visit too.
+    assert.match(await rough.locator('#render-log').textContent(), /MSAA off/);
     await rough.waitForFunction(() => { void caches.keys().then(async (names) => { for (const n of names) for (const r of await (await caches.open(n)).keys()) if (r.url.includes('/first/')) document.body.dataset.kept = '1'; }); return document.body.dataset.kept === '1'; }, undefined, { polling: 500 });
     await rough.evaluate(() => {
       const proto = WebGL2RenderingContext.prototype, draw = proto.drawElements, w = window as unknown as { bad: number; drawn: number };
@@ -90,7 +91,7 @@ try {
     await rough.evaluate(() => { (window as unknown as { bad: number }).bad = Infinity; });
     await phase(rough, 'fallback');
     assert.equal(await rough.locator('#still').isVisible(), true);
-    console.log('PASS one bad frame is drawn again, endless ones leave the picture, and a light start keeps its picture');
+    console.log('PASS one bad frame is drawn again, endless ones leave the picture, and a tablet keeps its picture');
   } finally { await rough.close(); }
 
   for (const mode of ['dead-first', 'null-first', 'dead-always']) {

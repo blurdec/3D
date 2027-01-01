@@ -92,6 +92,8 @@ export interface World {
   readonly home: boolean;
   /** The whole picture as it is on the screen. */
   picture(wide: number): HTMLCanvasElement;
+  /** How many pictures were drawn so far. */
+  frames(): number;
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** A picture of the whole island, whatever the camera looks at. */
   portrait(wide: number, high: number): HTMLCanvasElement;
@@ -678,7 +680,7 @@ export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement;
     within: (box) => stage.within(box),
     doze: (on) => stage.doze(on),
     get home() { return stage.home; },
-    picture: (wide) => stage.picture(wide),
+    picture: (wide) => stage.picture(wide), frames: () => stage.renderer.info.render.frame,
     snap: (box, wide) => stage.snap(box, wide), portrait: (wide, high) => stage.portrait(wide, high),
     shells(next) { finds = next; scatter(); },
     seek() { const at = treasure.first(); if (at) { tour?.kill(); stage.visit({ ...at, y: at.y + 0.3, away: 7, tilt: 0.5 }); } },

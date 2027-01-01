@@ -119,8 +119,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.6, 1300);
 
-  const quiet = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
-  const touchBudget = coarse || navigator.maxTouchPoints > 0;
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
   const controls = new OrbitControls(camera, canvas);
   // Drag to turn, two fingers or the right button to move along the ground, zoom towards the pointer.
   controls.screenSpacePanning = false;
@@ -265,7 +264,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       set(was.left, was.top, was.fov);
       shift = gsap.to(s, { t: 1, duration: long, ease: 'power2.inOut', onUpdate: () => set(THREE.MathUtils.lerp(was.left, to.left, s.t), THREE.MathUtils.lerp(was.top, to.top, s.t), THREE.MathUtils.lerp(was.fov, to.fov, s.t)) });
     } else set(to.left, to.top, to.fov);
-    steps = pixelSteps(devicePixelRatio, W, H, touchBudget);
+    steps = pixelSteps(devicePixelRatio, W, H);
     step = Math.min(step, steps.length - 1);
     setRatio();
     told = false; rest = 0;
@@ -299,7 +298,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function dress(next: Level): void {
     selected = next;
     gear = recovering || (cautious && next === 'auto') ? gearOf('low') : gearOf(next);
-    steps = pixelSteps(devicePixelRatio, W, H, touchBudget);
+    steps = pixelSteps(devicePixelRatio, W, H);
     step = 0;
     setRatio();
   }
@@ -318,6 +317,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const auto = gearOf(cautious ? 'low' : 'auto');
     gear = step ? { ...auto, light: true, fine: step > 1 ? 0.25 : 0.5, shade: step > 1 ? 0.3 : 0.18 } : auto;
     setRatio();
+    events.note(`Detail step ${step} of ${steps.length - 1} · ratio ${renderer.getPixelRatio().toFixed(2)}`);
     me.qualityChanged(gear);
   }
 
