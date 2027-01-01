@@ -7,7 +7,9 @@ const owner = await open(b, { google: ['owner', 'Archi'], url: '/play', flat: tr
 await owner.tap1('#tool-me');
 await owner.locator('#fake-google').click();
 await owner.waitForFunction(async () => !!(await (await fetch('/api/me')).json()).user);
-const code: string = await owner.evaluate(async () => (await (await fetch('/api/friends/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json()).social.code);
+const started = await owner.evaluate(async () => { const r = await fetch('/api/friends/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return { status: r.status, body: await r.json() }; });
+const code: string = started.body.social?.code;
+assert.ok(code, JSON.stringify(started));
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'th-TH', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0' });
 const p = await open(b, { ctx, url: `/play?friend=${code}`, flat: true });
 await p.waitForSelector('#friends [data-copy-link]');
