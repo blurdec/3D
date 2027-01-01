@@ -5,7 +5,8 @@ import { put } from '../src/things';
 describe('study tools', () => {
   test('validates stored home preferences and keeps each original menu available', () => {
     const data=put({},'home:layout',{start:'radio',order:['group','group','unknown','plan']},1);
-    expect(homeOf(data)).toEqual({start:'radio',order:['group','plan','radio','friends','me','bag']});
+    // Study groups left the top bar for the house, which takes the place a saved order had given them.
+    expect(homeOf(data)).toEqual({start:'radio',order:['home','plan','radio','friends','me','bag']});
     expect(homeOf(put(data,'home:layout',{start:'unknown'},2)).start).toBe('island');
   });
   test('handles a quiet window across midnight and resumes exactly at its end', () => {

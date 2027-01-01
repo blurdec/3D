@@ -6,7 +6,7 @@ import { isStage, type Stage } from './ideas';
 /** The pictures either can have (ui/arts.ts). */
 export const ARTS = {
   board: 'กระดาน', bell: 'กระดิ่ง', postbox: 'ตู้จดหมายแดง', paper: 'หนังสือพิมพ์', mail: 'จดหมาย', friends: 'เพื่อน', flag: 'ธง', kiosk: 'บ้านต้อนรับ', idea: 'หลอดไฟ', animal: 'สัตว์', building: 'อาคาร', look: 'พู่กัน', bug: 'แมลง', speed: 'ความเร็ว',
-  phone: 'โทรศัพท์', flask: 'ขวดทดลอง', screen: 'หน้าจอ', gear: 'เฟือง', alarm: 'นาฬิกาปลุก', radio: 'วิทยุ', camera: 'กล้อง', shovel: 'พลั่ว', can: 'บัวรดน้ำ', stall: 'ร้านค้า', hanger: 'ไม้แขวน', shell: 'เปลือกหอย', notebook: 'สมุดงาน', diary: 'ไดอารี่', passport: 'พาสปอร์ต', scrapbook: 'สมุดสะสม', years: 'เกาะวันวาน', present: 'ของขวัญ', idcard: 'บัตร', jar: 'โหล', reading: 'หนังสือ',
+  phone: 'โทรศัพท์', flask: 'ขวดทดลอง', screen: 'หน้าจอ', gear: 'เฟือง', alarm: 'นาฬิกาปลุก', radio: 'วิทยุ', camera: 'กล้อง', shovel: 'พลั่ว', can: 'บัวรดน้ำ', stall: 'ร้านค้า', hanger: 'ไม้แขวน', shell: 'เปลือกหอย', notebook: 'สมุดงาน', diary: 'ไดอารี่', passport: 'พาสปอร์ต', scrapbook: 'สมุดสะสม', years: 'เกาะวันวาน', present: 'ของขวัญ', idcard: 'บัตร', jar: 'โหล', house: 'บ้าน', reading: 'หนังสือ',
 } as const;
 export type Art = keyof typeof ARTS;
 const isArt = (v: unknown): v is Art => typeof v === 'string' && Object.hasOwn(ARTS, v);

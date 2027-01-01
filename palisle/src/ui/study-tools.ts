@@ -5,7 +5,7 @@ import { uid } from '../purse';
 import { homeOf, HOMES, MENU, reminderSettings, isClock, type Home } from '../study-tools';
 import { $, esc, swap } from './dom';
 
-const LABELS: Record<Home,string> = { island:'เกาะของฉัน',plan:'สมุดงาน',radio:'เพลง',friends:'เพื่อน',group:'กลุ่มอ่าน',me:'บัตรของฉัน',bag:'กระเป๋า' };
+const LABELS: Record<Home,string> = { island:'เกาะของฉัน',plan:'สมุดงาน',radio:'เพลง',friends:'เพื่อน',group:'กลุ่มอ่าน',home:'บ้านของฉัน',me:'บัตรของฉัน',bag:'กระเป๋า' };
 export interface FocusTemplate {
   name:string;
   focus:number; short:number; long:number; up:boolean; solo:boolean; once:number;
@@ -30,7 +30,7 @@ export function setupStudyTools(h: {
     if (order!==last) {
       last=order;
       for (const key of home.order) {
-        const node=tools.querySelector(`[popovertarget="${key}"]`);
+        const node=tools.querySelector(`[popovertarget="${key}"], [data-tool="${key}"]`);
         if (node) tools.append(node);
       }
     }

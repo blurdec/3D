@@ -3,13 +3,14 @@ import { schedule } from './classes';
 import { dayKey } from './stats';
 import { get, type Things } from './things';
 
-export const HOMES = ['island','radio','plan','friends','group','me','bag'] as const;
+export const HOMES = ['island','radio','plan','friends','group','home','me','bag'] as const;
 export type Home = (typeof HOMES)[number];
-export const MENU = HOMES.slice(1);
+/** The buttons on the top bar. Study groups are a page of the friends window, so the house has their old place. */
+export const MENU = HOMES.filter(key => key !== 'island' && key !== 'group');
 export function homeOf(things: Things): { start: Home; order: Home[] } {
   const raw = get(things,'home:layout') as {start?:unknown;order?:unknown} | undefined;
   const start = HOMES.find(key=>key===raw?.start) ?? 'island';
-  const requested = Array.isArray(raw?.order) ? raw.order : [];
+  const requested = Array.isArray(raw?.order) ? raw.order.map(v => v === 'group' ? 'home' : v) : [];
   return {start,order:[...new Set([...requested.flatMap(v=>MENU.filter(key=>key===v)),...MENU])]};
 }
 

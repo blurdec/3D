@@ -84,6 +84,7 @@ import chartIcon from './ui/icons/chart.webp';
 import showcaseIcon from './ui/icons/fb_building.webp';
 import updatesIcon from './ui/icons/lamp_idea.webp';
 import mapIcon from './ui/icons/islemap.webp';
+import houseIcon from './ui/icons/house.webp';
 import afloatIcon from './ui/icons/afloat.webp';
 import readingIcon from './ui/icons/reading.webp';
 import alarmIcon from './ui/icons/alarm.webp';
@@ -709,10 +710,9 @@ const into = (door: Door): void => { const own = DOING[door]; if (own) own(); el
 let reading = 0;
 /** On the button for friends: what waits for an answer, or else how many are reading now. */
 function paintTool(): void {
-  const s = social.social, news = s ? s.asks.length + s.notes : 0, red = $('friends-count'), green = $('group-count');
-  red.hidden = !news; say(red, String(news)); green.hidden = !reading; say(green, String(reading));
-  $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : 'เพื่อน';
-  $('tool-group').ariaLabel = reading ? `กลุ่ม มี ${reading} คนกำลังโฟกัส` : 'กลุ่มอ่าน';
+  const s = social.social, news = s ? s.asks.length + s.notes : 0, count = $('friends-count');
+  count.hidden = !news && !reading; count.classList.toggle('reading', !news); say(count, String(news || reading));
+  $('tool-friends').ariaLabel = news ? `เพื่อน ใหม่ ${news}` : reading ? `กลุ่ม มี ${reading} คนกำลังโฟกัส` : 'เพื่อน';
 }
 /** Whoever wants to hear when there is an app. */
 setupWait({ signedIn, closed: () => shown.site.off.includes('waiting'), home: () => $('prefs').showPopover(), tell: toast });
@@ -741,39 +741,47 @@ const dusk = setupDusk({
   want: () => trials.has('dusk') && save.timer.status === 'running' && save.timer.phase === 'focus' && !tour.on && !document.hidden && !document.querySelector(':popover-open') && !document.body.matches('.build, .photo, .bygone, .away'),
   time: face, dark: (on) => world?.doze(on),
 });
+/** Straight indoors. Before it is built this says how many rounds are left. */
+const goHome = (): void => { void rooms!.go({ room: 'home' }); };
+$('tool-home').onclick = goHome;
 const paintBag = setupBag([
-  ['การเรียน', [
-    { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
-    { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
-    { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
-    { picture: afloatIcon, name: 'นาฬิกาโฟกัส', go: 'focus-widget' },
-    { picture: radioIcon, name: 'Island Radio', go: radio.open },
-    { picture: studioIcon, name: 'Palisle Music Studio', go: () => musicStudio.open() },
-    { picture: chartIcon, name: 'สถิติ', go: 'stats' },
-    { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
-  ]],
-  ['เกาะของเรา', [
-    { picture: mapIcon, name: 'แผนที่', go: 'places' },
-    { picture: shellIcon, name: 'Shell Club', go: 'club', news: () => club.news() },
-    { picture: presentIcon, name: 'เทศกาล', go: 'feast' },
-    { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
-    { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
+  ['บ้านและเกาะ', [
+    { picture: houseIcon, name: 'บ้านของฉัน', go: goHome },
     { picture: shovelIcon, name: 'แต่งเกาะ', go: () => { rooms!.out(); builder!.open(); }, here: () => !!world },
     { picture: hangerIcon, name: 'ตู้เสื้อผ้า', go: () => closet.open() },
+    { picture: canIcon, name: 'สวน', go: 'garden', news: () => bedsOf(save, undefined, debug).filter((b) => b.ripe).length },
+    { picture: stallIcon, name: 'ร้านค้า', go: 'shop' },
+    { picture: mapIcon, name: 'แผนที่', go: 'places' },
+  ]],
+  ['การเรียน', [
+    { picture: bookIcon, name: 'สมุดงาน', go: 'plan' },
+    { picture: alarmIcon, name: 'ตั้งเวลา', go: 'times' },
+    { picture: readingIcon, name: 'กลุ่มอ่าน', go: 'group' },
+    { picture: chartIcon, name: 'สถิติ', go: 'stats' },
+    { picture: diaryIcon, name: 'ไดอารี่', go: 'diary' },
+    { picture: afloatIcon, name: 'นาฬิกาโฟกัส', go: 'focus-widget' },
+  ]],
+  ['เพลง', [
+    { picture: radioIcon, name: 'Island Radio', go: radio.open },
+    { picture: studioIcon, name: 'Palisle Music Studio', go: () => musicStudio.open() },
+  ]],
+  ['เพื่อนและข่าว', [
+    { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0), told: true },
     { picture: mailIcon, name: 'จดหมาย', go: 'letters', news: () => newMail(save) + (social.social?.mail ?? 0) },
     { picture: showcaseIcon, name: 'เกาะน่าแวะ', go: 'showcase' },
-    { picture: friendsIcon, name: 'เพื่อน', go: 'friends', news: () => (social.social ? social.social.asks.length + social.social.notes : 0), told: true },
     { picture: paperIcon, name: 'ข่าวเกาะ', go: 'paper', news: () => Number(freshPaper(save, Date.now())) },
   ]],
-  ['ความทรงจำ', [
+  ['รางวัลและความทรงจำ', [
+    { picture: shellIcon, name: 'Shell Club', go: 'club', news: () => club.news() },
+    { picture: presentIcon, name: 'เทศกาล', go: 'feast' },
     { picture: cameraIcon, name: 'ถ่ายรูป##bag', go: photo, here: () => !!world },
     { picture: albumIcon, name: 'อัลบั้ม', go: 'album', news: () => album.news() },
-    { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open() },
-    { picture: jarIcon, name: 'แคปซูลเวลา', go: 'capsule', news: () => waiting(save.things, Date.now()).length },
     { picture: scrapIcon, name: 'สมุดสะสม', go: 'collect', news: () => freshFinds(save.things).length },
     { picture: passportIcon, name: 'พาสปอร์ต', go: 'passport', news: () => unseen(save.things) },
+    { picture: yearsIcon, name: 'เกาะวันวาน', go: () => past.open() },
+    { picture: jarIcon, name: 'แคปซูลเวลา', go: 'capsule', news: () => waiting(save.things, Date.now()).length },
   ]],
-  ['อื่นๆ', [
+  ['บัญชีและช่วยเหลือ', [
     { picture: cardIcon, name: 'บัตรของฉัน', go: 'me' },
     { picture: gearIcon, name: 'ตั้งค่า', go: 'prefs' },
     { picture: kioskIcon, name: 'ช่วยเหลือ', go: 'help' },
@@ -912,7 +920,8 @@ if (!wanted && !errand && !location.search && !location.hash && !newcomer) {
   void leaving.then(gone => {
     if (gone || save.timer.status!=='idle' || document.querySelector(':popover-open')) return;
     const { start } = homeOf(save.things);
-    if (start!=='island') document.querySelector<HTMLButtonElement>(`nav.tools [popovertarget="${start}"]`)?.click();
+    if (start==='group') $('group').showPopover();
+    else if (start!=='island') document.querySelector<HTMLButtonElement>(`nav.tools :is([popovertarget="${start}"], [data-tool="${start}"])`)?.click();
   });
 }
 

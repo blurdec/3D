@@ -33,8 +33,9 @@ import years from './icons/years.webp';
 import present from './icons/present.webp';
 import idcard from './icons/idcard.webp';
 import jar from './icons/jar.webp';
+import house from './icons/house.webp';
 import reading from './icons/reading.webp';
 
 /** The picture of each stop on the plan and of each update. */
-export const ART: Record<Art, string> = { board, bell, postbox, paper, mail, friends, flag, kiosk, idea, animal, building, look, bug, speed, phone, flask, screen, gear, alarm, radio, camera, shovel, can, stall, hanger, shell, notebook, diary, passport, scrapbook, years, present, idcard, jar, reading };
+export const ART: Record<Art, string> = { board, bell, postbox, paper, mail, friends, flag, kiosk, idea, animal, building, look, bug, speed, phone, flask, screen, gear, alarm, radio, camera, shovel, can, stall, hanger, shell, notebook, diary, passport, scrapbook, years, present, idcard, jar, house, reading };
 export const artOf = (a: Art): string => `<img src="${ART[a]}" alt="" width="192" height="192" loading="lazy">`;
