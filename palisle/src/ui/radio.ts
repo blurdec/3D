@@ -38,7 +38,9 @@ const clock = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.fl
 const button = (action: string, label: string, image?: string, pressed?: boolean): string =>
   `<button type="button" data-action="${esc(action)}" data-k="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${image ? icon(image) : esc(label)}</button>`;
 const option = (id: string, name: string, selected = ''): string => `<option value="${esc(id)}"${id === selected ? ' selected' : ''}>${esc(name)}</option>`;
-const portrait = (who: Species): string => `/i/${who}-read.webp`;
+/* Each of the six in headphones, drawn from the model that lives on the island, so the headphones sit on its head. */
+const LISTENING = import.meta.glob<string>('./animals/listen-*.webp', { eager: true, query: '?url', import: 'default' });
+const portrait = (who: Species): string => LISTENING[`./animals/listen-${who}.webp`]!;
 
 interface Access {
   sound(): Sound;
@@ -233,7 +235,7 @@ export function setupRadio(access: Access) {
     mini.hidden = hidden || !t;
     mini.classList.toggle('expanded', expanded);
     mini.querySelector<HTMLButtonElement>('[data-action=miniexpand]')!.ariaExpanded = String(expanded);
-    const image = t ? picture(t.cover) : `<div class="radio-cassette"><i></i><i></i></div><div class="radio-pal"><img src="${portrait(access.companion())}" alt=""><i></i></div>`;
+    const image = t ? picture(t.cover) : `<img class="radio-pal" src="${portrait(access.companion())}" alt="">`;
     for (const el of [body, mini]) {
       for (const n of el.querySelectorAll('[data-radio-title]')) say(n, title);
       for (const n of el.querySelectorAll('[data-radio-artist]')) say(n, artist);

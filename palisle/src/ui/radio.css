@@ -14,15 +14,14 @@
 .radio-deck { display: grid; grid-template-columns: 46% minmax(0, 1fr); gap: 12px; padding: 10px; border: 1px solid #a5c4d0; border-radius: 24px; background: #b9dce9; box-shadow: inset 0 3px #dff4fa, 0 4px #d1ddd6; }
 .radio-art { position: relative; display: grid; place-items: center; isolation: isolate; aspect-ratio: 1; overflow: hidden; border: 1px solid #9bbfc5; border-radius: 16px; background: radial-gradient(ellipse at 32% 21%, #fff9e9 5%, #d9efde 70%, #b6ddd5); }
 .radio-art > img, .radio-thumb > img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.radio-cassette { position: absolute; top: 58%; left: 12%; width: 62%; height: 37%; display: flex; gap: 12%; justify-content: center; align-items: center; border: 2px solid #537480; border-radius: 13%; background: #c2e3ef; box-shadow: 0 3px #9bbcca, inset 0 -7px #fff0d8; rotate: -9deg; z-index: 1; }
-.radio-cassette i, .radio-reel { aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#567d85 0 20%, #fef0db 20% 30%, #567d85 30% 53%, #fef0db 53% 65%, #567d85 65% 88%, #fef0db 88%); }
+.radio-reel { aspect-ratio: 1; border-radius: 50%; background: conic-gradient(#567d85 0 20%, #fef0db 20% 30%, #567d85 30% 53%, #fef0db 53% 65%, #567d85 65% 88%, #fef0db 88%); }
 .radio-cassette i { width: 23%; border: 2px solid #78959b; }
 .radio-reel { width: 78%; border: 4px solid #e3f1ea; box-shadow: inset 0 0 0 8px #aacdcc; }
-.radio-pal { position: absolute; top: 1%; right: 1%; width: 75%; height: 87%; }
-.radio-pal img { width: 100%; height: 100%; object-fit: contain; }
-.radio-pal i { position: absolute; top: 18%; left: 23%; width: 55%; height: 30%; border: 3px solid #517684; border-bottom: 0; border-radius: 50% 50% 15% 15%; }
-.radio-pal i::before, .radio-pal i::after { content: ""; position: absolute; bottom: -12%; width: 20%; height: 48%; background: #9cc9d9; border: 2px solid #517684; border-radius: 40%; }
-.radio-pal i::before { left: -11%; }.radio-pal i::after { right: -10%; }
+.radio-art > img.radio-pal { object-fit: contain; object-position: 50% 100%; padding: 7% 5% 6%; box-sizing: border-box; transform-origin: 50% 92%; }
+/* The ground it stands on, so that it is in the picture and not stuck onto it. */
+.radio-art:has(.radio-pal)::before { content: ""; position: absolute; z-index: -1; left: 18%; right: 18%; bottom: 3%; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgb(38 60 67 / .24), transparent); }
+.radio-playing .radio-pal { animation: radio-bob 1.6s ease-in-out infinite alternate; }
+@keyframes radio-bob { from { rotate: -2deg; } to { rotate: 2deg; translate: 0 -2%; } }
 .radio-face { display: grid; align-content: center; gap: 8px; min-width: 0; }
 .radio-display { position: relative; display: grid; gap: 2px; min-width: 0; padding: 9px 33px 9px 10px; border-radius: 12px; color: #173c40; background: #dfefe7; box-shadow: inset 0 1px 4px #adcaba; }
 .radio-display strong, .radio-display small, .radio-mini-info strong, .radio-mini-info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -31,7 +30,7 @@
 .radio-eq b { width: 3px; height: 70%; border-radius: 2px; background: #4f867c; transform-origin: bottom; transform: scaleY(.25); }
 .radio-playing .radio-eq b { animation: radio-eq 850ms ease-in-out infinite alternate; }
 .radio-eq b:nth-child(2) { animation-delay: -320ms; }.radio-eq b:nth-child(3) { animation-delay: -500ms; }.radio-eq b:nth-child(4) { animation-delay: -180ms; }
-.radio-playing .radio-art :is(.radio-reel, .radio-cassette i) { animation: radio-spin 3s linear infinite; }
+.radio-playing .radio-art .radio-reel { animation: radio-spin 3s linear infinite; }
 @keyframes radio-spin { to { rotate: 360deg; } }
 @keyframes radio-eq { to { transform: scaleY(1.25); } }
 .radio-buttons, .radio-fields, .radio-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -84,7 +83,7 @@
 .radio-mini.expanded .radio-mini-expanded { display: flex; }
 .radio-mini-expanded label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; }
 /* Beside the picture there is room for the name only. The rest gets the whole width below. */
-.radio-deck { grid-template-columns: 38% minmax(0, 1fr); }
+.radio-deck { grid-template-columns: minmax(0, 132px) minmax(0, 1fr); row-gap: 8px; }
 .radio-face { display: contents; }
 .radio-face > :not(.radio-display) { grid-column: 1 / -1; }
 .radio-display { align-content: center; }
@@ -116,6 +115,17 @@
 
 /* The library and the settings are the first things under the player, with a picture and a word each. */
 .radio-shortcuts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
-.radio-shortcuts button { display: grid; justify-items: center; gap: 4px; min-height: 60px; padding: 8px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px #eadfd2; font-size: 14px; line-height: 1.25; text-align: center; }
-.radio-shortcuts svg { width: 22px; height: 22px; }
+.radio-shortcuts button { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; min-height: 46px; padding: 6px 4px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1.5px #eadfd2; font-size: 14px; line-height: 1.25; text-align: center; }
+.radio-shortcuts svg { width: 18px; height: 18px; }
 .radio-listen { display: inline-flex; align-items: center; gap: 6px; } .radio-listen svg { width: 18px; height: 18px; }
+
+/* Bringing in a song is one line, not a box of its own. */
+.radio-quick .radio-drop { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-height: 44px; align-content: center; padding: 6px 12px; }
+.radio-quick { margin-block: 8px; }
+/* Laid over the square, so a tall one (the rabbit's ears) cannot stretch it. */
+.radio-art > img.radio-pal { position: absolute; inset: 0; }
+@media (max-height: 500px) {
+  .radio-deck { grid-template-columns: minmax(0, 84px) minmax(0, 1fr); row-gap: 4px; padding: 7px; }
+  .radio-display strong { -webkit-line-clamp: 2; }
+  .island-radio .radio-transport button { min-height: 40px; }
+}
