@@ -10,7 +10,7 @@ const PLAYER = `<!doctype html><body style="margin:0;background:#802"><script>
   addEventListener('message', (e) => { const m = JSON.parse(e.data);
     if (m.event === 'listening') send('initialDelivery', { playerState: -1, videoData: { title: 'Rain <b>study</b> mix' } });
     else { log.push(m.func + (m.args.length ? ':' + m.args : '')); document.title = log.join(' ');
-      if (m.func === 'addEventListener') { if (bad) send('onError', 150); else if (!location.search.includes('wait')) state(1); }
+      if (m.func === 'addEventListener') { if (bad) send('onError', 150); }
       if (m.func === 'playVideo') state(1); if (m.func === 'pauseVideo') state(2); }
   });
 </script>`;
@@ -34,7 +34,7 @@ async function plays(): Promise<void> {
   await p.locator('#radio-tube input').fill(`https://youtu.be/${V}?si=x`); await p.locator('#radio-tube input').press('Enter'); await on();
   assert.equal(await p.locator('#radio:popover-open').count(), 0);
   assert.match(asked[0]!.url, new RegExp(`/embed/${V}\\?.*enablejsapi=1`)); assert.ok(asked[0]!.from, 'YouTube refuses a page that does not say who it is');
-  assert.equal(await p.locator('#tube-name').innerText(), 'Rain <b>study</b> mix');
+  assert.equal(await p.locator('#tube').innerText(), ''); assert.match(await told(), /playVideo/, 'it was never asked to begin');
   // The radio's own button and the mute speak to the video.
   await p.tap1('#song'); await p.locator('#radio .radio-transport [data-action=toggle]').click(); await off(); assert.match(await told(), /pauseVideo/);
   await p.locator('#radio .radio-transport [data-action=toggle]').click(); await on();
@@ -47,10 +47,9 @@ async function plays(): Promise<void> {
   // It is remembered, with its name, and can be forgotten.
   await p.reload(); await p.waitForTimeout(800); await p.evaluate(() => { for (const x of document.querySelectorAll<HTMLElement>('[popover]:popover-open')) x.hidePopover(); }); await p.tap1('#song');
   const row = p.locator('.radio-tubes li'); assert.equal((await row.innerText()).trim(), 'Rain <b>study</b> mix');
-  await row.locator('button').first().click(); await on(); await p.locator('#tube-close').click(); assert.equal(await p.locator('#tube').isVisible(), false);
-  await p.tap1('#song'); await row.locator('button').last().click(); assert.equal(await row.count(), 0);
+  await row.locator('button').first().click(); await on(); await p.tap1('#song'); await p.locator('[data-action=tubeoff]').click(); assert.equal(await p.locator('#tube').isVisible(), false); assert.equal(await p.locator('[data-action=tubeoff]').isVisible(), false); await row.locator('button').last().click(); assert.equal(await row.count(), 0);
   await p.locator('#radio-tube input').fill(`https://youtu.be/${BAD}`); await p.locator('#radio-tube .radio-go').click();
-  await p.waitForFunction(() => document.querySelector('#tube-note')!.textContent!.includes('ไม่ให้เล่นนอก YouTube'));
+  await p.waitForFunction(() => document.querySelector('#toast')!.textContent!.includes('ไม่ให้เล่นนอก YouTube')); assert.equal(await p.locator('#tube').isVisible(), false);
   assert.deepEqual(p.errs, []); console.log('PASS a YouTube link plays, pauses, waits out of sight, and says why when it cannot'); await p.context().close();
 }
 async function breaks(): Promise<void> {
@@ -79,7 +78,7 @@ async function own(width = 390, height = 844): Promise<void> {
   assert.equal(await p.evaluate(() => (window as any).asked), 'https://www.googleapis.com/auth/youtube.readonly');
   assert.ok(await p.evaluate(() => { const b = document.querySelector('#radio-body')!; return b.scrollWidth <= b.clientWidth; }), 'a long name makes the radio too wide');
   if (process.env.OUT) { await lists.last().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.OUT}/yt-mine-${width}.png` }); }
-  await lists.last().click(); await p.locator('#tube iframe').waitFor(); await p.waitForFunction(() => document.querySelector('#tube-name')!.textContent !== 'YouTube');
+  await lists.last().click(); await p.locator('#tube iframe').waitFor(); await p.waitForFunction(() => document.querySelector('#radio')!.classList.contains('radio-playing'));
   const shown = new URL(asked.at(-1)!.url); assert.match(shown.pathname, new RegExp(V)); assert.equal(shown.searchParams.get('playlist'), W);
   await p.tap1('#song'); await lists.first().click(); await p.waitForFunction((l: string) => document.querySelector<HTMLIFrameElement>('#tube iframe')!.src.includes(l), OPEN);
   const kept = await p.evaluate(() => localStorage.getItem('palisle-radio:youtube')!); assert.ok(kept.includes(OPEN) && !kept.includes(W) && !kept.includes(CLOSED));
@@ -88,7 +87,7 @@ async function own(width = 390, height = 844): Promise<void> {
 }
 async function fits(width: number, height: number): Promise<void> {
   const { p, link } = await start(width, height, !process.env.SHOTS); await link(`https://youtu.be/${V}`); await p.waitForTimeout(process.env.SHOTS ? 9000 : 400);
-  const r = await p.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] as const; }; return { screen: box('#tube-screen'), card: box('#tube'), hud: box('#hud'), dock: box('#dock'), tools: box('.tools'), wide: document.documentElement.scrollWidth }; });
+  const r = await p.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] as const; }; return { screen: box('#tube'), card: box('#tube'), hud: box('#hud'), dock: box('#dock'), tools: box('.tools'), wide: document.documentElement.scrollWidth }; });
   const [l, t, x, y] = r.card, over = (o: readonly number[]) => Math.min(x, o[2]!) - Math.max(l, o[0]!) > 1 && Math.min(y, o[3]!) - Math.max(t, o[1]!) > 1;
   assert.ok(r.screen[2] - r.screen[0] >= 200 && r.screen[3] - r.screen[1] >= 200, `${width}: YouTube asks for 200 by 200`);
   assert.ok(l >= 0 && t >= 0 && x <= width && y <= height && r.wide <= width, `${width}: outside`);

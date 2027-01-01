@@ -76,7 +76,6 @@
 <svg hidden>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.500l4 4 8-9"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.600" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-full" viewBox="0 0 24 24"><path d="M4.500 9V6A1.500 1.500 0 0 1 6 4.500h3M15 4.500h3A1.500 1.500 0 0 1 19.500 6v3M19.500 15v3a1.500 1.500 0 0 1-1.500 1.500h-3M9 19.500H6A1.500 1.500 0 0 1 4.500 18v-3"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12" stroke-width="3.600"/></symbol>
   <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M5 19l1-4.500L16 4.500l3.500 3.500-10 10zM14 6.500l3.500 3.500"/></symbol>
@@ -136,11 +135,7 @@
 </svg>
 
 <aside id="radio-mini" class="radio-mini" aria-label="Island Radio" hidden></aside>
-<aside id="tube" class="tube" aria-label="YouTube" hidden>
-  <div id="tube-bar" class="tube-bar"><svg aria-hidden="true"><use href="#i-music"/></svg><b id="tube-name">YouTube</b><button id="tube-close" type="button" aria-label="ปิด YouTube"><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
-  <div id="tube-screen" class="tube-screen"></div>
-  <p id="tube-note" role="status"></p>
-</aside>
+<aside id="tube" class="tube" aria-label="YouTube" hidden></aside>
 <details id="render-debug" class="render-debug" hidden><summary>3D Debug</summary><pre id="render-log"></pre><button id="render-retry" class="btn" type="button">Retry 3D</button></details>
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
@@ -173,7 +168,7 @@
   <div class="actions">
     <button id="plot" class="pill round" type="button" hidden></button>
     <button id="drop" class="pill" type="button" hidden>ยกเลิก</button>
-    <button id="go" class="pill main" type="button"><svg aria-hidden="true"><use id="go-icon" href="#i-play"/></svg><span id="go-text">เริ่มโฟกัส</span></button>
+    <button id="go" class="pill main" type="button"><span id="go-text">เริ่มโฟกัส</span></button>
     <button id="look" class="pill round" type="button" aria-label="ดูทั้งเกาะ" disabled><svg aria-hidden="true"><use id="look-icon" href="#i-island"/></svg></button>
   </div>
   <div class="next"><p id="next"></p><div class="track"><i id="next-bar"></i></div></div>
@@ -283,7 +278,7 @@
     <div id="studio-bar" class="jam-bar">
       <div class="jam-glass jam-deck">
         <button id="studio-record" type="button" aria-pressed="false" aria-label="อัดโน้ต"><i class="jam-dot" aria-hidden="true"></i></button>
-        <button id="studio-replay" type="button" aria-label="เล่นเพลงที่เลือก"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button id="studio-replay" type="button" aria-label="เล่นเพลงที่เลือก"><svg aria-hidden="true"><use href="#i-sound"/></svg></button>
         <button id="studio-stop" type="button" hidden aria-label="หยุดเล่น"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
         <button id="studio-pet" type="button" aria-label="ให้คู่หูเล่น"><svg aria-hidden="true"><use href="#i-paw"/></svg></button>
       </div>

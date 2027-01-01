@@ -98,7 +98,7 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
   const card = (layer: Layer): HTMLElement => {
     const [name, about, id] = NAME[layer], el = document.createElement('div');
     el.className = 'reel';
-    el.innerHTML = `<button type="button" class="main"><i class="dot">${icon(id)}</i><span>${name}<small>${about}</small></span></button><button type="button" class="taste" aria-label="ลองฟัง${name}">${icon('play')}</button><button type="button" class="mark" aria-label="ปักดาว${name}">${icon('star')}</button>`;
+    el.innerHTML = `<button type="button" class="main"><i class="dot">${icon(id)}</i><span>${name}<small>${about}</small></span></button><button type="button" class="taste" aria-label="ลองฟัง${name}">${icon('sound')}</button><button type="button" class="mark" aria-label="ปักดาว${name}">${icon('star')}</button>`;
     const [main, taste, mark] = el.querySelectorAll('button') as unknown as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
     main.onclick = () => { if (one) only(undefined); change({ sound: { ...flip(sound(), layer), hush: false } }); };
     taste.onclick = () => { if (sound().hush) set({ hush: false }); only(one?.layer === layer && !one.solo ? undefined : { layer, solo: false }); };
@@ -147,7 +147,7 @@ export function setupSounds(current: () => Settings, change: (next: Partial<Sett
       const state = stateOf(layer), tasting = !!one && !one.solo && one.layer === layer, words = state === 'loading' ? 'กำลังโหลด' : state === 'failed' ? 'โหลดไม่ได้ ลองใหม่เมื่อมีเน็ต' : NAME[layer][1];
       main.ariaPressed = String(s.on.includes(layer)); mark.ariaPressed = String(s.fond.includes(layer)); taste.ariaPressed = String(tasting);
       if (small.textContent !== words) small.textContent = words;
-      const use = taste.querySelector('use')!, to = tasting ? '#i-pause' : '#i-play'; if (use.getAttribute('href') !== to) use.setAttribute('href', to);
+      const use = taste.querySelector('use')!, to = tasting ? '#i-pause' : '#i-sound'; if (use.getAttribute('href') !== to) use.setAttribute('href', to);
     }
     for (const { k, slide } of slides) show(slide, s.slides[k]);
     bell.ariaChecked = String(!muted);

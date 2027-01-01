@@ -80,7 +80,7 @@ function timer(box: HTMLElement): void {
   const paint = (): void => {
     if (mate) for (const button of all<HTMLButtonElement>('[data-pose], [data-greet]', box)) button.disabled = running();
     digits.textContent = clock(up() ? past() : left()); phase.textContent = r.phase === 'focus' ? words.focus! : long() ? words.long! : words.rest!; box.classList.toggle('rest', r.phase === 'rest'); box.classList.toggle('run', running());
-    $('span', go).textContent = running() ? words.hold! : begun() ? words.on! : words.go!; $('use', go).setAttribute('href', `/i/icons.svg#i-${running() ? 'pause' : 'play'}`);
+    $('span', go).textContent = running() ? words.hold! : begun() ? words.on! : words.go!;
     end.hidden = !begun(); for (const p of picks) { p.setAttribute('aria-pressed', String(p.dataset.len === r.len)); p.disabled = begun(); }
     all('.dots i', box).forEach((d, i) => d.classList.toggle('on', i < (r.phase === 'rest' && r.n % 4 === 0 ? 4 : r.n % 4)));
     document.title = running() ? `${digits.textContent} · ${phase.textContent}` : title; pose();
