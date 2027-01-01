@@ -4,6 +4,7 @@ import { boxOf, roundMeets, TURN, type Placed, type Standing } from '../build';
 import type { Species } from '../card';
 import { DYES, type Dye } from '../goods';
 import { THEMES, type Theme } from '../theme';
+import { Batch } from './batch';
 import { Crowd } from './crowd';
 import { castleAt, dice, fromTown, grown, inPond, KEEP_Y, LANES, LANTERNS, LOTS, meadow, noise, NOOKS, offLane, outsideTown, OWN, SEATS, SPECIAL, SQUARE, TOWN, toTown } from './layout';
 import { buildCastle, homeOf } from './marks';
@@ -39,22 +40,19 @@ const COTS = [['cot_1a', 'cot_1b'], ['cot_2a', 'cot_2b'], ['cot_3a', 'cot_3b'], 
 const FLUES: Readonly<Record<string, readonly [x: number, y: number, z: number]>> = { bakery: [0.72, 2.76, -0.62], cot_1b: [0.52, 2.3, -0.28], cot_2a: [0.66, 3.12, -0.4], cot_3a: [0.85, 2.98, -0.5], cot_4a: [0.5, 3.8, -0.25] };
 
 export function buildVillage(nature: Shapes, changed: () => void): Village {
-  const group = new THREE.Group(), roll = dice(404), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), eye = new THREE.Vector3(), paint = new THREE.Vector4();
+  const group = new THREE.Group(), roll = dice(404), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), eye = new THREE.Vector3();
   group.position.set(TOWN.x, 0, TOWN.z); group.rotation.y = TOWN.turn;
   const keepOf = buildCastle(), material = toyMaterial();
 
-  /* Every building that comes more than once shares one mesh. It is fetched when the village begins. */
-  let batch: THREE.BatchedMesh | undefined, asked = false, ids = new Map<string, number>(), tall = new Map<string, number>(), used = 0;
+  /* Every building that comes more than once shares one mesh for each shape. It is fetched when the village begins. */
+  let batch: Batch | undefined, asked = false, ids = new Map<string, number>(), tall = new Map<string, number>(), used = 0;
   const what: { near: number; far: number; away: boolean; x: number; y: number; z: number }[] = [];
   function open(): void {
     if (asked) return;
     asked = true;
     fetchShapes(villageFile).then((shapes) => {
-      const all = [...shapes.values()], many = LOTS.length * 2 + 1;
-      const b = new THREE.BatchedMesh(many, all.reduce((n, g) => n + g.attributes.position!.count, 0), all.reduce((n, g) => n + g.index!.count, 0), material);
+      const b = new Batch(LOTS.length * 2 + 1, material);
       for (const [name, g] of shapes) { ids.set(name, b.addGeometry(g)); tall.set(name, g.boundingBox!.max.y); }
-      for (let i = 0; i < many; i++) { b.addInstance(0); b.setVisibleAt(i, false); b.setColorAt(i, color.set('#ffffff')); }
-      b.castShadow = b.receiveShadow = true; b.frustumCulled = false; b.sortObjects = false;
       batch = b; group.add(b); draw(); changed();
     }, (e: unknown) => { asked = false; console.error(e); });
   }
@@ -62,7 +60,7 @@ export function buildVillage(nature: Shapes, changed: () => void): Village {
     if (!batch) return;
     const i = used++, w = (what[i] ??= { near: 0, far: 0, away: true, x: 0, y: 0, z: 0 });
     w.near = ids.get(name)!; w.far = ids.get(`${name}_far`)!; w.x = u; w.y = y; w.z = v;
-    batch.setGeometryIdAt(i, w.away ? w.far : w.near); batch.setMatrixAt(i, m.compose(p.set(u, y, v), q.setFromAxisAngle(up, turn), s.set(wide, high, wide))); color.set(dye); batch.setColorAt(i, paint.set(color.r, color.g, color.b, wall ? 2 + PAINTS.indexOf(wall) : 1)); batch.setVisibleAt(i, true);
+    batch.setGeometryIdAt(i, w.away ? w.far : w.near); batch.setMatrixAt(i, m.compose(p.set(u, y, v), q.setFromAxisAngle(up, turn), s.set(wide, high, wide))); batch.setColorAt(i, color.set(dye), wall && PAINTS.indexOf(wall)); batch.setVisibleAt(i, true);
   };
   /* The homes of the neighbours are too different to share. */
   let folk: readonly Species[] = [];

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { stageOf, type Look } from '../garden';
 import { plant$, type PlantId } from '../plants';
+import { Batch } from './batch';
 import type { Goods } from './goods';
 import { bedShapes, plantShapes } from './shapes';
 import { toyMaterial } from './toy';
@@ -18,10 +19,10 @@ const SPOTS: Record<1 | 2 | 3, readonly (readonly [x: number, z: number, turn: n
 const SOIL = 0.2, MOST = 24;
 
 export function buildBeds(goods: Goods, changed: () => void): Beds {
-  const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), white = new THREE.Color('#ffffff');
+  const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3();
   interface One extends Growing { now: number; look: Look | undefined; pop: number }
   const shapes = new Map<string, THREE.BufferGeometry>(), ids = new Map<string, number>(), asked = new Set<PlantId>();
-  let all: One[] = [], batch: THREE.BatchedMesh | undefined, drawn = '', dirty = true;
+  let all: One[] = [], batch: Batch | undefined, drawn = '', dirty = true;
   function open(): void {
     const need = [...new Set(all.map((o) => o.plant))].filter((x) => !asked.has(x));
     if (!need.length) return;
@@ -29,11 +30,8 @@ export function buildBeds(goods: Goods, changed: () => void): Beds {
     Promise.all([bedShapes(), ...need.map(plantShapes)]).then((packs) => {
       for (const pack of packs) for (const [name, g] of pack) if (!/^(pot|planter)/.test(name)) shapes.set(name, g);
       if (batch) { group.remove(batch); batch.dispose(); }
-      const list = [...shapes.values()];
-      batch = new THREE.BatchedMesh(MOST, list.reduce((n, g) => n + g.attributes.position!.count, 0), list.reduce((n, g) => n + g.index!.count, 0), toyMaterial(0.16));
+      batch = new Batch(MOST, toyMaterial(0.16));
       for (const [name, g] of shapes) ids.set(name, batch.addGeometry(g));
-      for (let i = 0; i < MOST; i++) { batch.addInstance(0); batch.setVisibleAt(i, false); batch.setColorAt(i, white); }
-      batch.castShadow = batch.receiveShadow = true; batch.frustumCulled = false; batch.sortObjects = false;
       group.add(batch); dirty = true; changed();
     }, (e: unknown) => { for (const x of need) asked.delete(x); console.error(e); });
   }
