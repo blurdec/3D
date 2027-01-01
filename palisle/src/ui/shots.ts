@@ -9,6 +9,9 @@ import feasts from './festive.webp';
 import found from './finds.webp';
 import sheet from './goods.webp';
 import studio from './instruments.webp';
+import feastsBig from './festive-big.webp';
+import sheetBig from './goods-big.webp';
+import homesBig from './homes-big.webp';
 import homes from './homes.webp';
 import lands from './land.webp';
 import landmarks from './marks.webp';
@@ -42,6 +45,8 @@ const INSTRUMENT_SHOTS = ['guitar', 'ukulele', 'drums', 'kalimba', 'xylophone'];
 document.documentElement.style.setProperty('--instrument-shots', `url("${studio}")`);
 document.documentElement.style.setProperty('--goods', `url("${sheet}")`);
 document.documentElement.style.setProperty('--grown', `url("${grown}")`);
+// The one thing being looked at stands large, larger than the small sheets are sharp. These load only then.
+for (const [name, url] of [['--goods-big', sheetBig], ['--homes-big', homesBig], ['--feasts-big', feastsBig]] as const) document.documentElement.style.setProperty(name, `url("${url}")`);
 document.documentElement.style.setProperty('--homes', `url("${homes}")`);
 document.documentElement.style.setProperty('--feasts', `url("${feasts}")`);
 document.documentElement.style.setProperty('--found', `url("${found}")`);

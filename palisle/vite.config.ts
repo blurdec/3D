@@ -31,7 +31,7 @@ const ocrModels = (): Plugin => ({
 const worker = (): Plugin => ({
   name: 'offline-worker', apply: 'build', applyToEnvironment: (e) => e.name === 'client',
   generateBundle: { order: 'post', handler(_, bundle) {
-    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map')).map((f) => `/${f}`).sort();
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !f.includes('-big-')).map((f) => `/${f}`).sort();
     files.push(...milestones.map((n) => `/i/grow-${n}-640.webp`));
     files.push(...['bear', 'cat', 'dog', 'fox', 'panda', 'rabbit'].map((pal) => `/i/${pal}-read.webp`));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('self.__ASSETS__', JSON.stringify(files)) });
