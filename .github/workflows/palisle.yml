@@ -63,6 +63,7 @@ jobs:
           node e2e/cloud-sync.ts
           node e2e/timetable.ts
           node e2e/buttons.ts
+          node e2e/youtube.ts
   production:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify

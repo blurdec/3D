@@ -533,6 +533,7 @@ const radio = setupRadio({
   companion: () => companion(save.pals),
   subjects: () => save.subjects,
   changed: playSounds,
+  within: (box) => world?.within(box),
 });
 paintStudyTools = setupStudyTools({
   save: () => save, commit, music: radio.templateMusic,
@@ -555,7 +556,7 @@ function playSounds(): void {
   radio.mix(settings.sound, !!alone());
   world?.listen(radio.listening());
   if (!arrived && ctx?.state !== 'running') return;
-  const personal = radio.player.active, solo = alone();
+  const personal = radio.player.active || radio.tube.up, solo = alone();
   hear(playing(settings.sound, {
     running: timer.status === 'running', focus: timer.phase === 'focus', personal,
     islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(), ambient: radio.ambient(),
