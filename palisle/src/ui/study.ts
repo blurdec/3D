@@ -3,6 +3,7 @@ import type { Subject } from '../save';
 import { loadFlashImage, saveFlashImage } from '../flash-images';
 import { uid } from '../purse';
 import { put, type Things } from '../things';
+import { look } from './charts';
 import { esc } from './dom';
 
 export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void, subjects: () => readonly Subject[], withPal: (ids: string[], title: string) => void) {
@@ -32,6 +33,20 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
   /** The subject a deck belongs to, if it is still there. */
   const subjectOf = (deck: string): Subject | undefined => subjects().find((s) => !s.gone && s.id === save()['flashsub:' + deck]?.v);
   let imported = '';
+  /** The decks, each under its subject. Inside one of them: its name and the way back. */
+  function groups(): string {
+    const every = decks(save()), all = cards(save()), now = today();
+    if (selected !== 'all') return `<div class="deck-open"><h4>${selected ? esc(every.find((d) => d.id === selected)?.name ?? '') : 'ไม่อยู่ในสำรับ'}</h4><button type="button" class="btn" data-deck="all">ดูทุกสำรับ</button></div>`;
+    if (!every.length) return '';
+    const row = (id: string, name: string): string => {
+      const mine = all.filter((c) => deckFor(c) === id), due = mine.filter((c) => c.due <= now).length;
+      return `<li><button type="button" data-deck="${id}"><b>${name}</b><small>${mine.length} ใบ</small>${due ? `<i>ทบทวน ${due}</i>` : ''}</button></li>`;
+    };
+    const bySubject = subjects().flatMap((s) => { const mine = every.filter((d) => subjectOf(d.id)?.id === s.id); return mine.length ? [[esc(s.name), look(subjects(), s.id).color, mine] as const] : []; });
+    const rest = every.filter((d) => !subjectOf(d.id)), loose = all.some((c) => !deckFor(c));
+    return `<div class="deck-groups">${bySubject.map(([name, color, mine]) => `<section style="--c:${color}"><h4>${name}</h4><ul>${mine.map((d) => row(d.id, esc(d.name))).join('')}</ul></section>`).join('')}
+      ${rest.length || loose ? `<section>${bySubject.length ? '<h4>ไม่ผูกกับวิชา</h4>' : ''}<ul>${rest.map((d) => row(d.id, esc(d.name))).join('')}${loose ? row('', 'ไม่อยู่ในสำรับ') : ''}</ul></section>` : ''}</div>`;
+  }
   /** The way in to going over them with the companion: what is due, or all of them when nothing is. */
   function together(): string {
     const all = filtered(), due = all.filter((c) => c.due <= today()), box = (from: number, to: number) => all.filter((c) => c.box >= from && c.box <= to).length;
@@ -78,9 +93,7 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     for (const c of grades) { const group = terms.get(c.term) ?? []; group.push(c); terms.set(c.term, group); }
     return `<section class="lessons review-deck" aria-label="แฟลชการ์ด">
       <h3 class="part">แฟลชการ์ด</h3>
-      <div class="pick" aria-label="เลือกสำรับ"><button type="button" data-deck="all" aria-pressed="${selected==='all'}">ทุกสำรับ</button>
-      <button type="button" data-deck="" aria-pressed="${selected===''}">ไม่อยู่ในสำรับ</button>
-      ${decks(save()).map(d=>`<button type="button" data-deck="${d.id}" aria-pressed="${selected===d.id}">${esc(d.name)}${subjectOf(d.id) ? ` <small>${esc(subjectOf(d.id)!.name)}</small>` : ''}</button>`).join('')}</div>
+      ${groups()}
       ${together()}
       <details><summary>จัดการสำรับ</summary><form data-new-deck><label>ชื่อสำรับ<input name="deckName" maxlength="48" required value="${esc(decks(save()).find(d=>d.id===selected)?.name??'')}"></label>
       <label>วิชา<select name="subject"><option value="">ไม่ผูกกับวิชา</option>${subjects().filter((s) => !s.gone).map((s) => `<option value="${s.id}"${subjectOf(selected)?.id === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
@@ -96,7 +109,7 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       <button class="btn main" type="submit">บันทึกแฟลชการ์ด</button></form></details>
       <details><summary>นำเข้าจาก CSV หรือ TSV</summary><form data-import><label>ไฟล์ หนึ่งบรรทัดต่อหนึ่งบัตร คำถามแล้วคำตอบ<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" required></label><label>สำรับ<select name="deck">${options(selected)}</select></label><button class="btn main" type="submit">นำเข้าบัตร</button></form></details>
       ${imported ? `<p role="status">${imported}</p>` : ''}
-      ${flash.length ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small><form data-move-card="${c.id}"><label>สำรับ<select name="deck">${options(deckFor(c))}</select></label><button class="text">ย้ายบัตร</button></form></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
+      ${flash.length && (selected !== 'all' || !decks(save()).length) ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small><form data-move-card="${c.id}"><label>สำรับ<select name="deck">${options(deckFor(c))}</select></label><button class="text">ย้ายบัตร</button></form></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
     </section><section class="lessons grades" aria-label="ผลการเรียน">${grades.length ? `<div class="summary-gpa"><b>GPA สะสม ${total.gpa?.toFixed(2)}</b><p>หน่วยกิตรวม ${total.credits} · เกรดสูงกว่า 0 จำนวน ${total.passed} หน่วยกิต</p></div>` : ''}
       <h3 class="part">GPA รายเทอม</h3>
       ${[...terms].map(([term, rows]) => `<h4 class="part">${esc(term)} · GPA ${gradeAverage(rows.map((c) => [c.credits, c.grade]), 4)?.toFixed(2)}</h4><p>${transcript(rows).credits} หน่วยกิต</p><ul>${rows.map((c) => `<li class="lesson"><span><b>${esc(c.name)}</b><small>${c.credits} × ${c.grade.toFixed(2)}</small></span><button class="text" type="button" data-edit-course="${c.id}">แก้ไข</button><button class="text" type="button" data-drop-course="${c.id}">ลบ</button></li>`).join('')}</ul>`).join('')}
