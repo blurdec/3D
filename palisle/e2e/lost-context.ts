@@ -72,6 +72,27 @@ try {
     console.log('PASS model and image requests fail independently, bundled image and controls stay available');
   } finally { await failed.close(); }
 
+  const rough = await page();
+  try {
+    // With motion reduced a still island draws nothing, so no frame could go wrong.
+    await rough.emulateMedia({ reducedMotion: 'no-preference' });
+    await go(rough);
+    await phase(rough, 'live');
+    // Touch and many pixels make this the light start, which keeps a picture for the next visit too.
+    await rough.waitForFunction(() => { void caches.keys().then(async (names) => { for (const n of names) for (const r of await (await caches.open(n)).keys()) if (r.url.includes('/first/')) document.body.dataset.kept = '1'; }); return document.body.dataset.kept === '1'; }, undefined, { polling: 500 });
+    await rough.evaluate(() => {
+      const proto = WebGL2RenderingContext.prototype, draw = proto.drawElements, w = window as unknown as { bad: number; drawn: number };
+      w.bad = 1; w.drawn = 0;
+      proto.drawElements = function (...a) { if (w.bad > 0) { w.bad--; throw new Error('bad frame for test'); } w.drawn++; return draw.apply(this, a); };
+    });
+    await rough.waitForFunction(() => (window as unknown as { drawn: number }).drawn > 100);
+    assert.equal(await rough.evaluate(() => document.body.dataset.render), 'live');
+    await rough.evaluate(() => { (window as unknown as { bad: number }).bad = Infinity; });
+    await phase(rough, 'fallback');
+    assert.equal(await rough.locator('#still').isVisible(), true);
+    console.log('PASS one bad frame is drawn again, endless ones leave the picture, and a light start keeps its picture');
+  } finally { await rough.close(); }
+
   for (const mode of ['dead-first', 'null-first', 'dead-always']) {
     const fresh = await page();
     try {

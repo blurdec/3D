@@ -1035,7 +1035,7 @@ function remember(): boolean {
     return true;
   } catch { return false; }
 }
-let view = $<HTMLCanvasElement>('view'), context: WebGL2RenderingContext | undefined, restrained = false;
+let view = $<HTMLCanvasElement>('view'), context: WebGL2RenderingContext | undefined;
 let candidate: typeof world, drawn = false, initialized = false;
 let startup: number | undefined, restore: number | undefined;
 let phase = 'loading';
@@ -1088,7 +1088,7 @@ function openCanvas(): { canvas: HTMLCanvasElement; context: WebGL2RenderingCont
     wasLost ||= !!gl?.isContextLost();
     if (!gl || gl.isContextLost()) continue;
     if (retry) { view.replaceWith(canvas); view = canvas; }
-    context = gl; restrained = light || retry;
+    context = gl;
     const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     renderNote(`WebGL2 ${retry ? 'fresh canvas' : 'available'} · MSAA ${gl.getContextAttributes()?.antialias ? 'on' : 'off'} · max buffer ${max}`);
     return { canvas, context: gl, light: light || retry };
@@ -1117,7 +1117,8 @@ function showRendered(): void {
   $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
   if (debug) Object.assign(window, { palisleStruck: () => world?.struck() });
   void rooms!.back().then(() => { if (wanted === 'build' && world) into('build'); }, broke);
-  if (!restrained) setTimeout(() => remember(), 5000);
+  // Once nobody is on the way somewhere.
+  const soon = (): void => { setTimeout(() => { if (!remember()) soon(); }, 5000); }; soon();
 }
 const renderEvents: RenderEvents = {
   frame(width, height, ratio) {

@@ -335,10 +335,16 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const work: ((f: Frame) => void)[] = [];
   let time = 0, spare = 0, lull = 0, dozing = false, animateUntil = 0, lastFrame = 0, throttled = false;
   let shadowDirty = true, lastShadow = -Infinity;
+  const MOST_MISSES = 20;
+  let misses = 0;
   function draw(_: number, ms: number): void {
     if (document.hidden || dozing || failed) return;
     if (gl.isContextLost()) { tellLoss(); return; }
     try { drawFrame(ms); } catch (error) {
+      dirty = true;
+      // One bad frame is told and drawn again. Only a row of them, or no buffer at all, takes the island away.
+      if (++misses === 1) setTimeout(() => { throw error; });
+      if (misses < MOST_MISSES) return;
       failed = true;
       gsap.ticker.remove(draw);
       events.failed(error);
@@ -377,10 +383,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(inside?.scene ?? scene, view());
+    misses = 0;
     if (checkBuffer && !gl.isContextLost()) {
       if (!gl.drawingBufferWidth || !gl.drawingBufferHeight || gl.getError() === gl.OUT_OF_MEMORY) {
         // Resizing the buffer once is cheaper than rebuilding an entire scene and all its textures.
-        if (recovering) throw new Error('3D drawing buffer could not be allocated');
+        if (recovering) { misses = MOST_MISSES; throw new Error('3D drawing buffer could not be allocated'); }
         recovering = true;
         dress(selected); me.qualityChanged(gear); me.touch(true);
         return;
