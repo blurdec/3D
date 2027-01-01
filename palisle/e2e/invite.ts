@@ -6,7 +6,8 @@ const b = await launch();
 const owner = await open(b, { google: ['owner', 'Archi'], url: '/play', flat: true });
 await owner.tap1('#tool-me');
 await owner.locator('#fake-google').click();
-await owner.waitForFunction(async () => !!(await (await fetch('/api/me')).json()).user);
+// Asked from here, one answer at a time: waitForFunction takes the promise of an async check as already true.
+for (let i = 0; !(await owner.evaluate(async () => !!(await (await fetch('/api/me')).json()).user)); i++) { assert.ok(i < 100, 'never signed in'); await owner.waitForTimeout(200); }
 const started = await owner.evaluate(async () => { const r = await fetch('/api/friends/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); return { status: r.status, body: await r.json() }; });
 const code: string = started.body.social?.code;
 assert.ok(code, JSON.stringify(started));
