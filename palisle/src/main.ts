@@ -1023,6 +1023,16 @@ function remember(): boolean {
   keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
 }
 const view = $<HTMLCanvasElement>('view');
+/** Safari can hand over a 3D context that is already dead. A page loaded anew gets a good one: once a minute at most, so it never loops. */
+function anew(): boolean {
+  try {
+    if (!view.getContext('webgl2')?.isContextLost() || Date.now() - Number(sessionStorage.getItem('palisle:anew')) < 60_000) return false;
+    sessionStorage.setItem('palisle:anew', String(Date.now()));
+  } catch { return false; }
+  // Not behind another tab, where the new context would be taken away again.
+  if (document.hidden) document.addEventListener('visibilitychange', () => location.reload(), { once: true }); else location.reload();
+  return true;
+}
 leaving.then((gone) => {
   if (gone) return new Promise<never>(() => { /* the next page draws the island */ });
   if (level() === 'none') return;
@@ -1064,7 +1074,9 @@ leaving.then((gone) => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
   setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
-  console.error(e); broke(e); broken = true; stillThere();
+  console.error(e); broke(e);
+  if (anew()) return;
+  broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
 }).finally(() => {
   // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
