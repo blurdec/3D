@@ -188,7 +188,7 @@ export type Answer = Pick<Act, 'gesture' | 'face' | 'line'>;
 export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; light: boolean }, events: RenderEvents, signal: AbortSignal, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
   const nature = await fetchShapes(natureFile).catch((cause: unknown) => { throw new Error('Could not load or decode the island model', { cause }); });
-  signal.throwIfAborted();
+  if (signal.aborted) throw new DOMException('3D initialization canceled', 'AbortError');
   const { canvas, context, light } = openCanvas();
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around, context, light, events, signal), { scene, camera, renderer } = stage;

@@ -1071,7 +1071,7 @@ renderMode('loading');
 
 function openCanvas(): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; light: boolean } {
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  const touch = matchMedia('(pointer: coarse)').matches;
+  const touch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   const pixels = innerWidth * innerHeight * devicePixelRatio ** 2;
   let retryLight = false;
   try { retryLight = sessionStorage.getItem(RETRY_RENDER) === '1'; sessionStorage.removeItem(RETRY_RENDER); } catch { /* use the capability checks */ }
@@ -1153,7 +1153,7 @@ void leaving.then(async (gone) => {
   renderNote('Loading island code and model');
   hurry(newcomer || !save.near ? undefined : companion(save.pals));
   const { createWorld } = await import('./world/world');
-  attempt.signal.throwIfAborted();
+  if (attempt.signal.aborted) return;
   renderNote('Preparing island model');
   const scene = await createWorld(openCanvas, renderEvents, attempt.signal, [$('hud'), $('dock')], $('bubble'), {
     fresh: newcomer, growth, hour, air, talk, muse, chat, purr, visited: tell, pick: (id) => void pickUp(id), music: (instrument) => { setTimeout(() => musicStudio.open(instrument)); },
@@ -1167,7 +1167,7 @@ void leaving.then(async (gone) => {
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
-  attempt.signal.throwIfAborted();
+  if (attempt.signal.aborted) return;
   candidate = scene;
   showRendered();
 }).catch(failedRender);

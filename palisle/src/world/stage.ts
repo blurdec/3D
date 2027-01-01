@@ -118,6 +118,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.6, 1300);
 
   const quiet = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
+  const touchBudget = coarse || navigator.maxTouchPoints > 0;
   const controls = new OrbitControls(camera, canvas);
   // Drag to turn, two fingers or the right button to move along the ground, zoom towards the pointer.
   controls.screenSpacePanning = false;
@@ -262,7 +263,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       set(was.left, was.top, was.fov);
       shift = gsap.to(s, { t: 1, duration: long, ease: 'power2.inOut', onUpdate: () => set(THREE.MathUtils.lerp(was.left, to.left, s.t), THREE.MathUtils.lerp(was.top, to.top, s.t), THREE.MathUtils.lerp(was.fov, to.fov, s.t)) });
     } else set(to.left, to.top, to.fov);
-    steps = pixelSteps(devicePixelRatio, W, H, coarse);
+    steps = pixelSteps(devicePixelRatio, W, H, touchBudget);
     step = Math.min(step, steps.length - 1);
     setRatio();
     edgeSample.discard();
@@ -299,7 +300,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function dress(next: Level): void {
     selected = next;
     gear = recovering || (cautious && next === 'auto') ? gearOf('low') : gearOf(next);
-    steps = pixelSteps(devicePixelRatio, W, H, coarse);
+    steps = pixelSteps(devicePixelRatio, W, H, touchBudget);
     step = 0;
     setRatio();
   }

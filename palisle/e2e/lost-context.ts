@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launch, site, tab } from './kit.ts';
 
 const browser = await launch();
-const pointer = { viewport: tab, deviceScaleFactor: 2, hasTouch: true, isMobile: true, reducedMotion: 'reduce' as const };
+const pointer = { viewport: tab, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' as const, reducedMotion: 'reduce' as const };
 const model = '**/assets/nature-*.glb';
 async function page() {
   const p = await browser.newPage(pointer);
@@ -47,7 +47,12 @@ try {
     await live.waitForFunction(() => JSON.parse(localStorage.getItem('palisle')!).timer.status === 'running');
     await live.evaluate(() => (window as unknown as { restoreIslandForTest(): void }).restoreIslandForTest());
     await phase(live, 'live');
-    assert.match(await live.locator('#render-log').textContent(), /WebGL restored/);
+    const recovery = await live.locator('#render-log').textContent();
+    assert.match(recovery, /WebGL restored/);
+    const frames = [...recovery.matchAll(/Frame ready: (\d+)×(\d+)/g)];
+    assert(frames.length >= 2);
+    const area = (frame: RegExpMatchArray) => Number(frame[1]) * Number(frame[2]);
+    assert(area(frames.at(-1)!) < area(frames[0]!));
     assert.equal(await live.evaluate(() => JSON.parse(localStorage.getItem('palisle')!).timer.status), 'running');
     console.log('PASS loading picture, live context loss, focus timer, and light 3D recovery without reload');
   } finally { release(); await live.close(); }
