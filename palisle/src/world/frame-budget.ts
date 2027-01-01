@@ -38,8 +38,9 @@ export function frameBudget() {
 }
 
 /** Use fewer pixels on very large canvases, even before the first frame sample. */
-export function pixelSteps(dpr: number, width: number, height: number): number[] {
-  const start = Math.max(0.6, Math.min(dpr, 2, Math.sqrt(1_800_000 / Math.max(1, width * height))));
+export function pixelSteps(dpr: number, width: number, height: number, touch = false): number[] {
+  // A tablet's chip has to fill a large screen with far less power than a computer's.
+  const start = Math.max(0.6, Math.min(dpr, 2, Math.sqrt((touch ? 1_300_000 : 1_800_000) / Math.max(1, width * height))));
   // A dense screen turns to mush long before an ordinary one does, a small one soonest.
   const least = dpr < 2 ? 0.6 : width * height < 600_000 ? 1.25 : 1;
   return [start, 1.5, 1.25, 1, 0.85, 0.7, 0.6].filter((ratio, i) => !i || (ratio >= least && ratio < start * 0.94));
