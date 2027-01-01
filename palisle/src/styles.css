@@ -844,8 +844,10 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 /* A narrow phone has room for the name or for one more button: the name wins. */
 @media (max-width: 400px) and (orientation: portrait) { #studio-full { display: none; } }
 @media (max-width: 359px) { .plank b, .racks b { font-size: 13px; } #closet .signs { gap: 4px; } #closet .signs button { padding: 0 4px; font-size: 14px; } }
+/* On a low screen the racks need the room more than the reminder under them does. */
+@media (max-height: 620px) { #closet-foot > .soft { display: none; } #closet-foot details summary { min-height: 40px; } }
 @media (max-height: 620px) { .mirror { height: 34dvh; } .fitting p { display: none; } .fitting { min-height: 46px; } #closet-foot { padding: 8px 20px 10px; } #closet .signs { padding: 10px 20px 6px; } }
-@media (max-height: 480px) { #closet { flex-direction: row; flex-wrap: wrap; width: min(640px, calc(100vw - 2 * var(--side))); } #closet:not(:popover-open) { display: none; } #closet .bar { width: 100%; } #closet .mirror { width: 42%; height: calc(100% - 58px); } #closet .body { width: 58%; flex: none; height: calc(100% - 58px); padding-bottom: 106px; } #closet-foot { position: absolute; inset: auto 0 0 42%; background: var(--paper); } #closet-purse { inset: 6px 8px auto auto; } }
+@media (max-height: 480px) { #closet .body { padding-bottom: 60px !important; } #closet-foot { padding-block: 4px 6px; } #closet { flex-direction: row; flex-wrap: wrap; width: min(640px, calc(100vw - 2 * var(--side))); } #closet:not(:popover-open) { display: none; } #closet .bar { width: 100%; } #closet .mirror { width: 42%; height: calc(100% - 58px); } #closet .body { width: 58%; flex: none; height: calc(100% - 58px); padding-bottom: 106px; } #closet-foot { position: absolute; inset: auto 0 0 42%; background: var(--paper); } #closet-purse { inset: 6px 8px auto auto; } }
 
 /* ---- inside a building ---- */
 .inside-page { position: fixed; inset: 0; pointer-events: none; }
@@ -1863,3 +1865,5 @@ body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view, #frien
 #inside-music { display: grid; place-items: center; width: 44px; height: 44px; }
 #inside-music svg { width: 20px; height: 20px; }
 .jam-more .jam-own { margin: 0; max-width: 100%; flex-wrap: wrap; box-shadow: none; }
+/* Held sideways, what is being tried and the button to move it share one line. */
+@media (max-height: 480px) { #closet:not(.tuning) #closet-foot:has(.fitting) { display: flex; align-items: center; gap: 8px; } #closet:not(.tuning) #closet-foot:has(.fitting) > * { flex: 1 1 0; min-width: 0; margin: 0; } #closet:not(.tuning) #closet-foot:has(.fitting) > .btn.wide { flex: 1.6 1 0; padding: 4px 8px; font-size: 13px; line-height: 1.3; white-space: normal; } }
