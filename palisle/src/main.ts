@@ -1070,6 +1070,8 @@ leaving.then((gone) => {
     broken = true;
     return;
   }
+  // A context that goes while the island is on screen is what may keep the next ones from living. Roughly when, and how big it was drawn.
+  view.addEventListener('webglcontextlost', () => { const t = performance.now() / 1000; broke(new Error(`3D context lost ${t < 15 ? 'in the first 15 s' : t < 90 ? 'within 90 s' : 'later'}, ${document.hidden ? 'hidden' : 'on screen'}, ${view.width}x${view.height}`)); });
   hurry(newcomer || !save.near ? undefined : companion(save.pals));
   return import('./world/world');
 }).then(async (scene) => {
