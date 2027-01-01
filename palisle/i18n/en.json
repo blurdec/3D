@@ -3910,5 +3910,19 @@
   "นำเข้าแล้ว {0} ใบ": "Imported {0} cards",
   "ไม่พบบัตรในไฟล์นี้": "No cards found in that file",
   "สุ่มใหม่": "Shuffle",
-  "ความคืบหน้า": "Progress"
+  "ความคืบหน้า": "Progress",
+ "ฟังจาก YouTube": "Listen from YouTube",
+ "วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์": "Paste a video, live or playlist link",
+ "ลิงก์ YouTube": "YouTube link",
+ "วิดีโอจาก YouTube": "A video from YouTube",
+ "เอาออกจากรายการ {0}": "Remove {0} from the list",
+ "เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่": "Find music on YouTube, tap Share, copy the link and paste it here.",
+ "เปิด YouTube": "Open YouTube",
+ "ลิงก์นี้เล่นไม่ได้ ใช้ลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์ของ YouTube ไม่ใช่ลิงก์ช่อง": "This link can’t play. Use a link to a YouTube video, live or playlist, not to a channel.",
+ "ต้องต่ออินเทอร์เน็ตก่อนถึงจะฟัง YouTube ได้": "Connect to the internet to listen to YouTube.",
+ "ปิด YouTube": "Close YouTube",
+ "เจ้าของวิดีโอไม่ให้เล่นนอก YouTube ลองลิงก์อื่น": "The owner lets this video play only on YouTube. Try another link.",
+ "ไม่พบวิดีโอนี้ อาจถูกลบหรือตั้งเป็นส่วนตัว": "This video can’t be found. It may be deleted or private.",
+ "YouTube เล่นลิงก์นี้ไม่ได้ ({0})": "YouTube can’t play this link ({0})",
+ "ถ้าเพลงยังไม่ดัง แตะปุ่มเล่นในวิดีโอหนึ่งครั้ง": "If you hear nothing yet, tap the play button in the video once."
 }
