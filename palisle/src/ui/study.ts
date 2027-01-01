@@ -7,9 +7,11 @@ import { esc } from './dom';
 
 export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void, subjects: () => readonly Subject[], withPal: (ids: string[], title: string) => void) {
   let urls: string[] = [], generation = 0;
+  let sheet: HTMLElement | undefined, full = false;
+  addEventListener('flashpictures', (e) => { const d = (e as CustomEvent<{ full: boolean; came: number }>).detail; full = d.full; if (d.came && sheet?.isConnected) pictures(sheet); });
   function release(): void { urls.forEach((url) => URL.revokeObjectURL(url)); urls = []; generation++; }
   function pictures(root: HTMLElement): void {
-    release();
+    release(); sheet = root;
     const render = generation;
     root.querySelectorAll<HTMLImageElement>('[data-flash-picture]').forEach(async (img) => {
       try {
@@ -90,7 +92,7 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       <details><summary>เพิ่มแฟลชการ์ด</summary><form data-new-flash>
       <label>คำถาม<input name="front" required maxlength="160"></label><label>คำตอบ<input name="back" required maxlength="280"></label>
       <label>สำรับ<select name="deck">${options(selected)}</select></label>
-      <label>รูปประกอบ (เก็บในเครื่องนี้)<input type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label><p role="status" data-picture-status></p>
+      <label>รูปประกอบ<input type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label><p class="hint">${full ? 'ที่เก็บรูปในบัญชีเต็มแล้ว รูปใหม่จะอยู่ในเครื่องนี้เท่านั้น' : 'ถ้าล็อกอินอยู่ รูปจะขึ้นบนเครื่องอื่นของคุณด้วย'}</p><p role="status" data-picture-status></p>
       <button class="btn main" type="submit">บันทึกแฟลชการ์ด</button></form></details>
       <details><summary>นำเข้าจาก CSV หรือ TSV</summary><form data-import><label>ไฟล์ หนึ่งบรรทัดต่อหนึ่งบัตร คำถามแล้วคำตอบ<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" required></label><label>สำรับ<select name="deck">${options(selected)}</select></label><button class="btn main" type="submit">นำเข้าบัตร</button></form></details>
       ${imported ? `<p role="status">${imported}</p>` : ''}

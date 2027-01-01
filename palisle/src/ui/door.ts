@@ -28,7 +28,7 @@ export function setupDoor(h: Hands): Door {
 <div class="ways"><button type="button" class="btn main" data-guest>เล่นฟรีเลย ไม่ต้องสมัคร</button>${open ? '<button type="button" class="btn" data-to="new">สมัครสมาชิก</button><button type="button" class="btn" data-to="back">เข้าสู่ระบบ</button>' : ''}<p class="hint">ไม่สมัครก็เล่นได้ เกาะเก็บในเครื่องนี้</p></div>${INSIDE}`;
   const signin = (fresh: boolean): string => `${guide}<div class="saying"><button type="button" class="text back" data-to="hello">${icon('paw')}<span>ย้อนกลับ</span></button><h2 id="door-title" tabindex="-1">${fresh ? 'เก็บเกาะของคุณไว้กับบัญชี' : 'ยินดีต้อนรับกลับเกาะ'}</h2><p class="lure">${fresh ? 'ใช้บัญชี Google ครั้งเดียวก็พร้อม ไม่ต้องตั้งรหัสผ่านใหม่' : 'เข้าด้วยบัญชี Google เดิม แล้วเกาะจะกลับมาครบ'}</p>
 ${fresh ? `<ul class="gains">${GAINS.map((g) => `<li>${icon('check')}${g}</li>`).join('')}</ul>` : ''}<div id="door-google" class="google"><p class="hint">กำลังโหลด</p></div>
-<p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูป <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a> · <a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p></div>
+<p class="hint">เก็บชื่อ รอบโฟกัส ชื่อวิชา และเกาะ ไม่เก็บอีเมลหรือรูปโปรไฟล์ <a href="${PRIVACY}" target="_blank">ความเป็นส่วนตัว</a> · <a href="${TERMS}" target="_blank">ข้อกำหนดการใช้</a></p></div>
 <div class="ways"><button type="button" class="btn whole" data-guest>${fresh ? 'ยังไม่สมัคร ลองเล่นก่อน' : 'เริ่มเกาะใหม่โดยไม่สมัคร'}</button><p class="hint">เล่นแบบไม่สมัคร เกาะจะอยู่ในเครื่องนี้เท่านั้น สมัครทีหลังได้ ของทุกอย่างย้ายตามไปครบ</p></div>`;
 
   function show(to: 'hello' | 'new' | 'back'): void {

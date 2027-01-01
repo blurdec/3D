@@ -45,6 +45,32 @@ try {
   assert.equal(count, 1);
   console.log('PASS guest migration and two devices merge independent offline and online edits once');
 
+  // A picture on a flashcard: up from one device, down on the other, and off the browser again after signing out.
+  const cards = async (page: any): Promise<void> => { await page.evaluate(() => document.getElementById('plan')!.showPopover()); await page.locator('#plan [data-tab="study"]').first().click(); };
+  const stored = (page: any): Promise<number> => page.evaluate(() => new Promise<number>((done, fail) => {
+    const r = indexedDB.open('focus-island-flashcards', 1); r.onupgradeneeded = () => r.result.createObjectStore('pictures'); r.onerror = () => fail(r.error);
+    r.onsuccess = () => { const q = r.result.transaction('pictures').objectStore('pictures').count(); q.onsuccess = () => { r.result.close(); done(q.result); }; };
+  }));
+  await cards(first);
+  await first.locator('#plan summary', { hasText: 'เพิ่มแฟลชการ์ด' }).click();
+  const form = first.locator('#plan form[data-new-flash]');
+  await form.locator('[name=front]').fill('Leaf'); await form.locator('[name=back]').fill('ใบไม้');
+  await form.locator('[name=picture]').setInputFiles({ name: 'leaf.png', mimeType: 'image/png', buffer: await first.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } }) });
+  const up = first.waitForResponse((r: any) => r.url().endsWith('/api/flash/put'));
+  await form.locator('button[type=submit]').click();
+  assert.equal((await up).status(), 200);
+  await second.reload(); await cards(second);
+  const shown = second.locator('#plan img[data-flash-picture]').first();
+  await shown.waitFor({ state: 'visible' });
+  assert.equal(await shown.evaluate((i: HTMLImageElement) => i.naturalWidth), 300);
+  assert.equal(await stored(second), 1);
+  await second.evaluate(() => { document.getElementById('plan')!.hidePopover(); document.getElementById('me')!.showPopover(); });
+  await second.locator('#me [data-do=logout]').click();
+  await second.locator('#fake-google').waitFor();
+  assert.equal(await stored(second), 0);
+  assert.equal(await stored(first), 1);
+  console.log('PASS a flashcard picture reaches the other device and leaves it on signing out');
+
   // The real import UI, with only the external Google consent and Calendar responses simulated.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Bangkok' });
   await ctx.route('https://accounts.google.com/gsi/client', (r: any) => r.fulfill({

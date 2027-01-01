@@ -1,3 +1,6 @@
+import { cards } from './academic';
+import { dropFlashImage, flashImageIds, keepFlashImage, loadFlashImage } from './flash-images';
+import { missing } from './flash-sync';
 /* The account: signing in and out, and keeping its copy of the save alike. Nothing here runs for a guest. */
 import { restore } from './backup';
 import type { Card } from './card';
@@ -9,11 +12,13 @@ const HOME = `${KEY}:account`;
 export type State = 'guest' | 'saved' | 'waiting' | 'offline' | /** The session ended, so it has to be opened again. */ 'closed';
 class Failed extends Error { constructor(readonly status: number) { super(`answer ${status}`); } }
 
-async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body: unknown = {}): Promise<T> {
+async function ring(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body: unknown = {}): Promise<Response> {
   const r = await fetch(`/api${path}`, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Failed(r.status);
-  return (await r.json()) as T;
+  return r;
 }
+const call = async <T>(...a: Parameters<typeof ring>): Promise<T> => (await ring(...a)).json() as Promise<T>;
+const text64 = (b: ArrayBuffer): string => { let s = ''; for (const x of new Uint8Array(b)) s += String.fromCharCode(x); return btoa(s); };
 function recall(): Account | undefined { try { const a = JSON.parse(localStorage.getItem(HOME) ?? 'null') as Account | null; return a?.user?.id ? a : undefined; } catch { return undefined; } }
 
 /** A device this account is open on. Times are 0 when they are not known. */
@@ -70,6 +75,7 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
         failures = 0; lastPull = Date.now();
         show(mine ? (more ? 'waiting' : 'saved') : 'guest');
         later(more ? 1200 : 180_000);
+        if (!more) illustrate();
         return !mine || !more;
       } catch (e) {
         if (!(e instanceof Failed) && !(e instanceof TypeError)) console.error(e);
@@ -78,6 +84,41 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
         return false;
       }
     }).finally(() => { busy = undefined; }));
+  }
+  let drawing: Promise<string[]> | undefined, matched = '', matchedAt = 0;
+  /** The pictures on flashcards, both ways, after the cards themselves. Gives back which ones the account has. */
+  function pictures(): Promise<string[]> {
+    return (drawing ??= (async () => {
+      const who = mine?.user.id, all = cards(current().things).map((c) => c.id), still = (): boolean => !!who && mine?.user.id === who && state !== 'closed';
+      const { cards: there } = await call<{ cards: string[] }>('POST', '/flash/list'), { send, fetch } = missing(all, await flashImageIds(), there);
+      let full = false;
+      for (const card of send) {
+        const blob = still() && !full ? await loadFlashImage(card) : undefined;
+        if (!blob) break;
+        try { await call('POST', '/flash/put', { card, data: text64(await blob.arrayBuffer()) }); there.push(card); } catch (e) {
+          // One that will not do, or was just taken away, must not hold up the others.
+          if (!(e instanceof Failed) || ![400, 409, 413, 507].includes(e.status)) throw e;
+          full = e.status === 507;
+        }
+      }
+      for (const card of fetch) {
+        if (!still()) break;
+        try {
+          const bytes = await (await ring('POST', '/flash/get', { card })).arrayBuffer();
+          if (still()) await keepFlashImage(card, bytes);
+        } catch (e) { if (!(e instanceof Failed) || e.status !== 404) throw e; }
+      }
+      dispatchEvent(new CustomEvent('flashpictures', { detail: { full, came: fetch.length } }));
+      matched = `${who} ${all.sort().join()}`; matchedAt = Date.now();
+      return there;
+    })().finally(() => { drawing = undefined; }));
+  }
+  /** Once the cards agree. Not after every card that is answered, but a picture may come a moment after its card. */
+  function illustrate(): void {
+    const all = mine ? cards(current().things).map((c) => c.id) : [];
+    if (!all.length || (matched === `${mine!.user.id} ${all.sort().join()}` && Date.now() - matchedAt < 60_000)) return;
+    // Without them the cards still work. The next time things are saved it tries again.
+    pictures().catch((e: unknown) => { if (!(e instanceof Failed) && !(e instanceof TypeError)) console.error(e); });
   }
   function soon(wait = 1500): void {
     if (!mine || state === 'closed') return;
@@ -141,6 +182,8 @@ export function members(current: () => Save, change: (s: Save) => void, changed:
       if (state !== 'closed') {
         await busy;
         if (!(await sync()) || (mine && behind(current(), mine))) return false;
+        // Someone else may use this browser next. Only what the account has for certain is taken off it.
+        try { await drawing?.catch(() => undefined); if (cards(current().things).length) for (const card of await pictures()) await dropFlashImage(card); } catch { /* they stay, as the album does */ }
         await call('POST', '/logout');
       } else if (mine && behind(current(), mine)) {
         try { localStorage.setItem(`${KEY}:${mine.user.id}`, JSON.stringify(current())); }
