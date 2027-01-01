@@ -241,13 +241,13 @@ export function setupRadio(access: Access) {
   }
   const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3>
       <form id="radio-tube" class="radio-fields"><input name="link" data-k="tube-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์" aria-label="ลิงก์ YouTube"><button class="radio-go">เล่น</button></form>
-      ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('play')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
-      ${!calendarClient ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('play')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
+      ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('music')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
+      ${!calendarClient ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('music')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
       : `<button type="button" class="radio-pill" data-action="ytmine" data-k="ytmine">${icon('people')}<span>เลือกจากเพลย์ลิสต์ของฉัน</span></button>`}
       <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;
   const miniMarkup = (): string => `<div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
-    ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
+    ${button('toggle', 'เล่นหรือพัก')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
     <div class="radio-mini-expanded"><label>ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label><button type="button" data-action="mute">ปิดหรือเปิดเสียงเพลง</button></div>`;
   mini.innerHTML = miniMarkup();
   function render(): void {
@@ -256,14 +256,14 @@ export function setupRadio(access: Access) {
     const home = tab === tabs[0], recentImport = home ? tracks.get(trackIds()[0] ?? '') : undefined;
     swap(body, `<div class="radio-deck"><div class="radio-art" data-cover-main></div>
       <div class="radio-face"><div class="radio-display"><strong data-radio-title></strong><small data-radio-artist></small><span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span></div>
-      <div class="radio-buttons radio-transport">${button('prev', 'ก่อนหน้า')}${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}</div>
+      <div class="radio-buttons radio-transport">${button('prev', 'ก่อนหน้า')}${button('toggle', 'เล่นหรือพัก')}${button('next', 'ถัดไป')}</div>
       <div class="radio-seek"><span data-position>0:00</span><input id="radio-seek" type="range" min="0" max="1" step="0.1" aria-label="ตำแหน่งเพลง"><span data-duration>0:00</span></div>
       <label class="radio-volume">ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label>
       </div></div>
       <nav class="radio-shortcuts" aria-label="ทางลัดวิทยุ">${([['library', 'music', 'คลังเพลง'], ['setup', 'clock', 'ตั้งค่าเพลง'], ['tab:Ambient Sounds', 'waves', 'เสียงธรรมชาติ']] as const).map(([act, pic, name]) => `<button type="button" data-action="${act === 'tab:Ambient Sounds' ? 'ambient' : act}" data-k="go-${pic}">${icon(pic)}<span>${name}</span></button>`).join('')}</nav>
       ${home ? `${youtube()}<section class="radio-quick" aria-label="เริ่มฟัง">${importControl()}
-      ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('play')} <span>${esc(recentImport.title)}</span></button>` : ''}
-      <button type="button" class="radio-pill" data-action="original">${icon('play')} Quiet Harbor · Palisle</button>
+      ${recentImport ? `<button type="button" class="radio-recent-import" data-action="track:${esc(recentImport.id)}">${icon('music')} <span>${esc(recentImport.title)}</span></button>` : ''}
+      <button type="button" class="radio-pill" data-action="original">${icon('music')} Quiet Harbor · Palisle</button>
       <h3>ชุดเสียงแนะนำ</h3><div class="radio-buttons">${mixes.map((m) => button('mix:' + m.name, m.name, '', ambient() && playingMix?.name === m.name)).join('')}${ambient() ? button('stopmix', 'หยุดเสียงแนะนำ') : ''}<button type="button" class="radio-own" data-k="own" popovertarget="sounds">${icon('plus')}<span>ผสมเสียงเอง</span></button></div></section>` : ''}
       <p class="radio-status" role="status" data-status></p>
       <details class="radio-details radio-more" data-details="more"><summary>คลังเพลงและการตั้งค่า</summary>
@@ -298,9 +298,9 @@ export function setupRadio(access: Access) {
       const artwork = el === mini ? (t ? picture(t.cover) : '') : image;
       if (node && node.dataset.artwork !== artwork) { node.innerHTML = artwork; node.dataset.artwork = artwork; }
       for (const control of el.querySelectorAll<HTMLButtonElement>('[data-action="toggle"]')) {
-        const label = playing ? 'พัก' : 'เล่น', art = playing ? 'pause' : 'play';
-        control.ariaLabel = label; control.title = label;
-        const use = control.querySelector('use'); if (use?.getAttribute('href') !== '#i-' + art) control.innerHTML = icon(art);
+        const label = playing ? 'พัก' : 'เล่น';
+        // The word is drawn from the title: with a new text it would pass for another button, and a quick second tap be dropped (twice.ts).
+        control.ariaLabel = label; control.title = label; say(control, '');
       }
       for (const slider of el.querySelectorAll<HTMLInputElement>('[data-volume]')) {
         const value = String(Math.round((t || tube.up ? player.settings.volume : builtin === 'music' ? access.sound().loud.music : access.sound().song.loud) * 100));

@@ -188,7 +188,9 @@ details[open]:not(.chooser, .radio-details, .roster, .mailroom) > summary:not([c
 .figures dt { font-size: 13px; color: var(--soft); white-space: nowrap; }
 .figures dd { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.35; white-space: nowrap; }
 /* No arrows anywhere: what opens has three dots or a plus, and what goes on or back says so in words. */
-:is(.field, .born, .letter.tell) select { appearance: none; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23746f74' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h.01M12 12h.01M18 12h.01'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 10px center !important; background-size: 18px !important; }
+/* Every list to choose from has three dots: Safari and Chrome would draw arrows of their own. */
+select { appearance: none !important; padding-right: 34px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23746f74' stroke-width='3.4' stroke-linecap='round'%3E%3Cpath d='M6 12h.01M12 12h.01M18 12h.01'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 10px center !important; background-size: 18px !important; }
+input[list]::-webkit-calendar-picker-indicator { display: none !important; }
 summary { list-style: none; } summary::-webkit-details-marker { display: none; } input[type=number] { appearance: textfield; } input::-webkit-inner-spin-button { display: none; }
 .when { display: grid; grid-template-columns: 62px 1fr 62px; align-items: center; margin: 6px -12px 12px; text-align: center; }
 .when button, .day-top > button:not(.big-day), .issues .leafing { width: 62px; height: 44px; padding: 0; border-radius: 22px; display: grid; place-items: center; font-size: 15px; font-weight: 500; color: var(--deep); }

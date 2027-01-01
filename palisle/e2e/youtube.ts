@@ -83,7 +83,7 @@ async function own(width = 390, height = 844): Promise<void> {
   const shown = new URL(asked.at(-1)!.url); assert.match(shown.pathname, new RegExp(V)); assert.equal(shown.searchParams.get('playlist'), W);
   await p.tap1('#song'); await lists.first().click(); await p.waitForFunction((l: string) => document.querySelector<HTMLIFrameElement>('#tube iframe')!.src.includes(l), OPEN);
   const kept = await p.evaluate(() => localStorage.getItem('palisle-radio:youtube')!); assert.ok(kept.includes(OPEN) && !kept.includes(W) && !kept.includes(CLOSED));
-  await p.tap1('#song'); await p.locator('[data-action=ytleave]').click(); assert.equal(await p.evaluate(() => (window as any).gone), 't'); assert.equal(await lists.count(), 0);
+  await p.tap1('#song'); /* The page takes a second tap on one spot for a slip. */ await p.waitForTimeout(900); await p.locator('[data-action=ytleave]').click(); assert.equal(await p.evaluate(() => (window as any).gone), 't'); assert.equal(await lists.count(), 0);
   assert.deepEqual(p.errs, []); console.log('PASS their own playlists, a private one too, after a closed window and an empty box'); await c.close();
 }
 async function fits(width: number, height: number): Promise<void> {
@@ -97,7 +97,11 @@ async function fits(width: number, height: number): Promise<void> {
   assert.ok(!over(r.dock) && !over(r.tools), `${width}: over the buttons ${JSON.stringify(r)}`);
   await p.context().close();
 }
-const all = await Promise.allSettled([...(process.env.SHOTS ? [] : [plays(), breaks(), own(), own(320, 568)]), ...([[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180], [1180, 820]] as const).map(([w, h]) => fits(w, h))]);
+// A few pages at a time: a small machine draws them all.
+const all = [
+  ...(process.env.SHOTS ? [] : await Promise.allSettled([plays(), breaks(), own(), own(320, 568)])),
+  ...await Promise.allSettled(([[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180], [1180, 820]] as const).map(([w, h]) => fits(w, h))),
+];
 await b.close();
 const failed = all.filter((x) => x.status === 'rejected'); for (const f of failed) console.error((f as PromiseRejectedResult).reason);
 if (failed.length) process.exit(1); console.log('PASS the video fits every screen and covers no button');
