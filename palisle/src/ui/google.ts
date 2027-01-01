@@ -4,7 +4,7 @@ import type { Members } from '../account';
 import { toast } from './toast';
 
 interface CalendarOAuth {
-  initTokenClient(o: { client_id: string; scope: string; include_granted_scopes?: boolean; callback(token: { access_token?: string }): void; error_callback(): void }): { requestAccessToken(): void };
+  initTokenClient(o: { client_id: string; scope: string; include_granted_scopes?: boolean; callback(token: { access_token?: string; error?: string; scope?: string }): void; error_callback(e?: { type?: string }): void }): { requestAccessToken(): void };
 }
 interface Google { accounts: { oauth2?: CalendarOAuth; id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
 let script: Promise<Google> | undefined, ready = false;

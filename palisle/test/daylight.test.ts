@@ -13,7 +13,7 @@ describe('time of day', () => {
     for (let m = 0; m < 24 * 60; m += 7) {
       const dataset: Record<string, string> = {}, at = class { getHours(): number { return Math.floor(m / 60); } getMinutes(): number { return m % 60; } };
       new Function('Date', 'document', 'location', 'localStorage', script!)(at, { body: { dataset }, getElementById: () => ({}) }, { search: '' }, { getItem: () => null });
-      expect(dataset).toEqual({ sky: partOf(m / 60), first: '' });
+      expect(dataset).toEqual({ sky: partOf(m / 60), opening: '1', first: '' });
     }
   });
   it('lights the windows at night only', () => {

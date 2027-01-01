@@ -41,6 +41,31 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 svg:not(:where(svg svg)) { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* ---- opening: what is seen until the island is there ---- */
+.opening { position: fixed; inset: 0; z-index: 40; isolation: isolate; display: none; place-content: center; justify-items: center; gap: 10px; padding: 24px var(--side) var(--foot); --h: min(240px, 52vw, 36vh); overflow: hidden; background: linear-gradient(#a9d6ef, #e4f4f6 70%); color: #2f4a52; text-align: center; }
+/* The hill it stands on. */
+.opening::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(50% + var(--h) / 2 - 118px); width: max(150vw, 1000px); height: 120vh; translate: -50%; border-radius: 50% 50% 0 0 / 14% 14% 0 0; background: linear-gradient(var(--hill, #cfe9c9, #a9d6a8)); }
+[data-sky=evening] .opening { --hill: #d9dfb4, #b5ca9a; background: linear-gradient(#f3b9a8, #fde7cf 70%); color: #5a3b3a; }
+[data-sky=night] .opening { --hill: #557f7a, #3f6468; background: linear-gradient(#34487a, #8596c4 70%); color: #fff; }
+[data-opening] .opening { display: grid; }
+/* Only moves that go on while the page is busy with the island: nothing here needs the main thread. */
+.opening img { width: var(--h); height: var(--h); object-fit: contain; object-position: bottom; transform-origin: 50% 100%; animation: opening-hop 1.6s var(--out) infinite; }
+.opening b { font-size: 26px; font-weight: 600; }
+.opening p { display: none; margin: 0; font-size: 16px; }
+.opening [data-step="1"], [data-opening="2"] .opening [data-step="2"], [data-opening="3"] .opening [data-step="3"] { display: block; }
+:is([data-opening="2"], [data-opening="3"]) .opening [data-step="1"] { display: none; }
+.opening .way { width: min(260px, 64vw); height: 12px; margin-top: 4px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / .6); }
+.opening .way::before { content: ''; display: block; height: 100%; border-radius: inherit; background: #5fae8d; transform: translateX(-88%); transition: transform 3s var(--out); }
+[data-opening="2"] .opening .way::before { transform: translateX(-58%); }
+[data-opening="3"] .opening .way::before { transform: translateX(-22%); transition-duration: 6s; }
+.opening .btn { min-height: 44px; margin-top: 8px; animation: opening-skip 240ms 5s both; }
+/* Windows that open meanwhile wait behind it. */
+[data-opening] :is(:popover-open, dialog[open]), [data-opening] ::backdrop { visibility: hidden; }
+@keyframes opening-hop { 0%, 55%, 100% { transform: none; } 68% { transform: scale(1.05, .94); } 82% { transform: translateY(-14px) scale(.98, 1.03); } }
+@keyframes opening-skip { from { opacity: 0; visibility: hidden; } }
+@media (max-height: 420px) { .opening { gap: 4px; padding-block: 8px; } .opening b { font-size: 20px; } }
+@media (prefers-reduced-motion: reduce) { .opening img { animation: none; } }
+
 /* ---- island ---- */
 .island-photo { position: fixed; inset: 0; margin: auto; width: min(100%, 100vh); height: min(56.25vw, 56.25vh); display: grid; place-items: center; pointer-events: none; background: url(./assets/first/blur/day-wide.webp) center / cover no-repeat; -webkit-mask-image: radial-gradient(ellipse closest-side, #000 70%, transparent); mask-image: radial-gradient(ellipse closest-side, #000 70%, transparent); }
 .island-photo img { width: 100%; height: 100%; object-fit: contain; }
@@ -799,6 +824,8 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 .album button { position: relative; width: 100%; padding: 12px 4px 8px; display: grid; justify-items: center; font-size: 14px; line-height: 1.3; text-align: center; background: #fff; border-radius: 4px; box-shadow: 0 2px 6px rgb(90 74 50 / .18); transition: transform 160ms var(--out); }
 .album li:nth-child(3n + 1) button { rotate: -1.6deg; } .album li:nth-child(4n + 2) button { rotate: 1.4deg; } .album li:nth-child(5n) button { rotate: -.8deg; }
 .album button::before { content: ""; position: absolute; top: -7px; left: 50%; width: 40px; height: 14px; translate: -50% 0; rotate: -3deg; background: rgb(190 222 180 / .8); } .album li:nth-child(3n) button::before { background: rgb(250 205 214 / .85); rotate: 4deg; } .album li:nth-child(4n) button::before { background: rgb(250 226 160 / .85); }
+/* A name as wide as its tile at most: on the next line, or divided. */
+:is(.album, .packs, .tray) button { grid-template-columns: minmax(0, 1fr); } :is(.album, .packs, .tray) button > :is(b, span, small) { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: break-word; hyphens: auto; }
 .album button:active { transform: scale(.96); }
 .album button > .shot { width: 78px; } .album b { font-weight: 500; } .album small { color: var(--soft); font-size: 13px; }
 .album .unknown { background: #fbf6ea; box-shadow: 0 0 0 1.5px #eadfca inset; } .album .unknown::before { display: none; } .album .unknown .shot, .dark .shot { filter: brightness(0); opacity: .13; } .album .unknown b { color: var(--soft); font-weight: 400; }
@@ -833,13 +860,14 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 /* Moving a piece into place: the racks make way, the mirror grows. */
 #closet.tuning #closet-mirror canvas { touch-action: none; }
 #closet-foot details { max-height: 29dvh; overflow: auto; }
-#closet-foot details .adjust-row { grid-template-columns: auto 1fr 1.5fr; align-items: center; margin-block: .25rem; }
+#closet-foot details .adjust-row { align-items: center; margin-block: .25rem; }
 #closet.tuning #closet-foot { flex: 1; min-height: 0; overflow-y: auto; }
 .adjust { display: grid; gap: 2px; margin: 4px 0; }
 .adjust-line { display: grid; grid-template-columns: 66px 1fr 48px; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
 .adjust-line input { width: 100%; min-height: 40px; accent-color: var(--deep); touch-action: pan-y; }
 .adjust-line output { text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
-.adjust-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(55px, 1fr)); gap: 6px; } .adjust-row .btn { padding: 0 4px; min-width: 0; }
+/* As wide as what it says; those that do not fit go on the next line. */
+.adjust-row { display: flex; flex-wrap: wrap; gap: 6px; } .adjust-row .btn { flex: 1 0 auto; padding: 0 12px; }
 #closet-foot .dots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0; margin: 4px -6px -4px; } #closet-foot .dots button { width: 100%; min-width: 0; }
 .racks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0 0 6px; list-style: none; }
 .racks button { width: 100%; height: 100%; padding: 6px 4px 10px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; border-radius: 18px; background: #f3f6fa; font-size: 14px; line-height: 1.35; text-align: center; transition: transform 140ms var(--out); }
@@ -848,7 +876,7 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 .racks b { font-weight: 500; text-wrap: balance; } .racks small { font-size: 13px; color: var(--soft); } .racks small svg { display: inline; width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; } .racks .on { color: var(--deep); font-weight: 500; }
 .racks [aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2.5px var(--deep) inset; }
 .racks button:disabled { cursor: default; } .racks button:disabled .shot { filter: saturate(.3); opacity: .55; }
-.dressed { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-weight: 400; } .dressed b { font-weight: 500; color: var(--deep); white-space: nowrap; }
+.dressed { display: flex; flex-wrap: wrap; white-space: normal; padding-block: 8px; justify-content: space-between; align-items: center; gap: 10px; text-align: left; font-weight: 400; } .dressed b { font-weight: 500; color: var(--deep); white-space: nowrap; }
 @media (hover: hover) and (pointer: fine) { .racks button:hover:not(:disabled) .shot { transform: translateY(-2px); } .racks .shot { transition: transform 160ms var(--out); } }
 /* Six in one column would be too low to tap here, so they stand two by two. */
 @media (max-height: 760px) { #closet-folk { grid-template-columns: auto auto; left: 4px; } #closet-folk button { height: 44px; } #closet-folk img { width: 36px; height: 36px; } #closet-mirror img { margin-left: 72px; } }
@@ -1011,7 +1039,7 @@ input.sign { width: 178px; text-align: center; outline-offset: 3px; }
 .journal .bar { background: var(--bar); } .journal.covered .bar { background: none; }
 .journal .body { flex: 1; padding: 12px 20px 20px; }
 .day-top { display: grid; grid-template-columns: 62px 1fr 62px; align-items: center; margin: 0 -14px 6px; } .day-top > button { min-height: 44px; padding: 0; display: grid; place-items: center; border-radius: 22px; } .day-top > button:disabled { opacity: .25; cursor: default; } .day-top svg { width: 22px; height: 22px; }
-.day-top .big-day { grid-template-columns: auto auto; justify-content: center; gap: 12px; text-align: left; line-height: 1.3; } .big-day b { font-size: 46px; font-weight: 500; line-height: 1.1; color: var(--deep); } .big-day span { font-weight: 500; } .big-day small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.day-top .big-day { min-width: 0; grid-template-columns: auto minmax(0, auto); justify-content: center; gap: 12px; text-align: left; line-height: 1.3; } .big-day b { font-size: 46px; font-weight: 500; line-height: 1.1; color: var(--deep); } .big-day span { font-weight: 500; } .big-day small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
 .moods { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 -6px 10px; } .moods button { min-height: 74px; padding: 2px 0; display: grid; justify-items: center; align-content: start; gap: 1px; font-size: 13px; line-height: 1.25; color: var(--soft); }
 .moods .mood { width: 42px; height: 42px; transition: transform 200ms var(--out), opacity 160ms; } .moods button:active .mood { transform: scale(.92); } .moods:has([aria-pressed="true"]) button:not([aria-pressed="true"]) .mood { opacity: .42; } .moods [aria-pressed="true"] { color: var(--ink); font-weight: 500; } .moods [aria-pressed="true"] .mood { transform: scale(1.14); }
 .leaf { position: relative; container-type: inline-size; margin: 0 -20px; background: #fffefa; box-shadow: 0 1.5px 0 #eadff0, 0 -1.5px 0 #eadff0; overflow: hidden; }
@@ -1154,6 +1182,7 @@ html[lang="en"] .visa .fresh::before { content: "New"; }
 
 /* ---- the bag has pockets ---- */
 #bag-list .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } #bag-list .shelf img { width: 64px; max-width: 100%; height: 64px; object-fit: contain; } #bag-list .shelf .count { right: 6px; }
+html[lang="en"] #bag-list .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } html[lang="en"] #bag-list .shelf button { padding-inline: 0; font-size: 13px; }
 #bag-list .part { margin: 14px 4px 4px; color: var(--deep); } #bag-list .part:first-child { margin-top: 0; }
 
 /* ---- the island's newspaper: two inks on cream paper, rules instead of boxes ---- */
@@ -1552,6 +1581,13 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .town-name p { min-width: 0; font-size: 14px; color: var(--soft); } .town-name b { display: block; font-size: 17px; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
 .days28 ~ .row { margin-top: 16px; }
 
+/* Decks, each under its subject. */
+.deck-groups { display: grid; gap: 14px; } .deck-groups h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+.deck-groups h4::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c, #b8aca0); }
+.deck-groups ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.deck-groups button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border-radius: 14px; background: #fffaf1; box-shadow: 0 1px 3px rgb(92 78 62 / .14); text-align: start; }
+.deck-groups b { flex: 1; min-width: 0; font-weight: 500; overflow-wrap: anywhere; } .deck-groups small { flex: none; color: var(--soft); } .deck-groups i { flex: none; padding: 2px 10px; border-radius: 99px; background: #ffe0a8; font-size: 13px; font-style: normal; }
+.deck-open { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .deck-open h4 { min-width: 0; margin: 0; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; } .deck-open .btn { flex: none; }
 .review-deck .review-card { padding: 12px; border-radius: 14px; background: #fff0cb; display: grid; gap: 8px; overflow-wrap: anywhere; }
 .review-deck .review-card > p { white-space: pre-wrap; }
 .review-deck li, .grades li { overflow-wrap: anywhere; }
