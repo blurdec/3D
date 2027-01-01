@@ -100,6 +100,8 @@ export interface RenderEvents {
   lost(): void;
   restored(): void;
   failed(error: unknown): void;
+  /** For the 3D Debug panel. */
+  note(message: string): void;
 }
 
 /** Renderer, camera and the frame loop. The island keeps clear of the clock above it and the buttons below it. */
@@ -266,7 +268,6 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     steps = pixelSteps(devicePixelRatio, W, H, touchBudget);
     step = Math.min(step, steps.length - 1);
     setRatio();
-    edgeSample.discard();
     told = false; rest = 0;
     inside?.fit(freeW, freeH, H);
     aim(false, true);
@@ -281,8 +282,6 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
 
   let selected = level(), gear = gearOf(selected), steps: number[] = [], step = 0;
   const budget = frameBudget();
-  // Three requires WebGL 2, but its public type also includes WebGL 1.
-  const edgeSample = screenEdges(gl);
   function setRatio(): void {
     const wanted = selected === 'auto' ? steps[step]! : Math.min(devicePixelRatio, gear.dots);
     const safe = Math.min(maxBuffer / Math.max(1, W, H), viewport[0]! / Math.max(1, W), viewport[1]! / Math.max(1, H));
@@ -327,7 +326,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   /** Is it time to read the edges of the next picture? */
   function due(dt: number): boolean {
     const c = view();
-    if (seen.distanceToSquared(c.position) > 1e-4 || looked.angleTo(c.quaternion) > 0.002) { seen.copy(c.position); looked.copy(c.quaternion); edgeSample.discard(); rest = 0; told = false; return false; }
+    if (seen.distanceToSquared(c.position) > 1e-4 || looked.angleTo(c.quaternion) > 0.002) { seen.copy(c.position); looked.copy(c.quaternion); rest = 0; told = false; return false; }
     rest += dt;
     return told ? rest > 30 : rest > 0.35;
   }
@@ -369,8 +368,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       if (held && idle > 3 && !near && !visiting && !sliding && !glide?.isActive() && camera.position.distanceTo(controls.target) < 20 && me.lost()) me.visit();
     }
     for (const fn of work) fn({ time, dt });
-    const read = !recovering && due(ms / 1000), colors = edgeSample.poll();
-    if (colors) me.edges(...colors);
+    const read = !recovering && due(ms / 1000);
     const shade = shadowDirty && now - lastShadow >= gear.shade * 1000;
     if (!dirty && !read && !shade) return;
     dirty = false;
@@ -398,7 +396,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       first = false;
       events.frame(gl.drawingBufferWidth, gl.drawingBufferHeight, renderer.getPixelRatio());
     }
-    if (read && !recovering) { rest = 0; told = edgeSample.start(); }
+    if (read && !recovering && !gl.isContextLost()) { rest = 0; told = true; events.note('Edge colours read'); me.edges(...screenEdges(gl)); }
   }
   /** Stay near the land, and above whatever stands under the camera. */
   function stay(): void {
@@ -413,7 +411,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     lastFrame = spare = 0;
     budget.reset();
     judged = performance.now() + SETTLE_MS;
-    if (document.hidden || dozing) { edgeSample.discard(); gsap.ticker.sleep(); } else gsap.ticker.wake();
+    if (document.hidden || dozing) gsap.ticker.sleep(); else gsap.ticker.wake();
   };
   document.addEventListener('visibilitychange', nap, { signal });
   const relayout = (): void => layout();
@@ -422,7 +420,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   // Register after Three's handlers so its restored renderer exists before touching GPU resources.
   function tellLoss(): void {
     if (contextLost || failed) return;
-    contextLost = true; edgeSample.discard(); events.lost();
+    contextLost = true; events.lost();
   }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); tellLoss(); }, { signal });
   canvas.addEventListener('webglcontextrestored', () => {
@@ -436,7 +434,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   }, { signal });
   signal.addEventListener('abort', () => {
     failed = true; gsap.ticker.remove(draw); watcher.disconnect(); controls.dispose();
-    glide?.kill(); shift?.kill(); edgeSample.discard(); renderer.dispose();
+    glide?.kill(); shift?.kill(); renderer.dispose();
     if (!gl.isContextLost()) renderer.forceContextLoss();
   }, { once: true });
 

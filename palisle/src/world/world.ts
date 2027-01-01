@@ -208,6 +208,13 @@ export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement;
   let wide: typeof stage.hero | undefined, back: (() => void) | undefined;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
+  // ?render-debug=steps puts the island together slowly, so the 3D Debug panel names the part a device cannot draw.
+  if (new URLSearchParams(location.search).get('render-debug') === 'steps') {
+    const parts = Object.entries({ sky: sky.mesh, sea: ocean.mesh, land: terrain.mesh, plants: props.group, plots: plots.group, houses: village.group, castle: village.castleGroup, sparks: burst.mesh, life: life.group, companion: buddy.group, others: chum.group, folk: folk.group, music: corner.group, goods: goods.group, garden: garden.group, treasure: treasure.group, feast: feast.group, weather: weather.group });
+    const next = (): void => { const part = parts.shift(); if (!part || signal.aborted || context.isContextLost()) return; events.note(`Adding ${part[0]}`); scene.add(part[1]); shadows(); setTimeout(next, 2500); };
+    for (const [, o] of parts) scene.remove(o);
+    next();
+  }
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
