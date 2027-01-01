@@ -59,6 +59,19 @@ describe('every public page', () => {
       if (path !== '/' && path !== '/en') expect(all.some((x) => x['@type'] === 'BreadcrumbList'), path).toBe(true);
     }
   });
+  test('identifies the official Palisle site and app on both home pages', () => {
+    for (const { path, head, body } of every.filter((entry) => entry.page.kind === 'home')) {
+      const [, json] = /ld\+json">([\s\S]*?)<\/script>/.exec(head)!;
+      const graph = (JSON.parse(json!) as { '@graph': Record<string, unknown>[] })['@graph'];
+      const site = 'https://palisle.blurdec.homes';
+      expect(graph.filter((node) => node['@type'] === 'WebSite')).toEqual([
+        expect.objectContaining({ name: 'Palisle', '@id': site + '/#site', url: site + '/' }),
+      ]);
+      expect(graph).toContainEqual(expect.objectContaining({ '@id': site + path, mainEntity: { '@id': site + '/#app' } }));
+      expect(graph).toContainEqual(expect.objectContaining({ '@id': site + '/#app', '@type': 'WebApplication', name: 'Palisle', mainEntityOfPage: { '@id': site + path } }));
+      expect(body).toContain('<p>Palisle ');
+    }
+  });
   test('is written in one language', () => {
     for (const { path, body, lang } of every) if (lang === 'en') expect(isThai(text(body).replaceAll('ภาษาไทย', '')), path).toBe(false);
     for (const { path, body } of every) expect(text(body), path).not.toContain('undefined');
