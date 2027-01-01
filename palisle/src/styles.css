@@ -662,6 +662,7 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .stand { display: grid; grid: 100% / 100%; place-items: center; height: 236px; margin: 0 -20px; }
 .stand canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
 .stand .shot { height: 100%; }
+.stand .shot:not([class*=" "]) { background-image: var(--goods-big); } .stand .shot.homely { background-image: var(--homes-big); } .stand .shot.feast { background-image: var(--feasts-big); }
 .shot.grown { background: var(--grown) calc(var(--x) * 100% / 8) calc(var(--y) * 100% / 8) / 900% 900%; }
 .shot.packet { display: grid; place-items: center; background: none; }
 .packet > i { position: relative; width: 66%; height: 86%; padding-top: 20%; border-radius: 5px 5px 9px 9px; background: linear-gradient(#fffdf6 0 17%, #e9dcc6 17% calc(17% + 1.5px), var(--c) calc(17% + 1.5px)); box-shadow: 0 3px 6px rgb(90 70 40 / .2); }

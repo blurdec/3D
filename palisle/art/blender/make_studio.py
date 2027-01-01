@@ -25,7 +25,7 @@ toy.export(model, objects)
 
 goods.GOODS.update(instruments.INSTRUMENTS)
 # Reuse the same shot framing and contact sheet settings as the existing store.
-os.environ['PX'] = '96'
+os.environ.setdefault('PX', '96')
 os.environ.setdefault('PALISLE_RENDER_DENOISE', '0')
 sys.argv = [shopshots.__file__, sheet, '24', ','.join(instruments.INSTRUMENTS), '5']
 runpy.run_path(shopshots.__file__, run_name='__main__', init_globals={'STUDIO_DYES': instruments.FIRST})
