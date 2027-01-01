@@ -54,7 +54,7 @@ const policy = (calendar: boolean): Plugin => ({
       'default-src': ["'self'"], 'script-src': ["'self'", "'wasm-unsafe-eval'", ...own, ...(island ? ['https://accounts.google.com/gsi/client'] : [])],
       'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
       // The old address looks whether the new one answers before it sends anyone there.
-      'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://palisle.blurdec.homes', ...(calendar ? ['https://www.googleapis.com/calendar/v3/'] : [])] : [])],
+      'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://palisle.blurdec.homes', ...(calendar ? ['https://www.googleapis.com/calendar/v3/', 'https://www.googleapis.com/youtube/v3/'] : [])] : [])],
       'frame-src': island ? ['https://accounts.google.com/gsi/', 'https://www.youtube-nocookie.com'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
     };
     // After the line with the letters used, which has to come early, and before the first script.

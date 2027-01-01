@@ -6,7 +6,9 @@ import harborFile from '../sounds/quiet-harbor.mp3?url';
 import type { Timer } from '../timer';
 import type { Species } from '../card';
 import { holdOn } from '../offline';
-import { fromKey, tubeOf, type Tube } from '../youtube';
+import { fromKey, playlistsOf, tubeOf, videosOf, YOUTUBE_SCOPE, type Mine, type Tube } from '../youtube';
+import { calendarClient } from '../google-calendar';
+import { giveBack, leave } from './google';
 import { broke } from '../faults';
 import { $, esc, icon, say, swap } from './dom';
 import { setupTube } from './tube';
@@ -69,11 +71,45 @@ export function setupRadio(access: Access) {
   let previous: { timer: Timer; subject: string } | undefined, configurationSubject = '';
   /** One thing plays at a time: a video that begins quiets the rest, and the rest closes the video. */
   const tube = setupTube({
-    changed() { access.changed(); render(); },
+    // Only what it says changes: new buttons under a finger would swallow the tap.
+    changed() { access.changed(); paint(); },
     began() { player.pause(); },
     fault: (why) => broke(new Error(why)), within: access.within,
   });
-  const watch = (t: Tube): void => { player.pause(); tube.open(t); box.hidePopover(); };
+  const watch = (t: Tube, title?: string): void => { player.pause(); tube.open(t, title); box.hidePopover(); };
+  /** Their playlists and the leave to read them stay in this page's memory only. */
+  let token = '', mine: Mine[] | undefined, mineNote = '';
+  const note = (text: string): void => { mineNote = text; render(); };
+  const mineFailed = (e: unknown): void => {
+    const why = e instanceof Error ? e.message : 'unknown';
+    if (why === 'again') { note('พร้อมแล้ว กดปุ่มอีกครั้งเพื่อเลือกบัญชี'); return; }
+    if (/ 401/.test(why)) { token = ''; mine = undefined; note('หมดเวลาที่อนุญาตไว้ กดเชื่อมอีกครั้ง'); return; }
+    if (why !== 'popup_closed' && why !== 'gsi') broke(new Error('YouTube playlists: ' + why));
+    note(why === 'popup_failed_to_open' ? 'เบราว์เซอร์ไม่ให้เปิดหน้าต่าง Google กดปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปของเว็บนี้'
+      : why === 'popup_closed' ? 'หน้าต่าง Google ปิดก่อนเสร็จ ถ้า Google แจ้งว่าบล็อกการเข้าถึง แปลว่าบัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้กับ Palisle'
+      : why === 'access_denied' || /insufficientPermissions/.test(why) ? 'ยังไม่ได้อนุญาตให้ดูเพลย์ลิสต์ กดอีกครั้ง แล้วติ๊กช่องดูบัญชี YouTube'
+      : /accessNotConfigured|SERVICE_DISABLED/.test(why) ? 'ฝั่ง Palisle ยังไม่ได้เปิดใช้ YouTube แจ้งผู้ดูแลได้เลย'
+      : /youtubeSignupRequired|channelNotFound/.test(why) ? 'บัญชีนี้ยังไม่มีช่อง YouTube จึงไม่มีเพลย์ลิสต์'
+      : why === 'gsi' ? 'เปิดระบบของ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง' : 'เชื่อม YouTube ไม่สำเร็จ ลองอีกครั้ง');
+  };
+  const connect = async (): Promise<void> => {
+    note('กำลังเปิด Google');
+    try {
+      token = await leave(calendarClient, YOUTUBE_SCOPE, () => note('เลือกบัญชีในหน้าต่าง Google'));
+      note('กำลังอ่านเพลย์ลิสต์');
+      mine = await playlistsOf(token);
+      note(mine.length ? '' : 'บัญชีนี้ยังไม่มีเพลย์ลิสต์ที่มีวิดีโอ');
+    } catch (e) { mineFailed(e); }
+  };
+  const pick = async (list: Mine): Promise<void> => {
+    if (!list.closed) { watch({ list: list.id }, list.title); return; }
+    note('กำลังอ่านเพลย์ลิสต์');
+    try {
+      const found = await videosOf(token, list.id);
+      note(found ? '' : 'เพลย์ลิสต์นี้ไม่มีวิดีโอที่เล่นนอก YouTube ได้');
+      if (found) watch(found, list.title);
+    } catch (e) { mineFailed(e); }
+  };
   const savePrefs = (): void => {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); }
     catch { message = 'บันทึกการตั้งค่าวิทยุไม่ได้'; }
@@ -206,6 +242,9 @@ export function setupRadio(access: Access) {
   const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3>
       <form id="radio-tube" class="radio-fields"><input name="link" data-k="tube-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์" aria-label="ลิงก์ YouTube"><button class="radio-go">เล่น</button></form>
       ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('play')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
+      ${!calendarClient ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('play')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
+      : `<button type="button" class="radio-pill" data-action="ytmine" data-k="ytmine">${icon('people')}<span>เลือกจากเพลย์ลิสต์ของฉัน</span></button>`}
+      <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;
   const miniMarkup = (): string => `<div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
     ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
@@ -380,6 +419,9 @@ export function setupRadio(access: Access) {
       case 'library': tab = 'My Music'; unfold('.radio-library'); return;
       case 'setup': tab = tabs[0]; unfold('[data-details="focus"]'); return;
       case 'tube': { const found = fromKey(value.slice(5)); if (found) { watch(found); return; } } break;
+      case 'ytmine': await connect(); return;
+      case 'ytlist': { const list = mine?.find((m) => m.id === id); if (list) { await pick(list); return; } } break;
+      case 'ytleave': giveBack(token); token = ''; mine = undefined; mineNote = ''; break;
       case 'untube': tube.forget(value.slice(7)); break;
       case 'mix': chooseMix(value.slice(4), true); break;
       case 'stopmix': stopMix(); break;

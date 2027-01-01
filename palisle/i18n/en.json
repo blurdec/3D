@@ -3924,5 +3924,18 @@
  "เจ้าของวิดีโอไม่ให้เล่นนอก YouTube ลองลิงก์อื่น": "The owner lets this video play only on YouTube. Try another link.",
  "ไม่พบวิดีโอนี้ อาจถูกลบหรือตั้งเป็นส่วนตัว": "This video can’t be found. It may be deleted or private.",
  "YouTube เล่นลิงก์นี้ไม่ได้ ({0})": "YouTube can’t play this link ({0})",
- "ถ้าเพลงยังไม่ดัง แตะปุ่มเล่นในวิดีโอหนึ่งครั้ง": "If you hear nothing yet, tap the play button in the video once."
+ "ถ้าเพลงยังไม่ดัง แตะปุ่มเล่นในวิดีโอหนึ่งครั้ง": "If you hear nothing yet, tap the play button in the video once.",
+ "หมดเวลาที่อนุญาตไว้ กดเชื่อมอีกครั้ง": "The permission has run out. Connect again.",
+ "ยังไม่ได้อนุญาตให้ดูเพลย์ลิสต์ กดอีกครั้ง แล้วติ๊กช่องดูบัญชี YouTube": "Seeing your playlists wasn’t allowed. Press again and tick the box to view your YouTube account.",
+ "ฝั่ง Palisle ยังไม่ได้เปิดใช้ YouTube แจ้งผู้ดูแลได้เลย": "YouTube isn’t turned on for Palisle yet. Please tell us.",
+ "บัญชีนี้ยังไม่มีช่อง YouTube จึงไม่มีเพลย์ลิสต์": "This account has no YouTube channel, so it has no playlists.",
+ "เชื่อม YouTube ไม่สำเร็จ ลองอีกครั้ง": "Couldn’t connect to YouTube. Try again.",
+ "กำลังอ่านเพลย์ลิสต์": "Reading playlists",
+ "บัญชีนี้ยังไม่มีเพลย์ลิสต์ที่มีวิดีโอ": "This account has no playlists with videos yet.",
+ "เพลย์ลิสต์นี้ไม่มีวิดีโอที่เล่นนอก YouTube ได้": "This playlist has no videos that can play outside YouTube.",
+ "เพลย์ลิสต์ของฉัน": "My playlists",
+ "เพลย์ลิสต์": "Playlist",
+ "{0} วิดีโอ": "{0} videos",
+ "เลิกเชื่อม YouTube": "Disconnect YouTube",
+ "เลือกจากเพลย์ลิสต์ของฉัน": "Choose from my playlists"
 }

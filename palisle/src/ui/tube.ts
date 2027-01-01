@@ -41,12 +41,13 @@ export function setupTube(h: { changed(): void; /** It has just begun to play, s
   };
   const play = (): void => { held = false; wanted = true; tell('playVideo'); };
   const pause = (forFocus = false): void => { held = forFocus && (playing || held); wanted = false; tell('pauseVideo'); };
-  const open = (t: Tube): void => {
+  const open = (t: Tube, called = ''): void => {
     clearInterval(hello);
     now = t; playing = heard = held = ducked = false; wanted = true; sent = -1;
     const key = keyOf(t), old = saved.find((s) => s.key === key);
-    saved = [old ?? { key, title: '' }, ...saved.filter((s) => s !== old)].slice(0, KEPT); keep();
-    title = ''; say(name, old?.title || 'YouTube'); say(note, '');
+    // A list that only its owner can open needs their leave again, so it is not kept.
+    if (!t.rest) { saved = [{ key, title: called || old?.title || '' }, ...saved.filter((s) => s !== old)].slice(0, KEPT); keep(); }
+    title = ''; say(name, called || old?.title || 'YouTube'); say(note, '');
     frame = document.createElement('iframe');
     frame.title = 'YouTube'; frame.allow = 'autoplay; encrypted-media; fullscreen'; frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.src = playerUrl(t, location.origin);

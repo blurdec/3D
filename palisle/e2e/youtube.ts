@@ -61,6 +61,31 @@ async function breaks(): Promise<void> {
   await is(true); await p.tap1('#go'); await is(false); await p.tap1('#go'); await is(true);
   console.log('PASS the video rests with the timer and comes back with it'); await p.context().close();
 }
+const OPEN = 'PLopenlist00001', CLOSED = 'PLclosedlist001', W = 'zzzzzzzzzz1';
+async function own(width = 390, height = 844): Promise<void> {
+  const { p, asked } = await start(width, height), c = p.context();
+  await c.route('https://accounts.google.com/gsi/client', (r: any) => r.fulfill({ contentType: 'text/javascript', body: `window.google={accounts:{oauth2:{revoke(t){window.gone=t},initTokenClient(o){window.asked=o.scope;return{requestAccessToken(){const t=(window.turn=(window.turn||0)+1);if(t===1)o.error_callback({type:'popup_closed'});else if(t===2)o.callback({access_token:'t',scope:''});else o.callback({access_token:'t',scope:o.scope})}}}}}}` }));
+  await c.route('https://www.googleapis.com/youtube/v3/**', (r: any) => {
+    const url = new URL(r.request().url()); assert.equal(r.request().headers().authorization, 'Bearer t');
+    return r.fulfill({ json: url.pathname.endsWith('/playlists') ? { items: [
+      { id: OPEN, snippet: { title: 'เพลงอ่านหนังสือตอนดึกที่ชื่อยาวมากจนเกินหนึ่งบรรทัด <i>' }, contentDetails: { itemCount: 42 }, status: { privacyStatus: 'public' } },
+      { id: CLOSED, snippet: { title: 'ของฉันคนเดียว' }, contentDetails: { itemCount: 2 }, status: { privacyStatus: 'private' } }] }
+      : { items: [V, W].map((videoId) => ({ contentDetails: { videoId } })) } });
+  });
+  await p.tap1('#song'); const go = p.locator('[data-action=ytmine]'), said = p.locator('.radio-mine-note');
+  await go.click(); await p.waitForFunction(() => document.querySelector('.radio-mine-note')!.textContent !== 'กำลังเปิด Google'); if (/พร้อมแล้ว/.test(await said.innerText())) await go.click();
+  await said.filter({ hasText: 'ปิดก่อนเสร็จ' }).waitFor(); await go.click(); await said.filter({ hasText: 'ยังไม่ได้อนุญาต' }).waitFor(); await go.click();
+  const lists = p.locator('.radio-mine button'); await lists.first().waitFor(); assert.equal(await lists.count(), 2);
+  assert.equal(await p.evaluate(() => (window as any).asked), 'https://www.googleapis.com/auth/youtube.readonly');
+  assert.ok(await p.evaluate(() => { const b = document.querySelector('#radio-body')!; return b.scrollWidth <= b.clientWidth; }), 'a long name makes the radio too wide');
+  if (process.env.OUT) { await lists.last().scrollIntoViewIfNeeded(); await p.screenshot({ path: `${process.env.OUT}/yt-mine-${width}.png` }); }
+  await lists.last().click(); await p.locator('#tube iframe').waitFor(); await p.waitForFunction(() => document.querySelector('#tube-name')!.textContent !== 'YouTube');
+  const shown = new URL(asked.at(-1)!.url); assert.match(shown.pathname, new RegExp(V)); assert.equal(shown.searchParams.get('playlist'), W);
+  await p.tap1('#song'); await lists.first().click(); await p.waitForFunction((l: string) => document.querySelector<HTMLIFrameElement>('#tube iframe')!.src.includes(l), OPEN);
+  const kept = await p.evaluate(() => localStorage.getItem('palisle-radio:youtube')!); assert.ok(kept.includes(OPEN) && !kept.includes(W) && !kept.includes(CLOSED));
+  await p.tap1('#song'); await p.locator('[data-action=ytleave]').click(); assert.equal(await p.evaluate(() => (window as any).gone), 't'); assert.equal(await lists.count(), 0);
+  assert.deepEqual(p.errs, []); console.log('PASS their own playlists, a private one too, after a closed window and an empty box'); await c.close();
+}
 async function fits(width: number, height: number): Promise<void> {
   const { p, link } = await start(width, height, !process.env.SHOTS); await link(`https://youtu.be/${V}`); await p.waitForTimeout(process.env.SHOTS ? 9000 : 400);
   const r = await p.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] as const; }; return { screen: box('#tube-screen'), card: box('#tube'), hud: box('#hud'), dock: box('#dock'), tools: box('.tools'), wide: document.documentElement.scrollWidth }; });
@@ -72,7 +97,7 @@ async function fits(width: number, height: number): Promise<void> {
   assert.ok(!over(r.dock) && !over(r.tools), `${width}: over the buttons ${JSON.stringify(r)}`);
   await p.context().close();
 }
-const all = await Promise.allSettled([...(process.env.SHOTS ? [] : [plays(), breaks()]), ...([[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180], [1180, 820]] as const).map(([w, h]) => fits(w, h))]);
+const all = await Promise.allSettled([...(process.env.SHOTS ? [] : [plays(), breaks(), own(), own(320, 568)]), ...([[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180], [1180, 820]] as const).map(([w, h]) => fits(w, h))]);
 await b.close();
 const failed = all.filter((x) => x.status === 'rejected'); for (const f of failed) console.error((f as PromiseRejectedResult).reason);
 if (failed.length) process.exit(1); console.log('PASS the video fits every screen and covers no button');

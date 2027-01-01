@@ -7,7 +7,7 @@ import type { OcrLanguage } from '../schedule-ocr';
 import { put, type Things } from '../things';
 import { broke } from '../faults';
 import { esc } from './dom';
-import { gis } from './google';
+import { leave } from './google';
 
 /** One preview for files, recognized text and calendar results. Only checked lessons are written. */
 export function scheduleImport(host: HTMLElement, current: () => Things, save: (next: Things) => void, day: string, monday: string): void {
@@ -101,42 +101,25 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
       near.scrollIntoView({ block: 'nearest' });
       if (why !== 'popup_closed' && why !== 'gsi') broke(new Error('Google Calendar: ' + why));
     };
-    const ask = (oauth: NonNullable<Awaited<ReturnType<typeof gis>>['accounts']['oauth2']>): void => {
-      const reading = start();
-      calendar.disabled = true; near.textContent = 'เลือกบัญชีในหน้าต่าง Google';
-      const wrong = (why: string): void => { if (!reading.signal.aborted) failed(why); };
-      try {
-        oauth.initTokenClient({
-          client_id: calendarClient, scope: CALENDAR_SCOPE, include_granted_scopes: false, error_callback: (e) => wrong(e?.type ?? 'unknown'),
-          callback({ access_token, error, scope }) {
-            if (!access_token) { wrong(error ?? 'no token'); return; }
-            // Google lets people leave the box for the calendar empty and still go on.
-            if (scope !== undefined && !scope.split(' ').includes(CALENDAR_SCOPE)) { wrong('access_denied'); return; }
-            if (reading.signal.aborted) return;
-            near.textContent = 'กำลังอ่านปฏิทิน';
-            void fromCalendar(access_token, monday, AbortSignal.any([reading.signal, AbortSignal.timeout(30_000)])).then((value) => {
-              if (reading.signal.aborted) return;
-              calendar.disabled = false;
-              near.textContent = value.periods.length ? '' : 'อ่านปฏิทินหลักได้แล้ว แต่สัปดาห์ที่เปิดอยู่ไม่มีรายการที่มีเวลา ลองเลื่อนไปสัปดาห์ที่มีเรียน';
-              preview(value, false, true);
-              if (value.limited) status.append(' ', 'รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้');
-              if (!value.periods.length) near.scrollIntoView({ block: 'nearest' });
-            }, (e: unknown) => wrong(e instanceof Error ? e.message : 'unknown'));
-          },
-        }).requestAccessToken();
-      } catch { wrong('request'); }
-    };
-    let google: Awaited<ReturnType<typeof gis>> | undefined;
     calendar.onclick = async () => {
-      if (google?.accounts.oauth2) { ask(google.accounts.oauth2); return; }
+      const reading = start();
       calendar.disabled = true; near.textContent = 'กำลังเปิด Google';
-      try { google = await gis(); } catch { failed('gsi'); return; }
-      calendar.disabled = false;
-      if (!box.isConnected) return;
-      if (!google.accounts.oauth2) { failed('no oauth2'); return; }
-      // The browser only lets a window open soon after a tap. When Google took too long, one more is needed.
-      if (navigator.userActivation?.isActive) { ask(google.accounts.oauth2); return; }
-      near.textContent = 'พร้อมแล้ว กดปุ่มอีกครั้งเพื่อเลือกบัญชี';
+      try {
+        const token = await leave(calendarClient, CALENDAR_SCOPE, () => { near.textContent = 'เลือกบัญชีในหน้าต่าง Google'; });
+        if (reading.signal.aborted) return;
+        near.textContent = 'กำลังอ่านปฏิทิน';
+        const value = await fromCalendar(token, monday, AbortSignal.any([reading.signal, AbortSignal.timeout(30_000)]));
+        if (reading.signal.aborted) return;
+        calendar.disabled = false;
+        near.textContent = value.periods.length ? '' : 'อ่านปฏิทินหลักได้แล้ว แต่สัปดาห์ที่เปิดอยู่ไม่มีรายการที่มีเวลา ลองเลื่อนไปสัปดาห์ที่มีเรียน';
+        preview(value, false, true);
+        if (value.limited) status.append(' ', 'รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้');
+        if (!value.periods.length) near.scrollIntoView({ block: 'nearest' });
+      } catch (e) {
+        const why = e instanceof Error ? e.message : 'unknown';
+        if (why === 'again') { calendar.disabled = false; near.textContent = 'พร้อมแล้ว กดปุ่มอีกครั้งเพื่อเลือกบัญชี'; }
+        else if (!reading.signal.aborted) failed(why);
+      }
     };
   }
   add.onclick = () => {

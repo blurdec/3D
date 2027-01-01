@@ -3,10 +3,11 @@ import { emailForm } from './email';
 import type { Members } from '../account';
 import { toast } from './toast';
 
-interface CalendarOAuth {
+interface OAuth {
+  revoke(token: string): void;
   initTokenClient(o: { client_id: string; scope: string; include_granted_scopes?: boolean; callback(token: { access_token?: string; error?: string; scope?: string }): void; error_callback(e?: { type?: string }): void }): { requestAccessToken(): void };
 }
-interface Google { accounts: { oauth2?: CalendarOAuth; id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
+interface Google { accounts: { oauth2?: OAuth; id: { initialize(o: { client_id: string; callback(r: { credential: string }): void }): void; renderButton(el: HTMLElement, o: Record<string, unknown>): void } } }
 let script: Promise<Google> | undefined, ready = false;
 /** Google's own button. Its script is only fetched once someone is about to sign in. */
 export const gis = (): Promise<Google> => (script ??= new Promise<Google>((done, fail) => {
@@ -16,6 +17,24 @@ export const gis = (): Promise<Google> => (script ??= new Promise<Google>((done,
   s.onerror = () => { script = undefined; s.remove(); fail(new Error('gsi')); };
   document.head.append(s);
 }));
+/** Leave to read one thing of theirs, for an hour and only in this page. Call it from a tap. Fails with the reason: 'again' when Google took so long to load that the browser wants another tap. */
+export async function leave(client: string, scope: string, asking: () => void): Promise<string> {
+  const loaded = !!(window as unknown as { google?: Google }).google, oauth = (await gis()).accounts.oauth2;
+  if (!oauth) throw new Error('no oauth2');
+  if (!loaded && !navigator.userActivation?.isActive) throw new Error('again');
+  asking();
+  return new Promise((done, fail) => {
+    const no = (why: string): void => fail(new Error(why));
+    try {
+      oauth.initTokenClient({
+        client_id: client, scope, include_granted_scopes: false, error_callback: (e) => no(e?.type ?? 'unknown'),
+        // Google lets people leave the box empty and still go on.
+        callback: (t) => { if (!t.access_token) no(t.error ?? 'no token'); else if (t.scope !== undefined && !t.scope.split(' ').includes(scope)) no('access_denied'); else done(t.access_token); },
+      }).requestAccessToken();
+    } catch { no('request'); }
+  });
+}
+export const giveBack = (token: string): void => (window as unknown as { google?: Google }).google?.accounts.oauth2?.revoke(token);
 /** Google refuses to open inside the browsers of these apps. */
 const inside = /\bLine\/|FBAN|FBAV|FB_IAB|Instagram|musical_ly|BytedanceWebview|MicroMessenger/.exec(navigator.userAgent)?.[0];
 /** Where a friend's code waits for whoever has not signed in yet. */

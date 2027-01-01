@@ -144,6 +144,9 @@
 .island-radio .radio-tubes button:first-child { flex: 1; min-width: 0; justify-content: start; }
 .radio-tubes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .radio-tubes svg { flex: none; }
+.radio-mine { max-height: 300px; overflow-y: auto; }
+.radio-tubes small { flex: none; margin-left: auto; font-size: 12px; }
+.radio-mine-note { margin: 0; font-size: 14px; } .radio-mine-note:empty { display: none; }
 .radio-tubed .radio-seek { display: none; }
 /* YouTube asks for at least 200 by 200, and that nothing of ours lies on it. */
 .tube { position: fixed; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 128px); width: 216px; padding: 0 8px 8px; border-radius: 20px; background: #fff8e9; color: #263c43; box-shadow: var(--lift); }
