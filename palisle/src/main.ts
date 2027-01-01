@@ -1044,7 +1044,7 @@ const renderDebug = $('render-debug');
 
 function renderNote(message: string): void {
   trace.push(`${(performance.now() / 1000).toFixed(1)}s ${message}`);
-  if (trace.length > 18) trace.shift();
+  if (trace.length > 40) trace.shift();
   if (renderDebug.hidden) return;
   const image = $<HTMLImageElement>('island-picture');
   $('render-log').textContent = [`State: ${phase} · Graphics: ${level()}`,
@@ -1063,7 +1063,7 @@ function retryRender(): void {
   // A new document also revalidates failed module URLs after a deployment. The timer is timestamp-based.
   location.reload();
 }
-renderDebug.hidden = new URLSearchParams(location.search).get('render-debug') !== '1';
+renderDebug.hidden = !new URLSearchParams(location.search).get('render-debug');
 $('render-retry').onclick = retryRender;
 $<HTMLImageElement>('island-picture').addEventListener('load', () => renderNote('2D image loaded'));
 $<HTMLImageElement>('island-picture').addEventListener('error', (e) => { (e.currentTarget as HTMLImageElement).hidden = true; renderNote('2D image unavailable; using bundled background'); });
@@ -1126,15 +1126,17 @@ const renderEvents: RenderEvents = {
   },
   lost() {
     if (phase === 'fallback') return;
+    const last = trace.at(-1)?.replace(/^\S+ /, '');
     drawn = false; world = undefined; broken = true;
     renderMode('lost'); stillThere();
-    const why = `3D context lost · ${document.hidden ? 'hidden' : 'visible'} · ${view.width}×${view.height}`;
+    const why = `3D context lost · ${document.hidden ? 'hidden' : 'visible'} · ${view.width}×${view.height} · after ${last}`;
     renderNote(why); broke(new Error(why));
     clearTimeout(restore);
     restore = window.setTimeout(() => renderNote('Still waiting for WebGL; retry is available'), 3000);
   },
   restored() { if (phase !== 'fallback') renderNote('WebGL restored · preparing a lighter frame'); },
   failed: failedRender,
+  note: renderNote,
 };
 function renderDeadline(): void {
   clearTimeout(startup);
