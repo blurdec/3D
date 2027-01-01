@@ -469,7 +469,8 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .showit i { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 2px #cdbfb0; color: transparent; } .showit i svg { width: 16px; height: 16px; stroke-width: 3; } .showit :checked + i { background: var(--deep); box-shadow: none; color: #fff; } .showit :disabled ~ * { opacity: .5; }
 /* The card editor stays within the sheet in both directions. */
 #me.dressing .show { top: 0; }
-#me.dressing .show::before { content: ""; position: absolute; z-index: -1; inset: -19px -9px 45%; background: var(--paper); }
+/* The card stays in sight while it is dressed, on a band of paper as wide as the sheet, so the choices pass under it and not beside it. */
+#me.dressing .show::before { content: ""; position: absolute; z-index: -1; inset: -19px -60% -8px; background: var(--paper); }
 #me .poses { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(61px, 100%), 1fr)); margin: 0; padding: 2px 0; overflow: visible; }
 #me .poses legend { position: static; }
 #me .poses label { width: auto; min-width: 0; overflow-wrap: anywhere; }
@@ -500,7 +501,9 @@ fieldset input { position: absolute; inset: 0; width: 100%; height: 100%; margin
 .pages { gap: 10px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--pad, 20px) * -1); padding: 0 var(--pad, 20px) 4px; } .pages::-webkit-scrollbar { display: none; } .pages legend { position: sticky; left: 0; }
 .body .pages, .body .poses { align-items: start; }
 .pages label { position: relative; flex: none; width: 82px; text-align: center; font-size: 13px; line-height: 1.25; cursor: pointer; } .pages .storypage { width: 74px; height: auto; aspect-ratio: 1080 / 1350; margin: 3px auto 6px; border-radius: 9px; box-shadow: 0 1px 5px rgb(60 30 50 / .2); pointer-events: none; } .pages :checked + .storypage { box-shadow: 0 0 0 2.500px var(--deep); } .pages :focus-visible + .storypage { outline: 3px solid #4d8fc4; outline-offset: 3px; } .pages .off { opacity: .5; }
-.dressing .show { position: sticky; top: -4px; z-index: 2; width: min(100%, 47dvh); margin-inline: auto; }
+.dressing .show { position: sticky; top: -4px; z-index: 2; width: min(100%, 40dvh); margin-inline: auto; }
+/* On a low screen a card held at the top would leave no room to choose in. */
+@media (max-height: 600px) { #me.dressing .show { position: relative; top: 0; } #me.dressing .show::before { content: none; } }
 .studio { width: 428px; } .studio .body { padding-bottom: 14px; }
 #studio-page { flex: none; display: grid; place-items: center; height: min(46dvh, 430px); margin-bottom: 12px; } .storypage { display: block; height: 100%; width: auto; max-width: 100%; aspect-ratio: var(--ratio); border-radius: 12px; box-shadow: 0 6px 22px rgb(60 30 50 / .22); overflow: hidden; stroke: none; stroke-width: 1; fill: #000; }
 #studio-tools { display: grid; gap: 12px; align-content: start; min-height: 172px; margin: 10px 0 14px; } #studio-tools > * { min-width: 0; } #studio-tools .tints { flex-wrap: wrap; gap: 4px; }
@@ -1570,9 +1573,8 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .still:not(.tight)::after {
   content: ""; position: absolute; top: 10%; left: 12%; pointer-events: none;
   width: clamp(48px, 10vw, 112px); aspect-ratio: 2.5;
-  background: radial-gradient(circle at 50% 55%, white 36%, transparent 38%) center / 60% 100% no-repeat,
-    radial-gradient(ellipse at 50% 72%, white 49%, transparent 51%);
-  opacity: .58;
+  background: radial-gradient(closest-side, #fff 30%, #fff0);
+  opacity: .7;
 }
 [data-sky=night] .still::after { opacity: .18; }
 @media (prefers-reduced-motion: no-preference) {

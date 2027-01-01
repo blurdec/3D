@@ -105,7 +105,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, 0.6, 1300);
 
-  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)'), coarse = matchMedia('(pointer: coarse)').matches;
   const controls = new OrbitControls(camera, canvas);
   // Drag to turn, two fingers or the right button to move along the ground, zoom towards the pointer.
   controls.screenSpacePanning = false;
@@ -251,7 +251,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       shift = gsap.to(s, { t: 1, duration: long, ease: 'power2.inOut', onUpdate: () => set(THREE.MathUtils.lerp(was.left, to.left, s.t), THREE.MathUtils.lerp(was.top, to.top, s.t), THREE.MathUtils.lerp(was.fov, to.fov, s.t)) });
     } else set(to.left, to.top, to.fov);
     if (selected === 'auto') {
-      steps = pixelSteps(devicePixelRatio, W, H);
+      steps = pixelSteps(devicePixelRatio, W, H, coarse);
       step = Math.min(step, steps.length - 1);
       setRatio();
     }
@@ -282,7 +282,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function dress(next: Level): void {
     selected = next;
     gear = gearOf(next);
-    steps = pixelSteps(devicePixelRatio, W, H);
+    steps = pixelSteps(devicePixelRatio, W, H, coarse);
     step = 0;
     setRatio();
   }
@@ -323,7 +323,9 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     const active = holding || glide?.isActive() || now < animateUntil;
     spare += ms; lull = active ? 0 : lull + ms;
     // Focus's quiet view and battery saving keep their slower cadence.
-    const interval = active ? gear.busy : Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy);
+    // Behind an open menu the island is scenery: drawn half as often, so the menu answers sooner.
+    const covered = document.querySelector('.sheet:popover-open') ? 30 : 0;
+    const interval = Math.max(covered, active ? gear.busy : Math.max(me.easy ? 30 : 0, lull > 2500 ? gear.rest : gear.busy));
     if (interval && !throttled) budget.reset();
     throttled = interval > 0;
     if (spare < interval) return;

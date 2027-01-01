@@ -56,6 +56,7 @@ jobs:
           node e2e/island-surfaces.ts
           node e2e/music-studio.ts
           node e2e/studio-band.ts
+          node e2e/lost-context.ts
           node e2e/group-reconnect.ts
           node e2e/cloud-sync.ts
   production:
