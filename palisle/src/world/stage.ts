@@ -95,9 +95,21 @@ export interface Stage {
   each(fn: (f: Frame) => void): void;
 }
 
+export interface RenderEvents {
+  frame(width: number, height: number, gear: number): void;
+  lost(): void;
+  restored(): void;
+  failed(error: unknown): void;
+}
+
 /** Renderer, camera and the frame loop. The island keeps clear of the clock above it and the buttons below it. */
-export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [HTMLElement, HTMLElement]): Stage {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [HTMLElement, HTMLElement], gl: WebGL2RenderingContext, lightStart: boolean, events: RenderEvents, signal: AbortSignal): Stage {
+  const renderer = new THREE.WebGLRenderer({ canvas, context: gl });
+  const maxBuffer = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) as number;
+  const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+  const cautious = lightStart;
+  let recovering = false, first = true, checkBuffer = true, failed = false, contextLost = false;
+
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // Shadows are drawn again only when something on the island changes, not every frame.
@@ -236,7 +248,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   function layout(long = 0): void {
     const was = { left, top, fov: camera.fov };
     shift?.kill();
-    W = innerWidth; H = innerHeight;
+    W = Math.max(1, innerWidth); H = Math.max(1, innerHeight);
     const a = above.getBoundingClientRect(), b = below.getBoundingClientRect(), beside = a.right < W * 0.6;
     // On a phone held sideways the clock stands beside the island instead.
     const x0 = room ? room.x : beside ? Math.max(a.right, b.right) : 0, y0 = room ? room.y : beside ? 0 : a.bottom - 14, y1 = room ? room.y + room.height : beside ? H : b.top;
@@ -250,13 +262,11 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       set(was.left, was.top, was.fov);
       shift = gsap.to(s, { t: 1, duration: long, ease: 'power2.inOut', onUpdate: () => set(THREE.MathUtils.lerp(was.left, to.left, s.t), THREE.MathUtils.lerp(was.top, to.top, s.t), THREE.MathUtils.lerp(was.fov, to.fov, s.t)) });
     } else set(to.left, to.top, to.fov);
-    if (selected === 'auto') {
-      steps = pixelSteps(devicePixelRatio, W, H, coarse);
-      step = Math.min(step, steps.length - 1);
-      setRatio();
-    }
+    steps = pixelSteps(devicePixelRatio, W, H, coarse);
+    step = Math.min(step, steps.length - 1);
+    setRatio();
     edgeSample.discard();
-    renderer.setSize(W, H, false); told = false; rest = 0;
+    told = false; rest = 0;
     inside?.fit(freeW, freeH, H);
     aim(false, true);
     if (near && !held && !visiting) close(long);
@@ -271,17 +281,24 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   let selected = level(), gear = gearOf(selected), steps: number[] = [], step = 0;
   const budget = frameBudget();
   // Three requires WebGL 2, but its public type also includes WebGL 1.
-  const edgeSample = screenEdges(renderer.getContext() as WebGL2RenderingContext);
+  const edgeSample = screenEdges(gl);
   function setRatio(): void {
-    const ratio = selected === 'auto' ? steps[step]! : Math.min(devicePixelRatio, gear.dots);
-    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
-    shared.light.value = gear.light;
+    const wanted = selected === 'auto' ? steps[step]! : Math.min(devicePixelRatio, gear.dots);
+    const safe = Math.min(maxBuffer / Math.max(1, W, H), viewport[0]! / Math.max(1, W), viewport[1]! / Math.max(1, H));
+    const cap = recovering ? Math.sqrt(800_000 / Math.max(1, W * H)) : cautious && selected === 'auto' ? 1.25 : Infinity;
+    const ratio = Math.min(wanted, cap, safe);
+    if (W && H && !gl.isContextLost() && (first || renderer.getPixelRatio() !== ratio || canvas.width !== Math.floor(W * ratio) || canvas.height !== Math.floor(H * ratio))) {
+      // Apply the new dimensions and ratio together. Safari need not allocate a full buffer at the old ratio first.
+      renderer.setDrawingBufferSize(W, H, ratio);
+      checkBuffer = true;
+    }
+    shared.light.value = gear.light || recovering || (cautious && selected === 'auto');
     budget.reset();
     dirty = true;
   }
   function dress(next: Level): void {
     selected = next;
-    gear = gearOf(next);
+    gear = recovering || (cautious && next === 'auto') ? gearOf('low') : gearOf(next);
     steps = pixelSteps(devicePixelRatio, W, H, coarse);
     step = 0;
     setRatio();
@@ -291,14 +308,14 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   const SETTLE_MS = 4000;
   let judged = performance.now() + SETTLE_MS;
   function watch(ms: number): void {
-    if (selected !== 'auto' || performance.now() < judged) return;
+    if (selected !== 'auto' || recovering || performance.now() < judged) return;
     if (budget.lower(ms)) {
       if (step >= steps.length - 1) return;
       step++;
     } else if (step && budget.recovered()) step--;
     else return;
     // Shadow passes are expensive even after reducing canvas resolution.
-    const auto = gearOf('auto');
+    const auto = gearOf(cautious ? 'low' : 'auto');
     gear = step ? { ...auto, light: true, fine: step > 1 ? 0.25 : 0.5, shade: step > 1 ? 0.3 : 0.18 } : auto;
     setRatio();
     me.qualityChanged(gear);
@@ -318,7 +335,15 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
   let time = 0, spare = 0, lull = 0, dozing = false, animateUntil = 0, lastFrame = 0, throttled = false;
   let shadowDirty = true, lastShadow = -Infinity;
   function draw(_: number, ms: number): void {
-    if (document.hidden || dozing) return;
+    if (document.hidden || dozing || failed) return;
+    if (gl.isContextLost()) { tellLoss(); return; }
+    try { drawFrame(ms); } catch (error) {
+      failed = true;
+      gsap.ticker.remove(draw);
+      events.failed(error);
+    }
+  }
+  function drawFrame(ms: number): void {
     const now = performance.now();
     const active = holding || glide?.isActive() || now < animateUntil;
     spare += ms; lull = active ? 0 : lull + ms;
@@ -337,7 +362,7 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       if (held && idle > 3 && !near && !visiting && !sliding && !glide?.isActive() && camera.position.distanceTo(controls.target) < 20 && me.lost()) me.visit();
     }
     for (const fn of work) fn({ time, dt });
-    const read = due(ms / 1000), colors = edgeSample.poll();
+    const read = !recovering && due(ms / 1000), colors = edgeSample.poll();
     if (colors) me.edges(...colors);
     const shade = shadowDirty && now - lastShadow >= gear.shade * 1000;
     if (!dirty && !read && !shade) return;
@@ -351,7 +376,21 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(inside?.scene ?? scene, view());
-    if (read) { rest = 0; told = edgeSample.start(); }
+    if (checkBuffer && !gl.isContextLost()) {
+      if (!gl.drawingBufferWidth || !gl.drawingBufferHeight || gl.getError() === gl.OUT_OF_MEMORY) {
+        // Resizing the buffer once is cheaper than rebuilding an entire scene and all its textures.
+        if (recovering) throw new Error('3D drawing buffer could not be allocated');
+        recovering = true;
+        dress(selected); me.qualityChanged(gear); me.touch(true);
+        return;
+      }
+      checkBuffer = false;
+    }
+    if (first && !gl.isContextLost() && renderer.info.render.calls > 0) {
+      first = false;
+      events.frame(gl.drawingBufferWidth, gl.drawingBufferHeight, renderer.getPixelRatio());
+    }
+    if (read && !recovering) { rest = 0; told = edgeSample.start(); }
   }
   /** Stay near the land, and above whatever stands under the camera. */
   function stay(): void {
@@ -368,12 +407,30 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
     judged = performance.now() + SETTLE_MS;
     if (document.hidden || dozing) { edgeSample.discard(); gsap.ticker.sleep(); } else gsap.ticker.wake();
   };
-  document.addEventListener('visibilitychange', nap);
+  document.addEventListener('visibilitychange', nap, { signal });
   const relayout = (): void => layout();
   const watcher = new ResizeObserver(relayout); watcher.observe(above); watcher.observe(below);
-  addEventListener('resize', relayout);
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); edgeSample.discard(); });
-  canvas.addEventListener('webglcontextrestored', () => { lastShadow = -Infinity; me.revived(); me.touch(true); });
+  addEventListener('resize', relayout, { signal });
+  // Register after Three's handlers so its restored renderer exists before touching GPU resources.
+  function tellLoss(): void {
+    if (contextLost || failed) return;
+    contextLost = true; edgeSample.discard(); events.lost();
+  }
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); tellLoss(); }, { signal });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (failed) return;
+    try {
+      contextLost = false; recovering = first = true;
+      lastShadow = -Infinity;
+      dress(selected); layout(); me.qualityChanged(gear); me.revived(); me.touch(true);
+      events.restored(); nap();
+    } catch (error) { failed = true; gsap.ticker.remove(draw); events.failed(error); }
+  }, { signal });
+  signal.addEventListener('abort', () => {
+    failed = true; gsap.ticker.remove(draw); watcher.disconnect(); controls.dispose();
+    glide?.kill(); shift?.kill(); edgeSample.discard(); renderer.dispose();
+    if (!gl.isContextLost()) renderer.forceContextLoss();
+  }, { once: true });
 
   const me: Stage = {
     scene, camera, renderer, floor: () => 1, tap: () => false, touching: () => false, stroke: () => {}, easy: false, revived: () => {}, edges: () => {}, qualityChanged: () => {}, lost: () => false, moved: () => {},
@@ -441,10 +498,13 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       // Drawn anew at the size of the picture, so a small phone still makes a sharp one. The screen is put back before anyone sees it.
       const c = view(), all = inside?.scene ?? scene;
       c.setViewOffset(W, H, left + box.x, top + box.y, box.width, box.height); c.updateProjectionMatrix();
-      renderer.setPixelRatio(1); renderer.setSize(out.width, out.height, false);
-      renderer.render(all, c); out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height);
-      c.setViewOffset(W, H, left, top, W, H); c.updateProjectionMatrix();
-      renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(all, c);
+      try {
+        renderer.setDrawingBufferSize(out.width, out.height, 1);
+        renderer.render(all, c); out.getContext('2d')!.drawImage(canvas, 0, 0, out.width, out.height);
+      } finally {
+        c.setViewOffset(W, H, left, top, W, H); c.updateProjectionMatrix();
+        if (!gl.isContextLost()) { renderer.setDrawingBufferSize(W, H, ratio); renderer.render(all, c); }
+      }
       return out;
     },
     portrait(wide, high) {
@@ -463,9 +523,12 @@ export function buildStage(canvas: HTMLCanvasElement, [above, below]: readonly [
       }
       // Near enough that the houses can be told apart. The far shores may be cut off.
       c.position.copy(at).addScaledVector(dir, d * 0.7); c.lookAt(at);
-      renderer.setPixelRatio(1); renderer.setSize(wide, high, false); renderer.shadowMap.needsUpdate = true;
-      renderer.render(scene, c); out.getContext('2d')!.drawImage(canvas, 0, 0, wide, high);
-      renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); renderer.render(inside?.scene ?? scene, view());
+      try {
+        renderer.setDrawingBufferSize(wide, high, 1); renderer.shadowMap.needsUpdate = true;
+        renderer.render(scene, c); out.getContext('2d')!.drawImage(canvas, 0, 0, wide, high);
+      } finally {
+        if (!gl.isContextLost()) { renderer.setDrawingBufferSize(W, H, ratio); renderer.render(inside?.scene ?? scene, view()); }
+      }
       return out;
     },
     gear(l) { dress(l); me.qualityChanged(gear); }, get work() { return gear; }, lively() { animateUntil = performance.now() + 1500; },

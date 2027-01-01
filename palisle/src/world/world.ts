@@ -41,7 +41,7 @@ import { buildPlots } from './plots';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
 import { buildSky } from './sky';
-import { buildStage, type Shade } from './stage';
+import { buildStage, type RenderEvents, type Shade } from './stage';
 import { buildStains } from './stains';
 import { BOX, buildTerrain } from './terrain';
 import { fetchShapes } from './toy';
@@ -185,11 +185,13 @@ function shore(stage: number): THREE.Vector3[] {
  */
 /** What an animal answers with. */
 export type Answer = Pick<Act, 'gesture' | 'face' | 'line'>;
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; light: boolean }, events: RenderEvents, signal: AbortSignal, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
-  const nature = await fetchShapes(natureFile);
+  const nature = await fetchShapes(natureFile).catch((cause: unknown) => { throw new Error('Could not load or decode the island model', { cause }); });
+  signal.throwIfAborted();
+  const { canvas, context, light } = openCanvas();
   shared.noise.value = makeNoise();
-  const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
+  const stains = buildStains(), stage = buildStage(canvas, around, context, light, events, signal), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground, () => stage.touch()), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
