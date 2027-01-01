@@ -1030,7 +1030,7 @@ function remember(): boolean {
   if (!world?.home || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
   keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
 }
-const view = $<HTMLCanvasElement>('view');
+let view = $<HTMLCanvasElement>('view');
 /* What the office needs to know about a device that shows no island: whether the context was dead before anything was drawn, and what the browser said. */
 let deadFirst = false, why = '';
 view.addEventListener('webglcontextcreationerror', (e) => { why = (e as WebGLContextEvent).statusMessage; });
@@ -1044,12 +1044,27 @@ function anew(): boolean {
   if (document.hidden) document.addEventListener('visibilitychange', () => location.reload(), { once: true }); else location.reload();
   return true;
 }
+/**
+ * A dead context stays with its canvas, and on one iPad it came back after every reload, while other pages there drew 3D.
+ * So a new canvas is asked, first with nothing said about power. Which one lived is told to the office.
+ */
+function revive(): WebGL2RenderingContext | null {
+  for (const [name, ask] of [['plain', {}], ['no antialias', { antialias: false }]] as const) {
+    const fresh = view.cloneNode() as HTMLCanvasElement, gl = fresh.getContext('webgl2', ask);
+    if (!gl || gl.isContextLost()) continue;
+    view.replaceWith(fresh); view = fresh;
+    broke(new Error(`3D context dead, a new canvas lived: ${name}`));
+    return gl;
+  }
+  return null;
+}
 leaving.then((gone) => {
   if (gone) return new Promise<never>(() => { /* the next page draws the island */ });
   if (level() === 'none') return;
   // Probe the game canvas itself so Three can reuse the context.
-  const gl = view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
+  let gl = view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
   deadFirst = !!gl?.isContextLost();
+  if (deadFirst) gl = revive() ?? gl;
   if (!gl) {
     broke(new Error(`no 3D context ${why}`));
     broken = true;
