@@ -40,6 +40,9 @@
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
+<div id="opening" class="opening" role="status"><img src="/i/cat-wave.webp" width="240" height="240" alt=""><b>Palisle</b>
+<p data-step="1">กำลังเปิดประตูเกาะ</p><p data-step="2">กำลังจัดเกาะให้พร้อม</p><p data-step="3">น้องกำลังมาแล้ว</p>
+<div class="way" aria-hidden="true"></div><button type="button" class="btn" id="opening-skip">เข้าเลย ไม่รอเกาะ</button></div>
 <!-- Available even before the game code or a GPU is ready. -->
 <div class="island-photo" aria-hidden="true"><img id="island-picture" data-request="/i/grow-0-640.webp" src="/i/grow-0-640.webp" width="640" height="360" alt=""></div>
 <!-- An image without an address gets a frame from the browser, so this one starts with an empty picture. -->
@@ -52,6 +55,12 @@
       // At the old addresses everything lies under the old name (src/ident.ts).
       const name = /^(island\.blurdec\.homes|focus-island\.blurdec\.workers\.dev)$/.test(location.hostname) ? 'focus-island' : 'palisle';
       const save = localStorage.getItem(name);
+      // The opening page, with whoever lives here. Should the game's code never come, it gives way by itself.
+      if (localStorage.getItem(name + ':gear') !== 'none') {
+        const who = save && JSON.parse(save).pals?.since?.at(-1)?.[1], go = () => { delete document.body.dataset.opening; };
+        if (/^(dog|rabbit|bear|fox|panda)$/.test(who)) document.querySelector('#opening img').src = '/i/' + who + '-wave.webp';
+        document.body.dataset.opening = '1'; document.getElementById('opening-skip').onclick = go; setTimeout(go, 20000);
+      }
       if (localStorage.getItem(name + ':gear') === 'none') { /* no island is drawn */ }
       else if (!save) { if (!/[?&](join|friend)=/.test(q)) document.body.dataset.first = ''; }
       else caches.open(name + '-first').then((c) => c.match('/first/' + part)).then(async (r) => {

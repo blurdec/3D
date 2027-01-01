@@ -98,8 +98,6 @@ try {
   const button = dialog.locator('[data-calendar-import]');
   const status = dialog.locator('[data-import-status]');
   await button.click();
-  await status.filter({ hasText: 'กดอ่านสัปดาห์นี้อีกครั้งเพื่อเลือกบัญชี' }).waitFor();
-  await button.click();
   await dialog.locator('[data-row]').first().waitFor();
   assert.equal(await dialog.locator('[data-row]').count(), 2);
   const options = await calendarPage.evaluate(() => (window as any).calendarOptions);

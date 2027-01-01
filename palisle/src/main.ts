@@ -1053,9 +1053,12 @@ function renderNote(message: string): void {
 }
 const renderMode = (next: string): void => {
   document.body.dataset.render = phase = next;
+  if (next !== 'loading') delete document.body.dataset.opening;
   view.classList.toggle('on', next === 'live');
   renderNote(next);
 };
+/** How far the opening page has come, for as long as it is there. */
+const opens = (step: string): void => { if (document.body.dataset.opening) document.body.dataset.opening = step; };
 const RETRY_RENDER = 'palisle:light-render-retry';
 function retryRender(): void {
   if (level() === 'none') setLevel('auto');
@@ -1097,6 +1100,7 @@ function openCanvas(): { canvas: HTMLCanvasElement; context: WebGL2RenderingCont
     if (retry) { view.replaceWith(canvas); view = canvas; }
     context = gl;
     const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    opens('3');
     renderNote(`WebGL2 ${retry ? 'fresh canvas' : 'available'} · MSAA ${gl.getContextAttributes()?.antialias ? 'on' : 'off'} · max buffer ${max}`);
     return { canvas, context: gl, light: light || retry };
   }
@@ -1162,7 +1166,7 @@ void leaving.then(async (gone) => {
   if (gone) return;
   if (level() === 'none') { renderMode('off'); stillThere(); return; }
   renderDeadline();
-  renderNote('Loading island code and model');
+  renderNote('Loading island code and model'); opens('2');
   hurry(newcomer || !save.near ? undefined : companion(save.pals));
   const { createWorld } = await import('./world/world');
   if (attempt.signal.aborted) return;
