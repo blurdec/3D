@@ -1,5 +1,5 @@
 /* What someone sees who was sent a link: who asks, on which island, and one button. No search engine keeps these pages. */
-import { animal, at, esc, icon, SITE, type Ctx } from './parts';
+import { animal, at, esc, SITE, type Ctx } from './parts';
 import { frame } from './render';
 
 export interface Guest { /** The code that came with the link. */ code: string; name?: string; town?: string; species?: string; count?: number }
@@ -27,6 +27,6 @@ export function invitePage(way: Way, g: Guest, c: Ctx): { head: string; body: st
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">`,
-    body: frame(`<section class="lost asked">${animal(`${pal}-wave`, '', false)}<h1>${esc(title)}</h1><p>${esc(lead)}</p><p class="acts"><a class="btn main" href="${esc(go)}">${icon('play')}${friend ? c.t('เปิดคำชวน', 'Open the invitation') : c.t('ดูกลุ่มนี้', 'See the group')}</a></p><ul class="ticks"><li>${c.t('เล่นฟรีในเว็บ ไม่ต้องติดตั้ง', 'Free, right in the browser')}</li><li>${c.t('เริ่มแบบผู้เยี่ยมชมได้ ไม่ต้องสมัคร', 'You can start as a guest')}</li><li>${c.t('ยังไม่มีอะไรเกิดขึ้นจนกว่าคุณจะตอบรับ', 'Nothing happens until you say yes')}</li></ul><p class="soft"><a href="${c.to('/features')}">${c.t('Palisle คืออะไร', 'What is Palisle?')}</a></p></section>`, c, '', at(`/${way}/${g.code}`, lang === 'th' ? 'en' : 'th'), 'inner'),
+    body: frame(`<section class="lost asked">${animal(`${pal}-wave`, '', false)}<h1>${esc(title)}</h1><p>${esc(lead)}</p><p class="acts"><a class="btn main" href="${esc(go)}">${friend ? c.t('เปิดคำชวน', 'Open the invitation') : c.t('ดูกลุ่มนี้', 'See the group')}</a></p><ul class="ticks"><li>${c.t('เล่นฟรีในเว็บ ไม่ต้องติดตั้ง', 'Free, right in the browser')}</li><li>${c.t('เริ่มแบบผู้เยี่ยมชมได้ ไม่ต้องสมัคร', 'You can start as a guest')}</li><li>${c.t('ยังไม่มีอะไรเกิดขึ้นจนกว่าคุณจะตอบรับ', 'Nothing happens until you say yes')}</li></ul><p class="soft"><a href="${c.to('/features')}">${c.t('Palisle คืออะไร', 'What is Palisle?')}</a></p></section>`, c, '', at(`/${way}/${g.code}`, lang === 'th' ? 'en' : 'th'), 'inner'),
   };
 }

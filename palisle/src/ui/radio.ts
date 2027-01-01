@@ -239,7 +239,7 @@ export function setupRadio(access: Access) {
     return `<div class="radio-buttons">${button('built:song', 'เพลงประจำเกาะ', '', builtin === 'song' && builtinOn() && !player.active)}${button('built:music', 'ดนตรีเบาๆ', '', builtin === 'music' && builtinOn() && !player.active)}${button('expandmini', 'แสดง Mini Player')}</div>
       ${settings()}`;
   }
-  const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3>
+  const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3><button type="button" class="radio-pill" data-action="tubeoff" data-k="tubeoff">ปิด YouTube</button>
       <form id="radio-tube" class="radio-fields"><input name="link" data-k="tube-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์" aria-label="ลิงก์ YouTube"><button class="radio-go">เล่น</button></form>
       ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('music')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
       ${!calendarClient ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('music')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
@@ -422,6 +422,7 @@ export function setupRadio(access: Access) {
       case 'ytmine': await connect(); return;
       case 'ytlist': { const list = mine?.find((m) => m.id === id); if (list) { await pick(list); return; } } break;
       case 'ytleave': giveBack(token); token = ''; mine = undefined; mineNote = ''; break;
+      case 'tubeoff': tube.close(); break;
       case 'untube': tube.forget(value.slice(7)); break;
       case 'mix': chooseMix(value.slice(4), true); break;
       case 'stopmix': stopMix(); break;

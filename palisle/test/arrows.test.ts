@@ -15,6 +15,6 @@ test('there are no arrows on the site', () => {
   }
 });
 test('no icon is a triangle, and no list draws the arrow of the browser', () => {
-  for (const f of ['play.html', 'public/i/icons.svg']) expect([f, /id="i-play"[^>]*>(.*?)<\/symbol>/.exec(readFileSync(f, 'utf8'))?.[1]?.includes('<path')]).toEqual([f, false]);
+  for (const f of ['play.html', 'public/i/icons.svg']) expect([f, readFileSync(f, 'utf8').includes('id="i-play"')]).toEqual([f, false]);
   for (const f of ['src/styles.css', 'web/site.css']) expect([f, /(^|[\s,])select \{ appearance: none/m.test(readFileSync(f, 'utf8'))]).toEqual([f, true]);
 });

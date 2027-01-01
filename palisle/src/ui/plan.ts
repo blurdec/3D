@@ -59,7 +59,7 @@ export function setupPlan(h: Hands): Plan {
     ].filter(Boolean);
     return `<li class="${[ok && 'done', s.job === j.id && 'on'].filter(Boolean).join(' ')}" style="--c:${j.sub ? l.color : '#b8aca0'}">${j.every.length && dated ? `<i class="box again">${icon('again')}</i>` : `<button type="button" class="box" role="checkbox" aria-checked="${ok}" aria-label="${name}" data-k="t-${j.id}" data-tick="${j.id}">${icon('check')}</button>`}
 <button type="button" class="named" data-k="o-${j.id}" data-open="${j.id}"><b>${j.rank ? `<i class="rank" data-rank="${j.rank}">${icon('flag')}<span class="sr">${RANKS[j.rank]}</span></i>` : ''}<span>${name}</span></b>${facts.length ? `<small>${facts.map((f) => `<span>${f}</span>`).join('')}</small>` : ''}</button>
-${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${j.id}" aria-label="โฟกัส ${name}">${icon('play')}</button>`}</li>`;
+${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${j.id}" aria-label="โฟกัส ${name}">${icon('clock')}</button>`}</li>`;
   }
   const lines = (jobs: readonly Job[], on: string, dated = false): string => `<ul class="jobs">${jobs.map((j) => line(j, on, dated)).join('')}</ul>`;
   const soonest = (exams: readonly Exam[], from: string): Exam | undefined => exams.find((e) => e.day >= from);
@@ -120,7 +120,7 @@ ${ok ? '' : `<button type="button" class="play" data-k="p-${j.id}" data-play="${
     const task = jobs.find((j) => !doneOn(j, day)), late = jobsOf(s.things).find((j) => !j.done && !j.every.length && j.day && j.day < now);
     const nextWork = task ?? late, upcoming = schedule(s.things, now, lessons(s.things))[0];
     const suggestion = nextWork
-      ? `<button type="button" class="btn" data-play="${nextWork.id}" data-k="today-focus">${icon('play')}โฟกัสกับ “${esc(nextWork.name)}”</button>`
+      ? `<button type="button" class="btn" data-play="${nextWork.id}" data-k="today-focus">โฟกัสกับ “${esc(nextWork.name)}”</button>`
       : exam && exam.day <= plus(now, 7)
         ? `<button type="button" class="btn" data-tab="month">วางแผนทบทวน “${esc(exam.name)}”</button>`
         : upcoming ? `<p class="hint">ลองทบทวนโน้ต “${esc(upcoming.title)}” หลังเรียน</p>` : '';
@@ -181,7 +181,7 @@ ${subs.length ? `<h3 class="part">วิชา</h3><div class="wears" role="grou
 <div class="stepper wide"><span>ตั้งไว้กี่รอบ</span><button type="button" data-k="w-" data-want="-1" aria-label="ลดจำนวนรอบ"${j.want ? '' : ' disabled'}>−</button><output>${j.want ? `${num(j.want)} รอบ` : 'ไม่ตั้ง'}</output><button type="button" data-k="w+" data-want="1" aria-label="เพิ่มจำนวนรอบ"${j.want < MOST.want ? '' : ' disabled'}>+</button></div>
 ${t ? `<p class="hint">ทำไปแล้ว ${num(t.rounds)} รอบ รวม ${long(t.min)}</p>` : ''}
 <label class="field"><span class="part">โน้ต</span><textarea data-k="note" data-note rows="3" maxlength="${MOST.note}" placeholder="หน้าไหน ข้อไหน หรืออะไรที่ไม่อยากลืม">${esc(j.note)}</textarea></label>
-<div class="row"><button type="button" class="btn" data-k="pick" data-pick="${j.id}">${s.job === j.id ? 'เลิกเลือกงานนี้' : 'เลือกไว้ก่อน'}</button><button type="button" class="btn main" data-k="p-${j.id}" data-play="${j.id}">${icon('play')}เริ่มโฟกัส</button></div>
+<div class="row"><button type="button" class="btn" data-k="pick" data-pick="${j.id}">${s.job === j.id ? 'เลิกเลือกงานนี้' : 'เลือกไว้ก่อน'}</button><button type="button" class="btn main" data-k="p-${j.id}" data-play="${j.id}">เริ่มโฟกัส</button></div>
 <button type="button" class="text drop" data-k="drop" data-drop="${j.id}">ลบงานนี้</button>`;
   }
 

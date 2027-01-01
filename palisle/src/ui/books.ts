@@ -26,7 +26,7 @@ export function setupBooks(h: Hands): Books {
   function reading(b: Book): string {
     const t = spentOf(h.save().log).get(b.id), p = pace(b, Date.now());
     const facts = [b.pages ? `หน้า ${num(b.page)} จาก ${num(b.pages)}` : b.page ? `หน้า ${num(b.page)}` : 'เพิ่งเริ่ม', t ? long(t.min) : '', p?.days ? `อีกราว ${num(p.days)} วันจบ` : ''].filter(Boolean);
-    return `<li><button type="button" class="held" data-k="bk-${b.id}" data-book="${b.id}">${front(b)}<span><b>${esc(b.name)}</b>${facts.map((f) => `<small>${f}</small>`).join('')}</span></button><button type="button" class="play" data-k="p-${b.id}" data-play="${b.id}" aria-label="โฟกัสกับ ${esc(b.name)}">${icon('play')}</button></li>`;
+    return `<li><button type="button" class="held" data-k="bk-${b.id}" data-book="${b.id}">${front(b)}<span><b>${esc(b.name)}</b>${facts.map((f) => `<small>${f}</small>`).join('')}</span></button><button type="button" class="play" data-k="p-${b.id}" data-play="${b.id}" aria-label="โฟกัสกับ ${esc(b.name)}">${icon('clock')}</button></li>`;
   }
   /** This year as a row of small spines, filled as they are finished. */
   function year(all: readonly Book[]): string {
@@ -51,7 +51,7 @@ ${facts.length ? `<p class="hint flat">${facts.join('<br>')}</p>` : ''}
 ${stand === 'done' ? `<div class="stars" role="group" aria-label="ให้ดาว">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-k="star-${n}" data-star="${n}" aria-pressed="${b.stars >= n}" aria-label="${n} ดาว"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.500 6 .9-4.400 4.200 1.100 6-5.400-2.800-5.400 2.800 1.100-6L3.300 9.600l6-.9z"/></svg></button>`).join('')}</div>` : ''}
 <h3 class="part">สีปก</h3><div class="dots tones" role="group" aria-label="สีปก">${TONES.map((c, i) => `<button type="button" data-k="tone-${i}" data-tone-of="${i}" aria-pressed="${i === b.tone}" aria-label="สีที่ ${i + 1}" style="--c:${c}"></button>`).join('')}</div>
 <label class="field"><span class="part">จดจากเล่มนี้</span><textarea data-k="b-note" data-f="note" rows="4" maxlength="${MOST.note}" placeholder="ประโยคที่ชอบ หรือสิ่งที่อยากจำ">${esc(b.note)}</textarea></label>
-<div class="row"><button type="button" class="btn main" data-k="p-${b.id}" data-play="${b.id}">${icon('play')}โฟกัสกับเล่มนี้</button></div>
+<div class="row"><button type="button" class="btn main" data-k="p-${b.id}" data-play="${b.id}">โฟกัสกับเล่มนี้</button></div>
 <button type="button" class="text drop" data-k="drop" data-drop-book="${b.id}">เอาออกจากชั้น</button>`;
   }
   const here = (): Book | undefined => { const b = at ? bookOf(h.save().things, at) : undefined; return b && !b.gone ? b : undefined; };
