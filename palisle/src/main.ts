@@ -1064,6 +1064,11 @@ function retryRender(): void {
   location.reload();
 }
 renderDebug.hidden = !new URLSearchParams(location.search).get('render-debug');
+if (!renderDebug.hidden) {
+  // On the handle, so text being copied from the log is left alone.
+  const handle = renderDebug.querySelector('summary')!; let frames = 0, at = performance.now();
+  setInterval(() => { const now = performance.now(), n = world?.frames() ?? 0; handle.textContent = `3D Debug · ${Math.round(Math.max(0, n - frames) * 1000 / (now - at))} FPS`; frames = n; at = now; }, 1000);
+}
 $('render-retry').onclick = retryRender;
 $<HTMLImageElement>('island-picture').addEventListener('load', () => renderNote('2D image loaded'));
 $<HTMLImageElement>('island-picture').addEventListener('error', (e) => { (e.currentTarget as HTMLImageElement).hidden = true; renderNote('2D image unavailable; using bundled background'); });
@@ -1075,14 +1080,16 @@ function openCanvas(): { canvas: HTMLCanvasElement; context: WebGL2RenderingCont
   const pixels = innerWidth * innerHeight * devicePixelRatio ** 2;
   let retryLight = false;
   try { retryLight = sessionStorage.getItem(RETRY_RENDER) === '1'; sessionStorage.removeItem(RETRY_RENDER); } catch { /* use the capability checks */ }
-  const light = retryLight || level() === 'low' || level() === 'save' || (level() === 'auto' && ((touch && pixels > 2_500_000) || (memory !== undefined && memory <= 4)));
+  const light = retryLight || level() === 'low' || level() === 'save' || (level() === 'auto' && memory !== undefined && memory <= 4);
+  // So many dots hide the steps along an edge by themselves. All other detail starts full, and the stage takes it away when pictures come late.
+  const plainEdges = light || (level() === 'auto' && touch && pixels > 2_500_000);
   let why = '', wasLost = false;
   for (const retry of [false, true]) {
     const canvas = retry ? view.cloneNode() as HTMLCanvasElement : view;
     const note = (e: Event): void => { why = (e as WebGLContextEvent).statusMessage; };
     canvas.addEventListener('webglcontextcreationerror', note);
     let gl: WebGL2RenderingContext | null = null;
-    try { gl = canvas.getContext('webgl2', { alpha: true, antialias: !retry && !light }); }
+    try { gl = canvas.getContext('webgl2', { alpha: true, antialias: !retry && !plainEdges }); }
     catch (error) { why = String(error); }
     finally { canvas.removeEventListener('webglcontextcreationerror', note); }
     wasLost ||= !!gl?.isContextLost();
@@ -1131,6 +1138,8 @@ const renderEvents: RenderEvents = {
     renderMode('lost'); stillThere();
     const why = `3D context lost · ${document.hidden ? 'hidden' : 'visible'} · ${view.width}×${view.height} · after ${last}`;
     renderNote(why); broke(new Error(why));
+    // Should the page be opened again after this, it starts light.
+    try { sessionStorage.setItem(RETRY_RENDER, '1'); } catch { /* storage may be blocked */ }
     clearTimeout(restore);
     restore = window.setTimeout(() => renderNote('Still waiting for WebGL; retry is available'), 3000);
   },
