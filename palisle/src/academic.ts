@@ -44,3 +44,18 @@ export function matchesAnswer(answer: string, expected: string): boolean {
   const clean = (v: string) => v.trim().normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
   return !!clean(answer) && clean(answer) === clean(expected);
 }
+
+/** Cards out of a spreadsheet: a question and its answer on each line, cut by tabs or by commas, with quotes where the words hold one. */
+export function readCards(text: string, most = 200): { front: string; back: string }[] {
+  const clean = text.replace(/^\ufeff/, ''), cut = clean.split('\n', 1)[0]!.includes('\t') ? '\t' : ',';
+  const rows: string[][] = [[]];
+  let word = '', quoted = false;
+  for (let i = 0; i <= clean.length; i++) {
+    const c = clean[i];
+    if (quoted && c !== undefined) { if (c !== '"') word += c; else if (clean[i + 1] === '"') { word += c; i++; } else quoted = false; }
+    else if (c === '"' && !word) quoted = true;
+    else if (c === cut || c === '\n' || c === undefined) { rows[rows.length - 1]!.push(word.trim()); word = ''; if (c !== cut) rows.push([]); }
+    else word += c;
+  }
+  return rows.flatMap(([front = '', back = '']) => (words(front, 160) && words(back, 280) ? [{ front, back }] : [])).slice(0, most);
+}

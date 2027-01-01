@@ -224,6 +224,22 @@
   <div class="row"><a id="showcase-browse" class="btn main" href="/islands" target="_blank" rel="noopener">เปิดรายชื่อเกาะ</a><button id="showcase-card" class="btn" type="button">การแชร์ของฉัน</button></div></div>
 </section>
 
+<section id="review" class="jam" popover="manual" aria-labelledby="review-name">
+  <header id="review-top" class="jam-top">
+    <button class="jam-round" type="button" data-review="close" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2 id="review-name" class="jam-glass"></h2>
+    <span id="review-count" class="jam-glass review-chip"></span>
+    <button id="review-mix" class="jam-glass review-chip" type="button" data-review="mix">สุ่มใหม่</button>
+  </header>
+  <progress id="review-done" max="1" value="0" aria-label="ความคืบหน้า"></progress>
+  <span id="review-time" class="jam-glass review-chip" hidden></span>
+  <button id="review-flip" type="button" data-review="flip" aria-label="พลิกการ์ด"></button>
+  <div id="review-flat" data-review="flip" hidden><img class="review-pal" alt="" width="552" height="624"><div class="review-side"><img class="review-picture" alt="ภาพประกอบคำถาม" hidden><p></p></div></div>
+  <p id="review-spoken" class="sr" aria-live="polite"></p>
+  <p id="review-said" class="jam-status jam-glass" role="status"></p>
+  <div id="review-bar"></div>
+</section>
+
 <section id="music-studio" class="jam" popover="manual" aria-labelledby="music-studio-title">
   <header id="studio-top" class="jam-top">
     <button class="jam-round" type="button" popovertarget="music-studio" popovertargetaction="hide" aria-label="ปิด"><svg aria-hidden="true"><use href="#i-close"/></svg></button>

@@ -31,6 +31,7 @@ interface Hands {
   /** Everything for today has just been finished. */ cheer(): void;
   undo(text: string, run: () => void): void;
   desk: Desk;
+  /** Go over these cards with the companion. */ cards(ids: string[], title: string): void;
 }
 export interface Plan { paint(): void; /** Open at a flap, at a job or a book, or where its cover is chosen. */ open(tab?: Tab, id?: string): void; dress(): void; /** Straight to reading a timetable from a picture. */ scan(): void }
 
@@ -41,7 +42,7 @@ export function setupPlan(h: Hands): Plan {
   let editingLesson = '', once = false;
   const today = (): string => dayKey(Date.now());
   const things = (next: Things): void => { if (next !== h.save().things) h.commit({ things: next }); };
-  const school = study(() => h.save().things, things, today, () => paint(), h.undo);
+  const school = study(() => h.save().things, things, today, () => paint(), h.undo, () => h.save().subjects, (ids, title) => { $('plan').hidePopover(); h.cards(ids, title); });
   const change = (id: string, next: Partial<Job>): void => { const s = h.save(), j = jobOf(s.things, id); if (j) things(keep(s.things, { ...j, ...next }, Date.now())); };
   /** What was typed is on the page already, so it is only written down. Drawing the page again could swallow the tap that ended the typing. */
   const typed = (id: string, next: Partial<Job>): void => { was = '.'; quiet = true; change(id, next); quiet = false; };

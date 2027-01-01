@@ -58,6 +58,7 @@ jobs:
           node e2e/studio-band.ts
           node e2e/lost-context.ts
           node e2e/invite.ts
+          node e2e/review.ts
           node e2e/group-reconnect.ts
           node e2e/cloud-sync.ts
   production:
