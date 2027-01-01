@@ -40,12 +40,14 @@
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
+<!-- Available even before the game code or a GPU is ready. -->
+<div class="island-photo" aria-hidden="true"><img id="island-picture" data-request="/i/grow-0-640.webp" src="/i/grow-0-640.webp" width="640" height="360" alt=""></div>
 <!-- An image without an address gets a frame from the browser, so this one starts with an empty picture. -->
 <img id="first" class="glimpse" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="" aria-hidden="true">
 <script>
 /* Before anything else has come: the right sky (daylight.ts), and the island as it looked last time (ui/first.ts) or, for someone new, a picture of the island they will get. */
 { const d = new Date(), h = d.getHours() + d.getMinutes() / 60, part = h >= 5.6 && h < 16.6 ? 'day' : h >= 16.6 && h < 19 ? 'evening' : 'night', q = location.search, img = document.getElementById('first');
-  if (!q.includes('debug')) { document.body.dataset.sky = part;
+  if (new URLSearchParams(q).get('debug') !== '1') { document.body.dataset.sky = part;
     try {
       // At the old addresses everything lies under the old name (src/ident.ts).
       const name = /^(island\.blurdec\.homes|focus-island\.blurdec\.workers\.dev)$/.test(location.hostname) ? 'focus-island' : 'palisle';
@@ -54,9 +56,11 @@
       else if (!save) { if (!/[?&](join|friend)=/.test(q)) document.body.dataset.first = ''; }
       else caches.open(name + '-first').then((c) => c.match('/first/' + part)).then(async (r) => {
         if (!r) return;
-        const [w, t, near] = r.headers.get('X-View').split(' ').map(Number), same = w / t / (innerWidth / innerHeight);
+        const [w, t, near] = r.headers.get('X-View')?.split(' ').map(Number) ?? [], same = w / t / (innerWidth / innerHeight);
         if (!(same > 0.88 && same < 1.14) || !near !== (JSON.parse(save).near === false)) return;
-        img.src = URL.createObjectURL(await r.blob()); await img.decode(); img.classList.add('on');
+        const image = await r.blob();
+        if (!img.isConnected || ['live', 'fallback', 'lost', 'waiting', 'off'].includes(document.body.dataset.render)) return;
+        img.src = URL.createObjectURL(image); await img.decode(); if (img.isConnected) img.classList.add('on');
       }).catch(() => {});
     } catch {} } }
 </script>
@@ -123,6 +127,7 @@
 </svg>
 
 <aside id="radio-mini" class="radio-mini" aria-label="Island Radio" hidden></aside>
+<details id="render-debug" class="render-debug" hidden><summary>3D Debug</summary><pre id="render-log"></pre><button id="render-retry" class="btn" type="button">Retry 3D</button></details>
 <canvas id="view" class="view" aria-label="เกาะของคุณ ลากเพื่อหมุน บีบหรือเลื่อนล้อเมาส์เพื่อซูม"></canvas>
 
 <div class="lens" aria-hidden="true"></div>

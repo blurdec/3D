@@ -42,6 +42,14 @@ svg:not(:where(svg svg)) { width: 24px; height: 24px; fill: none; stroke: curren
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* ---- island ---- */
+.island-photo { position: fixed; inset: 0; margin: auto; width: min(100%, 100vh); height: min(56.25vw, 56.25vh); display: grid; place-items: center; pointer-events: none; background: url(./assets/first/blur/day-wide.webp) center / cover no-repeat; -webkit-mask-image: radial-gradient(ellipse closest-side, #000 70%, transparent); mask-image: radial-gradient(ellipse closest-side, #000 70%, transparent); }
+.island-photo img { width: 100%; height: 100%; object-fit: contain; }
+[data-sky=night] .island-photo { filter: brightness(.72) hue-rotate(18deg); }
+[data-sky=evening] .island-photo { filter: sepia(.22) saturate(1.1); }
+[data-render=live] .island-photo { opacity: 0; transition: opacity 120ms 900ms; }
+.render-debug { position: fixed; z-index: 35; inset: auto 8px 8px auto; max-width: min(360px, calc(100vw - 16px)); max-height: 55vh; overflow: auto; padding: 8px 12px; border-radius: 12px; background: var(--paper, #fffaf1); color: #253445; font: 14px/1.4 system-ui, sans-serif; }
+.render-debug pre { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 8px; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
 .glimpse { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; background: center / cover no-repeat; transition: opacity 240ms var(--out); }
 .glimpse.on, [data-first] .glimpse { opacity: 1; }
 [data-first][data-sky="day"] .glimpse { background-image: url(./assets/first/day.webp), url(./assets/first/blur/day.webp); }
@@ -52,9 +60,11 @@ svg:not(:where(svg svg)) { width: 24px; height: 24px; fill: none; stroke: curren
   [data-first][data-sky="evening"] .glimpse { background-image: url(./assets/first/evening-wide.webp), url(./assets/first/blur/evening-wide.webp); }
   [data-first][data-sky="night"] .glimpse { background-image: url(./assets/first/night-wide.webp), url(./assets/first/blur/night-wide.webp); }
 }
-.view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 900ms var(--out); cursor: grab; touch-action: none; }
+.view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 900ms var(--out); cursor: grab; touch-action: none; pointer-events: none; }
 .view:active { cursor: grabbing; }
-.view.on { opacity: 1; }
+.view.on { opacity: 1; pointer-events: auto; }
+:is([data-render=lost], [data-render=fallback]) .curtain { visibility: hidden; opacity: 0; }
+[data-render=lost] .view, [data-render=fallback] .view { transition: none; }
 /* The near and far edges fall out of focus, as in a photograph of something small. */
 .lens { position: fixed; inset: 0; pointer-events: none; display: none; backdrop-filter: blur(2.5px); mask: linear-gradient(#000, transparent 30%, transparent 74%, #000); }
 /* The sky a shade deeper behind the clock. */
@@ -1472,15 +1482,6 @@ blockquote { margin: 6px 0 16px; padding: 12px 16px; border-radius: 14px; backgr
 .study-links progress { width: 100%; height: 10px; accent-color: var(--deep); }
 .study-links button { min-height: 44px; margin: 0 -10px; }
 
-/* Keep the central shoreline visible even when the round ticket hides the portrait. */
-.still::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  margin: auto; width: min(100%, calc(var(--room) * 1.7)); aspect-ratio: 16/9;
-  background: var(--island) center / cover no-repeat;
-  mask-image: radial-gradient(ellipse closest-side, black 62%, transparent 100%);
-}
-[data-sky=night] .still::before { filter: brightness(.72) hue-rotate(18deg); }
-[data-sky=evening] .still::before { filter: sepia(.22) saturate(1.1); }
 .still:not(.tight) { align-content: end; grid-template-columns: auto auto; align-items: center; gap: 3px 10px; padding-bottom: 8px; }
 .still:not(.tight) .ring { width: min(84px, 20vw); grid-row: span 2; }
 .still:not(.tight) :is(p, .more) { position: relative; max-width: 62vw; }

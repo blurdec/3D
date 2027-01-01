@@ -13,7 +13,7 @@ import postbox from './icons/postbox.webp';
 import screen from './icons/screen.webp';
 
 const LEAFLETS: Record<Topic, readonly [picture: string, tone: string]> = { start: [flag, 'pink'], timer: [alarm, 'mint'], pal: [animal, 'lemon'], isle: [building, 'sky'], phone: [screen, 'lilac'], safe: [idcard, 'leaf'], fix: [bug, 'pink'] };
-interface Hooks { go(door: Door): void; /** Write to us, about what was looked for. */ ask(): void }
+interface Hooks { go(door: Door): void; /** Write to us, about what was looked for. */ ask(): void; retry3d(): void }
 
 /** The visitor centre: leaflets on a rack, the questions people ask most, and a way to ask us. */
 export function setupHelp(on: Hooks): { open(id?: string): void } {
@@ -36,6 +36,7 @@ ${often.length ? `<h3 class="part">ถามกันบ่อย</h3>${rows(oft
   function article(a: Article): string {
     const w = wordsIn(a, english), near = all().filter((x) => x.topic === a.topic && x.id !== a.id).slice(0, 3);
     return `${back(looked ? 'ผลการค้นหา' : topic ? TOPICS[topic] : 'บ้านต้อนรับ')}<article class="leaflet" data-tone="${LEAFLETS[a.topic][1]}"><img src="${LEAFLETS[a.topic][0]}" alt="" width="192" height="192"><h3 tabindex="-1">${esc(w.title)}</h3>
+${a.id === 'no-3d' ? '<button type="button" class="btn" data-retry-3d>ลองเปิดเกาะ 3D อีกครั้ง</button>' : ''}
 ${blocks(w.body).map((b) => (b.kind === 'p' ? `<p>${esc(b.lines[0]!)}</p>` : `<${b.kind}>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</${b.kind}>`)).join('')}${a.go ? `<button type="button" class="btn main wide" data-k="go" data-go="${a.go}">${a.go === 'tour' ? 'พาเที่ยวเกาะเลย' : `ไปหน้า${DOORS[a.go]}`}</button>` : ''}</article>
 ${near.length ? `<h3 class="part">เรื่องใกล้กัน</h3>${rows(near)}` : ''}${ask('ยังไม่ตอบคำถามใช่ไหม')}`;
   }
@@ -51,7 +52,8 @@ ${near.length ? `<h3 class="part">เรื่องใกล้กัน</h3>${
   body.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('button'); if (!b) return;
     const d = b.dataset;
-    if (d.one) turn(() => { one = d.one!; });
+    if (b.hasAttribute('data-retry-3d')) on.retry3d();
+    else if (d.one) turn(() => { one = d.one!; });
     else if (d.topic) turn(() => { topic = d.topic as Topic; });
     else if ('back' in d) turn(() => { if (one) one = ''; else topic = undefined; });
     else if ('again' in d) { void pages.load(); paint(); }
