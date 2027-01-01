@@ -3,7 +3,6 @@ import type { Friend, Open, Person, Privacy, Social, Stranger } from '../friends
 import { MOST, SHUT } from '../friends';
 import { ago, codeOf, doingNow, pretty, type Doing } from '../group';
 import type { Shown, Species } from '../card';
-import { KEY } from '../save';
 import type { Befriend, Found } from '../social';
 import { long } from '../stats';
 import { $, esc, icon, swap } from './dom';
@@ -12,10 +11,11 @@ import { BACKS, PHOTOS, SHADES } from './portraits';
 import { theirs } from './holder';
 import { cardSvg, type Holder } from './idcard';
 import { SNAGS } from './snags';
+import { INSIDE, WAITS, wayOut } from './google';
 
 export const face = (s: Species): string => `<img src="${PHOTOS[s] ?? PHOTOS.cat}" alt="" width="552" height="624" style="background:${BACKS[s] ?? BACKS.cat}">`;
 const WHO: Record<Open, readonly [string, string]> = { 0: ['ยังไม่ให้ใคร', 'มีแต่คุณที่เห็น'], 1: ['เพื่อน', 'คนที่เป็นเพื่อนกันแล้ว'], 2: ['ทุกคนที่มีรหัส', 'รวมคนที่ยังไม่ได้เป็นเพื่อน'] };
-const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long' }), WAITS = `${KEY}:invited`;
+const DAY = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'long' });
 
 interface Hands {
   /** Someone has an account here and is signed in. */ signedIn(): boolean;
@@ -46,6 +46,8 @@ ${toggle('stats', p.stats, 'stats', 'ให้เพื่อนเห็นเ�
   function outside(): string {
     const who = found && `<h3>${esc(found.name)} ชวนเป็นเพื่อน</h3>`;
     const about = h.alone ? '<p>โหมดทดสอบไม่มีบัญชี เปิดเว็บแบบปกติเพื่อเพิ่มเพื่อน</p>' : '<p>ล็อกอินแล้วเพิ่มเพื่อน ไปเที่ยวเกาะกัน และส่งโปสการ์ดหากันได้</p>';
+    // Inside a chat app nobody can sign in with Google, so the way to the browser is right here, with the code in case it does not carry over.
+    if (INSIDE && found && !h.alone) return `<div class="door"><div class="crowd">${face(found.species)}${face(h.species())}</div><h3>${esc(found.name)} รออยู่ที่เกาะ</h3><p>อีกนิดเดียวก็ได้เป็นเพื่อนกันแล้ว</p><div class="way-out" data-way-out></div><p class="hint flat">หรือพิมพ์รหัสนี้ในหน้าเพิ่มเพื่อน</p><b class="code">${pretty(invited)}</b><button class="text" type="button" data-act="login">เข้าสู่ระบบด้วยอีเมล</button></div>${problem()}`;
     return `<div class="door"><div class="crowd">${found ? face(found.species) : (['bear', h.species(), 'rabbit'] as const).map(face).join('')}</div>${who ?? '<h3>มีเพื่อนอยู่เกาะข้างๆ</h3>'}${about}
 <div class="row">${found?.isle ? `<button class="btn" type="button" data-act="peek">${icon('island')}ไปเที่ยวเกาะ</button>` : ''}${h.alone ? '' : '<button class="btn main" type="button" data-act="login">ไปหน้าล็อกอิน</button>'}</div></div>${problem()}`;
   }
@@ -77,7 +79,7 @@ ${choices(draft)}${problem()}<p class="hint">เริ่มใช้แล้�
 ${s.requests ? '' : '<p class="hint">ตอนนี้คุณปิดรับคำขออยู่ คนที่เปิดลิงก์นี้จะส่งคำขอมาไม่ได้ <button type="button" class="text" data-view="privacy">เปลี่ยน</button></p>'}`;
   }
   const asking = (s: Social): string => (s.asks.length ? `<ul class="kin">${s.asks.map((p) => row(p, `<button type="button" class="text" data-k="no${p.id}" data-no="${p.id}"${off()}>ไม่รับ</button><button type="button" class="btn main small" data-k="yes${p.id}" data-yes="${p.id}"${off()}>รับ</button>`, 'go')).join('')}</ul>${problem()}` : nobody('ยังไม่มีคำขอใหม่', s.requests ? 'เมื่อมีคนขอเป็นเพื่อน จะขึ้นตรงนี้และในกล่องแจ้งเตือน' : 'ตอนนี้คุณปิดรับคำขออยู่'));
-  const sent = (s: Social): string => (s.sent.length ? `<p class="hint flat">รอเพื่อนกดรับ</p><ul class="kin">${s.sent.map((p) => row(p, `<button type="button" class="text" data-k="c${p.id}" data-cancel="${p.id}"${off()}>ยกเลิกคำขอ</button>`)).join('')}</ul>${problem()}` : nobody('ไม่มีคำขอที่รออยู่', 'คำขอที่ส่งไปและเพื่อนยังไม่กดรับจะอยู่ตรงนี้'));
+  const sent = (s: Social): string => (s.sent.length ? `<p class="hint flat">รอเพื่อนกดรับ บอกเพื่อนให้เปิดหน้าเพื่อน แล้วกดรับในแท็บคำขอนะ</p><ul class="kin">${s.sent.map((p) => row(p, `<button type="button" class="text" data-k="c${p.id}" data-cancel="${p.id}"${off()}>ยกเลิกคำขอ</button>`)).join('')}</ul>${problem()}` : nobody('ไม่มีคำขอที่รออยู่', 'คำขอที่ส่งไปและเพื่อนยังไม่กดรับจะอยู่ตรงนี้'));
   const shutOut = (s: Social): string => (s.blocked.length ? `<p class="hint flat">คนเหล่านี้หาคุณไม่เจอ ส่งอะไรมาไม่ได้ และไม่รู้ว่าถูกบล็อก</p><ul class="kin">${s.blocked.map((p) => row({ ...p, town: '' }, `<button type="button" class="text" data-k="u${p.id}" data-unblock="${p.id}"${off()}>เลิกบล็อก</button>`)).join('')}</ul>${problem()}` : nobody('ไม่ได้บล็อกใครไว้', 'บล็อกได้จากหน้าของเพื่อน หรือจากคำขอที่ส่งมา'));
   /** Who is asking, before saying yes. */
   function guest(p: Stranger): string {
@@ -110,6 +112,8 @@ ${facts.length ? `<dl class="sums">${facts.map(([k, v]) => `<div><dt>${k}</dt><d
       : !s.code ? begin() : found ? meet(found) : `${s.muted ? `<p class="wrong">${SNAGS.muted}</p>` : ''}${view === 'privacy' ? privacy(s) : view === 'person' ? person(f!, now) : view === 'guest' ? guest(asker!) : tabs(s) + { list: () => list(s, now), add: () => adding(s), asks: () => asking(s), sent: () => sent(s), blocked: () => shutOut(s) }[view]()}`;
     if (html === was) return;
     was = html; swap(body, html);
+    const out = body.querySelector<HTMLElement>('[data-way-out]');
+    if (out) wayOut(out);
   }
   /** The square code is made once for each code. */
   let drawn = '';
@@ -155,7 +159,7 @@ ${facts.length ? `<dl class="sums">${facts.map(([k, v]) => `<div><dt>${k}</dt><d
     const name = found?.name ?? '';
     if (!(await run('add', { code: invited }))) return;
     const now = us.social?.friends.some((f) => f.name === name);
-    forget(); show('list'); h.tell(now ? `เป็นเพื่อนกับ ${name} แล้ว` : `ส่งคำขอถึง ${name} แล้ว รอเพื่อนกดรับ`);
+    forget(); show(now ? 'list' : 'sent'); h.tell(now ? `เป็นเพื่อนกับ ${name} แล้ว` : `ส่งคำขอถึง ${name} แล้ว รอเพื่อนกดรับ`);
   }
   async function pass(code: string): Promise<void> {
     const url = linkTo(code), text = 'มาเป็นเพื่อนกันบน Palisle';

@@ -1867,3 +1867,5 @@ body:has(#music-studio:popover-open) :is(#hud, #dock, .tools, #home-view, #frien
 .jam-more .jam-own { margin: 0; max-width: 100%; flex-wrap: wrap; box-shadow: none; }
 /* Held sideways, what is being tried and the button to move it share one line. */
 @media (max-height: 480px) { #closet:not(.tuning) #closet-foot:has(.fitting) { display: flex; align-items: center; gap: 8px; } #closet:not(.tuning) #closet-foot:has(.fitting) > * { flex: 1 1 0; min-width: 0; margin: 0; } #closet:not(.tuning) #closet-foot:has(.fitting) > .btn.wide { flex: 1.6 1 0; padding: 4px 8px; font-size: 13px; line-height: 1.3; white-space: normal; } }
+.way-out { width: 100%; display: grid; gap: 4px; } .way-out .row { justify-content: center; } .door .code { font-size: 24px; letter-spacing: .08em; user-select: all; }
+.door > .text { justify-self: center; }

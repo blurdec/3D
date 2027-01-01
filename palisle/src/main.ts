@@ -1023,6 +1023,9 @@ function remember(): boolean {
   keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
 }
 const view = $<HTMLCanvasElement>('view');
+/* What the office needs to know about a device that shows no island: whether the context was dead before anything was drawn, and what the browser said. */
+let deadFirst = false, why = '';
+view.addEventListener('webglcontextcreationerror', (e) => { why = (e as WebGLContextEvent).statusMessage; });
 /** Safari can hand over a 3D context that is already dead. A page loaded anew gets a good one: once a minute at most, so it never loops. */
 function anew(): boolean {
   try {
@@ -1037,7 +1040,10 @@ leaving.then((gone) => {
   if (gone) return new Promise<never>(() => { /* the next page draws the island */ });
   if (level() === 'none') return;
   // Probe the game canvas itself so Three can reuse the context.
-  if (!view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })) {
+  const gl = view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' });
+  deadFirst = !!gl?.isContextLost();
+  if (!gl) {
+    broke(new Error(`no 3D context ${why}`));
     broken = true;
     return;
   }
@@ -1075,6 +1081,7 @@ leaving.then((gone) => {
   setTimeout(greeting, 3200);
 }).catch((e: unknown) => {
   console.error(e); broke(e);
+  if (view.getContext('webgl2')?.isContextLost()) { let again = false; try { again = !!sessionStorage.getItem('palisle:anew'); } catch { /* not known */ } broke(new Error(`3D context dead, at start ${deadFirst}, after reload ${again} ${why}`)); }
   if (anew()) return;
   broken = true; stillThere();
   toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
