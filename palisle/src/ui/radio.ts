@@ -247,8 +247,8 @@ export function setupRadio(access: Access) {
       <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;
   const miniMarkup = (): string => `<span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span><div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
-    ${button('toggle', 'เล่นหรือพัก')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
-    <div class="radio-mini-expanded"><label>ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label><button type="button" data-action="mute">ปิดหรือเปิดเสียงเพลง</button></div>`;
+    ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป', 'next')}${button('miniexpand', 'ย่อหรือขยาย', 'music')}${button('open', 'เปิดเครื่องเล่น', 'dots')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
+    <div class="radio-mini-expanded">${button('mute', 'ปิดหรือเปิดเสียงเพลง', 'sound')}<input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></div>`;
   mini.innerHTML = miniMarkup();
   /** It floats just above whatever stands at the foot of its own column, so that it covers no button. */
   const place = (): void => {
@@ -261,6 +261,8 @@ export function setupRadio(access: Access) {
   for (const id of ['dock', 'friend']) beside.observe($(id));
   beside.observe(mini);
   addEventListener('resize', () => requestAnimationFrame(place));
+  // A tap anywhere else folds it again, so the panel never stays in the way.
+  addEventListener('pointerdown', (e) => { if (expanded && !mini.contains(e.target as Node)) { expanded = false; paint(); } }, true);
   function render(): void {
     if (!box.matches(':popover-open')) { if (body.children.length) body.replaceChildren(); paint(); dropCovers(); return; }
     const details = [...body.querySelectorAll<HTMLDetailsElement>('details[data-details][open]')].map((e) => e.dataset.details);
@@ -311,7 +313,8 @@ export function setupRadio(access: Access) {
       for (const control of el.querySelectorAll<HTMLButtonElement>('[data-action="toggle"]')) {
         const label = playing ? 'พัก' : 'เล่น';
         // The word is drawn from the title: with a new text it would pass for another button, and a quick second tap be dropped (twice.ts).
-        control.ariaLabel = label; control.title = label; say(control, '');
+        control.ariaLabel = label; control.title = label;
+        if (el === mini) control.querySelector('use')?.setAttribute('href', playing ? '#i-pause' : '#i-play'); else say(control, '');
       }
       for (const slider of el.querySelectorAll<HTMLInputElement>('[data-volume]')) {
         const value = String(Math.round((t || tube.up ? player.settings.volume : builtin === 'music' ? access.sound().loud.music : access.sound().song.loud) * 100));
@@ -529,7 +532,7 @@ export function setupRadio(access: Access) {
 
   let drag: { x: number; y: number; left: number; top: number } | undefined;
   mini.addEventListener('pointerdown', (e) => {
-    if (!matchMedia('(pointer: fine) and (min-width: 761px)').matches || !(e.target as Element).closest('.radio-mini-info')) return;
+    if (!matchMedia('(pointer: fine) and (min-width: 761px)').matches || (e.target as Element).closest('button, input')) return;
     const rect = mini.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, left: rect.left, top: rect.top }; mini.setPointerCapture(e.pointerId);
   });
   mini.addEventListener('pointermove', (e) => {
