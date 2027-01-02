@@ -247,8 +247,9 @@ export function setupRadio(access: Access) {
       <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;
   const miniMarkup = (): string => `<span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span><div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
-    ${button('toggle', 'เล่นหรือพัก', 'play')}${button('next', 'ถัดไป', 'next')}${button('miniexpand', 'ย่อหรือขยาย', 'music')}${button('open', 'เปิดเครื่องเล่น', 'dots')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
-    <div class="radio-mini-expanded">${button('mute', 'ปิดหรือเปิดเสียงเพลง', 'sound')}<input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></div>`;
+    ${button('toggle', 'เล่นหรือพัก', 'music')}
+    <div class="radio-mini-expanded">${button('mute', 'ปิดหรือเปิดเสียงเพลง', 'mute')}<input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง">${button('open', 'เปิดเครื่องเล่น', 'dots')}</div>
+    ${button('miniexpand', 'ย่อหรือขยาย', 'music')}`;
   mini.innerHTML = miniMarkup();
   /** It floats just above whatever stands at the foot of its own column, so that it covers no button. */
   const place = (): void => {
@@ -302,7 +303,8 @@ export function setupRadio(access: Access) {
     box.classList.toggle('radio-tubed', tube.up); box.classList.toggle('radio-playing', playing); mini.classList.toggle('radio-playing', playing);
     mini.hidden = hidden;
     mini.classList.toggle('expanded', expanded);
-    mini.querySelector<HTMLButtonElement>('[data-action=miniexpand]')!.ariaExpanded = String(expanded);
+    const fold = mini.querySelector<HTMLButtonElement>('[data-action=miniexpand]')!;
+    fold.ariaExpanded = String(expanded); fold.querySelector('use')?.setAttribute('href', expanded ? '#i-close' : '#i-music');
     const image = t ? picture(t.cover) : `<img class="radio-pal" src="${portrait(access.companion())}" alt="">`;
     for (const el of [body, mini]) {
       for (const n of el.querySelectorAll('[data-radio-title]')) say(n, title);
@@ -314,7 +316,7 @@ export function setupRadio(access: Access) {
         const label = playing ? 'พัก' : 'เล่น';
         // The word is drawn from the title: with a new text it would pass for another button, and a quick second tap be dropped (twice.ts).
         control.ariaLabel = label; control.title = label;
-        if (el === mini) control.querySelector('use')?.setAttribute('href', playing ? '#i-pause' : '#i-play'); else say(control, '');
+        if (el === mini) control.querySelector('use')?.setAttribute('href', playing ? '#i-pause' : '#i-music'); else say(control, '');
       }
       for (const slider of el.querySelectorAll<HTMLInputElement>('[data-volume]')) {
         const value = String(Math.round((t || tube.up ? player.settings.volume : builtin === 'music' ? access.sound().loud.music : access.sound().song.loud) * 100));

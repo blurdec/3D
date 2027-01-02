@@ -161,10 +161,11 @@
 /* Folded it is one small round button. Bars move on it while there is sound; a tap opens the controls and the volume. Signs only, no words. */
 .radio-mini > .radio-eq, .radio-mini-info, .radio-mini .radio-thumb { display: none; }
 .radio-mini { cursor: grab; touch-action: none; }
-.radio-mini.expanded { width: 190px; justify-content: space-between; gap: 2px; padding: 5px; }
+.radio-mini.expanded { width: 262px; flex-wrap: nowrap; gap: 3px; padding: 4px; border-radius: 999px; }
+.radio-mini.expanded .radio-mini-expanded { flex: 1; min-width: 0; width: auto; gap: 3px; }
 .radio-mini button { width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; border-radius: 999px; cursor: pointer; }
 .radio-mini button svg { width: 16px; height: 16px; }
-.radio-mini-expanded input[type="range"] { flex: 1; }
+.radio-mini-expanded input[type="range"] { flex: 1; width: 0; }
 .radio-mini:not(.expanded) { width: auto; padding: 0; border-radius: 999px; }
 .radio-mini:not(.expanded) > :not(.radio-eq, [data-action="miniexpand"]) { display: none; }
 /* Small to the eye, still easy to hit. */
@@ -174,5 +175,5 @@
 .radio-mini.radio-playing:not(.expanded) > .radio-eq b { height: 11px; width: 2.5px; transform-origin: center; }
 .radio-mini.radio-playing:not(.expanded) [data-action="miniexpand"] > * { visibility: hidden; }
 :is(.at-door, .inside) .radio-mini { display: none; }
-@media (max-width: 760px) { .radio-mini, .radio-mini.expanded { cursor: auto; touch-action: auto; } .radio-mini.expanded { left: auto; width: 190px; padding: 5px; } }
+@media (max-width: 760px) { .radio-mini, .radio-mini.expanded { cursor: auto; touch-action: auto; } .radio-mini.expanded { left: auto; width: 262px; padding: 4px; } }
 @media (prefers-reduced-motion: reduce) { .radio-mini .radio-eq b { animation: none; transform: scaleY(.7); } }
