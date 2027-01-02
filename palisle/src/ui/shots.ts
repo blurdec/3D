@@ -33,6 +33,8 @@ const HOMES = 'townhall dresser joiner mailhouse camerahouse bed_wood bed_cloud 
 const FOUND: readonly string[] = [...FLY_IDS.map((id) => `fly_${id}`), ...SEA_IDS.map((id) => `sea_${id}`)];
 /* What the island gets at set numbers of rounds, and the shops of the village, five to a row (art/blender/shopshots.py, mode marks). */
 const MARKS = 'house bridge lighthouse land1 pier clock library land2 windmill watermill land3 castle cafe bakery florist stationer bookshop parlour greenhouse'.split(' ').map((n) => `mark_${n}`);
+/** Where the picture of one of them is: the sheet, its place on it, and how many stand in a row. */
+export const markAt = (name: string): { url: string; i: number; cols: number } => ({ url: landmarks, i: MARKS.indexOf(`mark_${name}`), cols: 5 });
 /* From the festivals, eight to a row (art/blender/shopshots.py, mode festive). */
 const FEASTS = Object.keys(GOODS).filter((g) => good$(g as GoodId).shelf === 'feast');
 /* Covers, inks and sheets of stickers, six to a row (art/stickers.py). */

@@ -11,7 +11,7 @@
 import { DYES, good$, GOODS, isGood, stands, type Dye, type GoodId } from './goods';
 import { owned } from './purse';
 import { KINDS, type Item } from './island';
-import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, MUSIC_CORNER, offLane, outsideTown, PATH, PIER, PLOTS, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
+import { BRIDGE, CAT, fromTown, GUEST, HOUSE, inland, ISLET, LANTERNS, LOTS, MUSIC_CORNER, offLane, outsideTown, OWN, SHOPS, PATH, PIER, PLOTS, SPECIAL, SQUARE, toTown, WALK, type Built } from './world/layout';
 import { get, under, type Things } from './things';
 
 /** One step of the grid, and one step of turning. */
@@ -116,20 +116,43 @@ const KEPT: readonly (Round & { for: string })[] = [
 ];
 /** The part of the neighbours' walk that is neither a lane nor paved, in small steps. */
 const TRAIL = WALK.flatMap((a, i) => { const b = WALK[i + 1]; if (!b || i < WALK.length - 12 || i > WALK.length - 10) return []; const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.4); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as const); });
-const LARGE = Object.entries(SPECIAL).map(([k, s]) => ({ ...s, r: k === 'castle' ? 6.3 : s.r }));
-/** The land and what always stands on it. */
-function land(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean, ground: number): No | undefined {
-  if (points.some(([x, z]) => inland(ground, x, z) < 0.7)) return 'ตรงนี้เป็นทะเล';
-  const kept = KEPT.find(meets);
-  if (kept) return `ตรงนี้เว้นไว้ให้${kept.for}`;
-  if (PATH.some((p) => meets({ ...p, r: 0.3 })) || TRAIL.some(([x, z]) => meets({ x, z, r: 0.25 }))) return 'ตรงนี้เว้นไว้ให้ทางเดิน';
+/** What land is kept for: where, how much of it, and a picture of what comes there when there is one. */
+export interface Kept extends Round { for: string; art?: string }
+const PICTURES: Record<string, string> = { 'ท่าเรือ': 'pier', 'สะพาน': 'bridge', 'ประภาคาร': 'lighthouse' };
+const LARGE_NAMES: Record<string, string> = { clock: 'หอนาฬิกา', library: 'หอสมุด', pond: 'บ่อน้ำ', windmill: 'กังหันลม', watermill: 'กังหันน้ำ', castle: 'ปราสาท' };
+/** Everything that keeps this spot free, in the order it is spoken of. Most of it cannot be seen yet. */
+function keeping(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean): (Kept & { say: string })[] {
+  const out: (Kept & { say: string })[] = [];
+  const plot = (name: string): string | undefined => { const i = PLOTS.findIndex((p) => p.mark.name === name); return i < 0 ? undefined : `land${i + 1}`; };
+  for (const k of KEPT.filter(meets)) { const art = PICTURES[k.for] ?? plot(k.for); out.push({ ...k, say: k.for, ...(art && { art }) }); }
+  const step = [...PATH.map((p) => ({ ...p, r: 0.3 })), ...TRAIL.map(([x, z]) => ({ x, z, r: 0.25 }))].find(meets);
+  if (step) out.push({ x: step.x, z: step.z, r: 0.5, for: 'ทางเดิน', say: 'ทางเดิน' });
   if (points.some(([x, z]) => outsideTown(3, x, z) < 2)) {
     const near = (u: number, v: number, r: number): boolean => { const [x, z] = points[points.length - 1]!, [a, b] = toTown(x, z); return Math.abs(a - u) < r + 3 && Math.abs(b - v) < r + 3; };
     const on = (s: { u: number; v: number }, r: number): boolean => near(s.u, s.v, r) && meets({ ...at(s.u, s.v), r });
-    if (points.some(([x, z]) => offLane(3, ...toTown(x, z)) < 0)) return 'ตรงนี้เว้นไว้ให้ถนน';
-    if (LOTS.some((l) => on(l, l.nook ? 1.1 : 1.45)) || LARGE.some((s) => on(s, s.r)) || on(SQUARE, SQUARE.r) || LANTERNS.some((l) => on(l, 0.14))) return 'ตรงนี้เว้นไว้ให้หมู่บ้าน';
+    const road = points.find(([x, z]) => offLane(3, ...toTown(x, z)) < 0);
+    if (road) out.push({ x: road[0], z: road[1], r: 0.6, for: 'ถนน', say: 'ถนน' });
+    LOTS.forEach((l, i) => { const r = l.nook ? 1.1 : 1.45; if (on(l, r)) { const own = OWN.get(i); out.push({ ...at(l.u, l.v), r, for: typeof own === 'string' ? SHOPS[own] : 'บ้าน', say: 'หมู่บ้าน', art: typeof own === 'string' ? own : 'house' }); } });
+    for (const [kind, s] of Object.entries(SPECIAL)) { const r = kind === 'castle' ? 6.3 : s.r; if (on(s, r)) out.push({ ...at(s.u, s.v), r, for: LARGE_NAMES[kind] ?? 'หมู่บ้าน', say: 'หมู่บ้าน', ...(LARGE_NAMES[kind] && kind !== 'pond' && { art: kind }) }); }
+    if (on(SQUARE, SQUARE.r)) out.push({ ...at(SQUARE.u, SQUARE.v), r: SQUARE.r, for: 'ลานกลางหมู่บ้าน', say: 'หมู่บ้าน' });
+    const lamp = LANTERNS.find((l) => on(l, 0.14));
+    if (lamp) out.push({ ...at(lamp.u, lamp.v), r: 0.3, for: 'เสาไฟ', say: 'หมู่บ้าน' });
   }
-  return undefined;
+  return out;
+}
+/* These three are said whole, so each has its own words in every language. */
+const WHOLE: Record<string, No> = { 'ทางเดิน': 'ตรงนี้เว้นไว้ให้ทางเดิน', 'ถนน': 'ตรงนี้เว้นไว้ให้ถนน', 'หมู่บ้าน': 'ตรงนี้เว้นไว้ให้หมู่บ้าน' };
+/** The land and what always stands on it. */
+function land(points: readonly (readonly [number, number])[], meets: (o: Round) => boolean, ground: number): No | undefined {
+  if (points.some(([x, z]) => inland(ground, x, z) < 0.7)) return 'ตรงนี้เป็นทะเล';
+  const first = keeping(points, meets)[0];
+  return first && (WHOLE[first.say] ?? `ตรงนี้เว้นไว้ให้${first.say}`);
+}
+/** What stands, or will stand, where something was refused. */
+export function keptAt(what: GoodId | number, p: Pose, items: readonly Item[]): Kept[] {
+  if (typeof what === 'number') { const r = KINDS[items[what]!.kind].room * 0.72; return keeping([[p.x, p.z]], (o) => Math.hypot(o.x - p.x, o.z - p.z) < o.r + r); }
+  const box = boxOf(what, p);
+  return keeping(middle(box), (o) => roundMeets(box, o));
 }
 const at = (u: number, v: number): { x: number; z: number } => { const [x, z] = fromTown(u, v); return { x, z }; };
 

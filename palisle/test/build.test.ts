@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest';
-import { arranged, boxesMeet, GRID, lookOf, nearest, placed, roundMeets, settledOn, sites, spare, standing, whyNot, whyNotItem, type Scene } from '../src/build';
+import { arranged, boxesMeet, GRID, keptAt, lookOf, nearest, placed, roundMeets, settledOn, sites, spare, standing, whyNot, whyNotItem, type Scene } from '../src/build';
 import { earn, KINDS, type Island } from '../src/island';
 import { put, type Things } from '../src/things';
 import { CAT, fromTown, HOUSE, ISLET, LANES, LOTS, townAt } from '../src/world/layout';
@@ -138,3 +138,14 @@ describe('size and height of what stands', () => {
     expect(again[0]![2]).toEqual({ g: 'tub', x: 1, z: 1, r: 0, s: 1.2, y: 0.2 });
   });
 });
+
+test('a refused spot can say what it is kept for, with a picture for what is not there yet', () => {
+  const pose = { ...fromTownPose(), r: 0 };
+  expect(whyNot('swing', pose, { ...none, land: 3 })).toMatch('ตรงนี้เว้นไว้ให้');
+  expect(keptAt('swing', pose, []).map((k) => [k.for, k.art])).toContainEqual(['บ้าน', 'house']);
+  expect(keptAt('swing', { x: CAT.x, z: CAT.z, r: 0 }, [])[0]!.for).toBe('เพื่อนคู่หู');
+});
+function fromTownPose(): { x: number; z: number } {
+  const lot = LOTS.find((l) => l.nook)!, [x, z] = fromTown(lot.u, lot.v);
+  return { x, z };
+}

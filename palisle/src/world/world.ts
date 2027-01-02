@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { NATURE as natureFile } from '../early';
 import { feastsWait } from './shapes';
 import type { Species } from '../card';
-import { TURN, type Pose, type Standing } from '../build';
+import { TURN, type Pose, type Standing, type Kept } from '../build';
 import type { Decor } from '../decor';
 import { good$, type Dye, type GoodId } from '../goods';
 import { room$, ROOM_IDS, type Door, type RoomId, type Spot } from '../rooms';
@@ -129,7 +129,7 @@ export type Chum = Pick<Company, 'who' | 'size' | 'temper'> & { outfit: Outfit }
 /** Something that can be moved: what was put down, what the island earned, or a building of the village by its own lot. */
 export type Target = { put: string } | { item: number } | { lot: number } | { fixed: string };
 export interface Ears { tap(on: Target | undefined, x: number, z: number): void; drag(x: number, z: number, over: boolean): void; startDrag(): void }
-export type Held = Pose & { ok: boolean } & ({ g: GoodId; c?: Dye; id?: string } | { item: number });
+export type Held = Pose & { ok: boolean; /** What keeps the spot, when it may not stand here. */ kept?: readonly Kept[] } & ({ g: GoodId; c?: Dye; id?: string } | { item: number });
 export interface Ways {
   /** Nobody has seen this island before. */
   fresh: boolean;
@@ -649,7 +649,7 @@ export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement;
       held = next;
       if (!next) { token++; ghost.hide(); goods.hide(undefined); props.hide(undefined); shadows(); return; }
       const item = 'item' in next ? next.item : undefined, it = item === undefined ? undefined : want.items[item]!, size = it ? it.size * (1 + Math.min(it.grown, 12) * 0.07) : 1;
-      const lay = (): void => { const h = held!; if ('g' in h) { const [w, d] = good$(h.g).size; ghost.at(h.x, h.z, h.r * TURN, w * (h.s ?? 1), d * (h.s ?? 1), h.ok); ghost.fit(h.s ?? 1, h.y ?? 0); } else ghost.at(h.x, h.z, h.r * TURN, KINDS[want.items[h.item]!.kind].room * 1.44, undefined, h.ok); };
+      const lay = (): void => { const h = held!; if ('g' in h) { const [w, d] = good$(h.g).size; ghost.at(h.x, h.z, h.r * TURN, w * (h.s ?? 1), d * (h.s ?? 1), h.ok); ghost.fit(h.s ?? 1, h.y ?? 0); } else ghost.at(h.x, h.z, h.r * TURN, KINDS[want.items[h.item]!.kind].room * 1.44, undefined, h.ok); ghost.kept(h.ok ? [] : h.kept ?? [], h); };
       if (!same) {
         const mine = ++token;
         goods.hide('g' in next ? next.id : undefined); props.hide(item);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { boxOf, TURN, type Placed } from '../build';
+import { boxOf, TURN, type Kept, type Placed } from '../build';
+import { markAt } from '../ui/shots';
 import { colorOf } from '../decor';
 import { good$, OWN_TONE, type GoodId } from '../goods';
 import { Batch } from './batch';
@@ -124,9 +125,35 @@ export interface Ghost {
   /** Size and height of the thing in hand. */
   fit(size: number, up: number): void;
   readonly on: boolean;
+  /** Faint pictures of what keeps the spot, most of which cannot be seen yet. */
+  /** `by` is where the thing in hand is: the signs stay close to it, so they are on the screen. */
+  kept(list: readonly Kept[], by?: { x: number; z: number }): void;
   /** Is it under the finger? */
   hit(ray: THREE.Ray): boolean;
   move(dt: number, still: boolean): boolean;
+}
+/** One sign that stands where something is kept free: a faint picture of it, and its name. */
+function sign(name: string, art: string | undefined, sheets: Map<string, HTMLImageElement>): THREE.Sprite {
+  const canvas = document.createElement('canvas'), tex = new THREE.CanvasTexture(canvas);
+  canvas.width = 256; canvas.height = 320; tex.colorSpace = THREE.SRGBColorSpace;
+  const at = art ? markAt(art) : undefined;
+  let img = at && sheets.get(at.url);
+  if (at && !img) { img = new Image(); img.src = at.url; sheets.set(at.url, img); }
+  const draw = (): void => {
+    const g = canvas.getContext('2d')!;
+    g.clearRect(0, 0, 256, 320);
+    if (at && img?.complete && img.width) { const cell = img.width / at.cols; g.globalAlpha = 0.6; g.drawImage(img, (at.i % at.cols) * cell, Math.floor(at.i / at.cols) * cell, cell, cell, 0, 0, 256, 256); g.globalAlpha = 1; }
+    g.font = '500 30px Mitr, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const wide = Math.min(250, g.measureText(name).width + 34);
+    g.fillStyle = 'rgba(255, 252, 244, .92)'; g.beginPath(); g.roundRect(128 - wide / 2, 262, wide, 50, 25); g.fill();
+    g.fillStyle = '#4a4458'; g.fillText(name, 128, 288, wide - 16);
+    tex.needsUpdate = true;
+  };
+  draw();
+  if (img && !img.complete) img.addEventListener('load', draw, { once: true });
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sprite.center.set(0.5, 0.12); sprite.renderOrder = 4;
+  return sprite;
 }
 export function buildGhost(ground: (x: number, z: number) => number): Ghost {
   const group = new THREE.Group(), empty = new THREE.BufferGeometry(), mesh = new THREE.InstancedMesh(empty, toyMaterial(), 1), N = 9, m = new THREE.Matrix4(), color = new THREE.Color(), ball = new THREE.Sphere(), box = new THREE.Box3();
@@ -143,7 +170,12 @@ export function buildGhost(ground: (x: number, z: number) => number): Ghost {
         gl_FragColor = vec4(tone, fill * .38 + line * .55); }`,
   });
   const floor = new THREE.Mesh(pad, mat); floor.frustumCulled = false; floor.renderOrder = 2;
-  group.add(mesh, floor); group.visible = false;
+  const signs = new THREE.Group(), disc = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), shade = new THREE.MeshBasicMaterial({ color: '#8a7fd6', transparent: true, opacity: 0.28, depthTest: false, depthWrite: false }), sheets = new Map<string, HTMLImageElement>();
+  let shown = '';
+  // The pictures are fetched with the ghost, so the first sign already has its own.
+  { const { url } = markAt('house'), img = new Image(); img.src = url; sheets.set(url, img); }
+  const clear = (): void => { for (const o of signs.children) if (o instanceof THREE.Sprite) { o.material.map?.dispose(); o.material.dispose(); } signs.clear(); };
+  group.add(mesh, floor, signs); group.visible = false;
   let lift = 0, base = 0, tall = 1, wide = 1, time = 0, raised = 0;
   return {
     group,
@@ -157,6 +189,18 @@ export function buildGhost(ground: (x: number, z: number) => number): Ghost {
       mat.uniforms.half_!.value.set(hw, hd); mat.uniforms.round!.value = d === undefined ? hw - 0.05 : Math.min(0.18, hw, hd); (mat.uniforms.tone!.value as THREE.Color).set(ok ? '#5fd39a' : '#ff6b6b');
     },
     hide() { group.visible = false; raised = 0; mesh.scale.setScalar(1); },
+    kept(list, by = { x: 0, z: 0 }) {
+      const key = list.map((k) => `${k.for}:${k.x.toFixed(1)}:${k.z.toFixed(1)}`).join('|') + (list.length ? `@${by.x}:${by.z}` : '');
+      if (key === shown) return;
+      shown = key; clear();
+      for (const k of list.slice(0, 4)) {
+        const y = ground(k.x, k.z), under = new THREE.Mesh(disc, shade), over = sign(k.for, k.art, sheets), size = Math.min(3.2, Math.max(1.3, k.r * 1.7));
+        under.position.set(k.x, y + 0.06, k.z); under.scale.setScalar(k.r); under.renderOrder = 3;
+        const dx = k.x - by.x, dz = k.z - by.z, far = Math.hypot(dx, dz), near = far > 0.7 ? 0.7 / far : 1;
+        over.position.set(by.x + dx * near, ground(by.x + dx * near, by.z + dz * near) + 0.1, by.z + dz * near); over.scale.set(size, size * 1.25, 1);
+        signs.add(under, over);
+      }
+    },
     fit(size, up) { mesh.scale.setScalar(size); mesh.position.y += up - raised; raised = up; },
     hit: (ray) => group.visible && (ray.intersectsSphere(ball.set(mesh.position.clone().setY(base + tall * 0.5), Math.max(wide, tall * 0.5, 0.5) + 0.12)) || ray.intersectsBox(box.setFromObject(floor))),
     move(dt, still) {

@@ -1,5 +1,5 @@
 import { blip } from '../chime';
-import { BEDS, LIFTS, lookOf, nearest, SIZES, sites, sizing, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { BEDS, keptAt, LIFTS, lookOf, nearest, SIZES, sites, sizing, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
 import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
@@ -51,7 +51,7 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   function look(to: Where): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
   const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.trial ? undefined : hand.id));
   function hold(): void {
-    if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
+    if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...(hand.no && { kept: keptAt('item' in hand ? hand.item : hand.g, hand.pose, decor().items) }), ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
     say(why, hand?.no ?? ''); why.hidden = !hand?.no;
   }
   function move(x: number, z: number, r = hand!.pose.r): void {
