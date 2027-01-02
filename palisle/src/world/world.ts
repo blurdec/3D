@@ -195,7 +195,7 @@ export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement;
   shared.noise.value = makeNoise();
   const stains = buildStains(), stage = buildStage(canvas, around, context, light, events, signal), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
-  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground, () => stage.touch()), lighting = buildLighting(scene, renderer, sky, ocean);
+  const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground, nature), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground, () => stage.touch()), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
   const nest: Nest = { ...CAT, walks: true, floor: (x, z) => height(0, x, z) + (Math.hypot(x - CAT.x, z - CAT.z) < 0.86 ? 0.07 : 0.01) };
   lighting.fine(stage.work.fine);

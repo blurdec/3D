@@ -1,5 +1,5 @@
 import { blip } from '../chime';
-import { BEDS, keptAt, LIFTS, lookOf, nearest, SIZES, sites, sizing, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
+import { BEDS, keptAt, type Kept, LIFTS, lookOf, nearest, SIZES, sites, sizing, spare, TURN, whyNot, whyNotItem, type Placed, type Pose, type Scene } from '../build';
 import { once } from '../count';
 import { rename, themesOf, TOWN_NAME, townName, type Decor } from '../decor';
 import { fresh, go, lines, layOut, planAt, savePlan, SLOTS, step, writeAway, writeLook, writeMove, writePut, writeSwap, writeTheme, type Step, type Write } from '../edit';
@@ -7,7 +7,7 @@ import { ONCE, DYES, good$, GOODS, SHELVES, stands, type Dye, type GoodId, type 
 import { KINDS } from '../island';
 import { buy, owned } from '../purse';
 import { debug } from '../save';
-import { nameOfPal, neighbours } from '../pal';
+import { companion, nameOfPal, neighbours } from '../pal';
 import { PLOTS, type PlotId } from '../plots';
 import type { Save } from '../save';
 import type { Things } from '../things';
@@ -50,8 +50,10 @@ export function setupBuild({ world, none, save, decor, commit, again, shop }: Ha
   const next = (): [Where, string] => { const all = parts(); return all[(all.findIndex(([w]) => w === where) + 1) % all.length]!; };
   function look(to: Where): void { where = to; world()?.over(to === 'home' || to === 'town' ? to === 'town' : PLOTS.find((p) => p.id === to)!); }
   const refuse = (p: Pose): string | undefined => (!hand ? undefined : 'item' in hand ? whyNotItem(hand.item, p, scene()) : whyNot(hand.g, p, scene(), hand.trial ? undefined : hand.id));
+  /** The animals a spot is kept for are pictured as themselves. */
+  const who = (k: Kept): Kept => (k.for === 'เพื่อนคู่หู' ? { ...k, art: companion(save().pals) } : k.for === 'เพื่อนบ้าน' ? { ...k, art: neighbours(save().pals)[0] ?? 'dog' } : k);
   function hold(): void {
-    if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...(hand.no && { kept: keptAt('item' in hand ? hand.item : hand.g, hand.pose, decor().items) }), ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
+    if (hand) world()?.hold({ ...hand.pose, ok: !hand.no, ...(hand.no && { kept: keptAt('item' in hand ? hand.item : hand.g, hand.pose, decor().items).map(who) }), ...('item' in hand ? { item: hand.item } : { g: hand.g, id: hand.id, ...(hand.c && { c: hand.c }) }) }); else world()?.hold(undefined);
     say(why, hand?.no ?? ''); why.hidden = !hand?.no;
   }
   function move(x: number, z: number, r = hand!.pose.r): void {
