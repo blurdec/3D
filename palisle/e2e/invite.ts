@@ -14,7 +14,7 @@ assert.ok(code, JSON.stringify(started));
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'th-TH', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 350.0' });
 const p = await open(b, { ctx, url: `/play?friend=${code}`, flat: true });
 await p.waitForSelector('#friends [data-copy-link]');
-await p.screenshot({ path: `${process.env.OUT ?? '/tmp/palisle-e2e'}/invite-inside.png` });
+if (process.env.OUT) await p.screenshot({ path: `${process.env.OUT}/invite-inside.png` });
 assert.ok(!p.url().includes('friend='), 'the link is used up');
 await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t; } } }); });
 await p.locator('#friends [data-copy-link]').click();

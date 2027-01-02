@@ -4,6 +4,8 @@ export const S = process.env.OUT ?? '/tmp/palisle-e2e', site = JSON.parse(readFi
 export const phone = { width: 390, height: 844 }, small = { width: 360, height: 640 }, desk = { width: 1280, height: 800 }, tab = { width: 820, height: 1180 };
 export const launch = (extra: string[] = []) => chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...extra] });
 export const token = (sub: string, name: string) => fetch(`${site.google}?sub=${sub}&name=${encodeURIComponent(name)}`).then((r) => r.text());
+/* A picture taken only to be looked at goes behind `if (process.env.OUT)`: the checker on GitHub keeps none, and its browser
+   now and then cannot take one, which would fail a run over nothing. */
 /** Opens a page of its own. seed = the localStorage to begin with; flat = no 3D, which is quick. */
 export async function open(b: any, o: { vp?: any; url?: string; seed?: Record<string, string>; flat?: boolean; low?: boolean; name?: string; lang?: string; dsf?: number; ctx?: any; google?: [string, string] } = {}) {
   const c = o.ctx ?? await b.newContext({ viewport: o.vp ?? phone, locale: o.lang ?? 'th-TH', timezoneId: 'Asia/Bangkok', reducedMotion: 'reduce', deviceScaleFactor: o.dsf ?? 1, hasTouch: (o.vp ?? phone).width < 900 });

@@ -19,7 +19,7 @@ try {
       await page.waitForFunction((n: string) => Object.values((window as any).palisleStruck()).some((s: any) => s.pad === n), pad, { timeout: 20000 });
       const hit = Object.values(await struck(page)).find((s: any) => s.pad === pad) as any;
       assert.ok(hit.miss < 0.12, `${who} ${pad} misses by ${hit.miss}`);
-      if (pad === 'snare') await page.screenshot({ path: `${S}/band-${who}.png` });
+      if (pad === 'snare' && process.env.OUT) await page.screenshot({ path: `${S}/band-${who}.png` });
       await page.waitForTimeout(500);
     }
     await page.locator('#studio-picks [data-instrument="xylophone"]').press('Enter');

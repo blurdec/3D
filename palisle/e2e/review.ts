@@ -15,12 +15,12 @@ for (const [w, h] of (process.env.SIZES ?? '390x844').split(',').map((s) => s.sp
   await page.waitForTimeout(500);
   await page.locator('#plan form[data-import] button[type="submit"]').click();
   await page.waitForTimeout(500);
-  await page.locator('[data-with-pal]').click().catch(async (e) => { await page.screenshot({ path: `${OUT}/review-fail.png` }); throw e; });
+  await page.locator('[data-with-pal]').click().catch(async (e) => { await page.screenshot({ path: `${OUT}/review-fail.png` }).catch(() => {}); throw e; });
   await page.locator('#review:popover-open').waitFor();
   assert.equal(await page.locator('#review-count').textContent(), '1 / 3');
   const first = await page.locator('#review-spoken').textContent();
   await page.waitForTimeout(flat ? 500 : 9000);
-  await page.screenshot({ path: `${OUT}/review-${flat ? 'flat' : '3d'}-${w}x${h}-front.png` });
+  if (process.env.OUT) await page.screenshot({ path: `${OUT}/review-${flat ? 'flat' : '3d'}-${w}x${h}-front.png` });
   // Nothing of the controls may fall off the screen.
   for (const s of ['#review-top', '#review-bar']) {
     const r = (await page.locator(s).boundingBox())!;
@@ -31,7 +31,7 @@ for (const [w, h] of (process.env.SIZES ?? '390x844').split(',').map((s) => s.sp
   await page.waitForTimeout(500);
   assert.notEqual(await page.locator('#review-spoken').textContent(), first);
   await page.waitForTimeout(flat ? 200 : 6000);
-  await page.screenshot({ path: `${OUT}/review-${flat ? 'flat' : '3d'}-${w}x${h}-back.png` });
+  if (process.env.OUT) await page.screenshot({ path: `${OUT}/review-${flat ? 'flat' : '3d'}-${w}x${h}-back.png` });
   await page.locator('#review-bar [data-review="yes"]').click();
   await page.waitForFunction(() => document.querySelector('#review-count')!.textContent === '2 / 3');
   await page.waitForTimeout(1000);

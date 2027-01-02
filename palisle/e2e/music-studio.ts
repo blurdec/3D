@@ -77,7 +77,14 @@ try {
   await less(page);
   assert.equal(await page.locator('#studio-record').isDisabled(), true);
   await page.locator('#studio-strum [data-string="0"]').tap();
-  await page.waitForFunction(() => (window as any).studioAudio.samples.length === 1);
+  // This one wait has timed out on GitHub once and never here. Should it again, say what the page was like.
+  await page.waitForFunction(() => (window as any).studioAudio.samples.length === 1).catch(async (e: unknown) => {
+    console.log('STRUM', await page.evaluate(() => {
+      const r = document.querySelector('#studio-strum [data-string="0"]')!.getBoundingClientRect(), on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return JSON.stringify({ sounds: (window as any).studioAudio.samples.length, strings: document.querySelector('#studio-strum')!.childElementCount, at: on && `${on.tagName}#${on.id}.${on.className}`, picked: document.querySelector('#studio-picks [aria-pressed="true"]')?.getAttribute('data-instrument') });
+    }));
+    throw e;
+  });
   assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('palisle') || '{}').things || {}).filter(k => k.startsWith('buy:')).length), 0);
   const fast = await count(page);
   const firstString = (await page.locator('#studio-strum [data-string="0"]').boundingBox())!;
