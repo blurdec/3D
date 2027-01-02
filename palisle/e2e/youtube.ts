@@ -1,5 +1,6 @@
 /** A YouTube link played on the island. YouTube itself cannot be asked here: a stand-in speaks the same messages. */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { launch, open } from './kit.ts';
 
 const V = 'abcDEF12_-9', BAD = 'noEmbed0000';
@@ -85,6 +86,13 @@ async function own(width = 390, height = 844): Promise<void> {
   await p.tap1('#song'); /* The page takes a second tap on one spot for a slip. */ await p.waitForTimeout(900); await p.locator('[data-action=ytleave]').click(); assert.equal(await p.evaluate(() => (window as any).gone), 't'); assert.equal(await lists.count(), 0);
   assert.deepEqual(p.errs, []); console.log('PASS their own playlists, a private one too, after a closed window and an empty box'); await c.close();
 }
+/** Until Google has reviewed the app, nothing on the page may lead to its warning. */
+const EXTRAS = (process.env.VITE_GOOGLE_EXTRAS ?? /^VITE_GOOGLE_EXTRAS=(.*)$/m.exec(readFileSync(new URL('../.env.production', import.meta.url), 'utf8'))?.[1]) === 'on';
+async function hidden(): Promise<void> {
+  const { p } = await start(390, 844);
+  await p.tap1('#song'); await p.locator('#radio-tube input').waitFor(); assert.equal(await p.locator('[data-action=ytmine]').count(), 0);
+  assert.deepEqual(p.errs, []); console.log('PASS the playlist button stays away, and a pasted link is still offered'); await p.context().close();
+}
 async function fits(width: number, height: number): Promise<void> {
   const { p, link } = await start(width, height, !process.env.SHOTS); await link(`https://youtu.be/${V}`); await p.waitForTimeout(process.env.SHOTS ? 9000 : 400);
   const r = await p.evaluate(() => { const box = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom] as const; }; return { screen: box('#tube'), card: box('#tube'), hud: box('#hud'), dock: box('#dock'), tools: box('.tools'), wide: document.documentElement.scrollWidth }; });
@@ -98,7 +106,7 @@ async function fits(width: number, height: number): Promise<void> {
 }
 // A few pages at a time: a small machine draws them all.
 const all = [
-  ...(process.env.SHOTS ? [] : await Promise.allSettled([plays(), breaks(), own(), own(320, 568)])),
+  ...(process.env.SHOTS ? [] : await Promise.allSettled([plays(), breaks(), ...(EXTRAS ? [own(), own(320, 568)] : [hidden()])])),
   ...await Promise.allSettled(([[320, 568], [360, 640], [390, 844], [844, 390], [820, 1180], [1180, 820]] as const).map(([w, h]) => fits(w, h))),
 ];
 await b.close();

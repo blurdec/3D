@@ -4,6 +4,8 @@ import type { ScheduleFile } from './schedule-files';
 
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
 export const calendarClient = (import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID ?? '').trim();
+/** Reading their calendar and playlists. Off until Google has reviewed the app: before that it shows people a warning. */
+export const googleExtras = !!calendarClient && import.meta.env.VITE_GOOGLE_EXTRAS === 'on';
 
 function part(v: unknown): { day: string; time: string } | undefined {
   const date = (v as { dateTime?: unknown } | null)?.dateTime;

@@ -7,7 +7,7 @@ import type { Timer } from '../timer';
 import type { Species } from '../card';
 import { holdOn } from '../offline';
 import { fromKey, playlistsOf, tubeOf, videosOf, YOUTUBE_SCOPE, type Mine, type Tube } from '../youtube';
-import { calendarClient } from '../google-calendar';
+import { calendarClient, googleExtras } from '../google-calendar';
 import { giveBack, leave } from './google';
 import { broke } from '../faults';
 import { $, esc, icon, say, swap } from './dom';
@@ -242,7 +242,7 @@ export function setupRadio(access: Access) {
   const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3><button type="button" class="radio-pill" data-action="tubeoff" data-k="tubeoff">ปิด YouTube</button>
       <form id="radio-tube" class="radio-fields"><input name="link" data-k="tube-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์" aria-label="ลิงก์ YouTube"><button class="radio-go">เล่น</button></form>
       ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('music')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
-      ${!calendarClient ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('music')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
+      ${!googleExtras ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('music')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
       : `<button type="button" class="radio-pill" data-action="ytmine" data-k="ytmine">${icon('people')}<span>เลือกจากเพลย์ลิสต์ของฉัน</span></button>`}
       <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;

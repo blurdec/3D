@@ -1,5 +1,5 @@
 import { collision, exceptionKey, lessons, validLesson } from '../classes';
-import { CALENDAR_SCOPE, calendarClient, fromCalendar } from '../google-calendar';
+import { CALENDAR_SCOPE, calendarClient, fromCalendar, googleExtras } from '../google-calendar';
 import { uid } from '../purse';
 import { readSchedule, readScheduleGrid, readScheduleLines, type ScheduleFile } from '../schedule-files';
 import { readScheduleBoxes } from '../schedule-cells';
@@ -23,7 +23,7 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
     <label class="field">วันที่ของตาราง (ใช้เมื่อในรูปไม่มีชื่อวัน)<input type="date" data-ocr-date value="${esc(day)}"></label></details>
     <details><summary>ข้อความที่อ่านได้</summary><label class="field">แก้แล้วกดตรวจอีกครั้ง<textarea data-ocr-text rows="5"></textarea></label><button type="button" class="btn" data-ocr-preview>ตรวจคาบจากข้อความ</button></details>
     <div class="other"><p class="hint">หรือนำเข้าจากที่อื่น</p><label class="btn">เลือกไฟล์ CSV หรือ ICS<input type="file" data-schedule-file accept=".csv,.ics,text/calendar,text/csv"></label>
-    ${calendarClient ? '<button type="button" class="btn" data-calendar-import>อ่านสัปดาห์นี้จาก Google Calendar</button><p role="status" data-calendar-status></p>' : ''}</div>
+    ${googleExtras ? '<button type="button" class="btn" data-calendar-import>อ่านสัปดาห์นี้จาก Google Calendar</button><p role="status" data-calendar-status></p>' : ''}</div>
     <div class="row"><button type="button" class="btn" data-import-close>ปิด</button><button type="button" class="btn main" data-import-save disabled>เพิ่มคาบที่เลือก</button></div>`;
   if (!host.matches(':popover-open') || host.querySelector('dialog.schedule-import')) return;
   host.append(box);
