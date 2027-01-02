@@ -1035,7 +1035,8 @@ function stillThere(): void {
   paintStill(); paintLook(); paintShore(); dropFirst(true);
 }
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
-const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
+/** The tree of the round. Once a round has been finished it stays standing until the next one is begun. */
+const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' || (save.timer.status === 'idle' && save.rounds > 0) ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 /** A picture for the next visit, from the place where that begins. */
 function remember(): boolean {
