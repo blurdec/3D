@@ -13,7 +13,7 @@ const KEY = `${ID}-radio:youtube`, KEPT = 8;
 /** Places that fill the screen with something else. The player may not go on out of sight, so it waits. */
 const COVERED = '.photo, .bygone, .build, .away, .touring, :has(:is(#review, #music-studio, #recap):popover-open)';
 
-export function setupTube(h: { changed(): void; /** It has just begun to play, so the rest has to be quiet. */ began(): void; fault(why: string): void; within(box: { x: number; y: number; width: number; height: number } | undefined): void }) {
+export function setupTube(h: { changed(): void; /** It has just begun to play, so the rest has to be quiet. */ began(): void; fault(why: string): void; loop(): boolean; within(box: { x: number; y: number; width: number; height: number } | undefined): void }) {
   const card = $('tube');
   let frame: HTMLIFrameElement | undefined, now: Tube | undefined, title = '', playing = false, wanted = false, held = false, heard = false, hello = 0, slow = 0, level = 1, ducked = false, sent = -1;
   let saved: Saved[] = [];
@@ -40,6 +40,7 @@ export function setupTube(h: { changed(): void; /** It has just begun to play, s
     if (!now) return;
     clearInterval(hello); frame = undefined; now = undefined; title = ''; playing = wanted = held = false; card.replaceChildren(); card.hidden = true; covered(); h.changed();
   };
+  const looping = (): void => { if (now?.list || now?.rest) tell('setLoop', h.loop()); };
   const play = (): void => { held = false; wanted = true; tell('playVideo'); };
   const pause = (forFocus = false): void => { held = forFocus && (playing || held); wanted = false; tell('pauseVideo'); };
   const open = (t: Tube, called = ''): void => {
@@ -64,7 +65,7 @@ export function setupTube(h: { changed(): void; /** It has just begun to play, s
     let m: { event?: string; info?: unknown };
     try { m = JSON.parse(e.data) as typeof m; } catch { return; }
     if (!m || typeof m !== 'object') return;
-    if (!heard) { heard = true; clearInterval(hello); tell('addEventListener', 'onError'); loud(); /* Safari passes over autoplay in the address, but not this. */ if (wanted) tell('playVideo'); }
+    if (!heard) { heard = true; clearInterval(hello); tell('addEventListener', 'onError'); loud(); looping(); /* Safari passes over autoplay in the address, but not this. */ if (wanted) tell('playVideo'); }
     if (m.event === 'onError') {
       const code = Number(m.info);
       toast(code === 101 || code === 150 ? 'เจ้าของวิดีโอไม่ให้เล่นนอก YouTube ลองลิงก์อื่น' : code === 100 ? 'ไม่พบวิดีโอนี้ อาจถูกลบหรือตั้งเป็นส่วนตัว' : `YouTube เล่นลิงก์นี้ไม่ได้ (${code || '?'})`);
@@ -76,6 +77,8 @@ export function setupTube(h: { changed(): void; /** It has just begun to play, s
     if (!info || typeof info !== 'object') return;
     if (typeof info.videoData?.title === 'string') called(info.videoData.title);
     if (info.playerState === undefined) return;
+    // A single video starts over. A list is told to go round by itself (looping).
+    if (info.playerState === 0 && h.loop() && !now?.list && !now?.rest) { tell('seekTo', 0, true); tell('playVideo'); return; }
     // Waiting for the line is still playing.
     const on = info.playerState === 1 || (info.playerState === 3 && playing);
     if (on === playing) return;
@@ -105,7 +108,7 @@ export function setupTube(h: { changed(): void; /** It has just begun to play, s
   addEventListener('resize', covered);
 
   return {
-    open, close, play, pause,
+    open, close, play, pause, looping,
     toggle: () => { if (playing) pause(); else play(); },
     step: (by: number) => tell(by < 0 ? 'previousVideo' : 'nextVideo'),
     forget(key: string) { saved = saved.filter((s) => s.key !== key); keep(); },

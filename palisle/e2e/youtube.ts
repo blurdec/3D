@@ -36,6 +36,9 @@ async function plays(): Promise<void> {
   assert.equal(await p.locator('#radio:popover-open').count(), 0);
   assert.match(asked[0]!.url, new RegExp(`/embed/${V}\\?.*enablejsapi=1`)); assert.ok(asked[0]!.from, 'YouTube refuses a page that does not say who it is');
   assert.equal(await p.locator('#tube').innerText(), ''); assert.match(await told(), /playVideo/, 'it was never asked to begin');
+  // With repeat on, a video that ends starts over.
+  await p.tap1('#song'); await p.locator('#radio [data-action=tubeloop]').click(); await p.evaluate(() => document.querySelector<HTMLElement>('#radio')!.hidePopover());
+  await p.frames().find((f: any) => f.url().includes('youtube-nocookie'))!.evaluate('state(0)'); await p.waitForTimeout(400); assert.match(await told(), /seekTo:0,true playVideo$/); await on();
   // The radio's own button and the mute speak to the video.
   await p.tap1('#song'); await p.locator('#radio .radio-transport [data-action=toggle]').click(); await off(); assert.match(await told(), /pauseVideo/);
   await p.locator('#radio .radio-transport [data-action=toggle]').click(); await on();

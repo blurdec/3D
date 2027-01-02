@@ -73,7 +73,7 @@
 .radio-fields input { flex: 1; }
 .radio-fields.vertical { display: grid; align-items: stretch; }
 .radio-check { display: flex; gap: 8px; align-items: center; margin-block: 6px; font-size: 13px; }
-.radio-mini { position: fixed; z-index: 3; top: var(--mini-top, auto); left: var(--mini-left, var(--side)); bottom: calc(max(10px, env(safe-area-inset-bottom)) + 88px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: min(325px, calc(100vw - 22px)); padding: 6px; border: 1px solid #94b7b9; border-radius: 16px; background: #fff8e9; color: #263c43; box-shadow: var(--lift); }
+.radio-mini { position: fixed; z-index: 3; top: var(--mini-top, auto); left: var(--mini-left, var(--side)); bottom: var(--mini-bottom, calc(max(10px, env(safe-area-inset-bottom)) + 88px)); display: flex; flex-wrap: wrap; align-items: center; gap: 4px; width: min(325px, calc(100vw - 22px)); padding: 6px; border: 1px solid #94b7b9; border-radius: 16px; background: #fff8e9; color: #263c43; box-shadow: var(--lift); }
 .radio-mini.dragged { bottom: auto; }
 .radio-mini[hidden], body:has(#radio:popover-open) .radio-mini, :is(.deep, .photo, .bygone, .build, .away, .touring) .radio-mini { display: none; }
 .radio-mini-info { flex: 1; min-width: 0; cursor: grab; touch-action: none; }
@@ -156,5 +156,15 @@
 @media (min-width: 761px) and (orientation: landscape) { .tube { bottom: max(16px, env(safe-area-inset-bottom)); } }
 @media (min-width: 761px) and (max-height: 500px) { .tube { width: 300px; } }
 @media (max-width: 760px) and (max-height: 600px) { .tube { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 120px); } }
-.radio-tube [data-action=tubeoff] { justify-self: start; } .island-radio:not(.radio-tubed) [data-action=tubeoff] { display: none; }
+.radio-tube :is([data-action=tubeoff], [data-action=tubeloop]) { justify-self: start; } .island-radio:not(.radio-tubed) :is([data-action=tubeoff], [data-action=tubeloop]) { display: none; }
 :is(.island-radio, .radio-mini) button[data-action="toggle"]::before { content: attr(title) / ""; }
+/* Folded it is one small round button. Bars move on it while there is sound; a tap opens the controls and the volume. */
+.radio-mini > .radio-eq { display: none; }
+.radio-mini:not(.expanded) { width: auto; padding: 3px; border-radius: 999px; }
+.radio-mini:not(.expanded) > :not(.radio-eq, [data-action="miniexpand"]) { display: none; }
+.radio-mini:not(.expanded) [data-action="miniexpand"] { width: 44px; min-width: 44px; height: 44px; min-height: 44px; border-radius: 999px; }
+.radio-mini.radio-playing:not(.expanded) > .radio-eq { display: flex; position: absolute; inset: 0; justify-content: center; align-items: center; height: auto; pointer-events: none; }
+.radio-mini.radio-playing:not(.expanded) > .radio-eq b { height: 18px; transform-origin: center; }
+.radio-mini.radio-playing:not(.expanded) [data-action="miniexpand"] > * { visibility: hidden; }
+:is(.at-door, .inside) .radio-mini { display: none; }
+@media (prefers-reduced-motion: reduce) { .radio-mini .radio-eq b { animation: none; transform: scaleY(.7); } }

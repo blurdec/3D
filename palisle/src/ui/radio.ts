@@ -74,9 +74,9 @@ export function setupRadio(access: Access) {
     // Only what it says changes: new buttons under a finger would swallow the tap.
     changed() { access.changed(); paint(); },
     began() { player.pause(); },
-    fault: (why) => broke(new Error(why)), within: access.within,
+    fault: (why) => broke(new Error(why)), within: access.within, loop: () => player.settings.repeat !== 'off',
   });
-  const watch = (t: Tube, title?: string): void => { player.pause(); tube.open(t, title); box.hidePopover(); };
+  const watch = (t: Tube, title?: string): void => { hidden = false; player.pause(); tube.open(t, title); box.hidePopover(); };
   /** Their playlists and the leave to read them stay in this page's memory only. */
   let token = '', mine: Mine[] | undefined, mineNote = '';
   const note = (text: string): void => { mineNote = text; render(); };
@@ -239,17 +239,28 @@ export function setupRadio(access: Access) {
     return `<div class="radio-buttons">${button('built:song', 'เพลงประจำเกาะ', '', builtin === 'song' && builtinOn() && !player.active)}${button('built:music', 'ดนตรีเบาๆ', '', builtin === 'music' && builtinOn() && !player.active)}${button('expandmini', 'แสดง Mini Player')}</div>
       ${settings()}`;
   }
-  const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3><button type="button" class="radio-pill" data-action="tubeoff" data-k="tubeoff">ปิด YouTube</button>
+  const youtube = (): string => `<section class="radio-tube" aria-label="YouTube"><h3>ฟังจาก YouTube</h3><button type="button" class="radio-pill" data-action="tubeoff" data-k="tubeoff">ปิด YouTube</button><button type="button" class="radio-pill" data-action="tubeloop" data-k="tubeloop" aria-pressed="${player.settings.repeat !== 'off'}">เล่นวนซ้ำ</button>
       <form id="radio-tube" class="radio-fields"><input name="link" data-k="tube-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="วางลิงก์วิดีโอ ไลฟ์ หรือเพลย์ลิสต์" aria-label="ลิงก์ YouTube"><button class="radio-go">เล่น</button></form>
       ${tube.saved.length ? `<ul class="radio-tubes">${tube.saved.map((s) => { const title = s.title || 'วิดีโอจาก YouTube'; return `<li><button type="button" data-action="tube:${esc(s.key)}" data-k="tube:${esc(s.key)}">${icon('music')}<span>${esc(title)}</span></button><button type="button" data-action="untube:${esc(s.key)}" aria-label="เอาออกจากรายการ ${esc(title)}">${icon('close')}</button></li>`; }).join('')}</ul>` : ''}
       ${!googleExtras ? '' : mine?.length ? `<h3>เพลย์ลิสต์ของฉัน</h3><ul class="radio-tubes radio-mine">${mine.map((m) => `<li><button type="button" data-action="ytlist:${esc(m.id)}" data-k="ytlist:${esc(m.id)}">${icon('music')}<span>${esc(m.title || 'เพลย์ลิสต์')}</span><small>${m.count} วิดีโอ</small></button></li>`).join('')}</ul><button type="button" class="radio-pill" data-action="ytleave">เลิกเชื่อม YouTube</button>`
       : `<button type="button" class="radio-pill" data-action="ytmine" data-k="ytmine">${icon('people')}<span>เลือกจากเพลย์ลิสต์ของฉัน</span></button>`}
       <p class="radio-mine-note" role="status">${esc(mineNote)}</p>
       <p class="radio-note">เปิด YouTube หาเพลง กดแชร์ แล้วคัดลอกลิงก์มาวางที่นี่ <a href="https://www.youtube.com/results?search_query=lofi+study" target="_blank" rel="noopener noreferrer">เปิด YouTube</a></p></section>`;
-  const miniMarkup = (): string => `<div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
+  const miniMarkup = (): string => `<span class="radio-eq" aria-hidden="true"><b></b><b></b><b></b><b></b></span><div class="radio-thumb" data-mini-cover></div><div class="radio-mini-info"><strong data-radio-title></strong><small data-radio-artist></small></div>
     ${button('toggle', 'เล่นหรือพัก')}${button('next', 'ถัดไป')}${button('miniexpand', 'ย่อหรือขยาย', 'sound')}${button('open', 'เปิดเครื่องเล่น', 'music')}${button('miniclose', 'ปิดเครื่องเล่นย่อ', 'close')}
     <div class="radio-mini-expanded"><label>ความดังเพลง <input data-volume type="range" min="0" max="100" aria-label="ความดังเพลง"></label><button type="button" data-action="mute">ปิดหรือเปิดเสียงเพลง</button></div>`;
   mini.innerHTML = miniMarkup();
+  /** It floats just above whatever stands at the foot of its own column, so that it covers no button. */
+  const place = (): void => {
+    if (mini.hidden || mini.classList.contains('dragged')) return;
+    const me = mini.getBoundingClientRect();
+    const under = ['dock', 'friend'].map((id) => $(id).getBoundingClientRect()).filter((r) => r.height && r.left < me.right && r.right > me.left && r.bottom > innerHeight / 2);
+    mini.style.setProperty('--mini-bottom', `${under.length ? Math.round(innerHeight - Math.min(...under.map((r) => r.top)) + 8) : 16}px`);
+  };
+  const beside = new ResizeObserver(() => requestAnimationFrame(place));
+  for (const id of ['dock', 'friend']) beside.observe($(id));
+  beside.observe(mini);
+  addEventListener('resize', () => requestAnimationFrame(place));
   function render(): void {
     if (!box.matches(':popover-open')) { if (body.children.length) body.replaceChildren(); paint(); dropCovers(); return; }
     const details = [...body.querySelectorAll<HTMLDetailsElement>('details[data-details][open]')].map((e) => e.dataset.details);
@@ -287,7 +298,7 @@ export function setupRadio(access: Access) {
     const t = personalView && !tube.up ? player.track : undefined, song = builtin === 'music' ? 'ดนตรีเบาๆ' : 'เพลงประจำเกาะ', playing = tube.up ? tube.playing : player.active || (!t && builtinOn());
     const title = tube.up ? tube.title || 'YouTube' : t?.title ?? song, artist = tube.up ? 'YouTube' : t ? t.artist || 'ไม่ระบุศิลปิน' : 'Palisle';
     box.classList.toggle('radio-tubed', tube.up); box.classList.toggle('radio-playing', playing); mini.classList.toggle('radio-playing', playing);
-    mini.hidden = hidden || !t;
+    mini.hidden = hidden;
     mini.classList.toggle('expanded', expanded);
     mini.querySelector<HTMLButtonElement>('[data-action=miniexpand]')!.ariaExpanded = String(expanded);
     const image = t ? picture(t.cover) : `<img class="radio-pal" src="${portrait(access.companion())}" alt="">`;
@@ -295,7 +306,7 @@ export function setupRadio(access: Access) {
       for (const n of el.querySelectorAll('[data-radio-title]')) say(n, title);
       for (const n of el.querySelectorAll('[data-radio-artist]')) say(n, artist);
       const node = el.querySelector<HTMLElement>('[data-cover-main], [data-mini-cover]');
-      const artwork = el === mini ? (t ? picture(t.cover) : '') : image;
+      const artwork = image;
       if (node && node.dataset.artwork !== artwork) { node.innerHTML = artwork; node.dataset.artwork = artwork; }
       for (const control of el.querySelectorAll<HTMLButtonElement>('[data-action="toggle"]')) {
         const label = playing ? 'พัก' : 'เล่น';
@@ -360,7 +371,7 @@ export function setupRadio(access: Access) {
     message = '';
     switch (kind) {
       case 'tab': tab = tabs.find((x) => x === id) ?? tabs[0]; break;
-      case 'built': playIsland(id === 'music' ? 'music' : 'song'); return;
+      case 'built': hidden = false; playIsland(id === 'music' ? 'music' : 'song'); return;
       case 'original': play(harbor.id, [harbor.id]); break;
       case 'toggle':
         if (tube.up) tube.toggle();
@@ -380,6 +391,7 @@ export function setupRadio(access: Access) {
         break;
       case 'shuffle': player.shuffle(); break;
       case 'repeat': player.configure({ repeat: repeats[(repeats.indexOf(player.settings.repeat) + 1) % repeats.length]! }); break;
+      case 'tubeloop': player.configure({ repeat: player.settings.repeat === 'off' ? 'one' : 'off' }); tube.looping(); render(); break;
       case 'track': play(id, (tab === 'My Music' || tab === tabs[0]) ? trackIds() : tab === 'Recently Played' ? player.settings.recent : [...tracks.values()].filter((r) => r.favorite).map((r) => r.id)); break;
       case 'queued': play(id); break;
       case 'listtrack': if (p) play(item, p.tracks); break;
