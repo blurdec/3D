@@ -34,13 +34,14 @@ const white = (i: number): number => (WHITES.includes(i) ? WHITES.indexOf(i) : W
 export const FIT: Record<Instrument, Fit> = {
   drums: { scale: .62, at: [.03, 0, .4], stick: true, key: () => DRUM.kick, rest: { R: [-.3, .52, -.02], L: [.3, .57, -.05] } },
   xylophone: { scale: .66, at: [0, .02, .34], stick: true, key: (i) => [-.33 + white(i) * .094, .2, .02], rest: { R: [-.18, .34, .02], L: [.18, .34, .02] } },
-  kalimba: { scale: .56, at: [0, .19, .26], lean: .75, give: .18, key: (i) => [-.17 + (TINES[i] ?? white(i)) * .048, .27, .04], rest: { R: [-.14, .3, .05], L: [.14, .3, .05] } },
+  kalimba: { scale: .62, at: [0, .24, .27], lean: .75, give: .18, key: (i) => [-.17 + (TINES[i] ?? white(i)) * .048, .27, .04], rest: { R: [-.14, .3, .05], L: [.14, .3, .05] } },
   // Its keys face the player. Both are turned side on, so that the keys and the paws can be seen.
   piano: { scale: .42, at: [0, 0, .29], turn: Math.PI, face: 1.45, key: (i) => [-.32 + white(i) * .09, .53, .13], rest: { R: [.14, .62, .13], L: [-.14, .62, .13] } },
-  // Held across the body, in front of the tummy, the neck up to its left.
+  // Held against the chest, the neck up to its left where the other paw holds it. The models are 1.19 and .91 tall
+  // on their blocks: the sound hole is at .52 and .40, the middle of the neck at .82 and .64.
   // The strumming paw goes across the strings, from the lowest down to the highest.
-  guitar: { scale: .62, at: [-.24, .06, .29], lean: -1.0, give: .18, key: (i) => [-.045 + (i / 12) * .09, .47 - (i / 12) * .1, .2], rest: { R: [0, .42, .2], L: [0, .8, .08] } },
-  ukulele: { scale: .74, at: [-.22, .07, .28], lean: -1.0, give: .18, key: (i) => [-.035 + (i / 12) * .07, .37 - (i / 12) * .08, .19], rest: { R: [0, .33, .19], L: [0, .6, .09] } },
+  guitar: { scale: .71, at: [-.36, .12, .33], lean: -1.15, give: .2, key: (i) => [-.045 + (i / 12) * .09, .57 - (i / 12) * .1, .14], rest: { R: [0, .52, .14], L: [0, .82, .08] } },
+  ukulele: { scale: .87, at: [-.34, .14, .33], lean: -1.15, give: .2, key: (i) => [-.035 + (i / 12) * .07, .44 - (i / 12) * .08, .14], rest: { R: [0, .40, .14], L: [0, .64, .08] } },
 };
 const HELD: Partial<Record<Instrument, true>> = { guitar: true, ukulele: true };
 /** How it shows that it is enjoying itself. */

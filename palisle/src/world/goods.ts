@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { boxOf, TURN, type Placed } from '../build';
 import { colorOf } from '../decor';
 import { good$, OWN_TONE, type GoodId } from '../goods';
+import { Batch } from './batch';
 import { shapesOf } from './shapes';
 import { toyMaterial } from './toy';
 
-/* Everything from the shops that stands on the island: one mesh for all of it. */
+/* Everything from the shops that stands on the island: one mesh for each shape. */
 export interface Goods {
   group: THREE.Group;
   reset(all: readonly Placed[]): void;
@@ -30,19 +31,16 @@ export const dyeOf = (g: GoodId, c?: Placed['c']): string => { const d = c ?? go
 export function buildGoods(ground: (x: number, z: number) => number, changed: () => void): Goods {
   const group = new THREE.Group(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color(), box = new THREE.Box3(), at = new THREE.Vector3(), line = new THREE.Ray();
   interface One { p: Placed; v: number; duck: number; away: boolean; high: number; m: THREE.Matrix4; shown: boolean }
-  let batch: THREE.BatchedMesh | undefined, room = 0, all: One[] = [], held: string | undefined, turn = 0;
+  let batch: Batch | undefined, room = 0, all: One[] = [], held: string | undefined, turn = 0;
   const known = new Map<string, THREE.BufferGeometry>(), ids = new Map<string, number>(), high = new Map<string, number>(), full = (): boolean => !!batch && room >= all.length && all.every((o) => ids.has(o.p.g));
   function open(want: number): void {
     Promise.all([...new Set(all.map((o) => o.p.g).filter((g) => !known.has(g)))].map(shapesOf)).then((packs) => {
       for (const pack of packs) for (const [name, g] of pack) known.set(name, g);
       if (full() || !known.size) { draw(); return; }
       if (batch) { group.remove(batch); batch.dispose(); }
-      const list = [...known.values()];
       room = Math.max(32, want * 2, all.length);
-      batch = new THREE.BatchedMesh(room, list.reduce((n, g) => n + g.attributes.position!.count, 0), list.reduce((n, g) => n + g.index!.count, 0), toyMaterial());
+      batch = new Batch(room, toyMaterial());
       for (const [name, g] of known) { ids.set(name, batch.addGeometry(g)); high.set(name, g.boundingBox!.max.y); }
-      for (let i = 0; i < room; i++) { batch.addInstance(0); batch.setVisibleAt(i, false); batch.setColorAt(i, color.set('#ffffff')); }
-      batch.castShadow = batch.receiveShadow = true; batch.frustumCulled = false; batch.sortObjects = false;
       group.add(batch); draw(); changed();
     }, (e: unknown) => console.error(e));
   }

@@ -9,7 +9,7 @@ import type { Timer } from '../timer';
 import { AIMS, isAim, STEPS, type Aim, type Step } from '../tour';
 import { goalOf } from '../goals';
 import { english, speak, THAI } from '../tongue';
-import { $, beside, esc, icon } from './dom';
+import { $, beside, esc } from './dom';
 import bagIcon from './icons/shovel.webp';
 import cardIcon from './icons/idcard.webp';
 import plantIcon from './icons/can.webp';
@@ -61,7 +61,7 @@ export function setupTour(h: Hands): Tour {
       if (timer) return ['ชู่ว กำลังตั้งใจอยู่', 'เราอ่านหนังสือไปด้วยนะ ระหว่างนี้ต้นอ่อนบนเกาะก็โตขึ้นเรื่อยๆ', '<button type="button" class="btn wide" data-try="stop">พอแค่นี้</button>'];
       if (tried) return ['เก่งมาก', 'ถ้าเป็นรอบจริง ตอนนี้จะมีของใหม่มาวางบนเกาะแล้ว รอบเมื่อกี้แค่ลอง เลยยังไม่นับนะ'];
       const { focus, short, long } = h.save().settings;
-      return [`โฟกัส ${focus} นาที แล้วพัก ${short} นาที`, `ครบ 4 รอบได้พักยาว ${long} นาที อยากเปลี่ยนเวลาก็แตะที่ตัวเลขข้างบน`, `<button type="button" class="btn wide" data-try="go">${icon('play')}ลองจับเวลา ${TRY} วินาที</button>`];
+      return [`โฟกัส ${focus} นาที แล้วพัก ${short} นาที`, `ครบ 4 รอบได้พักยาว ${long} นาที อยากเปลี่ยนเวลาก็แตะที่ตัวเลขข้างบน`, `<button type="button" class="btn wide" data-try="go">ลองจับเวลา ${TRY} วินาที</button>`];
     },
     grow: () => ['ยิ่งโฟกัส เกาะยิ่งโต', 'ครบ 1 รอบได้ต้นไม้ ดอกไม้ หรือหินมา 1 ชิ้น ยกเลิกกลางคันรอบนั้นจะไม่ได้ของ แต่ของเดิมไม่หาย', `<ul class="miles">${UNLOCKS.slice(0, 4).map((u) => `<li>${shot(`mark_${u.id}`)}<b>${u.name}</b><small>${u.at} รอบ</small></li>`).join('')}</ul><ul class="things">${row(img(shellIcon), 'เปลือกหอย', 'ได้จากทุกรอบ เก็บไว้ซื้อของแต่งเกาะ')}</ul>`],
     menu: () => ['วันนี้อยากเริ่มตรงไหนดี', 'เปิดสมุดวางแผน ชวนเพื่อนอ่าน หรือเริ่มจับเวลาได้เลย', `<div class="study-links"><button class="btn" type="button" data-visit="plan">สมุดงาน</button><button class="btn" type="button" data-visit="group">กลุ่มอ่าน</button></div><ul class="things">${row(img(planIcon), 'สมุดงาน', 'จดงานแล้วโฟกัสทีละอย่าง')}${row(img(plantIcon), 'สวน', 'ปลูกแล้วโตตามเวลาที่โฟกัส')}${row(img(bagIcon), 'แต่งเกาะ', 'จัดบ้านจัดสวนได้ตามใจ')}${row(img(cardIcon), 'บัตรของฉัน', 'ล็อกอินไว้ เกาะจะตามไปทุกเครื่อง')}</ul>`],

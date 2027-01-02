@@ -188,6 +188,25 @@ const DAY_NAMES: readonly RegExp[] = [
   /^(?:(?:วัน)?เสาร์(?![\u0E00-\u0E7F])|ส\.|sat[a-z]*\b)[\s:.|,-]*/i,
 ];
 
+/** What OCR makes of a day's name is often a letter or two off. */
+function apart(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) row = row.reduce<number[]>((next, _, j) => [...next, j ? Math.min(next[j - 1]! + 1, row[j]! + 1, row[j - 1]! + Number(a[i - 1] !== b[j - 1])) : i], []);
+  return row[b.length]!;
+}
+// As patterns, because a text would be turned into English on the English page.
+const WHOLE_DAYS = /อาทิตย์ จันทร์ อังคาร พุธ พฤหัสบดี ศุกร์ เสาร์/.source.split(' '), SHORT_DAYS = /อา จ อ พ พฤ ศ ส/.source.split(' ');
+/** The day a box of a timetable names, Sunday first, or -1. */
+export function dayNamed(text: string): number {
+  const bare = text.replace(/(?<=[\u0e00-\u0e7f])\s+(?=[\u0e00-\u0e7f])/g, '').trim();
+  if (bare.length > 24) return -1;
+  const exact = DAY_NAMES.findIndex((name) => name.test(bare));
+  if (exact >= 0) return exact;
+  const word = bare.replace(/^วัน/, '').replace(/[^\u0e00-\u0e7f]/g, ''), short = SHORT_DAYS.indexOf(word);
+  if (short >= 0) return short;
+  return word.length < 4 ? -1 : WHOLE_DAYS.findIndex((d) => apart(word, d) <= (d.length > 5 ? 2 : 1));
+}
+
 /** Treat the editable OCR output as suggestions, never as saved classes. A line that begins with a day's name moves what follows to that day of the same week. */
 export function readScheduleLines(text: string, day: string): ScheduleFile {
   const result: ScheduleFile = { periods: [], rejected: 0 };
@@ -215,10 +234,12 @@ export interface Word { text: string; x0: number; y0: number; x1: number; y1: nu
 
 const middle = (values: number[]): number => [...values].sort((a, b) => a - b)[values.length >> 1]!;
 // Only real clock times, so a misread one ("E201 - 1530") falls back to the box's position.
-const RANGE = /(?<!\d)([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)\s*[-–—~]\s*([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)(?!\d)/;
+export const RANGE = /(?<!\d)([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)\s*[-–—~]\s*([01]?\d|2[0-3])\s*[:.]?\s*([0-5]\d)(?!\d)/;
 // OCR hands Thai over a few letters at a time; Thai is written without the gaps.
 const THAI_GAP = /(?<=[\u0e00-\u0e7f]) +(?=[\u0e00-\u0e7f])/g;
-const clock = (minutes: number): string => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+export const clock = (minutes: number): string => String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+
+export const tidyTitle = (s: string): string => s.replace(/(^|\s)\S?["'`“”‘’]+(?=\s|$)/g, ' ').replace(/[|_[\]{}()]+/g, ' ').replace(/\s+/g, ' ').replace(THAI_GAP, '').replace(/^[\s,.:;=~*+•-]+|[\s,.:;=~*•-]+$/g, '').slice(0, 80);
 
 /**
  * A timetable drawn as a grid: days down the side, hours across the top, a class in each box.
@@ -278,7 +299,7 @@ export function readScheduleGrid(words: readonly Word[], day: string): ScheduleF
       if (from < 0 || to >= 1440) { result.rejected++; continue; }
       start = clock(from); end = clock(to); guess = true;
     } else { result.rejected++; continue; }
-    const title = rest.replace(/(^|\s)\S?["'`“”‘’]+(?=\s|$)/g, ' ').replace(/[|_[\]{}()]+/g, ' ').replace(/\s+/g, ' ').replace(THAI_GAP, '').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, '').slice(0, 80);
+    const title = tidyTitle(rest);
     if (start >= end || result.periods.length >= 250) { result.rejected++; continue; }
     result.periods.push({ lesson: { title, room, day: b.on, start, end, repeat: 0 }, skipped: [], ...(guess && { guess: true as const }) });
   }

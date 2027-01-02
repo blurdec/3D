@@ -19,9 +19,6 @@ const VERTEX = (more = '', extra = { common: '', begin: '' }): Record<string, st
   #ifdef USE_INSTANCING
     vOwn = instanceMatrix[3].xyz;
   #endif
-  #ifdef USE_BATCHING
-    vOwn = batchingMatrix[3].xyz;
-  #endif
   ${extra.begin}
   ${more}`,
 });
@@ -29,7 +26,7 @@ const HEAD = 'uniform vec3 low, top; uniform float glow, awake, sunPower; varyin
 /** Felt catches light at its edges. */
 const FELT = (much: number): string => `{ float edge = 1. - saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(low, vec3(1., .97, .94), .6) * edge * edge * ${much.toFixed(2)} * mix(1., .4, glow); }`;
 const PANE = 'abs(vKind.x - .4) < .008 && vKind.y > .02 && vKind.y < .97';
-const uniforms = { noise: shared.noise, stuffed: shared.stuffed, low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time, snowy: shared.snow, /** The alpha of a copy says which paint its walls have: 2 and up. */ walls: { value: Object.values(PAINT).map((c) => new THREE.Color(c)) } };
+const uniforms = { noise: shared.noise, stuffed: shared.stuffed, low: shared.low, top: shared.top, glow: shared.glow, awake: shared.awake, sunPower: shared.sunPower, time: shared.time, snowy: shared.snow, /** Which one a copy has: batch.ts. */ walls: { value: Object.values(PAINT).map((c) => new THREE.Color(c)) } };
 
 /** `sway` is how far the top of a plant moves in the wind. `inside` turns the windows into a view of the sky. `out` is for what stands outdoors all the time: snow settles on it. */
 export function toyMaterial(sway = 0, inside = false, out = !inside, size = 1): THREE.MeshStandardMaterial {
@@ -41,11 +38,9 @@ export function toyMaterial(sway = 0, inside = false, out = !inside, size = 1): 
     ...VERTEX(wind, STUFF_VERTEX),
     color_vertex: `{ float own = step(.5, uv.x); vColor.rgb = color.rgb;
       #ifdef USE_INSTANCING_COLOR
-        vColor.rgb *= mix(vec3(1.), instanceColor.rgb, own);
-      #endif
-      #ifdef USE_BATCHING_COLOR
-        vec4 dye = getBatchingColor(getIndirectIndex(gl_DrawID)); int wall = int(dye.a + .5) - 2;
-        vColor.rgb *= mix(wall < 0 ? vec3(1.) : walls[wall], dye.rgb, own);
+        // Batch (batch.ts) puts the paint of the walls into the red. Never a place outside the list: a graphics card may look there.
+        float paint = floor(instanceColor.r * .5); vec3 dye = vec3(instanceColor.r - paint * 2., instanceColor.gb);
+        vColor.rgb *= mix(mix(vec3(1.), walls[int(max(paint - 1., 0.))], min(paint, 1.)), dye, own);
       #endif
     }`,
   }, {

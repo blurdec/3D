@@ -1,6 +1,6 @@
 /* The first page: from the sea onto the beach, over the grass, and into the evening. */
 import { mixer, timer } from './gadgets';
-import { animal, ask, asked, esc, icon, PALS, phone, SITE, TAGS, tool, type Both, type Ctx, type Page } from './parts';
+import { animal, ask, asked, esc, PALS, phone, SITE, TAGS, tool, type Both, type Ctx, type Page } from './parts';
 
 /** Rounds, and what they turned the island into (src/island.ts). The pictures are of one real island. */
 const GROWN: readonly (readonly [rounds: number, th: string, en: string])[] = [
@@ -30,17 +30,17 @@ const QUESTIONS = (c: Ctx): readonly (readonly [string, string])[] => [
 export const HOME_PAGE: Page = {
   path: '/', kind: 'home', name: { th: 'หน้าแรก', en: 'Home' },
   head: {
-    th: { title: 'Palisle — เว็บจับเวลาอ่านหนังสือ เลี้ยงสัตว์ และสร้างเกาะฟรี', desc: 'อ่านหนังสือและทำงานไปกับสัตว์คู่หู สร้างเกาะในฝัน จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสะสมความสำเร็จใน Palisle เล่นฟรีบนเบราว์เซอร์ ไม่ต้องสมัคร' },
-    en: { title: 'Palisle — Free Cozy Study Timer & Productivity Game', desc: 'Stay focused with adorable animal companions, grow your little island, and enjoy relaxing ambient sounds while studying. Free in your browser, no account.' },
+    th: { title: 'Palisle — เว็บจับเวลาอ่านหนังสือฟรีกับสัตว์คู่หู', desc: 'Palisle คือเว็บจับเวลาอ่านหนังสือฟรี จับเวลา Pomodoro ฟังเสียงธรรมชาติ และสร้างเกาะ 3D ไปกับสัตว์คู่หู เปิดในเบราว์เซอร์ได้เลย ไม่ต้องสมัคร' },
+    en: { title: 'Palisle — Free Cozy Study Timer & Productivity Game', desc: 'Palisle is a free browser study timer. Focus with Pomodoro, listen to ambient sounds and grow a 3D island with your animal companion. No sign-up needed.' },
   },
   h1: { th: 'อ่านหนังสือครบรอบ เกาะของคุณก็โตขึ้น', en: 'Finish a study round and your island grows' },
   lead: { th: 'เว็บจับเวลาอ่านหนังสือที่มีสัตว์คู่หูนั่งอ่านเป็นเพื่อน เล่นฟรี เปิดแล้วเริ่มได้เลย', en: 'A study timer with an animal friend who reads beside you. Free, and ready when you open it.' },
   ld: (c, url) => [
-    { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: 'Palisle', alternateName: 'เกาะคู่หู', inLanguage: ['th', 'en'], publisher: { '@id': `${SITE}/#org` } },
-    { ...tool('Palisle', HOME_PAGE.head[c.lang].desc, url, c.lang), applicationCategory: 'GameApplication', screenshot: `${SITE}/i/app-home-${c.lang}.webp`, featureList: c.t('จับเวลาโพโมโดโร นับถอยหลัง นับขึ้น, เกาะ 3D ที่โตตามรอบ, สัตว์คู่หู 6 ตัว, เสียงบรรยากาศ, สมุดงาน, เพื่อนและโปสการ์ด', 'Pomodoro, countdown and stopwatch, a 3D island that grows, 6 animal companions, ambient sounds, planner, friends and postcards') },
+    { '@type': 'WebSite', '@id': `${SITE}/#site`, url: `${SITE}/`, name: 'Palisle', alternateName: ['เกาะคู่หู', new URL(SITE).hostname], inLanguage: ['th', 'en'], publisher: { '@id': `${SITE}/#org` } },
+    { ...tool('Palisle', HOME_PAGE.head[c.lang].desc, url, c.lang), '@id': `${SITE}/#app`, mainEntityOfPage: { '@id': url }, applicationCategory: 'GameApplication', screenshot: `${SITE}/i/app-home-${c.lang}.webp`, featureList: c.t('จับเวลาโพโมโดโร นับถอยหลัง นับขึ้น, เกาะ 3D ที่โตตามรอบ, สัตว์คู่หู 6 ตัว, เสียงบรรยากาศ, สมุดงาน, เพื่อนและโปสการ์ด', 'Pomodoro, countdown and stopwatch, a 3D island that grows, 6 animal companions, ambient sounds, planner, friends and postcards') },
     asked(QUESTIONS(c)),
   ],
-  body: (c) => `<section class="hero"><div class="say"><h1>${c.t('เกาะของคุณโตขึ้น<br>ทุกครั้งที่โฟกัส', 'Every focus round<br>grows your island')}</h1><p>${c.t('เปลี่ยนทุกนาทีที่ตั้งใจให้กลายเป็นโลกใบเล็กของคุณ อ่านหนังสือไปกับสัตว์คู่หู วางแผนการเรียน และสร้างเกาะในฝันไปด้วยกัน', 'Study with a companion, plan your day and turn each focus round into a piece of your island.')}</p><div class="acts"><a class="btn main big" href="${c.play}">${icon('play')}${c.t('เริ่มสร้างเกาะฟรี', 'Start your island')}</a><a class="btn big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=me">${c.t('เข้าสู่ระบบ', 'Sign in')}</a></div><a class="try" href="#practice">${c.t('ลองจับเวลาบนหน้านี้', 'Try the timer on this page')}</a></div>
+  body: (c) => `<section class="hero"><div class="say"><h1>${c.t('เกาะของคุณโตขึ้น<br>ทุกครั้งที่โฟกัส', 'Every focus round<br>grows your island')}</h1><p>${c.t('Palisle เป็นเว็บจับเวลาอ่านหนังสือฟรี เริ่มจับเวลาไปกับสัตว์คู่หู วางแผนการเรียน แล้วค่อย ๆ สร้างเกาะของคุณ', 'Palisle is a free study timer. Focus with an animal companion, plan your day and grow your island one round at a time.')}</p><div class="acts"><a class="btn main big" href="${c.play}">${c.t('เริ่มสร้างเกาะฟรี', 'Start your island')}</a><a class="btn big" href="${c.play}${c.lang === 'en' ? '&' : '?'}open=me">${c.t('เข้าสู่ระบบ', 'Sign in')}</a></div><a class="try" href="#practice">${c.t('ลองจับเวลาบนหน้านี้', 'Try the timer on this page')}</a></div>
 <picture><source media="(max-width: 700px)" srcset="/i/isle-960.webp 960w, /i/isle-1280.webp 1280w" sizes="178vw"><img class="isle" src="/i/isle-1920.webp" srcset="/i/isle-960.webp 960w, /i/isle-1280.webp 1280w, /i/isle-1920.webp 1920w" sizes="100vw" width="1920" height="1080" alt="${c.t('เกาะเล็กในทะเลที่มีปราสาท หมู่บ้าน ประภาคาร และท่าเรือ', 'A small island in the sea with a castle, a village, a lighthouse and a pier')}" fetchpriority="high"></picture>
 <div class="crew" data-crew>${PALS.map((p) => { const [kind, name, mood] = p[c.lang]; return `<button type="button" data-friend="${p.id}" aria-pressed="${p.id === 'cat'}" data-name="${esc(name)}" data-say="${esc(c.t(`เราชื่อ${name} เป็น${kind}ที่${mood}`, `I am ${name}, the ${mood} ${kind.toLowerCase()}`))}"><img src="/i/${p.id === 'cat' ? 'cat-read' : p.id === 'bear' || p.id === 'fox' ? `${p.id}-wave` : p.id}.webp" alt="${kind}" width="300" height="400"></button>`; }).join('')}</div>
 <div class="meet">

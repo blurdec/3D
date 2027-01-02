@@ -22,7 +22,7 @@ export function setupPast(h: Hands): { open(): void; close(): void; readonly on:
     slide.value = String(at); slide.style.setProperty('--at', `${s.rounds ? (at / s.rounds) * 100 : 0}%`); slide.ariaValueText = $('past-day').textContent;
   }
   const go = (n: number): void => { at = n; h.show(before(h.save(), n)); label(); };
-  function halt(): void { clearTimeout(timer); playing = false; gsap.globalTimeline.timeScale(1); play.innerHTML = icon('play'); play.ariaLabel = 'เล่นตั้งแต่ต้น'; }
+  function halt(): void { clearTimeout(timer); playing = false; gsap.globalTimeline.timeScale(1); play.innerHTML = icon('again'); play.ariaLabel = 'เล่นตั้งแต่ต้น'; }
   function run(): void {
     const { rounds } = h.save(), all = stops(rounds);
     if (at >= rounds) go(0);

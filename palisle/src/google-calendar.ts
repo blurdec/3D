@@ -41,7 +41,10 @@ export async function fromCalendar(token: string, first: string, signal: AbortSi
   do {
     if (next) { seen.add(next); url.searchParams.set('pageToken', next); }
     const response = await fetch(url.toString(), { headers: { Authorization: 'Bearer ' + token }, signal });
-    if (!response.ok) throw new Error('calendar response');
+    if (!response.ok) {
+      const said = await response.json().catch(() => null) as { error?: { errors?: { reason?: string }[] } } | null;
+      throw new Error(`calendar response ${response.status} ${said?.error?.errors?.[0]?.reason ?? ''}`.trim());
+    }
     const data = await response.json() as { items?: unknown[]; nextPageToken?: string };
     if (Array.isArray(data.items)) items.push(...data.items);
     next = data.nextPageToken;

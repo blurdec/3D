@@ -12,8 +12,8 @@ import { chime, coo, ctx, levels, unlock, blip } from './chime';
 import { count, loaded, once, startCounting } from './count';
 import { hurry } from './early';
 import { guard } from './guard';
-import { dropFirst, keepFirst } from './ui/first';
-import { broke, watchFaults } from './faults';
+import { dropFirst, keepFirst, paintIslandPicture } from './ui/first';
+import { broke, plain, watchFaults } from './faults';
 import { refresh } from './live';
 import { live as shown, posted } from './site';
 import { speak, stranger } from './tongue';
@@ -55,6 +55,7 @@ import { press, stamp$, unseen } from './stamps';
 import { setupDiary } from './ui/diary';
 import { setupPassport } from './ui/passport';
 import { setupPlan } from './ui/plan';
+import { setupReview } from './ui/review';
 import { paintClock, paintNext, paintPanel } from './ui/panel';
 import { setupStats } from './ui/stats';
 import { setupSubjects } from './ui/subjects';
@@ -177,7 +178,7 @@ import boardIcon from './ui/icons/board.webp';
 import { setupPlaces } from './ui/places';
 import { CASTLE, nameOf } from './world/layout';
 import { PLACES, type Place } from './world/places';
-import type { Shade } from './world/stage';
+import type { RenderEvents, Shade } from './world/stage';
 import type { Company, World } from './world/world';
 
 guard();
@@ -214,7 +215,9 @@ let broken = false;
 const on3d = (): void => { setLevel('auto'); location.reload(); };
 function flat(): boolean {
   if (world) return false;
-  if (level() === 'none') toast('ตรงนี้ต้องใช้ภาพ 3D', { label: 'เปิดภาพ 3D', run: on3d }); else toast(broken ? 'เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ' : 'ฉากยังโหลดไม่เสร็จ ลองอีกครั้งในอีกสักครู่');
+  if (level() === 'none') toast('ตรงนี้ต้องใช้ภาพ 3D', { label: 'เปิดภาพ 3D', run: on3d });
+  else if (broken) toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ', { label: 'ลองเปิดเกาะ 3D อีกครั้ง', run: retryRender });
+  else toast('ฉากยังโหลดไม่เสร็จ ลองอีกครั้งในอีกสักครู่');
   return true;
 }
 /** The one way anything changes here: update the save, store it, show it, and tell the account. */
@@ -501,8 +504,15 @@ $('drop').onclick = () => {
 const paintTimes = setupTimes(() => save, commit);
 const desk = setupDesk(() => save, commit, (g) => shop!.open(g)), undo = (text: string, run: () => void): void => toast(text, { label: 'เอากลับ', run });
 const diary = setupDiary({ save: () => save, commit, undo, desk, shop: (g) => shop!.open(g) });
+const review = setupReview({
+  save: () => save.things, write: (things) => commit({ things }), today: () => dayKey(Date.now()),
+  world: () => (world && !away?.guest ? world : undefined),
+  photo: () => PHOTOS[companion(save.pals)],
+  clock: () => (save.timer.phase === 'focus' && save.timer.status === 'running' ? $('clock').textContent ?? undefined : undefined),
+});
 const plan = setupPlan({
   save: () => save, commit, undo, desk,
+  cards(ids, title) { rooms?.out(); review.open(ids, title); },
   /** A break gives way, and a round that is running goes on with this job. */
   focus(id) {
     const now = Date.now(), job = workOf(save.things, id), t = save.timer.phase === 'focus' ? save.timer : drop(save.timer), going = t.status === 'running';
@@ -524,6 +534,7 @@ const radio = setupRadio({
   companion: () => companion(save.pals),
   subjects: () => save.subjects,
   changed: playSounds,
+  within: (box) => world?.within(box),
 });
 paintStudyTools = setupStudyTools({
   save: () => save, commit, music: radio.templateMusic,
@@ -546,7 +557,7 @@ function playSounds(): void {
   radio.mix(settings.sound, !!alone());
   world?.listen(radio.listening());
   if (!arrived && ctx?.state !== 'running') return;
-  const personal = radio.player.active, solo = alone();
+  const personal = radio.player.active || radio.tube.up, solo = alone();
   hear(playing(settings.sound, {
     running: timer.status === 'running', focus: timer.phase === 'focus', personal,
     islandRadio: radio.islandTrack(), islandLevel: radio.islandLevel(), ambient: radio.ambient(),
@@ -706,7 +717,7 @@ setInterval(() => {
 /** Shows someone round again. A round comes first. */
 const walk = (): void => { if (save.timer.status !== 'idle') { toast('จบรอบนี้ก่อน แล้วค่อยไปเดินเที่ยวกันนะ'); return; } rooms!.out(); tour.start(); };
 const DOING: Partial<Record<Door, () => void>> = { tour: walk, build: () => { rooms!.out(); builder!.open(); }, closet: () => closet.open() };
-const into = (door: Door): void => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, help = setupHelp({ go: into, ask: () => tellUs.open() });
+const into = (door: Door): void => { const own = DOING[door]; if (own) own(); else $(door).showPopover(); }, help = setupHelp({ go: into, ask: () => tellUs.open(), retry3d: retryRender });
 let reading = 0;
 /** On the button for friends: what waits for an answer, or else how many are reading now. */
 function paintTool(): void {
@@ -1011,41 +1022,166 @@ function welcome(): void {
 
 function paintStill(): void {
   if (still.hidden) return;
-  const image = scenery(save.rounds);
-  if (still.dataset.scene !== image) {
-    still.dataset.scene = image;
-    still.style.setProperty("--island", `url("${image}")`);
-  }
+  paintIslandPicture($<HTMLImageElement>('island-picture'), scenery(save.rounds));
   const { phase, status } = tour.timer ?? save.timer, who = nameOfPal(save.pals);
   quietly.paint(companion(save.pals), phase !== 'focus' ? (status === 'running' ? `${who}กำลังพักอยู่ข้างๆ` : `${who}รอพักพร้อมคุณ`) : status === 'running' ? `${who}กำลังอ่านหนังสือเป็นเพื่อน` : status === 'paused' ? `${who}พักมือรอคุณ` : `${who}พร้อมแล้ว`, status === 'idle' ? 0 : growth(), status === 'idle' ? 'wave' : status === 'running' && phase === 'focus' ? 'read' : 'sleep');
 }
 /** On the still picture too it does something by itself now and then. */
 const stirStill = (): void => { setTimeout(() => { const a = !still.hidden && muse(false); if (a) quietly.answer(a); stirStill(); }, 35_000 + Math.random() * 50_000); };
 stirStill();
-const stillThere = (): void => { dropFirst(true); setTimeout(paintShore); quietly.show(level() === 'none'); paintStill(); paintLook(); };
+function stillThere(): void {
+  // The static scene belongs to the page, not the companion's layout or the WebGL canvas.
+  quietly.show(level() === 'none');
+  paintStill(); paintLook(); paintShore(); dropFirst(true);
+}
 /** The tree grows with the round, stays grown through the break, and starts over with the next round. */
 const growth = (): number => (tour.timer ? progress(tour.timer, Date.now()) : away?.guest || save.timer.phase !== 'focus' ? 1 : save.timer.up ? Math.min(1, passed(save.timer, Date.now()) / (save.settings.focus * MINUTE)) : progress(save.timer, Date.now()));
 // The timer is ready first. The island arrives a moment later, and the timer works without it.
 /** A picture for the next visit, from the place where that begins. */
 function remember(): boolean {
-  if (!world?.home || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
-  keepFirst(world.picture(Math.min(1100, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near); return true;
+  if (!world?.home || document.hidden || rooms?.at || tour.on || document.body.matches('.build, .photo, .bygone, .away, .touring')) return false;
+  try {
+    keepFirst(world.picture(Math.min(900, Math.round(innerWidth * Math.min(2, devicePixelRatio)))), partOf(hour()), save.near);
+    return true;
+  } catch { return false; }
 }
-const view = $<HTMLCanvasElement>('view');
-leaving.then((gone) => {
-  if (gone) return new Promise<never>(() => { /* the next page draws the island */ });
-  if (level() === 'none') return;
-  // Probe the game canvas itself so Three can reuse the context.
-  if (!view.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'high-performance' })) {
-    broken = true;
-    return;
+let view = $<HTMLCanvasElement>('view'), context: WebGL2RenderingContext | undefined;
+let candidate: typeof world, drawn = false, initialized = false;
+let startup: number | undefined, restore: number | undefined;
+let phase = 'loading';
+const attempt = new AbortController(), trace: string[] = [];
+const renderDebug = $('render-debug');
+
+function renderNote(message: string): void {
+  trace.push(`${(performance.now() / 1000).toFixed(1)}s ${message}`);
+  if (trace.length > 40) trace.shift();
+  if (renderDebug.hidden) return;
+  const image = $<HTMLImageElement>('island-picture');
+  $('render-log').textContent = [`State: ${phase} · Graphics: ${level()}`,
+    `Viewport: ${innerWidth}×${innerHeight} · DPR: ${devicePixelRatio} · Canvas: ${view.width}×${view.height}`,
+    `Fallback: ${image.naturalWidth ? 'loaded' : 'bundled background'}`, ...trace].join('\n');
+}
+const renderMode = (next: string): void => {
+  document.body.dataset.render = phase = next;
+  if (next !== 'loading') delete document.body.dataset.opening;
+  view.classList.toggle('on', next === 'live');
+  renderNote(next);
+};
+/** How far the opening page has come, for as long as it is there. */
+const opens = (step: string): void => { if (document.body.dataset.opening) document.body.dataset.opening = step; };
+const RETRY_RENDER = 'palisle:light-render-retry';
+function retryRender(): void {
+  if (level() === 'none') setLevel('auto');
+  try { sessionStorage.setItem(RETRY_RENDER, '1'); } catch { /* storage may be blocked */ }
+  // A new document also revalidates failed module URLs after a deployment. The timer is timestamp-based.
+  location.reload();
+}
+renderDebug.hidden = !new URLSearchParams(location.search).get('render-debug');
+if (!renderDebug.hidden) {
+  // On the handle, so text being copied from the log is left alone.
+  const handle = renderDebug.querySelector('summary')!; let frames = 0, at = performance.now();
+  setInterval(() => { const now = performance.now(), n = world?.frames() ?? 0; handle.textContent = `3D Debug · ${Math.round(Math.max(0, n - frames) * 1000 / (now - at))} FPS`; frames = n; at = now; }, 1000);
+}
+$('render-retry').onclick = retryRender;
+$<HTMLImageElement>('island-picture').addEventListener('load', () => renderNote('2D image loaded'));
+$<HTMLImageElement>('island-picture').addEventListener('error', (e) => { (e.currentTarget as HTMLImageElement).hidden = true; renderNote('2D image unavailable; using bundled background'); });
+renderMode('loading');
+
+function openCanvas(): { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; light: boolean } {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  const touch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  const pixels = innerWidth * innerHeight * devicePixelRatio ** 2;
+  let retryLight = false;
+  try { retryLight = sessionStorage.getItem(RETRY_RENDER) === '1'; sessionStorage.removeItem(RETRY_RENDER); } catch { /* use the capability checks */ }
+  const light = retryLight || level() === 'low' || level() === 'save' || (level() === 'auto' && memory !== undefined && memory <= 4);
+  // So many dots hide the steps along an edge by themselves. All other detail starts full, and the stage takes it away when pictures come late.
+  const plainEdges = light || (level() === 'auto' && touch && pixels > 2_500_000);
+  let why = '', wasLost = false;
+  for (const retry of [false, true]) {
+    const canvas = retry ? view.cloneNode() as HTMLCanvasElement : view;
+    const note = (e: Event): void => { why = (e as WebGLContextEvent).statusMessage; };
+    canvas.addEventListener('webglcontextcreationerror', note);
+    let gl: WebGL2RenderingContext | null = null;
+    try { gl = canvas.getContext('webgl2', { alpha: true, antialias: !retry && !plainEdges }); }
+    catch (error) { why = String(error); }
+    finally { canvas.removeEventListener('webglcontextcreationerror', note); }
+    wasLost ||= !!gl?.isContextLost();
+    if (!gl || gl.isContextLost()) continue;
+    if (retry) { view.replaceWith(canvas); view = canvas; }
+    context = gl;
+    const max = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    opens('3');
+    renderNote(`WebGL2 ${retry ? 'fresh canvas' : 'available'} · MSAA ${gl.getContextAttributes()?.antialias ? 'on' : 'off'} · max buffer ${max}`);
+    return { canvas, context: gl, light: light || retry };
   }
+  throw new Error(`${wasLost ? 'WebGL2 context already lost' : 'WebGL2 context unavailable'} ${plain(why)}`.trim());
+}
+
+function failedRender(error: unknown): void {
+  if (phase === 'fallback') return;
+  clearTimeout(startup); clearTimeout(restore);
+  attempt.abort(); drawn = false; world = candidate = undefined; broken = true;
+  renderMode('fallback'); stillThere();
+  renderNote(plain(error instanceof Error && error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : String(error)));
+  broke(error);
+}
+function showRendered(): void {
+  if (!candidate || !drawn || phase === 'live' || phase === 'fallback' || context?.isContextLost()) return;
+  clearTimeout(startup); clearTimeout(restore);
+  world = candidate; broken = false;
+  still.hidden = true; renderMode('live');
+  world.update(save, company(), decor()); paintShore(); world.listen(radio.listening());
+  paintLook(); tour.fit(); door?.fit(); musicStudio.paint(); dropFirst();
+  if (initialized) return;
+  initialized = true;
+  world.onCamera((moved) => { $('home-view').hidden = !moved; });
+  $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
+  if (debug) Object.assign(window, { palisleStruck: () => world?.struck() });
+  void rooms!.back().then(() => { if (wanted === 'build' && world) into('build'); }, broke);
+  // Once nobody is on the way somewhere.
+  const soon = (): void => { setTimeout(() => { if (!remember()) soon(); }, 5000); }; soon();
+}
+const renderEvents: RenderEvents = {
+  frame(width, height, ratio) {
+    drawn = true; renderNote(`Frame ready: ${width}×${height} · ratio ${ratio.toFixed(2)}`); showRendered();
+  },
+  lost() {
+    if (phase === 'fallback') return;
+    const last = trace.at(-1)?.replace(/^\S+ /, '');
+    drawn = false; world = undefined; broken = true;
+    renderMode('lost'); stillThere();
+    const why = `3D context lost · ${document.hidden ? 'hidden' : 'visible'} · ${view.width}×${view.height} · after ${last}`;
+    renderNote(why); broke(new Error(why));
+    // Should the page be opened again after this, it starts light.
+    try { sessionStorage.setItem(RETRY_RENDER, '1'); } catch { /* storage may be blocked */ }
+    clearTimeout(restore);
+    restore = window.setTimeout(() => renderNote('Still waiting for WebGL; retry is available'), 3000);
+  },
+  restored() { if (phase !== 'fallback') renderNote('WebGL restored · preparing a lighter frame'); },
+  failed: failedRender,
+  note: renderNote,
+};
+function renderDeadline(): void {
+  clearTimeout(startup);
+  if (!document.hidden && phase === 'loading') {
+    startup = window.setTimeout(() => {
+      if (phase !== 'loading') return;
+      // A slow network can still finish. Keep the timer and picture usable in the meantime.
+      renderMode('waiting'); stillThere(); renderNote('First 3D frame is taking longer than expected');
+    }, 15_000);
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!initialized) renderDeadline(); });
+void leaving.then(async (gone) => {
+  if (gone) return;
+  if (level() === 'none') { renderMode('off'); stillThere(); return; }
+  renderDeadline();
+  renderNote('Loading island code and model'); opens('2');
   hurry(newcomer || !save.near ? undefined : companion(save.pals));
-  return import('./world/world');
-}).then(async (scene) => {
-  if (!scene) { stillThere(); setTimeout(greeting, 3200); return; }
-  const { createWorld } = scene;
-  world = await createWorld(view, [$('hud'), $('dock')], $('bubble'), {
+  const { createWorld } = await import('./world/world');
+  if (attempt.signal.aborted) return;
+  renderNote('Preparing island model');
+  const scene = await createWorld(openCanvas, renderEvents, attempt.signal, [$('hud'), $('dock')], $('bubble'), {
     fresh: newcomer, growth, hour, air, talk, muse, chat, purr, visited: tell, pick: (id) => void pickUp(id), music: (instrument) => { setTimeout(() => musicStudio.open(instrument)); },
     // A window opened while the finger is still going up would close again at once.
     tend: (id) => { const g = away?.guest?.beds.find((b) => b.id === id); if (away?.guest) { if (g) toast(plant$(g.plant).name); } else setTimeout(() => garden!.tend(id)); },
@@ -1057,29 +1193,14 @@ leaving.then((gone) => {
     calm: () => document.body.classList.contains('calm'),
     edges: paintBars,
   }, opening, company(), ((f) => decorate(opening, false, f && decorates(save.things) ? f.id : undefined))(feast()), save.near);
-  world.update(save, company(), decor()); paintShore();
-  world.onCamera((moved) => { $('home-view').hidden = !moved; });
-  $('home-view').onclick = () => { if (away?.guest) world?.settle(false); else world?.settle(save.near); };
-  world.listen(radio.listening());
-  musicStudio.paint();
-    // For the browser checks: what the paws did, in the test mode only.
-    if (debug) Object.assign(window, { palisleStruck: () => world?.struck() });
-  paintLook(); tour.fit(); door?.fit();
-  await rooms!.back();
-  requestAnimationFrame(() => { view.classList.add('on'); dropFirst(); });
-  if (wanted === 'build') into('build');
-  // Once what it brings has arrived and nobody is on the way somewhere, and again when the page is left.
-  const soon = (): void => { setTimeout(() => { if (document.hidden || !remember()) soon(); }, 5000); }; soon();
-  document.addEventListener('visibilitychange', () => { if (document.hidden) remember(); });
-  setTimeout(greeting, 3200);
-}).catch((e: unknown) => {
-  console.error(e); broke(e); broken = true; stillThere();
-  toast('เครื่องนี้แสดงเกาะ 3D ไม่ได้ แต่ยังจับเวลาได้ตามปกติ');
-}).finally(() => {
-  // Everywhere else it gets ready now, and starts with the first tap, wherever that is.
-  arrived = true; playSounds(); loaded();
-  if (save.settings.sound.song.on) hintSong(() => save.settings.sound.song.on);
-});
+  if (attempt.signal.aborted) return;
+  candidate = scene;
+  showRendered();
+}).catch(failedRender);
+// Audio and timer controls are independent of the renderer and its asset requests.
+setTimeout(greeting, 3200);
+arrived = true; playSounds(); loaded();
+if (save.settings.sound.song.on) hintSong(() => save.settings.sound.song.on);
 
 if (debug) {
   /** Move everything done so far one day back. */

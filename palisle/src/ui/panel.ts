@@ -30,7 +30,6 @@ export function paintPanel(t: Timer, alone = false): void {
   cycle.ariaLabel = `ครบแล้ว ${t.cycle} จาก ${CYCLE} รอบก่อนพักยาว`;
   const running = t.status === 'running';
   say($('go-text'), running ? 'หยุดชั่วคราว' : t.status === 'paused' ? 'ทำต่อ' : rest ? 'เริ่มพัก' : 'เริ่มโฟกัส');
-  $('go-icon').setAttribute('href', running ? '#i-pause' : '#i-play');
   go.classList.toggle('main', !running);
   cycle.hidden = !!t.solo || (alone && !rest && t.status === 'idle');
   stop.hidden = !rest && t.status === 'idle';

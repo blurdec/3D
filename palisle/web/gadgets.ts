@@ -37,7 +37,7 @@ ${kind === 'pal' ? `<div class="mates" role="radiogroup" aria-label="${c.t('เ�
 ${kind === 'pomodoro' ? `<p class="dots" data-dots role="img" aria-label="${c.t('รอบที่ 1 จาก 4', 'Round 1 of 4')}"><i></i><i></i><i></i><i></i></p>` : ''}
 <div class="picks" role="group" aria-label="${c.t('เวลา', 'Length')}">${opts.map(([name, a, b], i) => `<button type="button" data-len="${a}/${b}" aria-pressed="${i === first}">${name}</button>`).join('')}</div>
 ${kind === 'study' ? `<label class="subject">${c.t('วิชา', 'Subject')}<input name="subject" maxlength="24" autocomplete="off" placeholder="${c.t('เช่น ชีวะ', 'e.g. Biology')}"></label>` : ''}
-<div class="acts"><button type="button" class="btn main" data-go>${icon('play')}<span>${words.go}</span></button><button type="button" class="btn" data-end hidden>${kind === 'study' ? c.t('จบและบันทึก', 'End and save') : c.t('เริ่มใหม่', 'Start over')}</button></div>
+<div class="acts"><button type="button" class="btn main" data-go><span>${words.go}</span></button><button type="button" class="btn" data-end hidden>${kind === 'study' ? c.t('จบและบันทึก', 'End and save') : c.t('เริ่มใหม่', 'Start over')}</button></div>
 <p class="after" data-after role="status" hidden></p>${kind === 'study' ? `<div class="book" data-book hidden><h2 data-total></h2><ul></ul><button type="button" class="text" data-clear>${c.t('ล้างรายการของวันนี้', 'Clear today')}</button></div>` : ''}</div>`;
 }
 

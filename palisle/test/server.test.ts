@@ -907,6 +907,35 @@ describe('the public pages', () => {
   });
 });
 
+describe('pictures on flashcards', () => {
+  const JPEG = (n = 40): string => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]).toString('base64'), id = (n: number): string => `card${String(n).padStart(5, '0')}`;
+  const cardOn = (cookie: string, n: number, v: unknown = { front: 'a', back: 'b', box: 0, due: '2026-11-01' }, t = 1): Promise<Told> => call('POST', '/sync', { cursor: 0, rev: 0, saved: 0, seen: 0, things: [[`flash:${id(n)}`, v, Date.now() - 1000 + t]] }, cookie);
+  const put = (cookie: string | undefined, n: number, data = JPEG()): Promise<Told> => call('POST', '/flash/put', { card: id(n), data }, cookie), list = async (cookie: string): Promise<string[]> => (await call('POST', '/flash/list', {}, cookie)).body.cards;
+  const get = (cookie: string, n: number): Promise<Response> => fetch(new URL('/api/flash/get', base), { method: 'POST', headers: { Origin: new URL(base).origin, 'Content-Type': 'application/json', Cookie: cookie }, body: JSON.stringify({ card: id(n) }) });
+  test('one goes up once, comes back the same, and nobody else can open it', async () => {
+    const a = await signIn(), b = await signIn({ sub: '2002' }); await cardOn(a.cookie, 1);
+    expect([(await put(a.cookie, 1)).status, (await put(a.cookie, 1, JPEG(50))).status, await list(a.cookie)]).toEqual([200, 200, [id(1)]]);
+    const r = await get(a.cookie, 1); expect([r.status, r.headers.get('Content-Type'), r.headers.get('X-Content-Type-Options')]).toEqual([200, 'image/jpeg', 'nosniff']); expect(Buffer.from(await r.arrayBuffer()).toString('base64')).toBe(JPEG());
+    const other = await get(b.cookie, 1); await other.text(); expect([other.status, await list(b.cookie), (await put(undefined, 1)).status]).toEqual([404, [], 401]);
+  });
+  test('only a small JPEG, and only for a card that is there', async () => {
+    const a = await signIn(); await cardOn(a.cookie, 1);
+    expect((await put(a.cookie, 2)).status).toBe(409);
+    for (const [data, status] of [[Buffer.from('<svg xmlns').toString('base64'), 400], ['%%%', 400], [JPEG(400_000), 400], [JPEG(600_000), 413]] as const) expect((await put(a.cookie, 1, data)).status).toBe(status);
+    expect((await call('POST', '/flash/put', { card: '../x', data: JPEG() }, a.cookie)).status).toBe(400); expect(await list(a.cookie)).toEqual([]);
+  });
+  test('it goes with its card, and with the account', async () => {
+    const a = await signIn(); for (const n of [1, 2]) { await cardOn(a.cookie, n); await put(a.cookie, n); }
+    await cardOn(a.cookie, 1, null, 500); expect([await list(a.cookie), (await put(a.cookie, 1)).status]).toEqual([[id(2)], 409]);
+    await call('DELETE', '/me', {}, a.cookie); 
+    const db = ((await server.getWorker().getEnv()) as { DB: { prepare(q: string): { first(): Promise<unknown> } } }).DB; expect(await db.prepare('SELECT COUNT(*) AS n FROM flash_pictures').first()).toEqual({ n: 0 });
+  });
+  test('an account holds so many and no more', async () => {
+    const a = await signIn(); await cardOn(a.cookie, 1); await run(`INSERT INTO flash_pictures (user, card, size, data) VALUES ('${a.user.id}', 'aaaaaaaaa', 23999990, x'00')`);
+    expect((await put(a.cookie, 1)).status).toBe(507); await run("UPDATE flash_pictures SET size = 1"); expect((await put(a.cookie, 1)).status).toBe(200);
+  });
+});
+
 describe('the letter box', () => {
   const secret = (n: number): string => n.toString(16).padStart(32, 'a'), WEBP = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(40, 7)]).toString('base64');
   const letter = (n: number, more: Body = {}): Body => ({ ticket: secret(n), topic: 'bug', title: 'ปุ่มหายไป', text: 'กดเริ่มแล้ว\n\n\n\nไม่มีอะไรเกิดขึ้น', score: 4, page: 'timer', ...more });

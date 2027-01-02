@@ -2,7 +2,7 @@
 import { cards } from './home';
 import { FIT, type Tuned } from './kept';
 import { PAGES, thin } from './pages';
-import { animal, at, esc, icon, LANGS, longDay, prose, SITE, TAGS, type Ctx, type Lang, type Live, type Page, type Post } from './parts';
+import { animal, at, esc, LANGS, longDay, prose, SITE, TAGS, type Ctx, type Lang, type Live, type Page, type Post } from './parts';
 
 export const START = '2026-12-26';
 const OG = new Set<string>();
@@ -19,7 +19,7 @@ export function postPage(p: Post, live: Live): Page {
   return {
     path: `/blog/${p.id}`, kind: 'post', name: { th: p.th.title, en: en.title }, head: { th: { title: signed(p.th.title), desc: p.th.desc }, en: { title: signed(en.title), desc: en.desc } }, h1: { th: p.th.title, en: en.title }, lead: { th: p.th.desc, en: en.desc },
     day: p.upd, cover: p.cover, ...(!p.en && { only: 'th' as const }),
-    body: (c) => `<article class="text post"><p class="by">${esc(p.by ?? c.t('ทีม Palisle', 'The Palisle team'))} · <time datetime="${p.day}">${longDay(p.day, c.lang)}</time>${p.upd > p.day ? ` · ${c.t('แก้ไข', 'updated')} <time datetime="${p.upd}">${longDay(p.upd, c.lang)}</time>` : ''} · ${TAGS[p.tag][c.lang]}</p><img class="cover" src="/i/${esc(p.cover)}.webp" alt="" width="840" height="560" fetchpriority="high">${prose((c.lang === 'en' ? en : p.th).body, c.lang)}<p class="end"><a class="btn main" href="${c.play}">${icon('play')}${c.t('เริ่มเกาะของฉัน', 'Start my island')}</a></p></article>${near.length ? `<section class="reads"><h2>${c.t('อ่านต่อ', 'Read next')}</h2>${cards(c, near)}</section>` : ''}`,
+    body: (c) => `<article class="text post"><p class="by">${esc(p.by ?? c.t('ทีม Palisle', 'The Palisle team'))} · <time datetime="${p.day}">${longDay(p.day, c.lang)}</time>${p.upd > p.day ? ` · ${c.t('แก้ไข', 'updated')} <time datetime="${p.upd}">${longDay(p.upd, c.lang)}</time>` : ''} · ${TAGS[p.tag][c.lang]}</p><img class="cover" src="/i/${esc(p.cover)}.webp" alt="" width="840" height="560" fetchpriority="high">${prose((c.lang === 'en' ? en : p.th).body, c.lang)}<p class="end"><a class="btn main" href="${c.play}">${c.t('เริ่มเกาะของฉัน', 'Start my island')}</a></p></article>${near.length ? `<section class="reads"><h2>${c.t('อ่านต่อ', 'Read next')}</h2>${cards(c, near)}</section>` : ''}`,
     ld: (c, url) => { const w = c.lang === 'en' ? en : p.th; return [{ '@type': 'BlogPosting', '@id': `${url}#post`, headline: w.title, description: w.desc, inLanguage: c.lang, datePublished: p.day, dateModified: p.upd, mainEntityOfPage: url, image: `${SITE}${ogOf(`/blog/${p.id}`, c.lang)}`, author: p.by ? { '@type': 'Person', name: p.by } : { '@id': `${SITE}/#org` }, publisher: { '@id': `${SITE}/#org` } }]; },
   };
 }
@@ -36,7 +36,7 @@ export function headOf(page: Page, c: Ctx, tuned?: Tuned, mark?: Mark): string {
   const { lang } = c, own = page.head[lang], title = tuned?.title ?? own.title, desc = tuned?.desc ?? own.desc, url = `${SITE}${c.to(page.path)}`, og = `${SITE}${ogOf(page.path, lang)}`, both = !page.only;
   const org = { '@type': 'Organization', '@id': `${SITE}/#org`, name: 'Palisle', url: `${SITE}/`, logo: { '@type': 'ImageObject', url: `${SITE}/icon-512.png?v=3`, width: 512, height: 512 } };
   const trail = page.path === '/' ? [] : [{ '@type': 'BreadcrumbList', itemListElement: trailOf(page, c).map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${path}` })) }];
-  const graph = { '@context': 'https://schema.org', '@graph': [org, { '@type': page.path === '/about' ? 'AboutPage' : page.kind === 'list' && page.path !== '/faq' ? 'CollectionPage' : 'WebPage', '@id': url, url, name: title, description: desc, inLanguage: lang, isPartOf: { '@id': `${SITE}/#site` }, primaryImageOfPage: og, ...(page.day && { dateModified: page.day }) }, ...trail, ...(page.ld?.(c, url) ?? [])] };
+  const graph = { '@context': 'https://schema.org', '@graph': [org, { '@type': page.path === '/about' ? 'AboutPage' : page.kind === 'list' && page.path !== '/faq' ? 'CollectionPage' : 'WebPage', '@id': url, url, name: title, description: desc, inLanguage: lang, isPartOf: { '@id': `${SITE}/#site` }, primaryImageOfPage: og, ...(page.kind === 'home' && { mainEntity: { '@id': `${SITE}/#app` } }), ...(page.day && { dateModified: page.day }) }, ...trail, ...(page.ld?.(c, url) ?? [])] };
   return `<title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta name="robots" content="${tuned?.hide || thin(page.path, c.live) ? 'noindex, follow' : 'index, follow, max-image-preview:large'}">
@@ -71,7 +71,7 @@ export function frame(inner: string, c: Ctx, now: string, other: string | undefi
   return `<body class="${cls}"><a class="skip" href="#main">${c.t('ข้ามไปที่เนื้อหา', 'Skip to the page')}</a>
 <header class="top"><a class="logo" href="${c.to('/')}"><img src="/icon.svg?v=3" alt="" width="36" height="36">Palisle</a><nav aria-label="${c.t('เมนูหลัก', 'Main')}"><ul>${links(NAV, c, now)}</ul></nav>${change}<a class="btn main go" href="${c.play}">${c.t('เล่นฟรี', 'Play free')}</a><details class="menu"><summary aria-label="${c.t('เมนู', 'Menu')}"><i></i></summary><div><ul>${links([...NAV, '/how-to-play', '/install', '/faq'], c, now)}</ul>${change}</div></details></header>
 <main id="main">${inner}</main>
-<footer class="foot">${shore('sand')}<div class="wide"><p class="bye">${animal('cat-wave', '', true)}<span>${c.t('ไว้เจอกันบนเกาะนะ', 'See you on the island')}<a class="btn main" href="${c.play}">${icon('play')}${c.t('เริ่มเล่นฟรี', 'Play free')}</a></span></p><div class="cols">${FOOT.map(([[th, en], paths]) => `<nav aria-label="${c.t(th, en)}"><h2>${c.t(th, en)}</h2><ul>${links(paths, c, now)}</ul></nav>`).join('')}</div><p class="small">© 2026 Palisle · ${c.t('ไม่มีโฆษณา ไม่มีตัวติดตาม', 'No ads and no trackers')} · ${change}</p></div></footer></body>`;
+<footer class="foot">${shore('sand')}<div class="wide"><p class="bye">${animal('cat-wave', '', true)}<span>${c.t('ไว้เจอกันบนเกาะนะ', 'See you on the island')}<a class="btn main" href="${c.play}">${c.t('เริ่มเล่นฟรี', 'Play free')}</a></span></p><div class="cols">${FOOT.map(([[th, en], paths]) => `<nav aria-label="${c.t(th, en)}"><h2>${c.t(th, en)}</h2><ul>${links(paths, c, now)}</ul></nav>`).join('')}</div><p class="small">© 2026 Palisle · ${c.t('ไม่มีโฆษณา ไม่มีตัวติดตาม', 'No ads and no trackers')} · ${change}</p></div></footer></body>`;
 }
 
 export function bodyOf(page: Page, c: Ctx): string {

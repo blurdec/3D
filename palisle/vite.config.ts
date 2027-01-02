@@ -31,7 +31,7 @@ const ocrModels = (): Plugin => ({
 const worker = (): Plugin => ({
   name: 'offline-worker', apply: 'build', applyToEnvironment: (e) => e.name === 'client',
   generateBundle: { order: 'post', handler(_, bundle) {
-    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map')).map((f) => `/${f}`).sort();
+    const files = Object.keys(bundle).filter((f) => f.startsWith('assets/') && !f.endsWith('.map') && !f.includes('-big-')).map((f) => `/${f}`).sort();
     files.push(...milestones.map((n) => `/i/grow-${n}-640.webp`));
     files.push(...['bear', 'cat', 'dog', 'fox', 'panda', 'rabbit'].map((pal) => `/i/${pal}-read.webp`));
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('self.__ASSETS__', JSON.stringify(files)) });
@@ -44,7 +44,7 @@ const robots = (): Plugin => ({
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'robots.txt', source: ROBOTS }); },
 });
 
-/** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in is let in, and only on the island's own page. */
+/** Writes into every page what it may load and run, so a script that slips in from elsewhere does nothing. Only Google's sign-in and YouTube's player are let in, and only on the island's own page. */
 const policy = (calendar: boolean): Plugin => ({
   name: 'page-policy', apply: 'build', enforce: 'post',
   transformIndexHtml: { order: 'post', handler(html, { path, bundle }) {
@@ -54,8 +54,8 @@ const policy = (calendar: boolean): Plugin => ({
       'default-src': ["'self'"], 'script-src': ["'self'", "'wasm-unsafe-eval'", ...own, ...(island ? ['https://accounts.google.com/gsi/client'] : [])],
       'style-src': ["'self'", "'unsafe-inline'", ...(island ? ['https://accounts.google.com/gsi/style'] : [])], 'img-src': ["'self'", 'data:', 'blob:'], 'font-src': ["'self'", 'data:'], 'worker-src': ["'self'", 'blob:'],
       // The old address looks whether the new one answers before it sends anyone there.
-      'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://palisle.blurdec.homes', ...(calendar ? ['https://www.googleapis.com/calendar/v3/'] : [])] : [])],
-      'frame-src': island ? ['https://accounts.google.com/gsi/'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
+      'connect-src': ["'self'", 'data:', 'blob:', ...(island ? ['https://accounts.google.com/gsi/', 'https://palisle.blurdec.homes', ...(calendar ? ['https://www.googleapis.com/calendar/v3/', 'https://www.googleapis.com/youtube/v3/'] : [])] : [])],
+      'frame-src': island ? ['https://accounts.google.com/gsi/', 'https://www.youtube-nocookie.com'] : ["'none'"], 'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"],
     };
     // After the line with the letters used, which has to come early, and before the first script.
     const [charset] = /<meta charset="utf-8">/i.exec(html) ?? []; if (!charset) throw new Error(`${path} does not say its charset`);

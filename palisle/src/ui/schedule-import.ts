@@ -2,10 +2,12 @@ import { collision, exceptionKey, lessons, validLesson } from '../classes';
 import { CALENDAR_SCOPE, calendarClient, fromCalendar } from '../google-calendar';
 import { uid } from '../purse';
 import { readSchedule, readScheduleGrid, readScheduleLines, type ScheduleFile } from '../schedule-files';
+import { readScheduleBoxes } from '../schedule-cells';
 import type { OcrLanguage } from '../schedule-ocr';
 import { put, type Things } from '../things';
+import { broke } from '../faults';
 import { esc } from './dom';
-import { gis } from './google';
+import { leave } from './google';
 
 /** One preview for files, recognized text and calendar results. Only checked lessons are written. */
 export function scheduleImport(host: HTMLElement, current: () => Things, save: (next: Things) => void, day: string, monday: string): void {
@@ -21,7 +23,7 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
     <label class="field">วันที่ของตาราง (ใช้เมื่อในรูปไม่มีชื่อวัน)<input type="date" data-ocr-date value="${esc(day)}"></label></details>
     <details><summary>ข้อความที่อ่านได้</summary><label class="field">แก้แล้วกดตรวจอีกครั้ง<textarea data-ocr-text rows="5"></textarea></label><button type="button" class="btn" data-ocr-preview>ตรวจคาบจากข้อความ</button></details>
     <div class="other"><p class="hint">หรือนำเข้าจากที่อื่น</p><label class="btn">เลือกไฟล์ CSV หรือ ICS<input type="file" data-schedule-file accept=".csv,.ics,text/calendar,text/csv"></label>
-    ${calendarClient ? '<button type="button" class="btn" data-calendar-import>อ่านสัปดาห์นี้จาก Google Calendar</button>' : ''}</div>
+    ${calendarClient ? '<button type="button" class="btn" data-calendar-import>อ่านสัปดาห์นี้จาก Google Calendar</button><p role="status" data-calendar-status></p>' : ''}</div>
     <div class="row"><button type="button" class="btn" data-import-close>ปิด</button><button type="button" class="btn main" data-import-save disabled>เพิ่มคาบที่เลือก</button></div>`;
   if (!host.matches(':popover-open') || host.querySelector('dialog.schedule-import')) return;
   host.append(box);
@@ -74,11 +76,11 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
       const { recognizeSchedule } = await import('../schedule-ocr');
       const lang = box.querySelector<HTMLSelectElement>('[data-language]')!.value as OcrLanguage;
       const value = await recognizeSchedule(file, lang, operation.signal, (n) => { status.textContent = `กำลังอ่านภาพในเครื่อง ${Math.round(n * 100)}%`; },
-        (t) => readScheduleLines(t, date.value).periods.length > 0);
+        (boxes) => !!readScheduleBoxes(boxes, date.value), (t) => readScheduleLines(t, date.value).periods.length > 0);
       if (operation.signal.aborted) return;
       text.value = value.text;
       const lines = readScheduleLines(value.text, date.value);
-      const found = lines.periods.length ? lines : readScheduleGrid(value.words, date.value);
+      const found = value.boxes ? readScheduleBoxes(value.boxes, date.value) : lines.periods.length ? lines : readScheduleGrid(value.words, date.value);
       if (found) preview(found, true);
       else { status.textContent = 'ยังอ่านคาบเรียนไม่เจอ แก้ข้อความด้านล่างให้เป็นบรรทัดละคาบ หรือถ่ายใหม่ให้ชัด'; text.closest('details')!.open = true; }
     } catch { if (!operation.signal.aborted) status.textContent = 'อ่านรูปไม่ได้ ลองใช้ภาพที่ชัดขึ้น'; }
@@ -87,40 +89,37 @@ export function scheduleImport(host: HTMLElement, current: () => Things, save: (
   box.querySelector<HTMLButtonElement>('[data-ocr-preview]')!.onclick = () => { start(); preview(readScheduleLines(text.value, date.value), true); };
   const calendar = box.querySelector<HTMLButtonElement>('[data-calendar-import]');
   if (calendar) {
+    const near = box.querySelector<HTMLElement>('[data-calendar-status]')!;
+    /** What went wrong, next to the button, and told to the office in our own words: Google's answer names nobody. */
+    const failed = (why: string): void => {
+      calendar.disabled = false;
+      near.textContent = why === 'popup_failed_to_open' ? 'เบราว์เซอร์ไม่ให้เปิดหน้าต่าง Google กดปุ่มอีกครั้ง หรืออนุญาตป๊อปอัปของเว็บนี้'
+        : why === 'popup_closed' ? 'หน้าต่าง Google ปิดก่อนเสร็จ ถ้า Google แจ้งว่าบล็อกการเข้าถึง แปลว่าบัญชีนี้ยังไม่ได้รับอนุญาตให้ใช้กับ Palisle'
+        : why === 'access_denied' ? 'ยังไม่ได้อนุญาตให้อ่านปฏิทิน กดอีกครั้ง แล้วติ๊กช่องดูกิจกรรมในปฏิทิน'
+        : /accessNotConfigured|SERVICE_DISABLED/.test(why) ? 'ฝั่ง Palisle ยังไม่ได้เปิดใช้ Google Calendar แจ้งผู้ดูแลได้เลย'
+        : why === 'gsi' ? 'เปิดระบบของ Google ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง' : 'เชื่อม Google Calendar ไม่สำเร็จ ลองอีกครั้ง';
+      near.scrollIntoView({ block: 'nearest' });
+      if (why !== 'popup_closed' && why !== 'gsi') broke(new Error('Google Calendar: ' + why));
+    };
     calendar.onclick = async () => {
-      const operation = start();
-      calendar.disabled = true;
+      const reading = start();
+      calendar.disabled = true; near.textContent = 'กำลังเปิด Google';
       try {
-        const oauth = (await gis()).accounts.oauth2;
-        if (operation.signal.aborted) return;
-        if (!oauth) throw new Error('calendar unavailable');
-        // A fresh click keeps the consent popup within a user gesture after GIS finishes loading.
-        status.textContent = 'กดอ่านสัปดาห์นี้อีกครั้งเพื่อเลือกบัญชี';
-        calendar.onclick = () => {
-          const reading = start();
-          calendar.disabled = true;
-          const failed = () => {
-            if (!reading.signal.aborted) { calendar.disabled = false; status.textContent = 'เชื่อม Google Calendar ไม่สำเร็จ'; }
-          };
-          const done = (value: Awaited<ReturnType<typeof fromCalendar>>) => {
-            if (reading.signal.aborted) return;
-            calendar.disabled = false;
-            preview(value, false, true);
-            if (value.limited) status.append(' ', 'รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้');
-          };
-          try {
-            oauth.initTokenClient({
-              client_id: calendarClient, scope: CALENDAR_SCOPE, include_granted_scopes: false, error_callback: failed,
-              callback({ access_token }) {
-                if (!access_token) { failed(); return; }
-                if (reading.signal.aborted) return;
-                void fromCalendar(access_token, monday, AbortSignal.any([reading.signal, AbortSignal.timeout(30_000)])).then(done, failed);
-              },
-            }).requestAccessToken();
-          } catch { failed(); }
-        };
-      } catch { if (!operation.signal.aborted) status.textContent = 'เชื่อม Google Calendar ไม่สำเร็จ'; }
-      finally { calendar.disabled = false; }
+        const token = await leave(calendarClient, CALENDAR_SCOPE, () => { near.textContent = 'เลือกบัญชีในหน้าต่าง Google'; });
+        if (reading.signal.aborted) return;
+        near.textContent = 'กำลังอ่านปฏิทิน';
+        const value = await fromCalendar(token, monday, AbortSignal.any([reading.signal, AbortSignal.timeout(30_000)]));
+        if (reading.signal.aborted) return;
+        calendar.disabled = false;
+        near.textContent = value.periods.length ? '' : 'อ่านปฏิทินหลักได้แล้ว แต่สัปดาห์ที่เปิดอยู่ไม่มีรายการที่มีเวลา ลองเลื่อนไปสัปดาห์ที่มีเรียน';
+        preview(value, false, true);
+        if (value.limited) status.append(' ', 'รายการเยอะเกินขีดจำกัด แสดงเฉพาะคาบที่อ่านได้ในครั้งนี้');
+        if (!value.periods.length) near.scrollIntoView({ block: 'nearest' });
+      } catch (e) {
+        const why = e instanceof Error ? e.message : 'unknown';
+        if (why === 'again') { calendar.disabled = false; near.textContent = 'พร้อมแล้ว กดปุ่มอีกครั้งเพื่อเลือกบัญชี'; }
+        else if (!reading.signal.aborted) failed(why);
+      }
     };
   }
   add.onclick = () => {

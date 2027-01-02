@@ -13,6 +13,16 @@ export function dropFirst(now = false): void {
     img.remove(); delete document.body.dataset.first; if (img.src) URL.revokeObjectURL(img.src);
   }, now ? 0 : 1200);
 }
+/** Updates the independent 2D layer. Its bundled blur also works when image requests fail. */
+export function paintIslandPicture(img: HTMLImageElement, wanted: string): void {
+  if (img.dataset.request === wanted) return;
+  img.dataset.request = wanted;
+  // Keep the previous picture visible until the replacement has actually loaded.
+  const next = new Image();
+  next.onload = () => { if (img.dataset.request === wanted) { img.src = next.src; img.hidden = false; } };
+  next.src = wanted;
+}
+
 /** Keeps how it looks now for the next visit. */
 export function keepFirst(pic: HTMLCanvasElement, part: Part, near: boolean): void {
   if (debug || !('caches' in window)) return;

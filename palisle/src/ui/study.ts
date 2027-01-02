@@ -1,14 +1,18 @@
-import { matchesAnswer, transcript, cards, decks, courses, gradeAverage, review, validCard, validCourse, type Course } from '../academic';
+import { matchesAnswer, transcript, cards, decks, courses, gradeAverage, readCards, review, validCard, validCourse, type Course } from '../academic';
+import type { Subject } from '../save';
 import { loadFlashImage, saveFlashImage } from '../flash-images';
 import { uid } from '../purse';
 import { put, type Things } from '../things';
+import { look } from './charts';
 import { esc } from './dom';
 
-export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void) {
+export function study(save: () => Things, write: (s: Things) => void, today: () => string, paint: () => void, undo: (text: string, run: () => void) => void, subjects: () => readonly Subject[], withPal: (ids: string[], title: string) => void) {
   let urls: string[] = [], generation = 0;
+  let sheet: HTMLElement | undefined, full = false;
+  addEventListener('flashpictures', (e) => { const d = (e as CustomEvent<{ full: boolean; came: number }>).detail; full = d.full; if (d.came && sheet?.isConnected) pictures(sheet); });
   function release(): void { urls.forEach((url) => URL.revokeObjectURL(url)); urls = []; generation++; }
   function pictures(root: HTMLElement): void {
-    release();
+    release(); sheet = root;
     const render = generation;
     root.querySelectorAll<HTMLImageElement>('[data-flash-picture]').forEach(async (img) => {
       try {
@@ -26,6 +30,30 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
   const options = (value: string) => [ {id:'',name:'ไม่อยู่ในสำรับ'}, ...decks(save()) ].map(d =>
     `<option value="${d.id}"${value===d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
 
+  /** The subject a deck belongs to, if it is still there. */
+  const subjectOf = (deck: string): Subject | undefined => subjects().find((s) => !s.gone && s.id === save()['flashsub:' + deck]?.v);
+  let imported = '';
+  /** The decks, each under its subject. Inside one of them: its name and the way back. */
+  function groups(): string {
+    const every = decks(save()), all = cards(save()), now = today();
+    if (selected !== 'all') return `<div class="deck-open"><h4>${selected ? esc(every.find((d) => d.id === selected)?.name ?? '') : 'ไม่อยู่ในสำรับ'}</h4><button type="button" class="btn" data-deck="all">ดูทุกสำรับ</button></div>`;
+    if (!every.length) return '';
+    const row = (id: string, name: string): string => {
+      const mine = all.filter((c) => deckFor(c) === id), due = mine.filter((c) => c.due <= now).length;
+      return `<li><button type="button" data-deck="${id}"><b>${name}</b><small>${mine.length} ใบ</small>${due ? `<i>ทบทวน ${due}</i>` : ''}</button></li>`;
+    };
+    const bySubject = subjects().flatMap((s) => { const mine = every.filter((d) => subjectOf(d.id)?.id === s.id); return mine.length ? [[esc(s.name), look(subjects(), s.id).color, mine] as const] : []; });
+    const rest = every.filter((d) => !subjectOf(d.id)), loose = all.some((c) => !deckFor(c));
+    return `<div class="deck-groups">${bySubject.map(([name, color, mine]) => `<section style="--c:${color}"><h4>${name}</h4><ul>${mine.map((d) => row(d.id, esc(d.name))).join('')}</ul></section>`).join('')}
+      ${rest.length || loose ? `<section>${bySubject.length ? '<h4>ไม่ผูกกับวิชา</h4>' : ''}<ul>${rest.map((d) => row(d.id, esc(d.name))).join('')}${loose ? row('', 'ไม่อยู่ในสำรับ') : ''}</ul></section>` : ''}</div>`;
+  }
+  /** The way in to going over them with the companion: what is due, or all of them when nothing is. */
+  function together(): string {
+    const all = filtered(), due = all.filter((c) => c.due <= today()), box = (from: number, to: number) => all.filter((c) => c.box >= from && c.box <= to).length;
+    if (!all.length) return '';
+    return `<button type="button" class="btn main wide" data-with-pal>${due.length ? `ทบทวนกับน้อง ${due.length} ใบ` : 'ฝึกกับน้องอีกรอบ'}</button>
+      <dl class="card-sums"><div><dt>ทั้งหมด</dt><dd>${all.length}</dd></div><div><dt>ใหม่</dt><dd>${box(0, 0)}</dd></div><div><dt>กำลังจำ</dt><dd>${box(1, 3)}</dd></div><div><dt>แม่นแล้ว</dt><dd>${box(4, 4)}</dd></div></dl>`;
+  }
   let quiz = '', feedback = '', quizBack = '', right = 0, tried = 0;
   function practice(): string {
     const all = filtered(), missed = all.filter((c) => save()['miss:' + c.id]?.v === true);
@@ -65,10 +93,10 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     for (const c of grades) { const group = terms.get(c.term) ?? []; group.push(c); terms.set(c.term, group); }
     return `<section class="lessons review-deck" aria-label="แฟลชการ์ด">
       <h3 class="part">แฟลชการ์ด</h3>
-      <div class="pick" aria-label="เลือกสำรับ"><button type="button" data-deck="all" aria-pressed="${selected==='all'}">ทุกสำรับ</button>
-      <button type="button" data-deck="" aria-pressed="${selected===''}">ไม่อยู่ในสำรับ</button>
-      ${decks(save()).map(d=>`<button type="button" data-deck="${d.id}" aria-pressed="${selected===d.id}">${esc(d.name)}</button>`).join('')}</div>
+      ${groups()}
+      ${together()}
       <details><summary>จัดการสำรับ</summary><form data-new-deck><label>ชื่อสำรับ<input name="deckName" maxlength="48" required value="${esc(decks(save()).find(d=>d.id===selected)?.name??'')}"></label>
+      <label>วิชา<select name="subject"><option value="">ไม่ผูกกับวิชา</option>${subjects().filter((s) => !s.gone).map((s) => `<option value="${s.id}"${subjectOf(selected)?.id === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
       <button class="btn" name="addDeck" value="yes">เพิ่มสำรับ</button>
       ${decks(save()).some(d=>d.id===selected) ? '<button class="btn" name="renameDeck" value="yes">เปลี่ยนชื่อสำรับ</button><button class="text" type="button" data-remove-deck>ลบสำรับโดยเก็บบัตรไว้</button>' : ''}</form></details>
       ${practice()}
@@ -77,9 +105,11 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       <details><summary>เพิ่มแฟลชการ์ด</summary><form data-new-flash>
       <label>คำถาม<input name="front" required maxlength="160"></label><label>คำตอบ<input name="back" required maxlength="280"></label>
       <label>สำรับ<select name="deck">${options(selected)}</select></label>
-      <label>รูปประกอบ (เก็บในเครื่องนี้)<input type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label><p role="status" data-picture-status></p>
+      <label>รูปประกอบ<input type="file" name="picture" accept="image/png,image/jpeg,image/webp"></label><p class="hint">${full ? 'ที่เก็บรูปในบัญชีเต็มแล้ว รูปใหม่จะอยู่ในเครื่องนี้เท่านั้น' : 'ถ้าล็อกอินอยู่ รูปจะขึ้นบนเครื่องอื่นของคุณด้วย'}</p><p role="status" data-picture-status></p>
       <button class="btn main" type="submit">บันทึกแฟลชการ์ด</button></form></details>
-      ${flash.length ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small><form data-move-card="${c.id}"><label>สำรับ<select name="deck">${options(deckFor(c))}</select></label><button class="text">ย้ายบัตร</button></form></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
+      <details><summary>นำเข้าจาก CSV หรือ TSV</summary><form data-import><label>ไฟล์ หนึ่งบรรทัดต่อหนึ่งบัตร คำถามแล้วคำตอบ<input type="file" name="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" required></label><label>สำรับ<select name="deck">${options(selected)}</select></label><button class="btn main" type="submit">นำเข้าบัตร</button></form></details>
+      ${imported ? `<p role="status">${imported}</p>` : ''}
+      ${flash.length && (selected !== 'all' || !decks(save()).length) ? `<details><summary>แฟลชการ์ดทั้งหมด</summary><ul>${flash.map((c) => `<li class="lesson"><span><b>${esc(c.front)}</b><small>${esc(c.back)}</small><form data-move-card="${c.id}"><label>สำรับ<select name="deck">${options(deckFor(c))}</select></label><button class="text">ย้ายบัตร</button></form></span><button class="text" type="button" data-drop-flash="${c.id}">ลบ</button></li>`).join('')}</ul></details>` : ''}
     </section><section class="lessons grades" aria-label="ผลการเรียน">${grades.length ? `<div class="summary-gpa"><b>GPA สะสม ${total.gpa?.toFixed(2)}</b><p>หน่วยกิตรวม ${total.credits} · เกรดสูงกว่า 0 จำนวน ${total.passed} หน่วยกิต</p></div>` : ''}
       <h3 class="part">GPA รายเทอม</h3>
       ${[...terms].map(([term, rows]) => `<h4 class="part">${esc(term)} · GPA ${gradeAverage(rows.map((c) => [c.credits, c.grade]), 4)?.toFixed(2)}</h4><p>${transcript(rows).credits} หน่วยกิต</p><ul>${rows.map((c) => `<li class="lesson"><span><b>${esc(c.name)}</b><small>${c.credits} × ${c.grade.toFixed(2)}</small></span><button class="text" type="button" data-edit-course="${c.id}">แก้ไข</button><button class="text" type="button" data-drop-course="${c.id}">ลบ</button></li>`).join('')}</ul>`).join('')}
@@ -87,6 +117,11 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     </section>`;
   }
   function click(d: DOMStringMap): boolean {
+    if (d.withPal !== undefined) {
+      const all = filtered(), due = all.filter((c) => c.due <= today());
+      withPal((due.length ? due : all).map((c) => c.id), decks(save()).find((x) => x.id === selected)?.name ?? 'แฟลชการ์ด');
+      return true;
+    }
     if (d.deck !== undefined) {
       selected = d.deck; queue = []; right = tried = 0; revealed = ''; advance(); return true;
     }
@@ -129,7 +164,8 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       const name = text('deckName'), previous = decks(save()).find(d=>d.id===selected);
       if (!name || name.length>48) return true;
       selected = submitter instanceof HTMLButtonElement && submitter.name==='renameDeck' && previous ? previous.id : uid();
-      write(put(save(),'flashdeck:'+selected,name,Date.now()));
+      const sub = subjects().find((s) => s.id === text('subject') && !s.gone);
+      write(put(put(save(),'flashdeck:'+selected,name,Date.now()), 'flashsub:'+selected, sub?.id ?? null, Date.now()));
       return true;
     }
     if (form.dataset.moveCard) {
@@ -151,6 +187,18 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
       const now = Date.now();
       const next = card.due <= today() || !ok ? put(save(), 'flash:' + quiz, review(card, today(), ok), now) : save();
       write(put(next, 'miss:' + quiz, ok ? null : true, now));
+      return true;
+    }
+    if (form.dataset.import !== undefined) {
+      const file = data.get('file'), deck = decks(save()).find((d) => d.id === text('deck'))?.id;
+      if (!(file instanceof File) || file.size > 1_000_000) { imported = 'ไฟล์ใหญ่เกินไป ใช้ไม่เกิน 1 MB'; paint(); return true; }
+      void file.text().then((body) => {
+        const rows = readCards(body), now = Date.now();
+        let next = save();
+        for (const row of rows) next = put(next, 'flash:' + uid(), { ...row, box: 0, due: today(), ...(deck && { deck }) }, now);
+        imported = rows.length ? `นำเข้าแล้ว ${rows.length} ใบ` : 'ไม่พบบัตรในไฟล์นี้';
+        if (rows.length) write(next); else paint();
+      });
       return true;
     }
     if (form.dataset.newFlash !== undefined) {
@@ -177,5 +225,5 @@ export function study(save: () => Things, write: (s: Things) => void, today: () 
     }
     return false;
   }
-  return { page, click, submit, pictures, reset() { release(); selected = 'all'; queue = []; tried = right = 0; quiz = feedback = quizBack = revealed = editor = ''; } };
+  return { page, click, submit, pictures, reset() { release(); selected = 'all'; queue = []; tried = right = 0; quiz = feedback = quizBack = revealed = editor = imported = ''; } };
 }

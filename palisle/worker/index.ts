@@ -13,6 +13,7 @@ import { GAVE, GIFT } from '../src/friends';
 import { fits, LIMIT } from '../src/things';
 import { feedback } from './feedback';
 import { club, tidy } from './club';
+import { flash, torn } from './flash';
 import { friendly } from './friends';
 import { verify } from './google';
 import { examine, health, sweep } from './health';
@@ -126,6 +127,7 @@ async function sync(request: Request, env: Env, user: User): Promise<unknown> {
     SELECT ?1, value->>0, value->>1, value->>2, (SELECT COALESCE(MAX(seq), 0) FROM things WHERE user = ?1) + 1 + key FROM json_each(?2)
     WHERE (SELECT COUNT(*) FROM things WHERE user = ?1) < ?3 OR EXISTS (SELECT 1 FROM things WHERE user = ?1 AND name = value->>0)
     ON CONFLICT (user, name) DO UPDATE SET value = excluded.value, at = excluded.at, seq = excluded.seq WHERE excluded.at > things.at`).bind(user.id, JSON.stringify(kept), LIMIT.count));
+  if (kept.some(([k, v]) => k.startsWith('flash:') && v === 'null')) work.push(torn(db, user.id));
   // Rounds and goals first: they are what a purchase is paid with.
   const refused = buys.length ? await settle(db, user.id, buys, work.splice(0), (await siteOf(env)).site) : [];
   const cursor = whole(b.cursor, 0, Number.MAX_SAFE_INTEGER) ? b.cursor : 0;
@@ -210,6 +212,10 @@ async function api(request: Request, env: Env, path: string, live: DurableObject
     }
     if (call === 'GET /office/premium/panel' && user.role === 'owner') return premiumPanel(true);
     return json(await premiumOffice(request, db, call, user));
+  }
+  if (path.startsWith('/flash/')) {
+    const { user, renew } = await userOf(request, env), answer = await flash(request, env, call, user);
+    return answer instanceof Response ? answer : json(answer, renew ? { headers: { 'Set-Cookie': renew } } : {});
   }
   if (path === '/club' || path.startsWith('/club/')) {
     const { user, renew } = await userOf(request, env);

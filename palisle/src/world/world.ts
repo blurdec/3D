@@ -1,3 +1,4 @@
+import type { Hand } from './hand';
 import type { Act } from '../banter';
 import { buildTreasure, type Find } from './treasure';
 import { isInstrument, type Instrument } from '../studio';
@@ -40,7 +41,7 @@ import { buildPlots } from './plots';
 import { buildProps } from './props';
 import { makeNoise, phone, shared } from './shared';
 import { buildSky } from './sky';
-import { buildStage, type Shade } from './stage';
+import { buildStage, type RenderEvents, type Shade } from './stage';
 import { buildStains } from './stains';
 import { BOX, buildTerrain } from './terrain';
 import { fetchShapes } from './toy';
@@ -91,6 +92,8 @@ export interface World {
   readonly home: boolean;
   /** The whole picture as it is on the screen. */
   picture(wide: number): HTMLCanvasElement;
+  /** How many pictures were drawn so far. */
+  frames(): number;
   snap(box: { x: number; y: number; width: number; height: number }, wide: number): HTMLCanvasElement;
   /** A picture of the whole island, whatever the camera looks at. */
   portrait(wide: number, high: number): HTMLCanvasElement;
@@ -115,6 +118,9 @@ export interface World {
   /** What the companion holds in the studio, and each note that sounds there. */
   musicHold(instrument: Instrument | undefined): void;
   musicNote(instrument: Instrument, note: number, key?: number): void;
+  /** Going over cards: the camera comes to the companion, in the part of the screen left for it. Without a box, back to the island. */
+  study(box?: { x: number; y: number; width: number; height: number }): void;
+  readonly hand: Hand;
   /** Where the companion's paws last struck, for tests. */
   struck(): unknown;
   listen(on: boolean): void;
@@ -181,11 +187,13 @@ function shore(stage: number): THREE.Vector3[] {
  */
 /** What an animal answers with. */
 export type Answer = Pick<Act, 'gesture' | 'face' | 'line'>;
-export async function createWorld(canvas: HTMLCanvasElement, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
+export async function createWorld(openCanvas: () => { canvas: HTMLCanvasElement; context: WebGL2RenderingContext; light: boolean }, events: RenderEvents, signal: AbortSignal, around: readonly [above: HTMLElement, below: HTMLElement], bubble: HTMLElement, { fresh, growth, hour, air, mood, talk, chat, purr, visited, muse, music, pick, beds, tend, knock, spot: chose, calm, edges }: Ways, opening: Island, first: Company, look: Decor, near: boolean): Promise<World> {
   const enter = feastsWait();
-  const nature = await fetchShapes(natureFile);
+  const nature = await fetchShapes(natureFile).catch((cause: unknown) => { throw new Error('Could not load or decode the island model', { cause }); });
+  if (signal.aborted) throw new DOMException('3D initialization canceled', 'AbortError');
+  const { canvas, context, light } = openCanvas();
   shared.noise.value = makeNoise();
-  const stains = buildStains(), stage = buildStage(canvas, around), { scene, camera, renderer } = stage;
+  const stains = buildStains(), stage = buildStage(canvas, around, context, light, events, signal), { scene, camera, renderer } = stage;
   const shadows = (): void => stage.touch(true), still = (): boolean => stage.still;
   const sky = buildSky(), ocean = buildOcean(), terrain = buildTerrain(), village = buildVillage(nature, shadows), props = buildProps(terrain.ground, nature), plots = buildPlots(terrain.ground, nature, shadows), burst = buildBurst(), life = buildLife(nature), goods = buildGoods(terrain.ground, shadows), ghost = buildGhost(terrain.ground), treasure = buildTreasure(terrain.ground, shadows), garden = buildBeds(goods, shadows), feast = buildFeast(shadows), weather = buildAir(terrain.ground, () => stage.touch()), lighting = buildLighting(scene, renderer, sky, ocean);
   /** The rug lies a little above the grass. */
@@ -202,6 +210,13 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
   let wide: typeof stage.hero | undefined, back: (() => void) | undefined;
   corner.settle();
   scene.add(corner.group, sky.mesh, ocean.mesh, terrain.mesh, props.group, plots.group, village.group, village.castleGroup, burst.mesh, life.group, buddy.group, chum.group, folk.group, goods.group, garden.group, ghost.group, treasure.group, feast.group, weather.group);
+  // ?render-debug=steps puts the island together slowly, so the 3D Debug panel names the part a device cannot draw.
+  if (new URLSearchParams(location.search).get('render-debug') === 'steps') {
+    const parts = Object.entries({ sky: sky.mesh, sea: ocean.mesh, land: terrain.mesh, plants: props.group, plots: plots.group, houses: village.group, castle: village.castleGroup, sparks: burst.mesh, life: life.group, companion: buddy.group, others: chum.group, folk: folk.group, music: corner.group, goods: goods.group, garden: garden.group, treasure: treasure.group, feast: feast.group, weather: weather.group });
+    const next = (): void => { const part = parts.shift(); if (!part || signal.aborted || context.isContextLost()) return; events.note(`Adding ${part[0]}`); scene.add(part[1]); shadows(); setTimeout(next, 2500); };
+    for (const [, o] of parts) scene.remove(o);
+    next();
+  }
   stage.revived = () => { lighting.forget(); lit = -1; stains.again(); };
   /** The room someone is in. */
   let rooms: Inside | undefined, inside: Visit | undefined;
@@ -561,6 +576,26 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
       stage.touch();
     },
     struck: () => pal().band.struck,
+    get hand() { return pal().hand; },
+    study(box) {
+      const was = atStudio;
+      atStudio = !!box;
+      if (box) {
+        if (!was) { wide = stage.hero; back = inside ? undefined : stage.keep(); }
+        // From a little above, close enough to read what is held.
+        const moved = !was;
+        stage.hero = { ...wide!, x: CAT.x, y: ground + .6, high: 1.45, wide: 1.04, tilt: .3, near: 2 };
+        stage.within(box, true);
+        if (moved && !inside) stage.settle(true, true);
+        pal().study(stage.view.position);
+      } else if (was) {
+        pal().study(undefined);
+        stage.hero = wide!; wide = undefined;
+        stage.within(undefined, true);
+        back?.(); back = undefined;
+      }
+      stage.touch();
+    },
     musicHold(instrument) { heldInstrument = instrument; pal().play(instrument); stage.touch(); },
     musicNote(instrument, note, key) { pal().note(instrument, note, key); stage.touch(); },
     studio(box, instrument, touch) {
@@ -645,7 +680,7 @@ export async function createWorld(canvas: HTMLCanvasElement, around: readonly [a
     within: (box) => stage.within(box),
     doze: (on) => stage.doze(on),
     get home() { return stage.home; },
-    picture: (wide) => stage.picture(wide),
+    picture: (wide) => stage.picture(wide), frames: () => stage.renderer.info.render.frame,
     snap: (box, wide) => stage.snap(box, wide), portrait: (wide, high) => stage.portrait(wide, high),
     shells(next) { finds = next; scatter(); },
     seek() { const at = treasure.first(); if (at) { tour?.kill(); stage.visit({ ...at, y: at.y + 0.3, away: 7, tilt: 0.5 }); } },

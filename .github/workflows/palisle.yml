@@ -56,8 +56,14 @@ jobs:
           node e2e/island-surfaces.ts
           node e2e/music-studio.ts
           node e2e/studio-band.ts
+          node e2e/lost-context.ts
+          node e2e/invite.ts
+          node e2e/review.ts
           node e2e/group-reconnect.ts
           node e2e/cloud-sync.ts
+          node e2e/timetable.ts
+          node e2e/buttons.ts
+          node e2e/youtube.ts
   production:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: verify

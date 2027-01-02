@@ -26,7 +26,7 @@ export async function loadFlashImage(id: string): Promise<Blob | undefined> {
   return image instanceof ArrayBuffer ? new Blob([image], { type: 'image/jpeg' }) : image;
 }
 
-/** Redraw bounded raster images, dropping metadata and keeping the attachment on this device. */
+/** Redraw bounded raster images, dropping metadata. */
 export async function saveFlashImage(id: string, file: File): Promise<void> {
   if (file.size > 8_000_000 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('unsupported picture');
   const bitmap = await createImageBitmap(file);
@@ -47,4 +47,8 @@ export async function saveFlashImage(id: string, file: File): Promise<void> {
     await run('readwrite', (s) => s.put(bytes, id));
   } finally { bitmap.close(); }
 }
+/** As it came from the account, where it was made small already. */
+export const keepFlashImage = async (id: string, bytes: ArrayBuffer): Promise<void> => { await run('readwrite', (s) => s.put(bytes, id)); };
+export const dropFlashImage = async (id: string): Promise<void> => { await run('readwrite', (s) => s.delete(id)); };
+export const flashImageIds = async (): Promise<string[]> => (await run('readonly', (s) => s.getAllKeys())).map(String);
 export const howManyFlashImages = (): Promise<number> => run('readonly', (s) => s.count());
